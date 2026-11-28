@@ -210,7 +210,7 @@
     <div class="overlay" id="titleScr">
   <div class="titleWrap">
     <div class="logoText">岩窟サバイバーズ</div>
-    <div class="sub">オンライン協力版 ― 仲間と掘って、地下12階を目指そう</div>
+    <div class="sub">仲間と一緒に掘って掘って掘りまくろう</div>
     <div class="titlePanel">
       <div class="nameRow"><span style="color:#ffe9c9;font-weight:700">名前</span><input id="inName" maxlength="10" placeholder="名前を入力" autocomplete="off"></div>
       <div id="charGrid"></div>
@@ -3228,12 +3228,24 @@ function updateCompanionMining(c, dt, boxF) {
   }
   return false;
 }
-/* 拠点周辺（中心からマンハッタン26タイル以内）の未回収の木材ブロックのうち、仲間に一番近いものを探す */
+/* 拠点周辺（中心からマンハッタン26タイル以内）の未回収の木材ブロックのうち、仲間に一番近いものを探す。
+   隣に立てる床が無いブロック（四方を壁や木ブロックに囲まれ、叩ける距離まで近づけないもの）は対象から外す */
 function findCompanionWoodTarget(c) {
   var best = null, bd = 1e18;
+  var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   woodBlocks.forEach(function (wb) {
     if (wb.taken) return;
     if (Math.abs(wb.tx - CX) + Math.abs(wb.ty - CY) > 26) return;
+    var standable = false;
+    for (var di = 0; di < 4; di++) {
+      var ax = wb.tx + dirs[di][0], ay = wb.ty + dirs[di][1];
+      if (tileAt(ax, ay) !== 0) continue;
+      if (facilityTiles[ax + ',' + ay]) continue;
+      var aw = woodTileMap[ax + ',' + ay];
+      if (aw && !aw.taken) continue;
+      standable = true; break;
+    }
+    if (!standable) return; // 隣に立てなければ叩ける距離（30px）まで近づけない
     var d = dist2(c.x, c.y, wb.x, wb.y);
     if (d < bd) { bd = d; best = wb; }
   });
@@ -3244,7 +3256,12 @@ function findCompanionWoodTarget(c) {
 function updateCompanionWood(c, dt, boxF) {
   if (c.state === 'goWood') {
     if (!c.wtarget || c.wtarget.taken) { c.state = 'idle'; c.wtarget = null; }
-    else if (moveToward(c, c.wtarget.x, c.wtarget.y, dt, 30)) { c.state = 'chopWood'; c.stateT = 0; }
+    // 到達距離は42：ブロック際の物理的な最小接近が約40px（タイル角に円が接する位置）のため、
+    // 30pxでは永遠に到達できず、経路再計算ループのまま固まる（プレイヤーの木ブロック攻撃範囲も42）
+    else if (moveToward(c, c.wtarget.x, c.wtarget.y, dt, 42)) { c.state = 'chopWood'; c.stateT = 0; }
+    // 角や壁に囲まれたブロックでは押し込み限界が約47pxまで伸びて42では到達扱いにならない。
+    // 隣接タイル（8近傍）に立っていて中心間距離52px以内なら、叩ける位置にいるとみなして移行する
+    else if (Math.abs(Math.floor(c.x / T) - c.wtarget.tx) <= 1 && Math.abs(Math.floor(c.y / T) - c.wtarget.ty) <= 1 && dist2(c.x, c.y, c.wtarget.x, c.wtarget.y) <= 52 * 52) { c.state = 'chopWood'; c.stateT = 0; }
     if (c.stuckT > 2.4) { c.stuckT = 0; c.state = 'idle'; c.wtarget = null; }
     return true;
   }
@@ -6963,13 +6980,16 @@ function drawSpriteImg(g, x, y, opt, tNow) {
   return true;
 }
 /* 倒れ専用スプライト（気絶・睡眠の横たわり）：画像があれば回転させずそのまま描く。
-   幅は立ち時の高さ58px相当×キャラ別スケール。体の中心をキャラ座標に合わせ、影は横長楕円 */
+   幅は立ち時の高さ58px相当×キャラ別スケール。体の中心をキャラ座標に合わせ、影は横長楕円。
+   プレイヤースキンの倒れ絵は素材の縦横比の関係で仲間より小さく見えるため、幅だけ×1.3（58→約75px）
+   に拡大する（仲間 gado/ran/kuku は58のまま）。気絶・睡眠は同じこの経路で描かれるので両方に効く */
+var DOWN_PLAYER_KINDS = { hero: 1, heroR: 1, heroG: 1, heroP: 1, heroY: 1, miner: 1, cat: 1, cook: 1 };
 function drawDownSpriteImg(g, x, y, opt) {
   var skind = opt.spriteKind || opt.kind;
   var im = spriteImg(skind, 'down');
   if (!im) return false;
   var sc = (opt.scale || 1) * (SPRITE_SCALE[skind] || 1);
-  var iw = 58 * sc, ih = iw * (im.naturalHeight / im.naturalWidth);
+  var iw = (DOWN_PLAYER_KINDS[skind] ? 58 * 1.3 : 58) * sc, ih = iw * (im.naturalHeight / im.naturalWidth);
   g.save();
   g.fillStyle = 'rgba(0,0,0,0.35)';
   g.beginPath(); g.ellipse(x, y + ih / 2 - 3, iw * 0.42, 4.5, 0, 0, 7); g.fill();
