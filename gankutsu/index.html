@@ -4659,8 +4659,8 @@ function render() {
   });
   // スライム・仲間・プレイヤー（Y順に描く）
   var drawables = [];
-  slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } s.x += (s.tx - s.x) * 0.4; s.y += (s.ty - s.y) * 0.4; } drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); });
-  if (NET.mode === 'guest') companions.forEach(function (c) { if (c.tx !== undefined) { c.x += (c.tx - c.x) * 0.35; c.y += (c.ty - c.y) * 0.35; } });
+  slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } netInterpEnt(s, 0.4); } drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); });
+  if (NET.mode === 'guest') companions.forEach(function (c) { if (c.tx !== undefined) netInterpEnt(c, 0.35); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) {
     drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, phase: r.phase, name: r.name, hp: r.hp, maxhp: 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
   });
@@ -4939,7 +4939,7 @@ var myName = 'あなた', myCharIdx = 0, myCharKind = 'hero';
 var NET = {
   mode: 'solo', uid: '', code: null, isHost: false, seed: 1,
   roomRef: null, myRef: null, players: {}, meta: {}, started: false,
-  disp: {}, pendingPick: {}, pendingShroom: {}, tileDirty: {}, dropSeq: 0,
+  disp: {}, ibuf: {}, pendingPick: {}, pendingShroom: {}, tileDirty: {}, dropSeq: 0,
   fetchJobs: {}, sleepT: {}, wakeT: {}, // fetchJobs: uid->{t,x,y} ホスト権威の汲水チャンネル / sleepT: uid->残り睡眠秒数（催眠ガス・ホスト権威） / wakeT: uid->起こす作業の蓄積秒数（ホスト権威）
   wakingTarget: null, lastWakeWrite: 0, // 起こし中のリモートプレイヤー uid と wakeBy 書き込みの間引き
   lastGov: 0, // 最後に受けたゲームオーバー演出の通知（meta.gov）
@@ -5058,7 +5058,7 @@ function renderLobbyList() {
 }
 function attachNetListeners() {
   var rr = NET.roomRef;
-  rr.child('players').on('value', function (s) { NET.players = s.val() || {}; if (!NET.started) renderLobbyList(); });
+  rr.child('players').on('value', function (s) { NET.players = s.val() || {}; netIbObservePlayers(); if (!NET.started) renderLobbyList(); });
   rr.child('meta').on('value', function (s) {
     var m = s.val() || {}; NET.meta = m;
     if (m.mates && m.mates.length === 3) NET.matesSel = [m.mates[0] ? 1 : 0, m.mates[1] ? 1 : 0, m.mates[2] ? 1 : 0]; // お手伝い編成を全員で共有
@@ -5362,6 +5362,72 @@ function netWriteReviveBy(uid, ci) {
   NET.lastCpuRevive = now;
   NET.roomRef.child('players/' + uid + '/reviveBy/cpu' + ci).set({ t: now });
 }
+/* ---------------- 補間バッファ（ゲスト表示の滑らか化） ----------------
+   200ms間隔で届く world スナップショットと150ms間隔で届くプレイヤー配信を、届くたびに
+   最新値へ寄せる従来方式では、通信間隔のムラ（到着ジッタ）がそのままカクつきになる。
+   そこで受信した状態（位置＋受信時刻）を短く保持し、「今 − 250ms」の位置を前後2点の
+   線形補間で描く。到着が多少前後しても描画位置は等速に流れ続ける。
+   あくまで表示専用で、権威位置（NET.players の生値、スライム／仲間の tx・ty）や
+   ゲーム判定には使わない。バッファ不足（受信直後・途絶時）は従来の指数平滑へ
+   フォールバックし、大きなジャンプ（ワープ・階移動・復活）は履歴を捨ててスナップする。
+   対象はゲスト側のみ（ホスト側の描画は従来どおり）。 */
+var NET_INTERP_DELAY = 250;  // 表示を遅らせる量(ms)
+var NET_INTERP_KEEP = 1200;  // 履歴の保持期間(ms)
+var NET_INTERP_SNAP = 300;   // 1回の受信でこれ以上(px)動いたらジャンプとみなして履歴を捨てる
+
+function netIbPush(ib, x, y, now) {
+  if (!ib) ib = { h: [], lp: 0 };
+  var h = ib.h, last = h[h.length - 1];
+  if (last) {
+    var dx = x - last.x, dy = y - last.y;
+    if (dx * dx + dy * dy > NET_INTERP_SNAP * NET_INTERP_SNAP) h.length = 0; // ワープ等：古い位置へ引きずらない
+    else if (x === last.x && y === last.y && now - ib.lp < 60) return ib;    // 停止中の高頻度な重複は間引く
+  }
+  h.push({ x: x, y: y, t: now });
+  ib.lp = now;
+  while (h.length > 2 && h[0].t < now - NET_INTERP_KEEP) h.shift();
+  if (h.length > 48) h.splice(0, h.length - 48);
+  return ib;
+}
+
+function netIbSample(ib, now) {
+  if (!ib || !ib.h.length) return null;
+  var h = ib.h, last = h[h.length - 1];
+  if (h.length === 1) return { x: last.x, y: last.y };
+  var rt = now - NET_INTERP_DELAY;
+  if (rt <= h[0].t) return { x: h[0].x, y: h[0].y };
+  if (rt >= last.t) return { x: last.x, y: last.y }; // 途絶時：最新点で保持（飛ばさない・巻き戻さない）
+  for (var i = h.length - 2; i >= 0; i--) {
+    if (h[i].t <= rt) {
+      var a = h[i], b = h[i + 1], span = b.t - a.t;
+      var f = span > 0 ? (rt - a.t) / span : 0;
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    }
+  }
+  return { x: last.x, y: last.y };
+}
+
+/* ゲスト専用：エンティティ（スライム／仲間）の表示位置（x/y）を補間バッファで決める。
+   バッファが無い間は従来どおり tx/ty への指数平滑にフォールバックする */
+function netInterpEnt(ent, rate) {
+  var s = netIbSample(ent._ib, Date.now());
+  if (s) { ent.x = s.x; ent.y = s.y; return; }
+  if (ent.tx !== undefined) { ent.x += (ent.tx - ent.x) * rate; ent.y += (ent.ty - ent.y) * rate; }
+}
+
+/* リモートプレイヤーの受信位置を補間バッファへ記録する（players リスナーから呼ぶ。ゲストのみ） */
+function netIbObservePlayers() {
+  if (NET.mode !== 'guest') return;
+  var now = Date.now();
+  Object.keys(NET.players).forEach(function (id) {
+    if (id === NET.uid) return;
+    var r = NET.players[id];
+    if (!r || typeof r.x !== 'number') return;
+    NET.ibuf[id] = netIbPush(NET.ibuf[id], r.x, r.y, now);
+  });
+  Object.keys(NET.ibuf).forEach(function (id) { if (!NET.players[id]) delete NET.ibuf[id]; });
+}
+
 /* 描画用リモート一覧（表示座標は補間で滑らかに） */
 function netRemoteDrawList() {
   var out = [];
@@ -5372,7 +5438,9 @@ function netRemoteDrawList() {
     if (!r || typeof r.x !== 'number') return;
     var d = NET.disp[id];
     if (!d) { d = NET.disp[id] = { x: r.x, y: r.y }; }
-    d.x += (r.x - d.x) * 0.35; d.y += (r.y - d.y) * 0.35;
+    var smp = (NET.mode === 'guest') ? netIbSample(NET.ibuf[id], Date.now()) : null;
+    if (smp) { d.x = smp.x; d.y = smp.y; }
+    else { d.x += (r.x - d.x) * 0.35; d.y += (r.y - d.y) * 0.35; } // ホスト側と、バッファが溜まるまでの間は従来方式
     var v = CHAR_VARIANTS[r.char || 0] || CHAR_VARIANTS[0];
     var moving = Math.abs(r.x - d.x) + Math.abs(r.y - d.y) > 2.5;
     out.push({
@@ -5420,6 +5488,12 @@ function netBuildWorld() {
 }
 function applyWorld(w) {
   if (!w) return;
+  if (w.fl && dungeonFloor && w.fl !== dungeonFloor) {
+    // 階移動：全エンティティの位置が作り直されるので補間履歴を捨てる（旧階の位置へ引きずらない）
+    slimes.forEach(function (s) { s._ib = null; });
+    companions.forEach(function (c) { c._ib = null; });
+    NET.ibuf = {};
+  }
   gameTime = w.t || 0;
   fireFuel = (typeof w.fire === 'number') ? w.fire : 45;
   coreEnergy = w.ce || 0; coreLv = w.cl || 1;
@@ -5434,12 +5508,16 @@ function applyWorld(w) {
       slimes.forEach(function (x) {
         if (x._snap || x.kind !== a[2]) return;
         var rad = Math.max(90, (x.speed || 80) * 0.35);
-        var dx = x.x - a[0], dy = x.y - a[1], dd = dx * dx + dy * dy;
+        // 照合は表示位置（補間で最大250ms遅れる）ではなく前回の権威位置 tx/ty と比べる
+        // （速い種で表示の遅れが照合半径を超えて別個体化するのを防ぐ）
+        var px = (x.tx !== undefined ? x.tx : x.x), py = (x.ty !== undefined ? x.ty : x.y);
+        var dx = px - a[0], dy = py - a[1], dd = dx * dx + dy * dy;
         if (dd < rad * rad && dd < sBest) { sBest = dd; s = x; }
       });
       if (!s) { s = makeSlime(a[0], a[1], a[2]); slimes.push(s); s.x = a[0]; s.y = a[1]; }
       s._snap = true; used.push(s);
       s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5];
+      s._ib = netIbPush(s._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       s.predHp = undefined; // 楽観表示の予測HPは権威値でリセット（予測は表示専用・ここで必ず整合させる）
       s.dead = a[3] <= 0; // HP0以下は死亡扱い（ゴブリンの復活待ちをゲストでも非表示にする）
       if (a[2] === 'goblin') { if (a[6]) s.faceX = a[6]; s.aimT = a[7] ? 0.1 : 0; }
@@ -5517,6 +5595,7 @@ function applyWorld(w) {
       var c = companions[i]; if (!c) return;
       if (c._snapInit !== 1) { c._snapInit = 1; c.x = a[0]; c.y = a[1]; }
       c.tx = a[0]; c.ty = a[1]; c.face = { x: a[2], y: a[3] }; c.hp = a[4];
+      c._ib = netIbPush(c._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       c.down = !!a[5]; c.downT = a[6];
       c.revive = a[7] > 0 ? { t: a[7] * REVIVE_TIME, by: 'host' } : null;
       c.swingT = a[8] ? 0.15 : 0; c.bubble = a[9] || ''; c.bubbleT = a[9] ? 0.6 : 0; c.bobT = a[10];
