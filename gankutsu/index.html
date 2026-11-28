@@ -1122,28 +1122,41 @@ function makeCompanions() {
     };
   });
 }
-/* スライム：緑（HP6・攻撃4・速さ80）／赤（HP18・攻撃6・速さ160）／黄（HP45・攻撃8・速さ300）／紫（HP90・攻撃12・速さ500）／青大（HP60・攻撃19・速さ800・ボス）
+/* スライム：緑（HP6・攻撃4・速さ80）／赤（HP18・攻撃6・速さ160）／黄（HP45・攻撃12・速さ300）／紫（HP90・攻撃16・速さ500）／青大（HP120・攻撃22・速さ800・ボス）
    ※HPは「地下1階・1日目」の基準値。階・日数では HP = round(基準値 × 基礎HP / 6) でスケーリングし、攻撃・速さは固定
    黄・紫は外周グループ：ホストから25タイルより外側のマップ全体の床に出現し、緑・赤とは独立の上限（固定24体）で数える
    緑は従来より速く（52→80）、索敵600px・一度見つけたら追い続ける
    ゴブリン：四隅の洞の番人。HPは基準値40、速さ200、弓矢の遠距離攻撃（詳細は GOBLIN_* 定数）
-   ミミック：宝箱から出現。HP50・攻撃18・速さ600。倒すと金1〜4＋クリスタル1を落とすお宝モンスター
+   ミミック：宝箱から出現。HP80・攻撃18・速さ600。倒すと金70%で1個＋クリスタル1を落とすお宝モンスター
+   大型（エリート：redL/yellowL/purpleL）：固定ステータス（HPは階・日でスケールしない）。解禁階から各階に1体だけ固定配置され、
+     倒してもその階では復活しない。赤大型（HP140・攻撃21・速さ400）は地下3階〜、黄大型（HP180・攻撃19・速さ800）は地下6階〜、
+     紫大型（HP220・攻撃24・速さ800）は地下9階〜。ドロップはクリスタル×10＋赤いゼリー99%（青と同じ）
+   黒スライム（black）：HP120（基準値・スケールする）・攻撃18・速さ500、地下9階〜。飛行（壁・木ブロック・水をすり抜ける）。
+     初期10体＋10秒ごとに1体（上限20）。ドロップはゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー3%
+   コウモリ（bat）：HP20（基準値・スケールする）・攻撃6・速さ140、地下2階〜。飛行。3体グループで出現し、
+     初期18体（6グループ）＋10秒ごとに3体（上限27）。ドロップなし
    基礎HP = 6 + (階数-1)×3 + (経過日数-1)×1（1階1日目=6、12階1日目=39） */
 function makeSlime(x, y, kind) {
   var baseHp = 6 + (dungeonFloor - 1) * 3 + Math.floor(gameTime / dayLen); // 基礎HP = 6 + (階数-1)×3 + (経過日数-1)×1
   var defs = {
-    green:  { r: 13, hp1: 6,  speed: 80,  atk: 4,  big: false },
-    red:    { r: 15, hp1: 18, speed: 160, atk: 6,  big: false },
-    yellow: { r: 17, hp1: 45, speed: 300, atk: 8,  big: false },
-    purple: { r: 19, hp1: 90, speed: 500, atk: 12, big: false },
-    blue:   { r: 34, hp1: 60, speed: 800, atk: 19, big: true },
-    goblin: { r: 15, hp1: 40, speed: 200, atk: 8,  big: false },
-    mimic:  { r: 19, hp1: 50, speed: 600, atk: 18, big: false }
+    green:  { r: 13, hp1: 6,   speed: 80,  atk: 4,  big: false },
+    red:    { r: 15, hp1: 18,  speed: 160, atk: 6,  big: false },
+    yellow: { r: 17, hp1: 45,  speed: 300, atk: 12, big: false },
+    purple: { r: 19, hp1: 90,  speed: 500, atk: 16, big: false },
+    blue:   { r: 34, hp1: 120, speed: 800, atk: 22, big: true },
+    goblin: { r: 15, hp1: 40,  speed: 200, atk: 8,  big: false },
+    mimic:  { r: 19, hp1: 80,  speed: 600, atk: 18, big: false },
+    redL:    { r: 34, hp1: 140, speed: 400, atk: 21, big: true, fixed: true, elite: true },
+    yellowL: { r: 36, hp1: 180, speed: 800, atk: 19, big: true, fixed: true, elite: true },
+    purpleL: { r: 38, hp1: 220, speed: 800, atk: 24, big: true, fixed: true, elite: true },
+    black:  { r: 19, hp1: 120, speed: 500, atk: 18, big: false, fly: true },
+    bat:    { r: 13, hp1: 20,  speed: 140, atk: 6,  big: false, fly: true }
   };
   var d = defs[kind] || defs.green;
-  var hp = Math.round(d.hp1 * baseHp / 6); // HPスケーリング：1階1日目（基礎HP6）で基準値と完全一致
+  var hp = d.fixed ? d.hp1 : Math.round(d.hp1 * baseHp / 6); // HPスケーリング：1階1日目（基礎HP6）で基準値と完全一致。大型（fixed）はスケールしない
   return {
     x: x, y: y, r: d.r, big: d.big, kind: kind || 'green',
+    fly: !!d.fly, elite: !!d.elite,
     hp: hp, maxhp: hp,
     speed: d.speed, atk: d.atk, aggroT: 0,
     hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, dead: false,
@@ -1158,7 +1171,12 @@ var SLIME_COLORS = {
   purple: { body: '#9b59d0', burst: '#c99aff', bar: '#c99aff' },
   blue:  { body: '#3d7be2', burst: '#7ab8ff', bar: '#7ab8ff' },
   goblin: { body: '#58a34c', burst: '#8fd07a', bar: '#8fd07a' },
-  mimic: { body: '#8a5a28', burst: '#c98d4e', bar: '#ffb52e' }
+  mimic: { body: '#8a5a28', burst: '#c98d4e', bar: '#ffb52e' },
+  redL:    { body: '#ef5350', burst: '#ff8a7a', bar: '#ff8a7a' },
+  yellowL: { body: '#f2d13d', burst: '#ffe97a', bar: '#ffe97a' },
+  purpleL: { body: '#9b59d0', burst: '#c99aff', bar: '#c99aff' },
+  black: { body: '#2e2e3e', burst: '#6a6a8c', bar: '#9a9ab8' },
+  bat:   { body: '#4a3b5e', burst: '#8a76a8', bar: '#b8a6d9' }
 };
 /* ゴブリン（洞の番人）の配置：洞の周囲に n 体分（最大8候補から順に）。
    候補マスが床でなければ近くの床を探す。同じマスへの重なりは避ける */
@@ -1190,6 +1208,42 @@ function placeCaveMonsters(spots) {
     if (cv.blue) slimes.push(makeSlime(cv.x * T + T / 2, cv.y * T + T / 2, 'blue'));
     goblinSpots(cv.x, cv.y, cv.gobN || 1).forEach(function (gp) { slimes.push(makeSlime(gp.x, gp.y, 'goblin')); });
   });
+  placeSpecialMonsters();
+}
+/* 拠点中心から離れた床タイルをランダムに1つ探す（px座標で返す）。minTiles は中心からのユークリッド距離（タイル）。
+   見つからなければ距離条件を段階的に緩める。壁・水・施設・木ブロックのあるタイルは避ける（地上モンスターが
+   固体の中に湧いて押し出されるのを防ぐ。飛行モンスターも同じ条件で湧く） */
+function farFloorSpot(minTiles) {
+  var mins = [minTiles, 15, 8];
+  for (var mi = 0; mi < mins.length; mi++) {
+    for (var tr = 0; tr < 200; tr++) {
+      var tx = irnd(2, MW - 3), ty = irnd(2, MH - 3);
+      if (tileAt(tx, ty) !== 0 || isSolidTile(tx, ty)) continue;
+      var dx = tx - CX, dy = ty - CY;
+      if (dx * dx + dy * dy < mins[mi] * mins[mi]) continue;
+      return { x: tx * T + T / 2, y: ty * T + T / 2 };
+    }
+  }
+  return null;
+}
+/* 階生成時の固定配置：大型（解禁階から各種1体だけ）・黒スライム初期10体（9階〜）・コウモリ初期18体＝6グループ×3体（2階〜）。
+   いずれも拠点から離れた床に置く。動的スポーンの上限カウントには含めない（出現管理は update 側の専用タイマー） */
+function placeSpecialMonsters() {
+  if (dungeonFloor >= 3) { var e1 = farFloorSpot(25); if (e1) slimes.push(makeSlime(e1.x, e1.y, 'redL')); }
+  if (dungeonFloor >= 6) { var e2 = farFloorSpot(25); if (e2) slimes.push(makeSlime(e2.x, e2.y, 'yellowL')); }
+  if (dungeonFloor >= 9) { var e3 = farFloorSpot(25); if (e3) slimes.push(makeSlime(e3.x, e3.y, 'purpleL')); }
+  if (dungeonFloor >= 9) {
+    for (var bi = 0; bi < 10; bi++) { var bs = farFloorSpot(25); if (bs) slimes.push(makeSlime(bs.x, bs.y, 'black')); }
+  }
+  if (dungeonFloor >= 2) {
+    for (var gi = 0; gi < 6; gi++) {
+      var gs = farFloorSpot(25);
+      if (!gs) continue;
+      for (var gj = 0; gj < 3; gj++) {
+        slimes.push(makeSlime(gs.x + (gj - 1) * 30, gs.y + (gj % 2) * 24 - 12, 'bat'));
+      }
+    }
+  }
 }
 function spawnDrop(x, y, key, n) {
   if (NET.mode === 'guest') return; /* ドロップはホスト管理 */
@@ -1707,7 +1761,8 @@ function mineTile(tx, ty, tier, who) {
 function damageSlime(s, dmg, dir) {
   if (NET.mode === 'guest') { netHitSlime(s, dmg, dir); return; }
   s.hp -= dmg; s.hurtT = 0.18;
-  tryMove(s, dir.x * 16, dir.y * 16); // ノックバックも衝突判定付き：壁にめり込まず、手前で止まる／壁沿いに滑る
+  if (s.fly) { s.x += dir.x * 16; s.y += dir.y * 16; } // 飛行モンスターは壁をすり抜けるのでノックバックも直接移動
+  else tryMove(s, dir.x * 16, dir.y * 16); // ノックバックも衝突判定付き：壁にめり込まず、手前で止まる／壁沿いに滑る
   addFloater(s.x, s.y - s.r - 8, '-' + dmg, '#ff9a8a');
   var scol = SLIME_COLORS[s.kind || 'green'] || SLIME_COLORS.green;
   burst(s.x, s.y, scol.burst, 6, 90); SE.slime();
@@ -1732,6 +1787,20 @@ function damageSlime(s, dmg, dir) {
       spawnDrop(s.x, s.y, 'crystal', 10);
       if (Math.random() < 0.99) spawnDrop(s.x, s.y, 'redJelly', 1);
       toast('👑 青い大スライムを倒した！クリスタル×10 GET！');
+    } else if (s.elite) {
+      // 大型（エリート）：クリスタル×10＋赤いゼリー99%（ゼリー・キノコは落とさない）
+      spawnDrop(s.x, s.y, 'crystal', 10);
+      if (Math.random() < 0.99) spawnDrop(s.x, s.y, 'redJelly', 1);
+      toast('👑 ' + (s.kind === 'redL' ? '赤い大スライム' : s.kind === 'yellowL' ? '黄色い大スライム' : '紫の大スライム') + 'を倒した！クリスタル×10 GET！');
+    } else if (s.kind === 'black') {
+      // 黒スライム：ゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー3%
+      spawnDrop(s.x, s.y, 'jelly', irnd(5, 10));
+      spawnDrop(s.x, s.y, 'crystal', irnd(1, 5));
+      if (Math.random() < 0.03) spawnDrop(s.x, s.y, 'gold', 1);
+      if (Math.random() < 0.03) spawnDrop(s.x, s.y, 'redJelly', 1);
+      toast('⬛ 黒スライムを倒した！');
+    } else if (s.kind === 'bat') {
+      // コウモリ：ドロップなし
     } else {
       // 緑・赤・黄・紫：ゼリーは種別ごとの範囲（緑1〜2／赤2〜4／黄3〜6／紫5〜10）＋キノコ30%＋赤いゼリー1%
       spawnDrop(s.x, s.y, 'jelly', s.kind === 'purple' ? irnd(5, 10) : s.kind === 'yellow' ? irnd(3, 6) : s.kind === 'red' ? irnd(2, 4) : irnd(1, 2));
@@ -2447,7 +2516,7 @@ document.getElementById('panelWrap').addEventListener('pointerdown', function (e
     coreEnergy / coreLv / CORE_FEED 等の変数はスナップショット互換のため宣言だけ残してある） */
 
 /* ---------------- 更新 ---------------- */
-var spawnT = 5, spawnT2 = 5, dayPrev = 1, panelTickT = 0;
+var spawnT = 5, spawnT2 = 5, spawnT3 = 5, spawnT4 = 5, dayPrev = 1, panelTickT = 0; // spawnT3=黒スライム用、spawnT4=コウモリ用
 function update(dt) {
   if (typeof WORLD_FROZEN !== 'undefined' && WORLD_FROZEN) return; // 全員気絶中は時間を全て止める
   gameTime += dt;
@@ -2674,7 +2743,7 @@ function update(dt) {
 
   /* --- スライム出現 --- */
   spawnT -= dt;
-  var aliveN = slimes.filter(function (s) { return !s.dead && s.kind !== 'goblin' && s.kind !== 'mimic' && s.kind !== 'yellow' && s.kind !== 'purple'; }).length; // ゴブリン（番人）とミミック（宝箱）は通常スポーンの上限に数えない。黄・紫は外周グループとして独立に数える
+  var aliveN = slimes.filter(function (s) { return !s.dead && s.kind !== 'goblin' && s.kind !== 'mimic' && s.kind !== 'yellow' && s.kind !== 'purple' && s.kind !== 'black' && s.kind !== 'bat' && !s.elite; }).length; // ゴブリン（番人）とミミック（宝箱）は通常スポーンの上限に数えない。黄・紫は外周グループとして独立に数える。黒・コウモリ・大型もそれぞれ独立管理なので数えない
   if (spawnT <= 0) {
     spawnT = 10;
     if (aliveN < 18) {
@@ -2706,6 +2775,41 @@ function update(dt) {
       }
     }
   }
+  /* --- 黒スライム出現（地下9階〜：10秒ごとに1体ずつ、上限20体。飛行なので床タイルなら到達不能な場所でもよい） --- */
+  spawnT3 -= dt;
+  var aliveBlk = slimes.filter(function (s) { return !s.dead && s.kind === 'black'; }).length;
+  if (spawnT3 <= 0) {
+    spawnT3 = 10;
+    if (dungeonFloor >= 9 && aliveBlk < 20) {
+      for (var tr3 = 0; tr3 < 60; tr3++) {
+        var stx3 = irnd(2, MW - 3), sty3 = irnd(2, MH - 3);
+        if (tileAt(stx3, sty3) !== 0) continue;
+        var sx3 = stx3 * T + T / 2, sy3 = sty3 * T + T / 2;
+        if (dist2(sx3, sy3, p.x, p.y) <= 25 * T * 25 * T) continue; // ホストから25タイル以内には出さない（黄・紫と同じ）
+        if (dist2(sx3, sy3, CX * T, CY * T) <= 11 * T * 11 * T) continue; // 拠点中心の直近は除外
+        slimes.push(makeSlime(sx3, sy3, 'black'));
+        break;
+      }
+    }
+  }
+  /* --- コウモリ出現（地下2階〜：10秒ごとに3体グループ、上限27体） --- */
+  spawnT4 -= dt;
+  var aliveBat = slimes.filter(function (s) { return !s.dead && s.kind === 'bat'; }).length;
+  if (spawnT4 <= 0) {
+    spawnT4 = 10;
+    if (dungeonFloor >= 2 && aliveBat < 27) {
+      for (var tr4 = 0; tr4 < 60; tr4++) {
+        var stx4 = irnd(2, MW - 3), sty4 = irnd(2, MH - 3);
+        if (tileAt(stx4, sty4) !== 0) continue;
+        var sx4 = stx4 * T + T / 2, sy4 = sty4 * T + T / 2;
+        if (dist2(sx4, sy4, p.x, p.y) <= 25 * T * 25 * T) continue;
+        if (dist2(sx4, sy4, CX * T, CY * T) <= 11 * T * 11 * T) continue;
+        var nb = Math.min(3, 27 - aliveBat);
+        for (var gj2 = 0; gj2 < nb; gj2++) slimes.push(makeSlime(sx4 + (gj2 - 1) * 30, sy4 + (gj2 % 2) * 24 - 12, 'bat'));
+        break;
+      }
+    }
+  }
   /* --- スライム --- */
   for (var si = slimes.length - 1; si >= 0; si--) {
     var s = slimes[si];
@@ -2725,7 +2829,7 @@ function update(dt) {
     if (s.atkCd > 0) s.atkCd -= dt;
     if (s.aimT > 0) s.aimT -= dt;
     s.hopT += dt;
-    unstickEntity(s); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す
+    if (!s.fly) unstickEntity(s); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（飛行モンスターは壁の中が正常なので除外）
     if (s.kind === 'goblin') { updateGoblin(s, dt); continue; }
     // 狙いは「自分から一番近い対象」：プレイヤー・仲間・壊れていない4施設（製錬炉・作業台・焚き火・共有ボックス）。
     // 気絶中のキャラは狙われない（対象から外す）。催眠で眠っているキャラは通常通り狙われる
@@ -2741,7 +2845,12 @@ function update(dt) {
       var stopR = targetFac ? 24 : 14;
       var hop = Math.sin(s.hopT * 5.2) > 0.25;
       var blueBlock = null; // 青スライムが進路を塞がれている障害物（このフレームで移動できなかった場合に記録）
-      if (hop && td > (s.r + stopR) * (s.r + stopR)) {
+      if (s.fly && td > (s.r + stopR) * (s.r + stopR)) {
+        // 飛行モンスター：壁・木ブロック・水の衝突を無視してターゲットへ直進する（ホップの合間も止まらない）
+        var saF = Math.atan2(target.y - s.y, target.x - s.x);
+        s.x = clamp(s.x + Math.cos(saF) * s.speed * dt, 8, MW * T - 8);
+        s.y = clamp(s.y + Math.sin(saF) * s.speed * dt, 8, MH * T - 8);
+      } else if (hop && td > (s.r + stopR) * (s.r + stopR)) {
         var sa = Math.atan2(target.y - s.y, target.x - s.x);
         if (s.kind === 'blue' || s.kind === 'mimic') {
           // 移動前後を比べて「進めていない」ことを検出する（滑って回り込めている間は壊さない）
@@ -4196,23 +4305,59 @@ function drawSlime(s, ox, oy) {
   if (s.dead) return; // 死体は描かない（ゴブリンの復活待ちも非表示）
   if (s.kind === 'goblin') { drawGoblin(s, ox, oy); return; }
   if (s.kind === 'mimic') { drawMimic(s, ox, oy); return; }
+  if (s.kind === 'bat') { drawBat(s, ox, oy); return; }
   var x = s.x - ox, y = s.y - oy;
+  var by = s.fly ? y + Math.sin(s.hopT * 2.4) * 3 - 7 : y; // 飛行モンスター（黒スライム）は少し浮かせて上下に揺らす（影は地面に残す）
   var sq = 1 + Math.sin(s.hopT * 5.2) * 0.1;
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath(); ctx.ellipse(x, y + s.r * 0.85, s.r * 0.9, s.r * 0.28, 0, 0, 7); ctx.fill();
   var scol2 = SLIME_COLORS[s.kind || 'green'] || SLIME_COLORS.green;
   ctx.fillStyle = s.hurtT > 0 ? '#ffd9d2' : scol2.body;
-  ctx.beginPath(); ctx.ellipse(x, y, s.r * sq, s.r / sq, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  ctx.beginPath(); ctx.ellipse(x - s.r * 0.32, y - s.r * 0.36, s.r * 0.24, s.r * 0.15, -0.5, 0, 7); ctx.fill();
-  ctx.fillStyle = '#17351d';
-  ctx.beginPath(); ctx.arc(x - s.r * 0.3, y - s.r * 0.05, s.big ? 4 : 2.6, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(x + s.r * 0.3, y - s.r * 0.05, s.big ? 4 : 2.6, 0, 7); ctx.fill();
-  if (s.big) { ctx.font = '16px serif'; ctx.textAlign = 'center'; ctx.fillText('👑', x, y - s.r - 6); }
+  ctx.beginPath(); ctx.ellipse(x, by, s.r * sq, s.r / sq, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = s.kind === 'black' ? 'rgba(190,190,220,0.35)' : 'rgba(255,255,255,0.5)';
+  ctx.beginPath(); ctx.ellipse(x - s.r * 0.32, by - s.r * 0.36, s.r * 0.24, s.r * 0.15, -0.5, 0, 7); ctx.fill();
+  ctx.fillStyle = s.kind === 'black' ? '#e8e8f2' : '#17351d';
+  ctx.beginPath(); ctx.arc(x - s.r * 0.3, by - s.r * 0.05, s.big ? 4 : 2.6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + s.r * 0.3, by - s.r * 0.05, s.big ? 4 : 2.6, 0, 7); ctx.fill();
+  if (s.big) { ctx.font = '16px serif'; ctx.textAlign = 'center'; ctx.fillText('👑', x, by - s.r - 6); }
   var barHp = (typeof s.predHp === 'number') ? s.predHp : s.hp; // ゲストの楽観表示（予測HP）があればバーはそちらで描く
   if (barHp < s.maxhp) {
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - s.r, y - s.r - 10, s.r * 2, 5);
-    ctx.fillStyle = scol2.bar; ctx.fillRect(x - s.r, y - s.r - 10, s.r * 2 * clamp(barHp / s.maxhp, 0, 1), 5);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - s.r, by - s.r - 10, s.r * 2, 5);
+    ctx.fillStyle = scol2.bar; ctx.fillRect(x - s.r, by - s.r - 10, s.r * 2 * clamp(barHp / s.maxhp, 0, 1), 5);
+  }
+}
+/* コウモリ描画：暗い紫の体＋羽ばたく翼。浮遊の揺れは drawSlime と同じ式（影は地面） */
+function drawBat(s, ox, oy) {
+  var x = s.x - ox, y = s.y - oy;
+  var by = y + Math.sin(s.hopT * 2.4) * 3 - 7;
+  var flap = Math.sin(s.hopT * 11) * 0.55; // 翼の羽ばたき（hopT は同期されるのでゲストでも同じ動き）
+  var hurt = s.hurtT > 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(x, y + 11, 11, 3.6, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(x, by);
+  // 翼（体の付け根から左右に広がり、flap で上下に回転する）
+  ctx.fillStyle = hurt ? '#c9b8dd' : '#5e4a78';
+  [-1, 1].forEach(function (sgn) {
+    ctx.save(); ctx.translate(sgn * 4, -2); ctx.rotate(sgn * -flap * 0.7);
+    ctx.beginPath(); ctx.ellipse(sgn * 10, 0, 11, 5, sgn * 0.25, 0, 7); ctx.fill();
+    ctx.restore();
+  });
+  // 体＋頭
+  ctx.fillStyle = hurt ? '#d8c8ec' : '#4a3b5e';
+  ctx.beginPath(); ctx.ellipse(0, 1, 8.5, 7, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -4.5, 5.6, 0, 7); ctx.fill();
+  // 耳（小さな三角2つ）
+  ctx.beginPath(); ctx.moveTo(-4.6, -8); ctx.lineTo(-2.4, -12.4); ctx.lineTo(-0.8, -8.4); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(4.6, -8); ctx.lineTo(2.4, -12.4); ctx.lineTo(0.8, -8.4); ctx.closePath(); ctx.fill();
+  // 目（赤い点2つ）
+  ctx.fillStyle = '#ff5a5a';
+  ctx.beginPath(); ctx.arc(-2.2, -4.6, 1.3, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(2.2, -4.6, 1.3, 0, 7); ctx.fill();
+  ctx.restore();
+  var barHpB = (typeof s.predHp === 'number') ? s.predHp : s.hp;
+  if (barHpB < s.maxhp) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - s.r, by - s.r - 10, s.r * 2, 5);
+    ctx.fillStyle = '#b8a6d9'; ctx.fillRect(x - s.r, by - s.r - 10, s.r * 2 * clamp(barHpB / s.maxhp, 0, 1), 5);
   }
 }
 /* 宝箱の描画（閉：金具つきの木箱／開：フタが開いて中が空） */
@@ -4861,7 +5006,7 @@ function startGameCore(seed, humans) {
   coreEnergy = 0; coreLv = 1; cleared = false;
   fireFuel = 45;
   cookQueue = []; smeltQueue = []; craftQueue = [];
-  gameTime = 0; dayPrev = 1; minedCount = 0; killCount = 0; spawnT = 6; spawnT2 = 6;
+  gameTime = 0; dayPrev = 1; minedCount = 0; killCount = 0; spawnT = 6; spawnT2 = 6; spawnT3 = 6; spawnT4 = 6;
   drops = []; particles = []; floaters = []; slimes = []; arrows = [];
   selKey = 'pick'; closePanel();
   document.getElementById('fadeBlack').style.opacity = 0;
