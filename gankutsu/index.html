@@ -3303,27 +3303,7 @@ function update(dt) {
     }
     // 青スライムの気まぐれ移動（ワンダリング）：追跡していない時だけ周囲をうろつく（ミミックは対象外）
     if (s.kind === 'blue' && !(target && s.aggroT > 0)) updateBlueWander(s, dt);
-    // 挟まり最終保険（地上スライムのみ。飛行は挟まらず、ゴブリンは専用AIでここを通らない）
-    if (!s.fly) {
-      var chasingI = !!(target && s.aggroT > 0);
-      var intentI = chasingI || (s.kind === 'blue' && s.wanderX >= 0); // 青のワンダリング中も「移動意図あり」
-      var fightingI = false;
-      if (chasingI && target) {
-        var atkRI = targetFac ? s.r + 30 : s.r + 20;
-        if (td < atkRI * atkRI && !losBlocked(s.x, s.y, target.x, target.y)) fightingI = true; // 攻撃が実際に届いている＝戦闘中で挟まっていない
-      }
-      if (s.stuckCd > 0) { s.stuckCd -= dt; s.stuckX = s.x; s.stuckY = s.y; s.stuckT = 0; }
-      else if (intentI && !fightingI) {
-        if (dist2(s.x, s.y, s.stuckX, s.stuckY) > SLIME_STUCK_DIST * SLIME_STUCK_DIST) { s.stuckX = s.x; s.stuckY = s.y; s.stuckT = 0; }
-        else {
-          s.stuckT += dt;
-          if (s.stuckT >= SLIME_STUCK_TIME) {
-            s.stuckT = 0;
-            if (slimeStuckRescue(s)) { s.stuckCd = SLIME_STUCK_CD; s.stuckX = s.x; s.stuckY = s.y; }
-          }
-        }
-      } else { s.stuckX = s.x; s.stuckY = s.y; s.stuckT = 0; }
-    }
+    // （挟まり時のワープ救済は2026-11-29にユーザーの意向で廃止。壁の中に入った場合の押し出し保険 unstickEntity は別途維持）
     if (s.x < 0 || s.y < 0 || s.x > MW * T || s.y > MH * T) slimes.splice(si, 1);
   }
 
