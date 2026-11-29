@@ -3004,6 +3004,7 @@ document.getElementById('panelWrap').addEventListener('pointerdown', function (e
 var spawnT = 5, spawnT2 = 5, spawnT3 = 5, spawnT4 = 5, dayPrev = 1, panelTickT = 0; // spawnT3=黒スライム用、spawnT4=コウモリ用
 function update(dt) {
   if (typeof WORLD_FROZEN !== 'undefined' && WORLD_FROZEN) return; // 全員気絶中は時間を全て止める
+  if (spiritOffer || (typeof rouletteState !== 'undefined' && rouletteState)) return; // メダル献上の精霊選択中・ルーレット中は世界を止める（全画面演出でゲーム画面が見えないため。ルーレットの進行はタイマー駆動なので影響しない）
   gameTime += dt;
   tickHold(dt);
   var day = Math.floor(gameTime / dayLen) + 1;
@@ -5938,7 +5939,7 @@ function attachNetListeners() {
       if (m.offer && m.offer !== NET.lastOffer) { NET.lastOffer = m.offer; startOfferCutscene(true, !!m.offerEnd); } // 献上演出を全員で同期再生
       if (m.rou && m.rou.id && m.rou.id !== NET.lastRou) { NET.lastRou = m.rou.id; netStartRouletteFromMeta(m.rou); } // メダル献上ルーレットの開始（ホスト配信のパラメータで全員が同じアニメーションを描く）
       if (m.spirit && m.spirit.id && m.spirit.id !== NET.lastSpirit) { NET.lastSpirit = m.spirit.id; netStartSpiritFromMeta(m.spirit); } // メダル献上：精霊フェーズの開始（ホストが選んだ2種を全員の画面に出す）
-      if (!m.spirit && spiritEls && spiritEls.wrap.style.display !== 'none') hideSpiritOverlay(); // 精霊フェーズ終了（選択が確定した）→演出を閉じる
+      if (!m.spirit) { spiritOffer = null; if (spiritEls && spiritEls.wrap.style.display !== 'none') hideSpiritOverlay(); } // 精霊フェーズ終了（選択が確定した）→状態を消して演出を閉じ、世界を再開する
       if (m.pouchWait && offerCut) offerCut.pouchWait = true; // ホストがポーチ選択を待っている間は暗転のまま待つ（保険フェードインの発動を止める）
       if (m.pouch && m.pouch.t && m.pouch.t !== pouchShownFor) { // ポーチ選択の開始通知（所持者だけパネルを出す）
         pouchShownFor = m.pouch.t;
@@ -5960,6 +5961,7 @@ function attachNetListeners() {
         hideAllDownDialog();
         hideGameOver(); gameOverActive = false; hideGiveUpDialog();
         netHidePouchPanel(); // 階遷移が来たらポーチ選択パネルは閉じる（未確定分は「選ばなかった」扱い）
+        spiritOffer = null; // 階リセット時は精霊フェーズ状態も確実に消す（genMap でも消えるが保険）
         hideSpiritOverlay(); // 精霊フェーズ中だった場合も演出を閉じる（階リセットで spiritOffer は消えている）
         if (!m.keepStats && !m.keepInv) { partyBonus = { hp: 0, hunger: 0, atk: 0 }; NET.pouchMap = {}; myPouches = 0; } // ゲームオーバー（地下1階からやり直し）：献上ボーナスとポーチをリセット
         var keepStats = null;
@@ -7074,6 +7076,7 @@ setInterval(function () {
 /* ---------------- ゲスト用 update（自分と見た目だけを進める） ---------------- */
 function guestUpdate(dt) {
   if (WORLD_FROZEN) return; // 全員気絶中は時間を全て止める（ホストの meta.frozen に追随）
+  if (spiritOffer || rouletteState) return; // 精霊選択中・ルーレット中は世界を止める（権威と同時に止まる。spiritOffer は meta.spirit から同期される）
   gameTime += dt;
   tickHold(dt);
   tickFetch(dt); // 自分の汲水チャンネル（完了時の付与はホスト権威：fetchStart リクエスト済み）
@@ -8087,7 +8090,8 @@ function netSpiritClear() {
 /* ゲスト：ホストの meta.spirit から演出を始める */
 function netStartSpiritFromMeta(m) {
   if (!m || !m.kinds) return;
-  showSpiritOverlay({ id: m.id, kinds: [m.kinds[0], m.kinds[1]], owner: m.op || '', t0: m.t0 || Date.now() });
+  spiritOffer = { id: m.id, kinds: [m.kinds[0], m.kinds[1]], owner: m.op || '', t0: m.t0 || Date.now() }; // ゲストも権威と同じフェーズ状態を持ち、世界凍結の判定（guestUpdate のゲート）を全員で揃える
+  showSpiritOverlay(spiritOffer);
 }
 /* 精霊オーバーレイを表示する。選べるのは捧げた本人だけ（カードがボタンになる） */
 function showSpiritOverlay(sp) {
