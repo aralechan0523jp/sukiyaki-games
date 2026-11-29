@@ -448,6 +448,91 @@ var SE = {
       });
     } catch (e) {}
   },
+  spirit: function () { // 精霊出現音「キラキラ降ってくる」：ベル音色（基本波＋0.5×2倍音＋0.25×3倍音）の下降アルペジオ 1568→1318→1046→784Hz（0.09秒間隔、減衰率5／最後だけ4.5）
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      [[1568, 0, 5], [1318, 0.09, 5], [1046, 0.18, 5], [784, 0.27, 4.5]].forEach(function (nd) {
+        var f = nd[0], ts = t0 + nd[1], tc = 1 / nd[2];
+        [[1, 1], [2, 0.5], [3, 0.25]].forEach(function (hm) {
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
+          g.gain.setValueAtTime(0.034 * hm[1], ts);
+          g.gain.setTargetAtTime(0, ts, tc); // 時定数＝1/decay の指数減衰
+          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.8);
+        });
+      });
+    } catch (e) {}
+  },
+  rouletteTick: function (hi) { // ルーレットの爪音：短い金属チック（2900Hz／3300Hzを交互、正弦波＋少量ノイズ、0.02秒の急減衰）。▽の下のセグメントが変わるたびに鳴る
+    if (!AC || muted) return;
+    beep(hi ? 3300 : 2900, 0.02, 'sine', 0.05);
+    noiseBurst(0.015, 0.012, 5200);
+  },
+  rouletteButton: function () { // ストップボタンの「ガチャン」：低いスイープ（300→160Hz、0.16秒）＋ノイズバースト＋0.07秒後に1200Hzのチック。押した本人の画面でだけ鳴る
+    if (!AC || muted) return;
+    beep(300, 0.16, 'sine', 0.09, 160);
+    noiseBurst(0.06, 0.05, 900);
+    setTimeout(function () { beep(1200, 0.03, 'sine', 0.05); }, 70);
+  },
+  rouletteStop: function () { // ルーレット停止音：チック＋金属リング（2637Hz、倍音2.76倍・4.1倍、減衰率6、0.55秒）
+    if (!AC || muted) return;
+    beep(2900, 0.02, 'sine', 0.05);
+    noiseBurst(0.015, 0.012, 5200);
+    try {
+      var t0 = AC.currentTime;
+      [[1, 1], [2.76, 0.5], [4.1, 0.25]].forEach(function (hm) {
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(2637 * hm[0], t0);
+        g.gain.setValueAtTime(0.03 * hm[1], t0);
+        g.gain.setTargetAtTime(0, t0, 1 / 6);
+        o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.55);
+      });
+    } catch (e) {}
+  },
+  powerUp: function () { // 能力アップ音「温かい上昇和音」：正弦波スイープ392→784Hz（0.6秒、柔らかい山なり。2倍音を薄く重ねる）＋ベル1046Hz（0.35秒〜）・1318Hz（0.45秒〜、ともに減衰率4）
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      [[1, 1], [2, 0.35]].forEach(function (hm) {
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(392 * hm[0], t0);
+        o.frequency.exponentialRampToValueAtTime(784 * hm[0], t0 + 0.6);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.05 * hm[1], t0 + 0.3); // sin(πt) の山なりの前半
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.62); // 山なりの後半
+        o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.65);
+      });
+      [[1046, 0.35], [1318, 0.45]].forEach(function (nd) {
+        var f = nd[0], ts = t0 + nd[1];
+        [[1, 1], [2, 0.5], [3, 0.25]].forEach(function (hm) {
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
+          g.gain.setValueAtTime(0.03 * hm[1], ts);
+          g.gain.setTargetAtTime(0, ts, 0.25); // 減衰率4
+          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.9);
+        });
+      });
+    } catch (e) {}
+  },
+  pouchGet: function () { // ポーチ入手音「ポンッ＋キラッ2音」：ポップ音（正弦波500→1200Hz、0.09秒の急減衰）＋ベル1318Hz（0.07秒〜、減衰5.5）・1760Hz（0.15秒〜、減衰5）。本人の画面でだけ鳴る
+    if (!AC || muted) return;
+    beep(500, 0.09, 'sine', 0.07, 1200);
+    try {
+      var t0 = AC.currentTime;
+      [[1318, 0.07, 5.5], [1760, 0.15, 5]].forEach(function (nd) {
+        var f = nd[0], ts = t0 + nd[1], tc = 1 / nd[2];
+        [[1, 1], [2, 0.5], [3, 0.25]].forEach(function (hm) {
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
+          g.gain.setValueAtTime(0.032 * hm[1], ts);
+          g.gain.setTargetAtTime(0, ts, tc);
+          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.7);
+        });
+      });
+    } catch (e) {}
+  },
   hammer: function () { // トンカチの打撃音：金属の「キンッ」（高い倍音の重なりが長めに減衰する単発音）
     beep(2500, 0.30, 'sine', 0.013); beep(3760, 0.22, 'sine', 0.008); beep(5120, 0.14, 'sine', 0.004);
     noiseBurst(0.02, 0.008, 4200);
@@ -1596,14 +1681,21 @@ function smokePuff(x, y) {
     particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 8, t: 0, life: rnd(1.5, 2.5), color: cols[i % cols.length], size: rnd(8, 14), smoke: 1, grow: rnd(14, 26) });
   }
 }
-/* アーティファクト入手のキラキラ：催眠ガスの煙と同じ smoke パーティクルの仕組みで、金色〜黄色が放射状に広がり、
+/* キラキラ共通：催眠ガスの煙と同じ smoke パーティクルの仕組みで、色パレットの粒が放射状に広がり、
    少し上昇しながら1.5〜2.5秒で消える（描画も煙と同じくキャラより手前） */
-function artifactSparkle(x, y) {
-  var cols = ['#ffd94d', '#ffe98a', '#f0a62c', '#fff3b0'];
+function sparkleBurst(x, y, cols) {
   for (var i = 0; i < 36; i++) {
     var a = rnd(0, Math.PI * 2), d0 = rnd(0, 18), sp = rnd(40, 110);
     particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, t: 0, life: rnd(1.5, 2.5), color: cols[i % cols.length], size: rnd(3, 7), smoke: 1, grow: rnd(5, 10) });
   }
+}
+/* アーティファクト入手のキラキラ（金色〜黄色） */
+function artifactSparkle(x, y) {
+  sparkleBurst(x, y, ['#ffd94d', '#ffe98a', '#f0a62c', '#fff3b0']);
+}
+/* 能力アップ／ポーチ入手のキラキラ：アーティファクトの金キラキラの色違い（紫系） */
+function powerSparkle(x, y) {
+  sparkleBurst(x, y, ['#b18cff', '#8b5cf6', '#d8c8ff', '#c4b0ff']);
 }
 
 /* ---------------- トースト ---------------- */
@@ -2738,7 +2830,7 @@ function spawnSpirits(ownerUid) {
   var kinds = OFFER_KINDS.slice();
   for (var k = kinds.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)); var tmp = kinds[k]; kinds[k] = kinds[j]; kinds[j] = tmp; }
   spiritOffer = { id: Date.now(), kinds: [kinds[0], kinds[1]], owner: ownerUid || '', t0: Date.now() };
-  SE.levelup();
+  SE.spirit(); // 精霊出現音「キラキラ降ってくる」（ゲスト側は netStartSpiritFromMeta で鳴らす）
   if (typeof netSpiritBroadcast === 'function') netSpiritBroadcast();
   if (typeof showSpiritOverlay === 'function') showSpiritOverlay(spiritOffer);
   if (spiritOffer.owner === myUidKey()) {
@@ -2757,9 +2849,10 @@ function resolveSpiritChoice(kind) {
   spiritOffer = null;
   if (typeof netSpiritClear === 'function') netSpiritClear();
   if (typeof hideSpiritOverlay === 'function') hideSpiritOverlay();
-  SE.craft();
+  if (kind !== 'pouch') SE.craft(); // ポーチの時は SE.craft ではなく、本人のクライアントでだけ SE.pouchGet を鳴らす（pouchGetFxFor）
   if (kind === 'pouch') {
     if (typeof netAddPouch === 'function') netAddPouch(ownerUid);
+    if (typeof pouchGetFxFor === 'function') pouchGetFxFor(ownerUid); // ポーチ入手SE（本人のみ）＋本人の位置に紫キラキラ（全員の画面で本人の位置に出る）
     if (ownerUid === myUidKey()) {
       toast('🎒 持ち越しポーチを手に入れた！（次の階へ進む時にアイテムを持ち越せる）', 3400);
     } else {
@@ -4147,7 +4240,7 @@ function updateCompanions(dt) {
     if (c.startWaitT > 0) { c.startWaitT -= dt; return; }
 
     // ガドだけの例外：誰かが倒れている時でも、自分の周囲 GADO_FIGHT_RANGE 以内にモンスターがいれば
-    // 蘇生（プレイヤー・仲間とも）より、そのモンスターとの戦闘を優先する（仲間共通の攻撃：ダメージ3・間隔0.8秒・LOS判定）。
+    // 蘇生（プレイヤー・仲間とも）より、そのモンスターとの戦闘を優先する（ガドの攻撃：ダメージ4・間隔0.8秒・LOS判定）。
     // 近くにモンスターがいなければ、このブロックを通らず従来どおり蘇生に向かう
     if (c.role === 'miner') {
       var mateDownG = false;
@@ -4156,7 +4249,7 @@ function updateCompanions(dt) {
         var foeP = nearestSlime(c.x, c.y, GADO_FIGHT_RANGE);
         if (foeP) {
           if (moveToward(c, foeP.x, foeP.y, dt, foeP.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeP.x, foeP.y)) {
-            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 3 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 });
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }); // ガドの攻撃は4（仲間共通の3より強い）
           }
           return;
         }
@@ -4340,13 +4433,13 @@ function updateCompanions(dt) {
 
     if (c.role === 'miner') {
       // ガド：拠点防衛専門。拠点中心から半径12タイル（480px）以内にいるモンスターのうち、
-      // 中心に一番近いものを狙って追いかけ、仲間共通の攻撃（atkCd 0.8秒・ダメージ3・LOS判定）で倒す。
+      // 中心に一番近いものを狙って追いかけ、ガドの攻撃（atkCd 0.8秒・ダメージ4・LOS判定）で倒す。
       // 範囲内にモンスターがいなければ、拠点の周りをゆっくり徘徊する（防衛・復活が常に優先で、徘徊は即中断）
       var foeG = nearestSlime(CX * T + T / 2, CY * T + T / 2, 480);
       if (foeG) {
         c.wanderT = null; // 徘徊は即中断して迎撃へ
         if (moveToward(c, foeG.x, foeG.y, dt, foeG.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeG.x, foeG.y)) {
-          c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeG, 3 + partyBonus.atk, { x: Math.sign(foeG.x - c.x) || 1, y: 0 });
+          c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeG, 4 + partyBonus.atk, { x: Math.sign(foeG.x - c.x) || 1, y: 0 }); // ガドの攻撃は4（仲間共通の3より強い）
         }
       } else if (c.wanderWait > 0) {
         c.wanderWait -= dt; // 目的地に着いたら2〜4秒その場で止まる
@@ -5083,7 +5176,7 @@ function drawChar(x, y, opt) {
   if (opt.promptText) drawPillLabel(x, y + 32, opt.promptText, '#9be8d8');
 }
 function drawTitlePreviews() {
-  var tools = { hero: 'pick', miner: 'pick', lamp: 'lantern', cook: 'pan' };
+  var tools = { hero: 'pick', miner: 'sword', lamp: 'lantern', cook: 'pan' }; // miner はチーム紹介プレビューのガド（ゲーム内と同じく銅の剣。toolTier 未指定＝デフォルト1＝銅）
   document.querySelectorAll('.charPreview').forEach(function (cvs, i) {
     var g = cvs.getContext('2d');
     g.setTransform(2, 0, 0, 2, 0, 0);
@@ -5603,7 +5696,7 @@ function render() {
   });
   companions.forEach(function (c) {
     drawables.push({ y: c.y, fn: function () {
-      var toolKind = c.role === 'miner' ? 'pick' : (c.role === 'lamp' ? 'lantern' : 'pan');
+      var toolKind = c.role === 'miner' ? 'sword' : (c.role === 'lamp' ? 'lantern' : 'pan'); // ガドは銅の剣を持つ（見た目のみの変更で、攻撃力は従来どおり3）
       if ((c.state === 'mining' || c.state === 'chopWood') && c.role !== 'miner') toolKind = 'pick'; // 掘る・叩く作業中はピッケルを描く（ククはフライパン prop が消えてピッケルだけが見える）
       // 近づいた時の案内：気絶中は「🖐️ 復活させる」、HPが減っていれば「🖐️ 食べ物を渡す」
       var promptText = null;
@@ -5613,7 +5706,7 @@ function render() {
         else if (!c.down && c.hp < c.maxhp) promptText = '🖐️ 食べ物を渡す';
       }
       // 座標は画面変換して描く
-      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText });
+      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, toolTier: 1, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText }); // toolTier: 剣は銅ティア(1)＝プレイヤーの銅の剣と同じ見た目。ピッケル側も従来のデフォルト(1)のまま
       if (c.sleepT > 0) { // 眠っている：残り時間表示
         ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(c.x - ox - 30, c.y - oy - 64, 60, 16);
@@ -6213,6 +6306,29 @@ function netAddPouch(uid) {
   NET.pouchMap[uid] = (NET.pouchMap[uid] || 0) + 1;
   if (uid === NET.uid) myPouches = NET.pouchMap[uid];
 }
+/* ポーチ入手の演出振り分け（権威側の resolveSpiritChoice から呼ぶ）。
+   SE.pouchGet は本人のクライアントでだけ鳴らす：本人が自分ならその場で鳴らし、ゲストなら ev で本人にだけ届ける。
+   紫キラキラは本人の位置に全員の画面で出す（本人以外へは音なしの pouchFx を送る） */
+function pouchGetFxFor(uid) {
+  var px = null, py = null;
+  if (uid === NET.uid && player) { px = player.x; py = player.y; }
+  else {
+    var r = NET.players[uid];
+    if (r && typeof r.x === 'number') { var d = NET.disp[uid]; px = d ? d.x : r.x; py = d ? d.y : r.y; }
+  }
+  if (uid === NET.uid) {
+    if (typeof SE !== 'undefined' && SE.pouchGet) SE.pouchGet();
+    if (px !== null && typeof powerSparkle === 'function') powerSparkle(px, py);
+  } else if (NET.mode === 'host' && NET.roomRef) {
+    netSendEvent(uid, { type: 'pouchGet' }); // 本人：SE＋自分の位置に紫キラキラ
+    if (px !== null && typeof powerSparkle === 'function') powerSparkle(px, py); // ホスト自身の画面にも本人の位置に出す
+  }
+  if (NET.mode === 'host' && NET.roomRef && px !== null) {
+    Object.keys(NET.players).forEach(function (id) {
+      if (id !== NET.uid && id !== uid) netSendEvent(id, { type: 'pouchFx', x: px, y: py });
+    });
+  }
+}
 function netProcessEvent(ev) {
   if (!ev || state !== 'play' || !player) return;
   if (ev.type === 'give') {
@@ -6226,6 +6342,13 @@ function netProcessEvent(ev) {
   } else if (ev.type === 'artifactFx') {
     // 件5b：他のプレイヤーがアーティファクト宝箱を開けた位置に金色のキラキラ（音は本人のみ）
     if (typeof artifactSparkle === 'function') artifactSparkle(ev.x, ev.y);
+  } else if (ev.type === 'pouchGet') {
+    // ポーチ入手（本人だけに届く）：入手SE「ポンッ＋キラッ2音」＋自分の位置に紫キラキラ
+    if (typeof SE !== 'undefined' && SE.pouchGet) SE.pouchGet();
+    if (typeof powerSparkle === 'function') powerSparkle(player.x, player.y);
+  } else if (ev.type === 'pouchFx') {
+    // 他のプレイヤーがポーチを手に入れた位置に紫キラキラ（音は本人のみ）
+    if (typeof powerSparkle === 'function') powerSparkle(ev.x, ev.y);
   } else if (ev.type === 'hurt') {
     hurtPlayer(ev.dmg || 8);
   } else if (ev.type === 'sleep') {
@@ -8213,7 +8336,7 @@ var ROULETTE_TABLES = {
 var ROULETTE_PROBS = [35, 30, 20, 10, 5]; // 確率（%）。円盤の分割幅にだけ使い、数値ラベル以外の表示はしない
 var ROULETTE_COLORS = ['#B18CFF', '#8B5CF6', '#6D28D9', '#4C1D95', '#180E30']; // 紫グラデーション（値が大きいほど濃い）
 var ROULETTE_DECEL_MS = 2100; // ストップ後の減速時間
-var rouletteState = null; // {id, kind, opener, t0, om, th0, stopT, applied, shownResult, timer}
+var rouletteState = null; // {id, kind, opener, t0, om, th0, stopT, applied, shownResult, timer, lastSeg, tickN, powerFxAt, powerFxDone}
 var rouletteEls = null;
 function buildRouletteOverlay() {
   if (rouletteEls || typeof document === 'undefined' || !document.body) return;
@@ -8250,13 +8373,17 @@ function rouletteAngleAt(rs, now) {
   var thStop = rs.th0 + rs.om * (rs.stopT - rs.t0);
   return thStop + rs.om * ROULETTE_DECEL_MS * (1 - Math.pow(1 - u, 3)) / 3;
 }
-/* 止まった角度から結果のインデックスを求める（▽は真上＝画面角度270度。セグメントは円盤座標で確率幅ぶん並ぶ） */
-function rouletteResultIndex(rs) {
-  var th = rouletteAngleAt(rs, rs.stopT + ROULETTE_DECEL_MS) % 360;
+/* 指定時刻に▽（真上＝画面角度270度）の下にあるセグメントのインデックス（セグメントは円盤座標で確率幅ぶん並ぶ） */
+function roulettePointerSeg(rs, now) {
+  var th = rouletteAngleAt(rs, now) % 360;
   var phi = ((270 - th) % 360 + 360) % 360;
   var acc = 0;
   for (var i = 0; i < ROULETTE_PROBS.length; i++) { acc += ROULETTE_PROBS[i] * 3.6; if (phi < acc) return i; }
   return ROULETTE_PROBS.length - 1;
+}
+/* 止まった角度から結果のインデックスを求める */
+function rouletteResultIndex(rs) {
+  return roulettePointerSeg(rs, rs.stopT + ROULETTE_DECEL_MS);
 }
 function drawRouletteWheel(rs, now) {
   if (!rouletteEls) return;
@@ -8328,6 +8455,7 @@ function showRouletteOverlay(rs) {
 function roulettePressStop() {
   var rs = rouletteState; if (!rs || rs.stopT) return;
   if (rs.opener !== myUidKey()) return; // 押せるのは開けた本人だけ
+  if (typeof SE !== 'undefined' && SE.rouletteButton) SE.rouletteButton(); // 「ガチャン」は押した本人の画面でだけ鳴らす（自動停止では鳴らさない）
   if (NET.mode === 'guest') { netReq({ t: 'rouletteStop' }); return; } // 停止時刻はホストが決める
   netRouletteStopNow();
 }
@@ -8345,6 +8473,16 @@ function rouletteTick() {
   // 保険：開けた人が20秒止めなかったら権威が自動で止める
   if (!rs.stopT && NET.mode !== 'guest' && now - rs.t0 > 20000) netRouletteStopNow();
   drawRouletteWheel(rs, now);
+  // 爪音：▽の下のセグメントが変わるたびにチックを鳴らす。角度は全クライアントで決定的に同じなので
+  // 追加の通信なしで全員に鳴り、回転中は速く・減速中は自然に間隔が広がる。止まり切ったら鳴らさない
+  if (!rs.resultShownAt && !(rs.stopT && now >= rs.stopT + ROULETTE_DECEL_MS)) {
+    var segNow = roulettePointerSeg(rs, now);
+    if (rs.segInit && segNow !== rs.lastSeg) {
+      rs.tickN = (rs.tickN || 0) + 1;
+      if (typeof SE !== 'undefined' && SE.rouletteTick) SE.rouletteTick(rs.tickN % 2 === 0);
+    }
+    rs.lastSeg = segNow; rs.segInit = true;
+  }
   if (rs.stopT && now >= rs.stopT + ROULETTE_DECEL_MS) {
     var idx = rouletteResultIndex(rs);
     var tbl = ROULETTE_TABLES[rs.kind];
@@ -8354,7 +8492,14 @@ function rouletteTick() {
       rouletteEls.result.textContent = tbl.icon + ' +' + val + '！';
       rouletteEls.bStop.style.display = 'none';
       rouletteEls.wait.textContent = '';
-      if (typeof SE !== 'undefined' && SE.levelup) SE.levelup();
+      if (typeof SE !== 'undefined' && SE.rouletteStop) SE.rouletteStop(); // 停止音「チック＋金属リング」
+      rs.powerFxAt = now + 450; // 能力アップ演出（SE＋紫キラキラ）は結果表示の約450ms後
+    }
+    // 能力アップ演出：全クライアントで SE.powerUp を鳴らし、人間のプレイヤー全員の位置に紫キラキラを出す
+    if (rs.powerFxAt && !rs.powerFxDone && now >= rs.powerFxAt) {
+      rs.powerFxDone = true;
+      if (typeof SE !== 'undefined' && SE.powerUp) SE.powerUp();
+      powerUpSparkleAll();
     }
     // 結果の適用は権威だけ（二重適用防止に applied フラグ）。ゲストはスナップショット pb で受け取る
     if (!rs.applied && NET.mode !== 'guest') {
@@ -8371,6 +8516,21 @@ function netHideRoulette() {
   if (rouletteState && rouletteState.timer) clearInterval(rouletteState.timer);
   rouletteState = null;
   if (rouletteEls) rouletteEls.wrap.style.display = 'none';
+}
+/* 能力アップの紫キラキラ：人間のプレイヤー全員（自分＋リモート。脱落 out は除く）の位置に出す。
+   CPU仲間は NET.players に入っていないので自然に対象外。各クライアントが自分の知っている表示位置に
+   出す方式で、追加の通信は不要 */
+function powerUpSparkleAll() {
+  if (typeof powerSparkle !== 'function') return;
+  if (player && !player.out) powerSparkle(player.x, player.y);
+  if (NET.mode === 'solo') return;
+  Object.keys(NET.players).forEach(function (id) {
+    if (id === NET.uid) return;
+    var r = NET.players[id];
+    if (!r || r.out || typeof r.x !== 'number') return;
+    var d = NET.disp[id];
+    powerSparkle(d ? d.x : r.x, d ? d.y : r.y);
+  });
 }
 /* ---------------- メダル献上：精霊フェーズの演出オーバーレイ ----------------
    捧げると精霊が2匹あらわれ、種類が見えた状態で捧げた本人だけが1匹選べる。
@@ -8435,6 +8595,7 @@ function netSpiritClear() {
 function netStartSpiritFromMeta(m) {
   if (!m || !m.kinds) return;
   spiritOffer = { id: m.id, kinds: [m.kinds[0], m.kinds[1]], owner: m.op || '', t0: m.t0 || Date.now() }; // ゲストも権威と同じフェーズ状態を持ち、世界凍結の判定（guestUpdate のゲート）を全員で揃える
+  if (typeof SE !== 'undefined' && SE.spirit) SE.spirit(); // ゲスト側も精霊出現音「キラキラ降ってくる」を鳴らす
   showSpiritOverlay(spiritOffer);
 }
 /* 精霊オーバーレイを表示する。選べるのは捧げた本人だけ（カードがボタンになる） */
