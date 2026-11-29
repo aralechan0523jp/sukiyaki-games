@@ -29,7 +29,7 @@
       }
       #cv { position: fixed; inset: 0; display: block; }
       /* ---------- HUD ---------- */
-      #hud { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 10px; z-index: 5; pointer-events: none; }
+      #hud { position: fixed; top: calc(17px + env(safe-area-inset-top)); left: 10px; z-index: 5; pointer-events: none; }
       .barRow { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
       .barIcon { font-size: 17px; width: 22px; text-align: center; filter: drop-shadow(0 1px 2px #000); }
       .barOuter { width: min(168px, 38vw); height: 15px; background: #17122bcc; border: 2px solid #00000088; border-radius: 8px; overflow: hidden; }
@@ -46,7 +46,7 @@
       .partyBarFill { height: 100%; border-radius: 5px; background: linear-gradient(#ff8a7a, #e2483d); transition: width .18s; }
       .partyRow.low .partyBarFill { background: linear-gradient(#ff5f4d, #c22e1f); }
       .partyNum { font-size: 10.5px; font-weight: 800; text-shadow: 0 1px 2px #000; min-width: 20px; }
-      #topRight { position: fixed; top: calc(26px + env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+      #topRight { position: fixed; top: calc(17px + env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
       #dayBox { background: #17122bcc; border: 2px solid #00000066; border-radius: 10px; padding: 5px 10px; font-weight: 800; font-size: 14px; text-align: center; line-height: 1.25; white-space: nowrap; }
       #dayBox small { display: block; font-size: 11px; color: #bdb2dd; font-weight: 700; }
       #topBtns { display: flex; gap: 8px; }
@@ -292,10 +292,9 @@ var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  var vv = window.visualViewport; // 候補の中で最大の寸法を使う（iPad PWA では visualViewport が実寸より小さく返り、下に黒帯が出るため）
-  var ws = [window.innerWidth, document.documentElement.clientWidth]; if (vv) ws.push(Math.round(vv.width));
-  var hs = [window.innerHeight, document.documentElement.clientHeight]; if (vv) hs.push(Math.round(vv.height));
-  W = Math.max.apply(null, ws); H = Math.max.apply(null, hs);
+  var vv = window.visualViewport; // 実際に見えている領域を使う
+  W = vv ? Math.round(vv.width) : window.innerWidth;
+  H = vv ? Math.round(vv.height) : window.innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
