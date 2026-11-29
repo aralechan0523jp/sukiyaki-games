@@ -366,7 +366,38 @@ var SE = {
   brk: function () { noiseBurst(0.22, 0.16, 700); beep(160, 0.15, 'triangle', 0.05, 60); },
   pickup: function () { beep(660, 0.07, 'sine', 0.06); setTimeout(function () { beep(990, 0.09, 'sine', 0.06); }, 55); },
   eat: function () { beep(300, 0.08, 'sine', 0.07, 180); setTimeout(function () { beep(340, 0.09, 'sine', 0.07, 200); }, 90); },
-  craft: function () { beep(523, 0.09, 'square', 0.05); setTimeout(function () { beep(784, 0.13, 'square', 0.05); }, 85); },
+  craft: function () { // クラフト完成音「G3」：サイン波＋倍音（基本波＋0.4×2倍音＋0.15×3倍音）の2音（880Hz→0.07秒後に1175Hz）。指数減衰（rate≒10.5）で約0.4秒の短い音
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      [[880, 0], [1175, 0.07]].forEach(function (nd) {
+        var f = nd[0], ts = t0 + nd[1];
+        [[1, 1], [2, 0.4], [3, 0.15]].forEach(function (hm) {
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
+          g.gain.setValueAtTime(0.036 * hm[1], ts);
+          g.gain.setTargetAtTime(0, ts, 0.095); // 時定数0.095 ≒ decay 10.5 の指数減衰
+          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.45);
+        });
+      });
+    } catch (e) {}
+  },
+  artifact: function () { // アーティファクト入手音「F」：ベル音色（基本波＋2.76倍音×0.5＋5.4倍音×0.25）の2音（1175Hz→0.09秒後に1760Hz、減衰 約5.0／約4.5）。短く上品なベル
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      [[1175, 0, 5.0, 0.65], [1760, 0.09, 4.5, 0.75]].forEach(function (nd) {
+        var f = nd[0], ts = t0 + nd[1], tc = 1 / nd[2], dur = nd[3];
+        [[1, 1], [2.76, 0.5], [5.4, 0.25]].forEach(function (hm) {
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
+          g.gain.setValueAtTime(0.032 * hm[1], ts);
+          g.gain.setTargetAtTime(0, ts, tc); // 時定数＝1/decay の指数減衰
+          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + dur);
+        });
+      });
+    } catch (e) {}
+  },
   hammer: function () { // トンカチの打撃音：金属の「キンッ」（高い倍音の重なりが長めに減衰する単発音）
     beep(2500, 0.30, 'sine', 0.013); beep(3760, 0.22, 'sine', 0.008); beep(5120, 0.14, 'sine', 0.004);
     noiseBurst(0.02, 0.008, 4200);
@@ -429,15 +460,17 @@ var ITEMS = {
   redJelly:     { name: '赤いゼリー',   icon: '🔴' },
   water:        { name: '水',           icon: '💧' },
   artifact:     { name: 'アーティファクト', icon: '🏺' },
-  grilledMush:  { name: '焼ききのこ',   icon: '🍢', food: { hu: 32 } },
+  meat:         { name: '肉',           icon: '🍗' },
+  grilledMush:  { name: '焼ききのこ',   icon: '🍢', food: { hu: 32, hp: 25, mateHp: 32 } },
   stew:         { name: 'シチュー',     icon: '🍲', food: { hu: 55, hp: 25 } },
+  grilledMeat:  { name: '焼いた肉',     icon: '🍖', food: { hu: 75, hp: 75, mateHp: 100 } },
   htorch:       { name: 'たいまつ',     icon: '🔥' },
   torch:        { name: '篝火',         icon: '🪔' }
 };
-var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','mushroom','jelly','redJelly','water','grilledMush','stew','artifact','htorch','torch'];
+var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','mushroom','jelly','redJelly','water','meat','grilledMush','stew','grilledMeat','artifact','htorch','torch'];
 /* 共有ボックスパネル専用の表示順（ITEM_ORDER＝持ち物欄/ホットバーの順は変えない）。
    指定リストにないアイテムはアーティファクトの直前へ差し込み、表示から漏れないようにする */
-var BOX_PANEL_ORDER = ['grilledMush','stew','htorch','torch','water','mushroom','jelly','redJelly','wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','artifact'];
+var BOX_PANEL_ORDER = ['grilledMush','stew','grilledMeat','htorch','torch','water','mushroom','meat','jelly','redJelly','wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','artifact'];
 function boxPanelOrder() {
   var order = BOX_PANEL_ORDER.filter(function (k) { return !!ITEMS[k]; });
   var extras = ITEM_ORDER.filter(function (k) { return order.indexOf(k) < 0; });
@@ -588,18 +621,19 @@ function humanNearPos(x, y, maxD) {
   if (typeof netRemoteNear === 'function') return netRemoteNear(x, y, maxD);
   return false;
 }
-/* 焚き火の料理メニュー（料理には別途 💧水 が1品につき1個必要） */
+/* 焚き火の料理メニュー（料理には別途 💧水 が1品につき1個必要。ただし焼いた肉だけは水いらず＝noWater） */
 var DISHES = [
-  { icon: '🍢', name: '焼ききのこ', desc: '空腹+32', cost: { mushroom: 1 }, give: 'grilledMush' },
-  { icon: '🍲', name: 'きのこシチュー', desc: '空腹+55／体力+25（回復ごはん）', cost: { mushroom: 2, jelly: 1 }, give: 'stew' }
+  { icon: '🍢', name: '焼ききのこ', desc: '空腹+32／体力+25', cost: { mushroom: 1 }, give: 'grilledMush' },
+  { icon: '🍲', name: 'きのこシチュー', desc: '空腹+55／体力+25（回復ごはん）', cost: { mushroom: 2, jelly: 1 }, give: 'stew' },
+  { icon: '🍖', name: '焼いた肉', desc: '空腹+75／体力+75（水いらず）', cost: { meat: 1 }, give: 'grilledMeat', noWater: true }
 ];
-/* 料理の注文：材料＋水1個を注文時に消費してキューに積む。注文できたら true */
+/* 料理の注文：材料＋水1個（焼いた肉は水なし）を注文時に消費してキューに積む。注文できたら true */
 function orderDish(d) {
   if (fireFuel <= 0) { toast('火が消えているので料理できない。🖐️メニューから再点火しよう', 2600); return false; }
   if (cookQueue.length >= JOB_QUEUE_MAX) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800); return false; }
-  if (!CHEAT && countPlus('water') < 1) { toast('💧 水がない！地底湖の岸で水に向かって🖐️を押して水を汲んでこよう', 3000); return false; }
+  if (!d.noWater && !CHEAT && countPlus('water') < 1) { toast('💧 水がない！地底湖の岸で水に向かって🖐️を押して水を汲んでこよう', 3000); return false; }
   if (!CHEAT && !canAffordPlus(d.cost)) return false;
-  var fullCost = {}; Object.keys(d.cost).forEach(function (k) { fullCost[k] = d.cost[k]; }); fullCost.water = 1;
+  var fullCost = {}; Object.keys(d.cost).forEach(function (k) { fullCost[k] = d.cost[k]; }); if (!d.noWater) fullCost.water = 1;
   if (CHEAT) fullCost = {}; // 神モード：料理は素材フリー（支払いなし・施設破壊時の散らばりもなし）
   if (NET.mode === 'guest') {
     var bpC = (typeof CHEAT !== 'undefined' && CHEAT) ? {} : boxPortionOf(fullCost); // 神モード：素材フリー
@@ -1406,6 +1440,15 @@ function smokePuff(x, y) {
     particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 8, t: 0, life: rnd(1.5, 2.5), color: cols[i % cols.length], size: rnd(8, 14), smoke: 1, grow: rnd(14, 26) });
   }
 }
+/* アーティファクト入手のキラキラ：催眠ガスの煙と同じ smoke パーティクルの仕組みで、金色〜黄色が放射状に広がり、
+   少し上昇しながら1.5〜2.5秒で消える（描画も煙と同じくキャラより手前） */
+function artifactSparkle(x, y) {
+  var cols = ['#ffd94d', '#ffe98a', '#f0a62c', '#fff3b0'];
+  for (var i = 0; i < 36; i++) {
+    var a = rnd(0, Math.PI * 2), d0 = rnd(0, 18), sp = rnd(40, 110);
+    particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, t: 0, life: rnd(1.5, 2.5), color: cols[i % cols.length], size: rnd(3, 7), smoke: 1, grow: rnd(5, 10) });
+  }
+}
 
 /* ---------------- トースト ---------------- */
 var toastTimer = null;
@@ -1439,7 +1482,14 @@ function refreshHotbar() {
     var d = document.createElement('div');
     d.className = 'slot' + (e.key === selKey ? ' sel' : '');
     d.innerHTML = '<span class="ic">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
-    d.addEventListener('pointerdown', function (ev) { ev.preventDefault(); selKey = e.key; refreshHotbar(); });
+    d.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      var wasSel = selKey === e.key;
+      selKey = e.key; refreshHotbar();
+      // 選択中のアイテムをもう一度タップしたら使う（👊の使用と同じ。1タップ＝1回だけ実行）
+      // 施設パネル表示中は発動しない（パネル操作を優先）。使用動作のないアイテムは何も起きない
+      if (wasSel && !panelType && state === 'play' && player && !player.down && !(player.sleepT > 0)) { initAudio(); useSelectedItem(); }
+    });
     hb.appendChild(d);
   });
 }
@@ -1810,24 +1860,18 @@ function tickHtorch(dt) {
 /* ピッケル・剣を振る体力コスト：1振りごとに空腹−0.3（空振りでも減る。素手・他道具の振りは対象外。
    仲間（CPU）の振りには適用しない。人間プレイヤーの振りは doAction の振り確定箇所でのみ消費する） */
 var SWING_HUNGER_COST = 0.3;
-function doAction() {
-  if (!player || player.down || player.sleepT > 0) return;
-  if (panelType) { closePanel(); return; }
-  initAudio();
-  // コア・製錬炉・共有ボックス・焚き火・作業台は🖐️専用なので、👊では絶対に開かず通常アクションを行う。
-  // 仲間への食べ物の受け渡し・宝箱を開ける・水を汲む・畑の水やりも🖐️専用（👊ではできない）
-  var fac = nearPunchFacility(58);
-  if (fac) { openPanel(fac.type); return; }
-  // キノコ畑の収穫・水やり・菜園への植え付けはすべて🖐️専用（doHandAction 側で処理する）。👊ではできない
+/* 選択中アイテムの「使用」（食べる／篝火を置く）。👊（doAction）とアイテム欄の再タップ使用で共用する。
+   使用が成立したら true（後続の振りなどは行わない）。使用動作のないアイテム（素材・装備など）は false */
+function useSelectedItem() {
   // 食べる（選択中が食べ物）
   if (ITEMS[selKey] && ITEMS[selKey].food && inv[selKey] > 0) {
     var f = ITEMS[selKey].food;
-    if (player.hu >= pMaxHu() && !f.hp) { toast('おなかいっぱい！'); return; }
+    if (player.hu >= pMaxHu() && !f.hp) { toast('おなかいっぱい！'); return true; }
     addInv(selKey, -1);
     player.hu = clamp(player.hu + f.hu, 0, pMaxHu());
     if (f.hp) player.hp = clamp(player.hp + f.hp, 0, pMaxHp());
     SE.eat(); addFloater(player.x, player.y - 26, '+' + f.hu + ' 🍖', '#ffc46b');
-    refreshHotbar(); return;
+    refreshHotbar(); return true;
   }
   // 篝火を置く
   if (selKey === 'torch' && inv.torch > 0) {
@@ -1838,8 +1882,21 @@ function doAction() {
       torches.push({ x: ft0.tx * T + T / 2, y: ft0.ty * T + T / 2, tx: ft0.tx, ty: ft0.ty }); if (NET.mode === 'guest') netReq({ t: 'torch', tx: ft0.tx, ty: ft0.ty });
       SE.craft(); toast('🪔 篝火を置いた'); refreshHotbar();
     } else toast('ここには置けない');
-    return;
+    return true;
   }
+  return false;
+}
+function doAction() {
+  if (!player || player.down || player.sleepT > 0) return;
+  if (panelType) { closePanel(); return; }
+  initAudio();
+  // コア・製錬炉・共有ボックス・焚き火・作業台は🖐️専用なので、👊では絶対に開かず通常アクションを行う。
+  // 仲間への食べ物の受け渡し・宝箱を開ける・水を汲む・畑の水やりも🖐️専用（👊ではできない）
+  var fac = nearPunchFacility(58);
+  if (fac) { openPanel(fac.type); return; }
+  // キノコ畑の収穫・水やり・菜園への植え付けはすべて🖐️専用（doHandAction 側で処理する）。👊ではできない
+  // 食べる／篝火を置く（選択中アイテムの使用。アイテム欄の再タップ使用と共用）
+  if (useSelectedItem()) return;
   // 振る（攻撃 or 採掘）
   if (player.swingCd > 0) return;
   player.swingCd = 0.36; player.swingT = 0.22; SE.swing();
@@ -1921,10 +1978,11 @@ function damageSlime(s, dmg, dir) {
     s.dead = true; killCount++;
     burst(s.x, s.y, scol.burst, 16, 130);
     if (s.kind === 'goblin') {
-      // ゴブリンは消滅せず、60秒後に番人の位置で復活する（ドロップはゼリー×2＋キノコ1〜4個＋金10%）
+      // ゴブリンは消滅せず、60秒後に番人の位置で復活する（ドロップはゼリー×2＋キノコ1〜4個＋肉1〜3個＋金10%）
       s.respawnT = GOBLIN_RESPAWN;
       spawnDrop(s.x, s.y, 'jelly', 2);
       spawnDrop(s.x, s.y, 'mushroom', irnd(1, 4));
+      spawnDrop(s.x, s.y, 'meat', irnd(1, 3));
       if (Math.random() < 0.1) spawnDrop(s.x, s.y, 'gold', 1);
       toast('🏹 ゴブリンを倒した！（60秒で復活する）');
     } else if (s.kind === 'mimic') {
@@ -1951,7 +2009,8 @@ function damageSlime(s, dmg, dir) {
       if (Math.random() < 0.03) spawnDrop(s.x, s.y, 'redJelly', 1);
       toast('⬛ 黒スライムを倒した！');
     } else if (s.kind === 'bat') {
-      // コウモリ：ドロップなし
+      // コウモリ：肉×1（確定ドロップ）
+      spawnDrop(s.x, s.y, 'meat', 1);
     } else {
       // 緑・赤・黄・紫：ゼリーは種別ごとの範囲（緑1〜2／赤2〜4／黄3〜6／紫5〜10）＋キノコ30%＋赤いゼリー1%
       spawnDrop(s.x, s.y, 'jelly', s.kind === 'purple' ? irnd(5, 10) : s.kind === 'yellow' ? irnd(3, 6) : s.kind === 'red' ? irnd(2, 4) : irnd(1, 2));
@@ -2385,8 +2444,11 @@ function openChest(ch, openerUid) {
       netGive(openerUid, 'artifact', 1);
       netSendEvent(openerUid, { type: 'toast', msg: '🏺 アーティファクトを手に入れた！コアに献上しよう' });
       toast('🏺 誰かがアーティファクトを手に入れた！', 2600);
+      // 件5b：開けた本人以外の画面でも、宝箱の位置に金色のキラキラを出す（gasFx と同じ流儀。本人のSEとキラキラは 'give' 受信側で鳴る/出る）
+      if (typeof NET !== 'undefined' && NET.players) Object.keys(NET.players).forEach(function (id) { if (id !== openerUid) netSendEvent(id, { type: 'artifactFx', x: ch.x, y: ch.y }); });
     } else {
       addInv('artifact', 1);
+      SE.artifact(); artifactSparkle(player.x, player.y); // 件5/5b：入手SE＋金色のキラキラ（入手した本人の画面）
       toast('🏺 アーティファクトを手に入れた！コアに献上しよう', 3200);
     }
   } else if (ch.content === 'mimic') {
@@ -2596,7 +2658,8 @@ function hurtCompanion(c, dmg) {
   }
 }
 /* 食べ物の回復量（仲間のHP回復に使う値）＝ 空腹回復＋体力回復の合計 */
-function foodHealAmount(k) { var f = ITEMS[k] && ITEMS[k].food; return f ? (f.hu || 0) + (f.hp || 0) : 0; }
+/* 仲間に渡した時の回復量：food.mateHp があればそれ（焼ききのこは従来通り32、焼いた肉は100）、無ければ空腹＋体力の合計（シチュー=80） */
+function foodHealAmount(k) { var f = ITEMS[k] && ITEMS[k].food; if (!f) return 0; return f.mateHp != null ? f.mateHp : (f.hu || 0) + (f.hp || 0); }
 /* 仲間のHP回復に使える食べ物か（キノコ・ゼリーは食べ物ではないので対象外。使えるのは焼ききのこ・シチュー等の料理だけ） */
 function healFoodKey(k) { return !!(ITEMS[k] && ITEMS[k].food) && k !== 'jelly' && k !== 'mushroom'; }
 /* 仲間に渡す食べ物を選ぶ：選択中が回復できる食べ物ならそれ、なければ回復量が小さい順に使う（ゼリー・キノコは選ばれない） */
@@ -2820,10 +2883,10 @@ function openPanel(type) {
     if (!lit) body.appendChild(el('<div style="font-size:13px;color:#ff8a7a;font-weight:700;margin-bottom:6px;">火が消えているので料理できない。</div>'));
     body.appendChild(el(queueStatusHtml('cook')));
     DISHES.forEach(function (d) {
-      row(d.icon, d.name, costText(d.cost) + '　💧水 1個', '作る', function () {
+      row(d.icon, d.name, costText(d.cost) + (d.noWater ? '　💧水いらず' : '　💧水 1個'), '作る', function () {
         orderDish(d);
         openPanel('fire');
-      }, !lit || (!CHEAT && !canAffordPlus(d.cost)) || (!CHEAT && countPlus('water') < 1) || cookQueue.length >= JOB_QUEUE_MAX);
+      }, !lit || (!CHEAT && !canAffordPlus(d.cost)) || (!d.noWater && !CHEAT && countPlus('water') < 1) || cookQueue.length >= JOB_QUEUE_MAX);
     });
   }
 
@@ -2952,6 +3015,7 @@ function update(dt) {
       if (dd < 52 * 52) { var a = Math.atan2(p.y - d.y, p.x - d.x); d.x += Math.cos(a) * 190 * dt; d.y += Math.sin(a) * 190 * dt; }
       if (dd < 22 * 22) {
         addInv(d.key, 1); SE.pickup();
+        if (d.key === 'artifact') { SE.artifact(); artifactSparkle(p.x, p.y); } // 件5/5b：アーティファクト拾得時はベルSE＋金色のキラキラ（拾った本人の画面）
         addFloater(p.x, p.y - 24, ITEMS[d.key].icon + ' ' + ITEMS[d.key].name + ' +1', '#ffe9a8');
         drops.splice(i, 1); refreshHotbar(); continue;
       }
@@ -4011,7 +4075,7 @@ function updateCompanions(dt) {
       var fireF = facilities.filter(function (f) { return f.type === 'fire'; })[0];
       if (c.state === 'idle') {
         if (ripe) c.state = 'harvest';
-        else if ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4 && fireFuel > 0) c.state = 'cook';
+        else if ((((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4) || ((box.meat || 0) >= 1 && (box.grilledMeat || 0) < 4)) && fireFuel > 0) c.state = 'cook';
         else if (dryPlot && (box.water || 0) >= 1) c.state = 'waterPlot';
         else if (emptyPlot && (box.mushroom || 0) >= 1) c.state = 'plantPlot';
         else if ((box.water || 0) + (c.bag.water || 0) < 3 && findWaterShore()) c.state = 'goFetch'; // ボックスの水が3個未満なら湖へ汲みに行く
@@ -4075,8 +4139,9 @@ function updateCompanions(dt) {
             c.cookT -= dt;
             if (c.cookT <= 0) {
               c.cooking = false;
-              addBox('grilledMush', 1);
-              sayBubble(c, '焼ききのこできたよ🍢');
+              var cg = c.cookGive || 'grilledMush'; c.cookGive = null;
+              addBox(cg, 1);
+              sayBubble(c, cg === 'grilledMeat' ? '焼いた肉できたよ🍖' : '焼ききのこできたよ🍢');
               if (panelType === 'box') openPanel('box');
               c.state = 'idle';
             }
@@ -4087,7 +4152,10 @@ function updateCompanions(dt) {
           if (!cookQueue.length) {
             if ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4) {
               addBox('mushroom', -1); addBox('water', -1);
-              c.cooking = true; c.cookT = COOK_TIME; // 焚き火の料理は1品3秒（プレイヤーと同じ）
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; // 焚き火の料理は1品3秒（プレイヤーと同じ）
+            } else if ((box.meat || 0) >= 1 && (box.grilledMeat || 0) < 4) {
+              addBox('meat', -1); // 焼いた肉は水いらず（ボックスの肉だけ消費）
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMeat';
             } else c.state = 'idle';
           }
           // 料理キューがある間は焚き火のそばで順番待ちする
@@ -5784,7 +5852,7 @@ function attachNetListeners() {
         toast(m.floorMsg || '🔄 最初からやりなおし！', 3000);
         startOnlineGame(m.seed || NET.seed);
         if (m.carry && m.carry.rst === m.rst && m.carry.map && m.carry.map[NET.uid]) { // ポーチで持ち越したアイテムを新しい階の所持品へ付与
-          m.carry.map[NET.uid].forEach(function (k) { if (ITEMS[k]) addInv(k, 1); });
+          m.carry.map[NET.uid].forEach(function (k) { applyCarryKey(k); });
           refreshHotbar();
           toast('🎒 ポーチでアイテムを持ち越した！', 2600);
         }
@@ -5845,8 +5913,15 @@ function netProcessEvent(ev) {
   if (!ev || state !== 'play' || !player) return;
   if (ev.type === 'give') {
     addInv(ev.key, ev.n || 1); SE.pickup();
+    if (ev.key === 'artifact') { // 件5/5b：アーティファクト入手（宝箱を開けた本人）はベルSE＋自分の位置に金色のキラキラ
+      if (typeof SE !== 'undefined' && SE.artifact) SE.artifact();
+      if (typeof artifactSparkle === 'function') artifactSparkle(player.x, player.y);
+    }
     addFloater(player.x, player.y - 24, (ITEMS[ev.key] ? ITEMS[ev.key].icon : '') + ' ' + (ITEMS[ev.key] ? ITEMS[ev.key].name : ev.key) + ' +' + (ev.n || 1), '#ffe9a8');
     refreshHotbar();
+  } else if (ev.type === 'artifactFx') {
+    // 件5b：他のプレイヤーがアーティファクト宝箱を開けた位置に金色のキラキラ（音は本人のみ）
+    if (typeof artifactSparkle === 'function') artifactSparkle(ev.x, ev.y);
   } else if (ev.type === 'hurt') {
     hurtPlayer(ev.dmg || 8);
   } else if (ev.type === 'sleep') {
@@ -6511,9 +6586,17 @@ function netProcessReq(q) {
     }
     case 'pouchPick': {
       // ポーチの持ち越し選択（ゲスト→ホスト）。ポーチ所持数まで・対象外アイテム（アーティファクト／メダル）はホスト側でも弾く
+      // 装備の疑似IDも許可する。ピッケルはゲストが申告・公開している段階（pk）以下だけ認める
       if (pouchPhase && !pouchPhase.finished && pouchPhase.holders.indexOf(q.u) >= 0) {
         var capP = NET.pouchMap[q.u] || 0;
-        var keysP = (q.keys || []).filter(function (k) { return ITEMS[k] && k !== 'artifact' && k !== 'gold'; }).slice(0, capP);
+        var keysP = (q.keys || []).filter(function (k) {
+          if (k === 'artifact' || k === 'gold') return false;
+          if (ITEMS[k]) return true;
+          if (!EQ_CARRY_DEFS[k]) return false;
+          var mp = /^eqPick([234])$/.exec(k);
+          if (mp) { var rqP = NET.players[q.u]; if (rqP && typeof rqP.pk === 'number' && parseInt(mp[1], 10) > rqP.pk) return false; }
+          return true;
+        }).slice(0, capP);
         pouchPhase.picks[q.u] = keysP;
         pouchPhase.done[q.u] = true;
       }
@@ -7813,6 +7896,25 @@ setInterval(function () {
   if (offerChests.length && offerRevealUntil && Date.now() > offerRevealUntil) { offerChests = []; offerChestsOwner = ''; offerRevealUntil = 0; }
 }, 500);
 
+/* ---------------- 持ち越しポーチ：装備の疑似ID ----------------
+   装備もポーチ1枠で持ち越せる。疑似IDに段階を含める（eqPick2=銅のピッケル 等）。
+   適用は階リセット後に呼ばれること（startGameCore の装備リセットより後で使う） */
+var EQ_CARRY_DEFS = {
+  eqPick2: { icon: '⛏️', name: '銅のピッケル' }, eqPick3: { icon: '⛏️', name: '鉄のピッケル' }, eqPick4: { icon: '⛏️', name: 'クリスタルのピッケル' },
+  eqSword1: { icon: '🗡️', name: '銅の剣' }, eqSword2: { icon: '🗡️', name: '鉄の剣' }, eqSword3: { icon: '🗡️', name: 'クリスタルの剣' },
+  eqLantern: { icon: '🏮', name: 'ランタン' }, eqCompass: { icon: '🧭', name: '方位磁石' }
+};
+function carryKeyDef(k) { return ITEMS[k] || EQ_CARRY_DEFS[k] || null; }
+/* 持ち越し1件を新しい階へ適用する：通常アイテムは所持品+1、装備の疑似IDは装備状態を復元する */
+function applyCarryKey(k) {
+  if (ITEMS[k]) { addInv(k, 1); return; }
+  var m;
+  if ((m = /^eqPick([234])$/.exec(k))) pickTier = parseInt(m[1], 10);
+  else if ((m = /^eqSword([123])$/.exec(k))) swordTier = parseInt(m[1], 10);
+  else if (k === 'eqLantern') hasLantern = true;
+  else if (k === 'eqCompass') hasCompass = true;
+}
+
 /* ---------------- 持ち越しポーチ：階遷移前の選択フェーズ ----------------
    アーティファクト献上で階が進む時だけ、献上演出の暗転中（世界は停止したまま）に挟む。
    ポーチ所持者それぞれの画面にだけ選択パネルが出る。全員の確定（または30秒の上限）を待ってから
@@ -7860,7 +7962,7 @@ function finishPouchPhase() {
 }
 function applyOwnCarryPicks() {
   if (!ownCarryPicks) return;
-  ownCarryPicks.forEach(function (k) { if (ITEMS[k]) addInv(k, 1); });
+  ownCarryPicks.forEach(function (k) { applyCarryKey(k); });
   ownCarryPicks = null;
   refreshHotbar();
   toast('🎒 ポーチでアイテムを持ち越した！', 2600);
@@ -7907,7 +8009,7 @@ function refreshPouchPanel() {
   }
   pouchSel.forEach(function (k, idx) {
     var chip = document.createElement('button');
-    chip.textContent = (ITEMS[k] ? ITEMS[k].icon + ' ' + ITEMS[k].name : k) + ' ✕';
+    chip.textContent = (carryKeyDef(k) ? carryKeyDef(k).icon + ' ' + carryKeyDef(k).name : k) + ' ✕';
     chip.style.margin = '2px'; chip.style.padding = '5px 10px'; chip.style.borderRadius = '999px';
     chip.style.border = '2px solid #ffd94d'; chip.style.background = 'transparent'; chip.style.color = '#ffe9c9';
     chip.style.fontSize = '13px'; chip.style.fontWeight = '900'; chip.style.cursor = 'pointer';
@@ -7926,6 +8028,27 @@ function refreshPouchPanel() {
     b.style.borderRadius = '10px'; b.style.border = '2px solid #8a7a5c'; b.style.background = 'transparent';
     b.style.color = '#ffe9c9'; b.style.fontSize = '14.5px'; b.style.fontWeight = '900'; b.style.cursor = 'pointer';
     b.textContent = (ITEMS[k] ? ITEMS[k].icon + ' ' + ITEMS[k].name : k) + '　×' + (have - chosen);
+    b.addEventListener('click', function () {
+      if (pouchSel.length >= pouchCap) return;
+      pouchSel.push(k); refreshPouchPanel();
+    });
+    pouchEls.list.appendChild(b);
+  });
+  // 装備も1枠で持ち越せる（ピッケルは石＝初期装備を除く現在の段階／剣・ランタン・方位磁石は所持時のみ。各1つまで）
+  var eqKeys = [];
+  if (pickTier >= 2) eqKeys.push('eqPick' + pickTier);
+  if (swordTier >= 1) eqKeys.push('eqSword' + swordTier);
+  if (hasLantern) eqKeys.push('eqLantern');
+  if (hasCompass) eqKeys.push('eqCompass');
+  eqKeys.forEach(function (k) {
+    if (pouchSel.indexOf(k) >= 0) return; // 装備は1種類につき1つだけ（選択済みは候補に出さない）
+    var def = EQ_CARRY_DEFS[k]; if (!def) return;
+    var b = document.createElement('button');
+    b.style.display = 'flex'; b.style.justifyContent = 'space-between'; b.style.alignItems = 'center';
+    b.style.width = '100%'; b.style.margin = '4px 0'; b.style.padding = '9px 12px';
+    b.style.borderRadius = '10px'; b.style.border = '2px solid #8a7a5c'; b.style.background = 'transparent';
+    b.style.color = '#ffe9c9'; b.style.fontSize = '14.5px'; b.style.fontWeight = '900'; b.style.cursor = 'pointer';
+    b.textContent = def.icon + ' ' + def.name + '（装備）';
     b.addEventListener('click', function () {
       if (pouchSel.length >= pouchCap) return;
       pouchSel.push(k); refreshPouchPanel();
