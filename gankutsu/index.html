@@ -4888,10 +4888,10 @@ function drawChar(x, y, opt) {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     var tw = pillTextWidth(opt.name) + 8;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x - tw / 2, yy - 50, tw, 13, 4); else ctx.rect(x - tw / 2, yy - 50, tw, 13);
+    if (ctx.roundRect) ctx.roundRect(x - tw / 2, yy - 52, tw, 13, 4); else ctx.rect(x - tw / 2, yy - 52, tw, 13);
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.fillText(opt.name, x, yy - 38);
+    ctx.fillText(opt.name, x, yy - 39);
   }
   // 仲間の頭上HPバー（減っている時だけ表示）
   if (opt.maxhp && opt.hp < opt.maxhp) {
@@ -5417,9 +5417,7 @@ function render() {
     if (px < -60 || py < -60 || px > W + 60 || py > H + 60) return;
     drawChestAt(px, py, ch.opened);
     if (!ch.opened && player && !player.down && dist2(player.x, player.y, ch.x, ch.y) < 62 * 62) {
-      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - 34, py - 34, 68, 17);
-      ctx.fillStyle = '#ffd94d'; ctx.fillText('🖐️ 宝箱', px, py - 21.5);
+      drawPillLabel(px, py - 27, '🖐️ 宝箱', '#ffd94d');
     }
   });
   // ドロップ
