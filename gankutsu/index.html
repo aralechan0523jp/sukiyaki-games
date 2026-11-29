@@ -20,9 +20,9 @@
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
     <style>
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-      html, body { height: 100%; }
+      html, body { height: 100%; height: 100dvh; }
       body {
-        margin: 0; background: #0a0817; color: #f2eefc;
+        margin: 0; background: #14101f; color: #f2eefc;
         font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
         overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
         -webkit-touch-callout: none; overscroll-behavior: none;
@@ -293,12 +293,18 @@ var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth; H = window.innerHeight;
+  var vv = window.visualViewport; // 実際に見えている領域を使う（innerHeight のずれが PWA の下帯・ぼやけの原因になるため）
+  W = vv ? Math.round(vv.width) : window.innerWidth;
+  H = vv ? Math.round(vv.height) : window.innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function () { resize(); setTimeout(resize, 350); }); // 回転直後は寸法が安定しないので少し遅れてもう一度
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize); // PWA／ブラウザUI の表示変化に追随する
+window.addEventListener('load', function () { resize(); setTimeout(resize, 300); setTimeout(resize, 1000); }); // iOS の PWA 起動直後は寸法が実際と違うことがあるため再計算する
+resize();
 
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 /* シード付き乱数（オンライン：全員が同じマップを生成するため） */
@@ -536,6 +542,12 @@ var JOB_QUEUE_MAX = 20;
 var cookQueue = [];
 var smeltQueue = [];
 var craftQueue = [];
+/* 神モード（チートルーム）フラグ：オンライン層（netchunk.js）がルームの meta.cheat と同期させる。通常ルーム・ソロでは常に false。
+   効果は「プレイヤーと仲間の最大HP1000・空腹最大1000／プレイヤーの採掘1撃（段階無視）／クラフト・精錬・料理の素材フリー／プレイヤー移動2倍速」 */
+var CHEAT = false;
+function cheatOn() { return CHEAT; }
+function pMaxHp() { return CHEAT ? 1000 : 100; } // プレイヤーの最大HP（神モードで1000）
+function pMaxHu() { return CHEAT ? 1000 : 100; } // プレイヤーの空腹最大（神モードで1000）
 function jobLabel(job) {
   if (!job) return '';
   if (job.kind === 'smelt') return ITEMS[job.to].icon + ' ' + ITEMS[job.to].name + '（精錬）';
@@ -576,12 +588,13 @@ var DISHES = [
 function orderDish(d) {
   if (fireFuel <= 0) { toast('火が消えているので料理できない。🖐️メニューから再点火しよう', 2600); return false; }
   if (cookQueue.length >= JOB_QUEUE_MAX) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800); return false; }
-  if (countPlus('water') < 1) { toast('💧 水がない！地底湖の岸で水に向かって🖐️を押して水を汲んでこよう', 3000); return false; }
-  if (!canAffordPlus(d.cost)) return false;
+  if (!CHEAT && countPlus('water') < 1) { toast('💧 水がない！地底湖の岸で水に向かって🖐️を押して水を汲んでこよう', 3000); return false; }
+  if (!CHEAT && !canAffordPlus(d.cost)) return false;
   var fullCost = {}; Object.keys(d.cost).forEach(function (k) { fullCost[k] = d.cost[k]; }); fullCost.water = 1;
+  if (CHEAT) fullCost = {}; // 神モード：料理は素材フリー（支払いなし・施設破壊時の散らばりもなし）
   if (NET.mode === 'guest') {
-    var bpC = boxPortionOf(fullCost);
-    payHandPortion(fullCost);
+    var bpC = (typeof CHEAT !== 'undefined' && CHEAT) ? {} : boxPortionOf(fullCost); // 神モード：素材フリー
+    if (!(typeof CHEAT !== 'undefined' && CHEAT)) payHandPortion(fullCost);
     netReq({ t: 'cook', give: d.give, name: d.name, cost: fullCost, boxCost: bpC });
     toast('🍲 ' + d.name + ' の調理をお願いした（ホストが作るよ）'); refreshHotbar(); return true;
   }
@@ -622,15 +635,15 @@ function orderCraft(rc) {
   if (!benchF || benchF.broken) return false;
   if (craftQueue.length >= JOB_QUEUE_MAX) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800); return false; }
   if (rc.key !== 'torch3' && rc.key !== 'htorch' && craftQueuedForMe(rc.key)) { toast('🔨 それは作成中だよ'); return false; }
-  if (!canAffordPlus(rc.cost)) return false;
+  if (!CHEAT && !canAffordPlus(rc.cost)) return false;
   if (NET.mode === 'guest') {
-    var bpCr = boxPortionOf(rc.cost);
-    payHandPortion(rc.cost);
+    var bpCr = (typeof CHEAT !== 'undefined' && CHEAT) ? {} : boxPortionOf(rc.cost); // 神モード：素材フリー
+    if (!(typeof CHEAT !== 'undefined' && CHEAT)) payHandPortion(rc.cost);
     netReq({ t: 'craft', key: rc.key, name: rc.name, cost: rc.cost, boxCost: bpCr });
     SE.craft(); toast('🔨 ' + rc.name + ' の作成をお願いした（ホストが作るよ）'); refreshHotbar(); return true;
   }
-  payCostPlus(rc.cost);
-  craftQueue.push({ kind: 'craft', key: rc.key, name: rc.name, cost: rc.cost, t: CRAFT_TIME, owner: null });
+  if (!CHEAT) payCostPlus(rc.cost); // 神モード：クラフトは素材フリー（キューに記録するコストも空＝施設破壊時に散らばらない）
+  craftQueue.push({ kind: 'craft', key: rc.key, name: rc.name, cost: CHEAT ? {} : rc.cost, t: CRAFT_TIME, owner: null });
   SE.craft();
   toast(craftQueue.length > 1 ? '🔨 ' + rc.name + ' を注文した（待ち ' + (craftQueue.length - 1) + ' 件のあと・1件' + CRAFT_TIME + '秒）' : '🔨 ' + rc.name + ' の作成をはじめた（約' + CRAFT_TIME + '秒・作業台の近くにいてね）');
   refreshHotbar();
@@ -1209,8 +1222,8 @@ function chestSpotOk(tx, ty) {
 /* ---------------- エンティティ生成 ---------------- */
 function makePlayer() {
   return {
-    x: CX * T + T / 2, y: (CY + 2) * T + T / 2, r: 13, speed: 172,
-    hp: 100, hu: 100, face: { x: 0, y: 1 }, swingT: 0, swingCd: 0, ifr: 0,
+    x: CX * T + T / 2, y: (CY + 2) * T + T / 2, r: 13, speed: CHEAT ? 344 : 172,
+    hp: pMaxHp(), hu: pMaxHu(), face: { x: 0, y: 1 }, swingT: 0, swingCd: 0, ifr: 0,
     bobT: 0, moving: false, down: false, downT: 0, reviveT: 0, hurtT: 0, fetch: null, sleepT: 0, out: false
   };
 }
@@ -1227,7 +1240,7 @@ function makeCompanions() {
     return {
       role: d.role, kind: d.kind, name: d.name, icon: d.icon, color: d.color, hair: d.hair,
       x: d.x * T + T / 2, y: d.y * T + T / 2, r: 12, speed: 148,
-      hp: d.hp || 100, maxhp: d.hp || 100, hurtT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false,
+      hp: CHEAT ? 1000 : (d.hp || 100), maxhp: CHEAT ? 1000 : (d.hp || 100), hurtT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false,
       face: { x: 0, y: 1 }, swingT: 0, bobT: rnd(0, 6), bubble: '', bubbleT: 0,
       target: null, bag: {}, bagN: 0, state: 'idle', stateT: 0, stuckT: 0, lastX: 0, lastY: 0, atkCd: 0, cookT: 3,
       homeX: d.x * T + T / 2, homeY: d.y * T + T / 2
@@ -1787,10 +1800,10 @@ function doAction() {
   // 食べる（選択中が食べ物）
   if (ITEMS[selKey] && ITEMS[selKey].food && inv[selKey] > 0) {
     var f = ITEMS[selKey].food;
-    if (player.hu >= 100 && !f.hp) { toast('おなかいっぱい！'); return; }
+    if (player.hu >= pMaxHu() && !f.hp) { toast('おなかいっぱい！'); return; }
     addInv(selKey, -1);
-    player.hu = clamp(player.hu + f.hu, 0, 100);
-    if (f.hp) player.hp = clamp(player.hp + f.hp, 0, 100);
+    player.hu = clamp(player.hu + f.hu, 0, pMaxHu());
+    if (f.hp) player.hp = clamp(player.hp + f.hp, 0, pMaxHp());
     SE.eat(); addFloater(player.x, player.y - 26, '+' + f.hu + ' 🍖', '#ffc46b');
     refreshHotbar(); return;
   }
@@ -1814,7 +1827,7 @@ function doAction() {
   // 目の前の木材ブロック（倒木）を叩く：3回で壊れて木材1〜3個
   var wblk = nearestWoodBlock(player.x + player.face.x * 26, player.y + player.face.y * 26, 42);
   if (wblk) {
-    wblk.hp -= 1; if (NET.mode === 'guest') netReq({ t: 'wood', i: woodBlocks.indexOf(wblk) }); SE.hitRock();
+    wblk.hp -= (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : 1; if (NET.mode === 'guest') netReq({ t: 'wood', i: woodBlocks.indexOf(wblk) }); SE.hitRock();
     burst(wblk.x, wblk.y, '#b08954', 5, 80);
     if (wblk.hp <= 0) {
       wblk.taken = true; wblk.respawnT = 120; wblk.hp = 3;
@@ -1842,21 +1855,22 @@ function mineTile(tx, ty, tier, who) {
   if (!isWallTile(t) || t === 7) return false;
   if (NET.mode === 'guest') {
     var needG = TILE_NEED_PICK[t] || 1;
-    if (tier < needG) return false;
+    if (tier < needG && !(typeof CHEAT !== 'undefined' && CHEAT)) return false; // 神モード：段階無視
     var idxG = tIdx(tx, ty);
-    tileHp[idxG] -= PICK_POWER[tier];
+    tileHp[idxG] -= (typeof CHEAT !== 'undefined' && CHEAT) ? 1e9 : PICK_POWER[tier]; // 神モード：1撃（ローカル先行表示。確定はホスト）
     burst(tx * T + T / 2, ty * T + T / 2, '#9a8fb8', 4, 70);
     if (tileHp[idxG] <= 0) { grid[idxG] = 0; tileHp[idxG] = 0; burst(tx * T + T / 2, ty * T + T / 2, '#cbbffa', 10, 110); }
     netReq({ t: 'mine', tx: tx, ty: ty, tier: tier });
     return true;
   }
   var need = TILE_NEED_PICK[t] || 1;
-  if (tier < need) {
+  var cheatHit = CHEAT && (who === player || who === null); // 神モード：人間の採掘はピッケル段階を無視して1撃（who===null はホストが受けるゲストの採掘リクエスト分。仲間は who=仲間オブジェクトなので対象外）
+  if (tier < need && !cheatHit) {
     if (who === player) { toast(t === 4 ? '硬い！銅のピッケルが必要' : '硬い！鉄のピッケルが必要'); SE.hitRock(); }
     return false;
   }
   var idx = tIdx(tx, ty);
-  tileHp[idx] -= PICK_POWER[tier];
+  tileHp[idx] -= cheatHit ? 1e9 : PICK_POWER[tier];
   burst(tx * T + T / 2, ty * T + T / 2, '#9a8fb8', 4, 70);
   if (who === player) SE.hitRock();
   if (tileHp[idx] <= 0) {
@@ -1868,7 +1882,7 @@ function mineTile(tx, ty, tier, who) {
     else if (t === 2) { if (Math.random() < 0.65) spawnDrop(cxp, cyp, 'stone', 1); if (Math.random() < 0.16) spawnDrop(cxp, cyp, 'mushroom', 1); }
     else if (t === 3) spawnDrop(cxp, cyp, 'copperOre', irnd(1, 2));
     else if (t === 4) spawnDrop(cxp, cyp, 'ironOre', irnd(1, 2));
-    else if (t === 5) spawnDrop(cxp, cyp, 'crystal', irnd(1, 2));
+    else if (t === 5) { spawnDrop(cxp, cyp, 'crystal', irnd(1, 2)); if ((who === player || who === null) && Math.random() < 0.03) spawnDrop(cxp, cyp, 'redJelly', 1); } // クリスタル壁：人間の採掘だけ、独立判定3%で赤いゼリー×1が追加で落ちる（who===null はホストが受けるゲストの採掘分。仲間・モンスターの破壊では出ない）
   }
   return true;
 }
@@ -2208,12 +2222,12 @@ function breakFacility(f) {
     toast('💥 共有ボックスが壊された！中身が散らばった！', 3400);
   } else if (f.type === 'furnace') {
     // 精錬キュー（処理中・待ち）の鉱石が散らばる（消費済みの木材は戻らない）。料理キューは残る
-    smeltQueue.forEach(function (j) { spawnDrop(f.x, f.y, j.from, 1); });
+    if (!CHEAT) smeltQueue.forEach(function (j) { spawnDrop(f.x, f.y, j.from, 1); }); // 神モードは素材フリーで注文しているので散らばらない
     smeltQueue = [];
     toast('💥 製錬炉が壊された！', 3000);
   } else if (f.type === 'fire') {
     // 料理キュー（処理中・待ち）の材料が散らばる。火も消える。精錬キューは残る
-    cookQueue.forEach(function (j) {
+    if (!CHEAT) cookQueue.forEach(function (j) {
       Object.keys(j.cost).forEach(function (k) { spawnDrop(f.x, f.y, k, j.cost[k]); });
     });
     cookQueue = [];
@@ -2221,7 +2235,7 @@ function breakFacility(f) {
     toast('💥 焚き火が壊された！真っ暗だ…', 3400);
   } else if (f.type === 'bench') {
     // クラフトキュー（処理中・待ち）の素材が散らばる（料理と同じ流儀で、支払った素材を全部落とす）
-    craftQueue.forEach(function (j) {
+    if (!CHEAT) craftQueue.forEach(function (j) {
       Object.keys(j.cost || {}).forEach(function (k) { spawnDrop(f.x, f.y, k, j.cost[k]); });
     });
     craftQueue = [];
@@ -2252,6 +2266,14 @@ function startRepairWork(f) {
 function startSmelt(from, to, n) {
   if (NET.mode === 'guest') {
     var roomG = JOB_QUEUE_MAX - smeltQueue.length;
+    if (typeof CHEAT !== 'undefined' && CHEAT) { // 神モード：精錬は素材フリー（支払いなし・boxCost なしでホストへ依頼）
+      var nC = Math.min(n, Math.max(0, roomG));
+      if (nC < 1) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800); return; }
+      netReq({ t: 'smelt', from: from, to: to, n: nC, boxCost: {} });
+      SE.coin(); toast('🔥 精錬を ' + nC + ' 件お願いした（ホストが処理するよ）'); refreshHotbar();
+      if (panelType === 'furnace') openPanel('furnace');
+      return;
+    }
     var n2 = Math.min(n, Math.floor(countPlus(from) / 2), countPlus('wood'), Math.max(0, roomG));
     if (n2 < 1) {
       if (roomG <= 0) toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800);
@@ -2268,12 +2290,12 @@ function startSmelt(from, to, n) {
   }
   var room = JOB_QUEUE_MAX - smeltQueue.length;
   if (room <= 0) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800); return; }
-  n = Math.min(n, Math.floor(countPlus(from) / 2), countPlus('wood'), room);
+  n = CHEAT ? Math.min(n, room) : Math.min(n, Math.floor(countPlus(from) / 2), countPlus('wood'), room); // 神モード：精錬は素材フリー（所持数で頭打ちにしない）
   if (n < 1) {
     if (countPlus(from) >= 2 && countPlus('wood') < 1) toast('🪵 木材がない！木材ブロックを叩いて木材を集めよう', 2600);
     return;
   }
-  var smeltCost = {}; smeltCost[from] = n * 2; smeltCost.wood = n; payCostPlus(smeltCost);
+  var smeltCost = {}; smeltCost[from] = n * 2; smeltCost.wood = n; if (!CHEAT) payCostPlus(smeltCost); // 神モード：精錬は素材フリー
   for (var i = 0; i < n; i++) smeltQueue.push({ kind: 'smelt', from: from, to: to, t: SMELT_TIME });
   SE.coin();
   toast('🔥 ' + ITEMS[to].name + ' の精錬を ' + n + ' 件注文した（1個 ' + SMELT_TIME + ' 秒・離れていても進むよ）');
@@ -2611,7 +2633,7 @@ function openPanel(type) {
       row(rc.icon, rc.name, costText(rc.cost) + (rc.desc ? '<br>' + rc.desc : ''), '作る', function () {
         orderCraft(rc);
         refreshHotbar(); openPanel('bench');
-      }, !canAffordPlus(rc.cost) || craftQueue.length >= JOB_QUEUE_MAX);
+      }, (!CHEAT && !canAffordPlus(rc.cost)) || craftQueue.length >= JOB_QUEUE_MAX);
     });
   }
 
@@ -2622,11 +2644,11 @@ function openPanel(type) {
       (function (from, to) {
         var r = row(ITEMS[to].icon, ITEMS[to].name + ' を精錬', ITEMS[from].icon + ITEMS[from].name + ' 2個 ＋ 🪵 木材 1個', '精錬', function () {
           startSmelt(from, to, 1);
-        }, smeltQueue.length >= JOB_QUEUE_MAX || countPlus(from) < 2);
+        }, smeltQueue.length >= JOB_QUEUE_MAX || (!CHEAT && countPlus(from) < 2));
         var bAll = document.createElement('button');
-        bAll.className = 'pbtn sub'; bAll.textContent = '全部'; bAll.disabled = smeltQueue.length >= JOB_QUEUE_MAX || countPlus(from) < 2;
+        bAll.className = 'pbtn sub'; bAll.textContent = '全部'; bAll.disabled = smeltQueue.length >= JOB_QUEUE_MAX || (!CHEAT && countPlus(from) < 2);
         bAll.addEventListener('click', function () {
-          startSmelt(from, to, Math.min(Math.floor(countPlus(from) / 2), countPlus('wood')));
+          startSmelt(from, to, CHEAT ? JOB_QUEUE_MAX : Math.min(Math.floor(countPlus(from) / 2), countPlus('wood')));
         });
         r.appendChild(bAll);
       })(from, to);
@@ -2676,7 +2698,7 @@ function openPanel(type) {
       row(d.icon, d.name, costText(d.cost) + '　💧水 1個', '作る', function () {
         orderDish(d);
         openPanel('fire');
-      }, !lit || !canAffordPlus(d.cost) || countPlus('water') < 1 || cookQueue.length >= JOB_QUEUE_MAX);
+      }, !lit || (!CHEAT && !canAffordPlus(d.cost)) || (!CHEAT && countPlus('water') < 1) || cookQueue.length >= JOB_QUEUE_MAX);
     });
   }
 
@@ -2776,13 +2798,13 @@ function update(dt) {
       p.bobT += dt * 11;
     }
     // 空腹・体力
-    p.hu = clamp(p.hu - dt * (100 / 330), 0, 100);
+    p.hu = clamp(p.hu - dt * (100 / 330), 0, pMaxHu());
     if (p.hu <= 0) { p.hp -= dt * 1.6; if (p.hp <= 0) startDownPlayer('🍖 おなかがすいて気絶した！仲間が助けに来てくれるはず…（60秒以内）'); }
     else {
       var cf = facilities.filter(function (f) { return f.type === 'core'; })[0];
       var ff = facilities.filter(function (f) { return f.type === 'fire'; })[0];
       var warm = (cf && dist2(p.x, p.y, cf.x, cf.y) < 170 * 170) || (ff && fireFuel > 0 && dist2(p.x, p.y, ff.x, ff.y) < 120 * 120);
-      if (warm && p.hu > 25 && p.hp < 100) p.hp = clamp(p.hp + dt * 2.4, 0, 100);
+      if (warm && p.hu > 25 && p.hp < pMaxHp()) p.hp = clamp(p.hp + dt * 2.4, 0, pMaxHp());
     }
   }
   tickFetch(dt); // 水汲みチャンネルの進行（動くと中断）
@@ -4048,7 +4070,7 @@ function remotePlayerList() {
     var d = (typeof CHAR_DESIGNS !== 'undefined' && CHAR_DESIGNS[v.kind]) || null;
     out.push({
       uid: id, name: r.name || '？', color: (d && d.body) || '#cccccc',
-      hp: (r.hp !== undefined ? r.hp : 100), down: !!r.down, out: !!r.out, downT: r.downT || 0
+      hp: (r.hp !== undefined ? r.hp : 100), maxhp: r.mhp || 100, down: !!r.down, out: !!r.out, downT: r.downT || 0
     });
   });
   return out;
@@ -4090,7 +4112,7 @@ function updateRemoteHud() {
   remotes.forEach(function (r) { byUid[r.uid] = r; });
   remoteEls.forEach(function (re) {
     var r = byUid[re.uid]; if (!r) return;
-    var pct = clamp(r.hp, 0, 100); // プレイヤーの最大HPは100固定
+    var pct = clamp(r.hp / (r.maxhp || 100) * 100, 0, 100); // 最大HPは通常100・神モード1000（配信値 mhp 由来）
     re.fill.style.width = pct + '%';
     re.num.textContent = r.out ? '💀' : (r.down ? '😵' + Math.ceil(r.downT) : Math.ceil(r.hp));
     re.row.classList.toggle('low', r.down || pct <= 30);
@@ -4142,9 +4164,9 @@ function updateHUD() {
   updateLowWarn();
   if (!player) return;
   var gf = gaugeFxFactor(); // スタート演出中だけ 0→1 に満ちる表示補間（通常は1）
-  document.getElementById('hpFill').style.width = clamp(player.hp * gf, 0, 100) + '%';
+  document.getElementById('hpFill').style.width = clamp(player.hp / pMaxHp() * 100 * gf, 0, 100) + '%';
   document.getElementById('hpNum').textContent = Math.ceil(player.hp * gf);
-  document.getElementById('huFill').style.width = clamp(player.hu * gf, 0, 100) + '%';
+  document.getElementById('huFill').style.width = clamp(player.hu / pMaxHu() * 100 * gf, 0, 100) + '%';
   document.getElementById('huNum').textContent = Math.ceil(player.hu * gf);
   var day = Math.floor(gameTime / dayLen) + 1;
   document.getElementById('floorDayLine').textContent = '地下' + dungeonFloor + '階' + day + '日目';
@@ -4603,7 +4625,9 @@ function drawChar(x, y, opt) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     var tw = pillTextWidth(opt.name) + 8;
-    ctx.fillRect(x - tw / 2, yy - 50, tw, 13);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - tw / 2, yy - 50, tw, 13, 4); else ctx.rect(x - tw / 2, yy - 50, tw, 13);
+    ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.fillText(opt.name, x, yy - 38);
   }
@@ -5049,6 +5073,87 @@ function render() {
       ctx.font = '29px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(f.icon, px, py - 2);
     }
+  });
+  // 宝箱（各階7個。未開封は近くで「🖐️ 宝箱」の案内）
+  chests.forEach(function (ch) {
+    if (ch.gone) return; // ミミックに変身した宝箱は描かない
+    var px = ch.x - ox, py = ch.y - oy;
+    if (px < -60 || py < -60 || px > W + 60 || py > H + 60) return;
+    drawChestAt(px, py, ch.opened);
+    if (!ch.opened && player && !player.down && dist2(player.x, player.y, ch.x, ch.y) < 62 * 62) {
+      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - 34, py - 34, 68, 17);
+      ctx.fillStyle = '#ffd94d'; ctx.fillText('🖐️ 宝箱', px, py - 21.5);
+    }
+  });
+
+  // ドロップ
+  drops.forEach(function (d) {
+    var px = d.x - ox, py = d.y - oy + Math.sin(gameTime * 4 + d.x) * 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(d.x - ox, d.y - oy + 8, 8, 3, 0, 0, 7); ctx.fill();
+    ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ITEMS[d.key].icon, px, py);
+  });
+  // スライム・仲間・プレイヤー（Y順に描く）
+  var drawables = [];
+  slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } netInterpEnt(s, 0.4); } drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); });
+  if (NET.mode === 'guest') companions.forEach(function (c) { if (c.tx !== undefined) netInterpEnt(c, 0.35); });
+  if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) {
+    drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, phase: r.phase, name: r.name, hp: r.hp, maxhp: r.maxhp || 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
+  });
+  companions.forEach(function (c) {
+    drawables.push({ y: c.y, fn: function () {
+      var toolKind = c.role === 'miner' ? 'pick' : (c.role === 'lamp' ? 'lantern' : 'pan');
+      if ((c.state === 'mining' || c.state === 'chopWood') && c.role !== 'miner') toolKind = 'pick'; // 掘る・叩く作業中はピッケルを描く（ククはフライパン prop が消えてピッケルだけが見える）
+      // 近づいた時の案内：気絶中は「🖐️ 復活させる」、HPが減っていれば「🖐️ 食べ物を渡す」
+      var promptText = null;
+      if (player && !player.down && dist2(player.x, player.y, c.x, c.y) < 62 * 62) {
+        if (c.down && !c.out) promptText = c.revive ? null : '🖐️ 復活させる';
+        else if (!c.down && c.sleepT > 0) promptText = c.wake ? null : '🖐️ 起こす';
+        else if (!c.down && c.hp < c.maxhp) promptText = '🖐️ 食べ物を渡す';
+      }
+      // 座標は画面変換して描く
+      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText });
+      if (c.sleepT > 0) { // 眠っている：残り時間表示
+        ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(c.x - ox - 30, c.y - oy - 64, 60, 16);
+        ctx.fillStyle = '#d9c8ff'; ctx.fillText('💤 あと' + Math.ceil(c.sleepT) + '秒', c.x - ox, c.y - oy - 50);
+      }
+    } });
+  });
+  drawables.push({ y: player.y, fn: function () {
+    var toolKind = selKey === 'sword' ? 'sword' : (selKey === 'lantern' ? 'lantern' : (selKey === 'pick' ? 'pick' : 'none'));
+    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: toolKind === 'sword' ? swordTier : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
+    if (player.ifr > 0 && Math.floor(gameTime * 14) % 2 === 0) {
+      ctx.fillStyle = 'rgba(255,80,60,0.25)';
+      ctx.beginPath(); ctx.arc(player.x - ox, player.y - oy - 4, 20, 0, 7); ctx.fill();
+    }
+    if (player.hu <= 20) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.fillText('🍖', player.x - ox + 14, player.y - oy - 26 + Math.sin(gameTime * 6) * 2); }
+    // 水汲みの進捗バー／岸での案内
+    if (player.fetch) {
+      var fpr = clamp(player.fetch.t / FETCH_TIME, 0, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(player.x - ox - 20, player.y - oy - 46, 40, 6);
+      ctx.fillStyle = '#57b6e8'; ctx.fillRect(player.x - ox - 19, player.y - oy - 45, 38 * fpr, 4);
+      ctx.font = '800 10.5px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('💧 水を汲んでいる…', player.x - ox, player.y - oy - 49);
+    } else if (!player.down && frontWaterTile()) {
+      ctx.font = '800 11px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('💧 👊で水を汲む（3秒）', player.x - ox, player.y - oy - 34);
+    }
+    if (player.sleepT > 0) { // 眠っている：残り時間表示
+      ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(player.x - ox - 30, player.y - oy - 64, 60, 16);
+      ctx.fillStyle = '#d9c8ff'; ctx.fillText('💤 あと' + Math.ceil(player.sleepT) + '秒', player.x - ox, player.y - oy - 50);
+    }
+  } });
+  drawables.sort(function (a, b) { return a.y - b.y; });
+  drawables.forEach(function (d) { d.fn(); });
+  // 施設の頭上表示（🖐️ラベル・施設HPバー・作業中ゲージ類）はキャラクターより手前に描く（キャラの後ろに隠れないように）。
+  // 暗闇オーバーレイとの前後関係は従来どおり（この後段で暗闇が上から描かれる）
+  facilities.forEach(function (f) {
+    var px = f.x - ox, py = f.y - oy;
+    if (f.shakeT > 0) px += Math.sin(f.shakeT * 60) * 1.4 * Math.min(1, f.shakeT / 0.12);
     // 施設HPバー（壊せる施設で、減っている時だけ。再点火中・修復中は進捗バーと重なるので出さない）
     // ※頭上ステータス表示は案内ラベル（ピル py-46〜py-27）と重ならないよう、バー上端 py-54・文字 py-57 に統一
     if (REBUILD_COST[f.type] && !f.broken && f.hp < f.maxhp && !f.relight && !f.repairing) {
@@ -5123,81 +5228,6 @@ function render() {
       ctx.fillText(label, px, py - 36);
     }
   });
-  // 宝箱（各階7個。未開封は近くで「🖐️ 宝箱」の案内）
-  chests.forEach(function (ch) {
-    if (ch.gone) return; // ミミックに変身した宝箱は描かない
-    var px = ch.x - ox, py = ch.y - oy;
-    if (px < -60 || py < -60 || px > W + 60 || py > H + 60) return;
-    drawChestAt(px, py, ch.opened);
-    if (!ch.opened && player && !player.down && dist2(player.x, player.y, ch.x, ch.y) < 62 * 62) {
-      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - 34, py - 34, 68, 17);
-      ctx.fillStyle = '#ffd94d'; ctx.fillText('🖐️ 宝箱', px, py - 21.5);
-    }
-  });
-
-  // ドロップ
-  drops.forEach(function (d) {
-    var px = d.x - ox, py = d.y - oy + Math.sin(gameTime * 4 + d.x) * 2;
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath(); ctx.ellipse(d.x - ox, d.y - oy + 8, 8, 3, 0, 0, 7); ctx.fill();
-    ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(ITEMS[d.key].icon, px, py);
-  });
-  // スライム・仲間・プレイヤー（Y順に描く）
-  var drawables = [];
-  slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } netInterpEnt(s, 0.4); } drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); });
-  if (NET.mode === 'guest') companions.forEach(function (c) { if (c.tx !== undefined) netInterpEnt(c, 0.35); });
-  if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) {
-    drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, phase: r.phase, name: r.name, hp: r.hp, maxhp: 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
-  });
-  companions.forEach(function (c) {
-    drawables.push({ y: c.y, fn: function () {
-      var toolKind = c.role === 'miner' ? 'pick' : (c.role === 'lamp' ? 'lantern' : 'pan');
-      if ((c.state === 'mining' || c.state === 'chopWood') && c.role !== 'miner') toolKind = 'pick'; // 掘る・叩く作業中はピッケルを描く（ククはフライパン prop が消えてピッケルだけが見える）
-      // 近づいた時の案内：気絶中は「🖐️ 復活させる」、HPが減っていれば「🖐️ 食べ物を渡す」
-      var promptText = null;
-      if (player && !player.down && dist2(player.x, player.y, c.x, c.y) < 62 * 62) {
-        if (c.down && !c.out) promptText = c.revive ? null : '🖐️ 復活させる';
-        else if (!c.down && c.sleepT > 0) promptText = c.wake ? null : '🖐️ 起こす';
-        else if (!c.down && c.hp < c.maxhp) promptText = '🖐️ 食べ物を渡す';
-      }
-      // 座標は画面変換して描く
-      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText });
-      if (c.sleepT > 0) { // 眠っている：残り時間表示
-        ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(c.x - ox - 30, c.y - oy - 64, 60, 16);
-        ctx.fillStyle = '#d9c8ff'; ctx.fillText('💤 あと' + Math.ceil(c.sleepT) + '秒', c.x - ox, c.y - oy - 50);
-      }
-    } });
-  });
-  drawables.push({ y: player.y, fn: function () {
-    var toolKind = selKey === 'sword' ? 'sword' : (selKey === 'lantern' ? 'lantern' : (selKey === 'pick' ? 'pick' : 'none'));
-    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: toolKind === 'sword' ? swordTier : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
-    if (player.ifr > 0 && Math.floor(gameTime * 14) % 2 === 0) {
-      ctx.fillStyle = 'rgba(255,80,60,0.25)';
-      ctx.beginPath(); ctx.arc(player.x - ox, player.y - oy - 4, 20, 0, 7); ctx.fill();
-    }
-    if (player.hu <= 20) { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.fillText('🍖', player.x - ox + 14, player.y - oy - 26 + Math.sin(gameTime * 6) * 2); }
-    // 水汲みの進捗バー／岸での案内
-    if (player.fetch) {
-      var fpr = clamp(player.fetch.t / FETCH_TIME, 0, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(player.x - ox - 20, player.y - oy - 46, 40, 6);
-      ctx.fillStyle = '#57b6e8'; ctx.fillRect(player.x - ox - 19, player.y - oy - 45, 38 * fpr, 4);
-      ctx.font = '800 10.5px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('💧 水を汲んでいる…', player.x - ox, player.y - oy - 49);
-    } else if (!player.down && frontWaterTile()) {
-      ctx.font = '800 11px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('💧 👊で水を汲む（3秒）', player.x - ox, player.y - oy - 34);
-    }
-    if (player.sleepT > 0) { // 眠っている：残り時間表示
-      ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(player.x - ox - 30, player.y - oy - 64, 60, 16);
-      ctx.fillStyle = '#d9c8ff'; ctx.fillText('💤 あと' + Math.ceil(player.sleepT) + '秒', player.x - ox, player.y - oy - 50);
-    }
-  } });
-  drawables.sort(function (a, b) { return a.y - b.y; });
-  drawables.forEach(function (d) { d.fn(); });
   // ゴブリンの矢（小さな矢。壁を越えて飛ぶ）
   arrows.forEach(function (a) {
     var ax = a.x - ox, ay = a.y - oy;
@@ -5258,11 +5288,14 @@ function render() {
   companions.forEach(function (c) { punch(c.x - ox, c.y - oy, c.role === 'lamp' ? 138 : 74, 0.9); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) { if (!r.down) punch(r.x - ox, r.y - oy, 110, 0.9); });
   torches.forEach(function (tc) { punch(tc.x - ox, tc.y - oy, 112 + Math.sin(gameTime * 9 + tc.x) * 6, 0.92); });
-  // クリスタル壁・キノコのほのかな光
-  for (var ty2 = ty0; ty2 <= ty1; ty2++) for (var tx2 = tx0; tx2 <= tx1; tx2++) {
-    if (grid[tIdx(tx2, ty2)] === 5) punch(tx2 * T + T / 2 - ox, ty2 * T + T / 2 - oy, 32, 0.28);
+  // クリスタル壁・キノコのほのかな光（開始・献上の演出中は出さない：暗転した画面にこの光だけが浮いて見えてしまうため）
+  var cutActive = (typeof startCut !== 'undefined' && !!startCut) || (typeof offerCut !== 'undefined' && !!offerCut);
+  if (!cutActive) {
+    for (var ty2 = ty0; ty2 <= ty1; ty2++) for (var tx2 = tx0; tx2 <= tx1; tx2++) {
+      if (grid[tIdx(tx2, ty2)] === 5) punch(tx2 * T + T / 2 - ox, ty2 * T + T / 2 - oy, 32, 0.28);
+    }
+    shrooms.forEach(function (s) { if (!s.taken) punch(s.x - ox, s.y - oy, 32, 0.2); });
   }
-  shrooms.forEach(function (s) { if (!s.taken) punch(s.x - ox, s.y - oy, 32, 0.2); });
   // 青スライムだけがぼんやりと発光する（暗闇でも居場所がうっすら分かる）
   slimes.forEach(function (s) { if (s.kind === 'blue' && s.hp > 0) punch(s.x - ox, s.y - oy, 56, 0.3); });
   ctx.drawImage(lightCv, 0, 0, W, H);
@@ -5432,7 +5465,8 @@ var NET = {
   lastGov: 0, // 最後に受けたゲームオーバー演出の通知（meta.gov）
   lastOffer: 0, // 最後に受けた献上演出の通知（meta.offer）
   revivingTarget: null, hostGone: false, pubCount: 0, lastCpuRevive: 0, lastRst: 0,
-  matesSel: null // お手伝いダイアログの選択 [ガド,ラン,クク] の 1/0。ルームセッション中ずっと保持する
+  matesSel: null, // お手伝いダイアログの選択 [ガド,ラン,クク] の 1/0。ルームセッション中ずっと保持する
+  cheatRoom: false // コード「753」で作る神モード（チート）ルームのホスト用フラグ。enterRoom が meta.cheat=1 として全員へ伝える
 };
 (function () {
   /* uidはタブごとに持つ（sessionStorage）。localStorageだと同じ端末の2タブ目が
@@ -5502,12 +5536,13 @@ function titleError(msg) { var e = document.getElementById('titleErr'); if (e) e
 /* ---------------- ルーム作成／参加／ロビー ---------------- */
 function enterRoom(code, asHost) {
   NET.code = code; NET.isHost = asHost; NET.mode = asHost ? 'host' : 'guest'; NET.started = false; NET.hostGone = false;
+  CHEAT = asHost ? !!NET.cheatRoom : false; // 神モードはホストが meta.cheat で宣言し、ゲストは meta 受信で追随する
   NET.roomRef = netDb.ref('rooms/' + code);
   NET.myRef = NET.roomRef.child('players/' + NET.uid);
   NET.myRef.set({ name: myName, char: myCharIdx, x: CX * T + T / 2, y: (CY + 2) * T + T / 2, fx: 0, fy: 1, hp: 100, hu: 100, down: 0, downT: 0, reviveP: 0, tool: 'pick', tt: 0, pk: 1, swing: 0, lastSeen: Date.now() });
   NET.myRef.onDisconnect().remove();
   if (asHost) {
-    NET.roomRef.child('meta').set({ game: 'gankutsu', host: NET.uid, phase: 'lobby', seed: NET.seed, hostBeat: Date.now() });
+    NET.roomRef.child('meta').set({ game: 'gankutsu', host: NET.uid, phase: 'lobby', seed: NET.seed, hostBeat: Date.now(), cheat: NET.cheatRoom ? 1 : 0 });
     NET.roomRef.child('meta').onDisconnect().update({ hostBeat: 0 });
   }
   attachNetListeners();
@@ -5532,6 +5567,7 @@ function renderLobbyList() {
   var info = document.getElementById('lobbyInfo');
   if (info) info.textContent = '現在 ' + n + ' 人（2〜8人で開始できます）';
   if (!NET.isHost && NET.meta && NET.meta.hostBeat === 0 && info) info.textContent = 'ホストが退出しました。退出して入り直してね';
+  if (info && ((NET.meta && NET.meta.cheat) || NET.cheatRoom)) info.textContent = '✨ 神モード中 ✨ ' + info.textContent;
   var btn = document.getElementById('btnStartOnline');
   if (btn) {
     btn.style.display = NET.isHost ? '' : 'none';
@@ -5548,6 +5584,7 @@ function attachNetListeners() {
   rr.child('players').on('value', function (s) { NET.players = s.val() || {}; netIbObservePlayers(); if (!NET.started) renderLobbyList(); });
   rr.child('meta').on('value', function (s) {
     var m = s.val() || {}; NET.meta = m;
+    CHEAT = !!m.cheat; // 神モード（チートルーム）かどうかを meta から全員で同期する
     if (m.mates && m.mates.length === 3) NET.matesSel = [m.mates[0] ? 1 : 0, m.mates[1] ? 1 : 0, m.mates[2] ? 1 : 0]; // お手伝い編成を全員で共有
     if (m.phase === 'play' && !NET.started) { NET.started = true; startOnlineGame(m.seed || NET.seed); playStartCutscene(); }
     if (!NET.started) renderLobbyList();
@@ -5942,7 +5979,7 @@ function netRemoteDrawList() {
       bobT: performance.now() / 95, moving: moving,
       tool: r.tool || 'pick', tt: r.tt || 0, swingT: r.swing ? 0.15 : 0,
       name: r.name || '？', phase: id.length * 1.7,
-      hp: (r.hp !== undefined ? r.hp : 100), down: !!r.down, out: !!r.out, downT: r.downT || 0, reviveP: r.reviveP || 0,
+      hp: (r.hp !== undefined ? r.hp : 100), maxhp: r.mhp || 100, down: !!r.down, out: !!r.out, downT: r.downT || 0, reviveP: r.reviveP || 0,
       sleep: !!r.slp, wakeP: r.wakeP || 0,
       promptText: (r.down && !r.out && player && !player.down && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 復活させる'
         : (!r.down && r.slp && player && !player.down && !(player.sleepT > 0) && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 起こす' : null
@@ -6110,7 +6147,7 @@ function netProcessReq(q) {
     case 'wood': {
       var w = woodBlocks[q.i];
       if (w && !w.taken) {
-        w.hp -= 1; burst(w.x, w.y, '#b08954', 5, 80); SE.hitRock();
+        w.hp -= CHEAT ? 99 : 1; burst(w.x, w.y, '#b08954', 5, 80); SE.hitRock(); // 神モード：ゲストの木ブロック破壊も1撃
         if (w.hp <= 0) { w.taken = true; w.respawnT = 120; w.hp = 3; spawnDrop(w.x, w.y, 'wood', irnd(1, 3)); SE.brk(); }
       }
       break;
@@ -6163,6 +6200,12 @@ function netProcessReq(q) {
       break;
     }
     case 'smelt': {
+      if (CHEAT) { // 神モード：素材フリー。検証・返却なしでキューに積むだけ
+        var fC = facByType('furnace');
+        var fitC = Math.max(0, Math.min(q.n || 0, JOB_QUEUE_MAX - smeltQueue.length));
+        if (fC && !fC.broken) { for (var ci2 = 0; ci2 < fitC; ci2++) smeltQueue.push({ kind: 'smelt', from: q.from, to: q.to, t: SMELT_TIME, owner: q.u }); if (fitC > 0) SE.craft(); }
+        break;
+      }
       // 精錬キューへ1個ずつ積む（手持ち分はゲスト側で支払い済み。ボックス分はホストが検証してから引く。入らなかった分・払い過ぎた手持ち分は手持ちへ返却する）
       var f = facByType('furnace');
       var nQ = q.n || 0;
@@ -6197,6 +6240,11 @@ function netProcessReq(q) {
       break;
     }
     case 'cook': {
+      if (CHEAT) { // 神モード：素材フリー。検証・返却なしでキューに積むだけ
+        var ffC = facByType('fire');
+        if (!(ffC && ffC.broken) && cookQueue.length < JOB_QUEUE_MAX) cookQueue.push({ kind: 'cook', give: q.give, name: q.name, cost: {}, t: COOK_TIME, owner: q.u });
+        break;
+      }
       var ff = facByType('fire');
       if ((ff && ff.broken) || cookQueue.length >= JOB_QUEUE_MAX) {
         netRefundHand(q.u, q.cost, q.boxCost); // ゲストが先払いした手持ち分だけ返す（ボックス分はまだ引いていない）
@@ -6230,6 +6278,7 @@ function netProcessReq(q) {
     }
     case 'offer': advanceFloor(); break; // ゲストの献上（アーティファクトはゲスト側で消費済み）
     case 'giveUp': startGameOverRestart(); break; // ゲストの「あきらめる」→全員ゲームオーバー（ホストが実行）
+    case 'cheatJump': if (CHEAT) executeCheatJump(q.floor || 1); break; // 神モードの階ジャンプ（ゲスト→ホストが実行）
     case 'goldRevive': {
       // ゲストの「金1個で復活」：ボックス分がある場合だけホストが検証・差し引いて許可を返す（全額手持ち払いはホスト側処理なし）
       // 脱落したゲストからは受け付けない（気絶中のみ有効。手持ちで払った分は返す）
@@ -6332,6 +6381,13 @@ function netProcessReq(q) {
       break;
     }
     case 'craft': {
+      if (CHEAT) { // 神モード：素材フリー。検証・返却なしでキューに積むだけ（二重注文防止だけ従来どおり）
+        var benchC2 = facByType('bench');
+        var rcC = CRAFT_COSTS[q.key];
+        var dupC2 = !!rcC && q.key !== 'torch3' && q.key !== 'htorch' && craftQueue.some(function (j) { return j.key === q.key && j.owner === q.u; });
+        if (benchC2 && !benchC2.broken && rcC && !dupC2 && craftQueue.length < JOB_QUEUE_MAX) craftQueue.push({ kind: 'craft', key: q.key, name: q.name, cost: {}, t: CRAFT_TIME, owner: q.u });
+        break;
+      }
       // 作業台クラフト（キュー方式）：ホストが実レシピコストとボックス残量を検証・差し引いてからクラフトキューに積む。
       // 進捗・完了はホスト権威で、完了効果は completeCraftJob が注文者本人にだけ届ける
       var benchC = facByType('bench');
@@ -6521,7 +6577,7 @@ setInterval(function () {
     var tk = selKey === 'sword' ? 'sword' : (selKey === 'lantern' ? 'lantern' : (selKey === 'pick' ? 'pick' : 'none'));
     NET.myRef.update({
       x: Math.round(player.x), y: Math.round(player.y), fx: player.face.x, fy: player.face.y,
-      hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), down: player.down ? 1 : 0, out: player.out ? 1 : 0,
+      hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
       downT: Math.round(player.downT * 10) / 10, reviveP: player.down ? Math.round(player.reviveT / REVIVE_TIME * 100) / 100 : 0,
       slp: player.sleepT > 0 ? 1 : 0, wakeP: player.sleepT > 0 ? Math.round((player.wakeT || 0) / WAKE_TIME * 100) / 100 : 0,
       tool: tk, tt: tk === 'sword' ? swordTier : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
@@ -6603,12 +6659,12 @@ function guestUpdate(dt) {
       tryMove(p, mx * sp * dt, my * sp * dt);
       p.bobT += dt * 11;
     }
-    p.hu = clamp(p.hu - dt * (100 / 330), 0, 100);
+    p.hu = clamp(p.hu - dt * (100 / 330), 0, pMaxHu());
     if (p.hu <= 0) { p.hp -= dt * 1.6; if (p.hp <= 0) startDownPlayer('🍖 おなかがすいて気絶した！仲間が助けに来てくれるはず…（60秒以内）'); }
     else {
       var cf2 = facByType('core'), ff2 = facByType('fire');
       var warm = (cf2 && dist2(p.x, p.y, cf2.x, cf2.y) < 170 * 170) || (ff2 && fireFuel > 0 && dist2(p.x, p.y, ff2.x, ff2.y) < 120 * 120);
-      if (warm && p.hu > 25 && p.hp < 100) p.hp = clamp(p.hp + dt * 2.4, 0, 100);
+      if (warm && p.hu > 25 && p.hp < pMaxHp()) p.hp = clamp(p.hp + dt * 2.4, 0, pMaxHp());
     }
   }
   unstickEntity(p); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（自分のプレイヤーは各クライアントが担当）
@@ -6785,7 +6841,7 @@ function giveUpNo() { hideGiveUpDialog(); giveUpLatch = true; } // 「助けを�
 /* 金1個でその場で復活する（HP満タン・アイテムそのまま・気絶タイマー解除）。自分のクライアントで実行する */
 function doGoldReviveLocal() {
   if (!player || !player.down || player.out) return; // 脱落後は金でも復活できない（使えるのは気絶中だけ）
-  player.down = false; player.hp = 100; player.reviveT = 0; player.downT = 0; player.sleepT = 0;
+  player.down = false; player.hp = (typeof pMaxHp === 'function') ? pMaxHp() : 100; player.reviveT = 0; player.downT = 0; player.sleepT = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
   burst(player.x, player.y, '#ffd94d', 18, 130); SE.levelup();
   toast('🪙 金の力で復活した！（HP満タン）', 2800);
@@ -6913,14 +6969,47 @@ function buildSettingsMenu() {
   wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
   row.appendChild(bHelp); row.appendChild(bGive);
   card.appendChild(title); card.appendChild(bClose); card.appendChild(row);
+  // 神モード中だけ出す：階ジャンプ（1〜12階。今いる階は押せない）
+  var cheatBox = document.createElement('div');
+  cheatBox.style.display = 'none'; cheatBox.style.marginTop = '14px';
+  var cheatTitle = document.createElement('div');
+  cheatTitle.textContent = '✨ 神モード中';
+  cheatTitle.style.fontSize = '14px'; cheatTitle.style.fontWeight = '900'; cheatTitle.style.color = '#ffd94d'; cheatTitle.style.margin = '0 2px 8px';
+  var jumpLabel = document.createElement('div');
+  jumpLabel.textContent = '階ジャンプ（持ち物リセット／金は保持）';
+  jumpLabel.style.fontSize = '12px'; jumpLabel.style.fontWeight = '700'; jumpLabel.style.color = '#d8c9a8'; jumpLabel.style.margin = '0 2px 6px';
+  var jumpRow = document.createElement('div');
+  jumpRow.style.display = 'flex'; jumpRow.style.flexWrap = 'wrap'; jumpRow.style.gap = '6px';
+  var jumpBtns = [];
+  for (var jf = 1; jf <= 12; jf++) {
+    (function (f) {
+      var b = document.createElement('button');
+      b.textContent = f + '階';
+      b.style.fontSize = '13px'; b.style.fontWeight = '900'; b.style.padding = '7px 0'; b.style.width = '52px';
+      b.style.borderRadius = '9px'; b.style.cursor = 'pointer';
+      b.style.border = '2px solid #8a7a5c'; b.style.background = 'transparent'; b.style.color = '#ffe9c9';
+      b.addEventListener('click', function () { cheatJumpTo(f); });
+      jumpRow.appendChild(b); jumpBtns.push(b);
+    })(jf);
+  }
+  cheatBox.appendChild(cheatTitle); cheatBox.appendChild(jumpLabel); cheatBox.appendChild(jumpRow);
+  card.appendChild(cheatBox);
   wrap.appendChild(card);
   document.body.appendChild(wrap);
-  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose };
+  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, cheatBox: cheatBox, jumpBtns: jumpBtns };
 }
 function openSettingsMenu() {
   if (typeof state === 'undefined' || state !== 'play') return; // ゲームプレイ中だけ（タイトル・ロビーでは⚙️自体が出ない）
   buildSettingsMenu();
   if (!settingsEls) return;
+  var cheatOnNow = (typeof CHEAT !== 'undefined' && CHEAT);
+  if (settingsEls.cheatBox) settingsEls.cheatBox.style.display = cheatOnNow ? '' : 'none'; // 階ジャンプは神モード中だけ
+  if (cheatOnNow && settingsEls.jumpBtns) settingsEls.jumpBtns.forEach(function (b, i) {
+    var cur = (i + 1) === dungeonFloor; // 今いる階は選べない
+    b.disabled = cur;
+    b.style.opacity = cur ? '0.35' : '1';
+    b.style.cursor = cur ? 'default' : 'pointer';
+  });
   settingsEls.wrap.style.display = 'flex';
 }
 function hideSettingsMenu() { if (settingsEls) settingsEls.wrap.style.display = 'none'; }
@@ -6940,6 +7029,43 @@ function settingsGiveUpYes() { // 確認「はい」：気絶窓の giveUpYes �
   hideGiveUpDialog();
   if (NET.mode === 'guest') { netReq({ t: 'giveUp' }); return; } // 実行はホスト（全員に演出＋地下1階リスタート）
   startGameOverRestart();
+}
+/* ---------------- 神モード：階ジャンプ ----------------
+   ⚙️メニューの階ボタンから呼ぶ。ホスト／ソロは即実行、ゲストは req {t:'cheatJump'} でホストが実行する（giveUp と同じ流儀）。
+   遷移そのものは献上の階移動と同じ（持ち物・装備・施設リセット／金は保持／累計記録は継続）。今いる階へは飛べない */
+function cheatJumpTo(f) {
+  hideSettingsMenu();
+  if (typeof CHEAT === 'undefined' || !CHEAT || state !== 'play') return;
+  if (f === dungeonFloor || gameOverActive) return;
+  if (typeof WORLD_FROZEN !== 'undefined' && WORLD_FROZEN) return; // 停止中（全員気絶・演出）は実行しない
+  if (NET.mode === 'guest') { netReq({ t: 'cheatJump', floor: f }); return; }
+  executeCheatJump(f);
+}
+function executeCheatJump(f) {
+  f = Math.max(1, Math.min(12, Math.floor(f) || 1));
+  if (f === dungeonFloor || gameOverActive) return;
+  var keep = { t: gameTime, k: killCount, m: minedCount };
+  dungeonFloor = f; ended = false;
+  if (NET.mode === 'host' && NET.roomRef) {
+    var ns = Math.floor(Math.random() * 2000000000) + 1;
+    NET.tileDirty = {}; NET.pendingPick = {}; NET.pendingShroom = {};
+    NET.fetchJobs = {}; NET.sleepT = {};
+    NET.roomRef.child('tiles').remove();
+    NET.roomRef.child('world').remove();
+    NET.roomRef.child('req').remove();
+    NET.roomRef.child('ev').remove();
+    NET.roomRef.child('meta').update({
+      seed: ns, rst: Date.now(), floor: f,
+      floorMsg: '✨ 神モード：地下' + f + '階へジャンプした！',
+      keepStats: 1, frozen: 0, phase: 'play', hostBeat: Date.now()
+    });
+    startOnlineGame(ns);
+  } else if (NET.mode !== 'guest') {
+    startGame();
+  }
+  gameTime = keep.t; killCount = keep.k; minedCount = keep.m; dayPrev = Math.floor(gameTime / dayLen) + 1;
+  toast('✨ 神モード：地下' + f + '階へジャンプした（持ち物・道具はリセット／金は保持）', 3400);
+  updateHUD();
 }
 /* 自分の気絶を監視してウィンドウを出し入れする（全モード共通・本人のプレイヤーだけが対象） */
 setInterval(function () {
@@ -7407,26 +7533,30 @@ document.getElementById('btnSolo').addEventListener('click', function () {
   startGame();
   playStartCutscene(); // ゲームスタート演出（暗転＋「地下1階」＋ゲージ演出）
 });
-document.getElementById('btnCreate').addEventListener('click', function () {
+document.getElementById('btnCreate').addEventListener('click', function () { createRoomFlow(false); });
+/* ルーム作成の共通処理。cheat=true の時は神モード（チート）ルームとして作る（コード欄に「753」と入れて参加ボタン、から呼ばれる） */
+function createRoomFlow(cheat) {
   initAudio();
   readProfileFromForm();
   if (!myName) { titleError('名前を入力してね'); return; }
   saveProfile();
   if (!fbInit()) { titleError('通信の初期化に失敗しました（ネット接続を確認してね）'); return; }
-  titleError('ルームを作成中…');
+  titleError(cheat ? '✨ 神モードのルームを作成中…' : 'ルームを作成中…');
   var code = String(Math.floor(1000 + Math.random() * 9000));
   netDb.ref('rooms/' + code + '/meta').once('value').then(function (s) {
     if (s.exists()) { titleError('コードが重なった！もう一度「ルームを作る」を押してね'); return; }
     NET.seed = Math.floor(Math.random() * 2000000000) + 1;
+    NET.cheatRoom = !!cheat;
     enterRoom(code, true);
   }).catch(function () { titleError('通信エラー。もう一度試してね'); });
-});
+}
 document.getElementById('btnJoin').addEventListener('click', function () {
   initAudio();
   readProfileFromForm();
   if (!myName) { titleError('名前を入力してね'); return; }
   saveProfile();
   var code = (document.getElementById('inCode').value || '').trim();
+  if (code === '753') { createRoomFlow(true); return; } // 神モード：コード「753」は参加ではなくチートルームの新規作成（ホストになる）
   if (!/^\d{4}$/.test(code)) { titleError('4桁のルームコードを入力してね'); return; }
   if (!fbInit()) { titleError('通信の初期化に失敗しました（ネット接続を確認してね）'); return; }
   titleError('ルームを探しています…');
