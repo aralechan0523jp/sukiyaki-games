@@ -654,7 +654,7 @@ function humanNearPos(x, y, maxD) {
 var DISHES = [
   { icon: '🍢', name: '焼ききのこ', desc: '空腹+32／体力+25', cost: { mushroom: 1 }, give: 'grilledMush' },
   { icon: '🍲', name: 'きのこシチュー', desc: '空腹+55／体力+25（回復ごはん）', cost: { mushroom: 2, jelly: 1 }, give: 'stew' },
-  { icon: '🍖', name: '焼いた肉', desc: '空腹+75／体力+75（水いらず）', cost: { meat: 1 }, give: 'grilledMeat', noWater: true }
+  { icon: '🍖', name: '焼いた肉', desc: '空腹+75／体力+75', cost: { meat: 1 }, give: 'grilledMeat', noWater: true }
 ];
 /* 料理の注文：材料＋水1個（焼いた肉は水なし）を注文時に消費してキューに積む。注文できたら true */
 function orderDish(d) {
@@ -2937,7 +2937,7 @@ function openPanel(type) {
     if (!lit) body.appendChild(el('<div style="font-size:13px;color:#ff8a7a;font-weight:700;margin-bottom:6px;">火が消えているので料理できない。</div>'));
     body.appendChild(el(queueStatusHtml('cook')));
     DISHES.forEach(function (d) {
-      row(d.icon, d.name, costText(d.cost) + (d.noWater ? '　💧水いらず' : '　💧水 1個'), '作る', function () {
+      row(d.icon, d.name, costText(d.cost) + (d.noWater ? '' : '　💧水 1個'), '作る', function () {
         orderDish(d);
         openPanel('fire');
       }, !lit || (!CHEAT && !canAffordPlus(d.cost)) || (!d.noWater && !CHEAT && countPlus('water') < 1) || cookQueue.length >= JOB_QUEUE_MAX);
@@ -7695,7 +7695,8 @@ function executeFloor1Restart() {
    暗転（約1.3秒）→ 真っ暗なまま「地下1階」の大文字だけを約2秒表示 → フェードイン（約1.2秒）という順序。
    凍結解除はフェードイン完了ではなくフェードイン開始時点（明け始めたら動けてよい）。
    ゲージ演出（startGaugeFx：HP・空腹・仲間HPバーが 0→実値まで満ちる＋SE.gaugeUp）もフェードイン開始から始まる。
-   文字はフェードインに合わせて一緒に消えていく。金リスタート・ゲームオーバーリスタート・階遷移では出さない。
+   文字はフェードイン中も薄くならず、明るくなった後も約2秒残ってから、文字だけが約1秒かけてフェードアウトする。
+   金リスタート・ゲームオーバーリスタート・階遷移では出さない。
    オンラインでは各クライアントが自分の開始タイミングで同じ演出を再生する（同期はしない）。 */
 /* 仲間の開始待機（startWaitT）を「今から約1.5秒」にセットし直す共通処理。
    階が切り替わる演出では、待機はマップ生成時点ではなくフェードイン開始（＝凍結解除）時点から
@@ -7727,11 +7728,10 @@ function playStartCutscene() {
 function startCutFadeIn(sc) {
   sc.phase = 'fadein'; sc.phaseT = performance.now();
   if (offerEls) {
-    // 暗転を明けさせる。「地下1階」の文字もフェードインに合わせて一緒に消していく
+    // 暗転だけを明けさせる。「地下1階」の文字は薄くならず、そのまま表示され続ける
+    // （フェードイン完了後も CUT_TEXT_HOLD_MS 保持され、その後文字だけがフェードアウトする）
     offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
     offerEls.wrap.style.opacity = '0';
-    offerEls.big.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
-    offerEls.big.style.opacity = '0';
   }
   // 凍結解除はフェードイン開始時点（明け始めたらプレイヤーも仲間も動けてよい）
   if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
@@ -7759,8 +7759,17 @@ function startCutTick() {
     // 真っ暗なまま「地下1階」の文字だけが見えている時間。ここが終わってからフェードインを始める
     if (now - sc.phaseT >= CUT_TEXT_DARK_MS) startCutFadeIn(sc);
   } else if (sc.phase === 'fadein') {
-    // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
-    if (now - sc.phaseT >= OFFER_FADEIN_MS) startCutFinish();
+    // 凍結は開始時点で解除済み。フェードインが終わっても文字は消さず、保持フェーズへ
+    if (now - sc.phaseT >= OFFER_FADEIN_MS) { sc.phase = 'texthold'; sc.phaseT = now; }
+  } else if (sc.phase === 'texthold') {
+    // 明るくなった画面の上に「地下1階」の文字をそのまま残す時間。終わったら文字だけフェードアウト
+    if (now - sc.phaseT >= CUT_TEXT_HOLD_MS) {
+      sc.phase = 'textfade'; sc.phaseT = now;
+      if (offerEls) { offerEls.big.style.transition = 'opacity ' + (CUT_TEXT_FADEOUT_MS / 1000) + 's ease'; offerEls.big.style.opacity = '0'; }
+    }
+  } else if (sc.phase === 'textfade') {
+    // 文字が消えきったらオーバーレイを片付けて演出終了
+    if (now - sc.phaseT >= CUT_TEXT_FADEOUT_MS) startCutFinish();
   }
 }
 
@@ -7769,6 +7778,7 @@ function startCutTick() {
    献上・開始演出と同じ暗転シーケンスを適用する：
    暗転（真っ暗）→ 暗闇の中でリスタート処理（マップ再生成・全員の配置確定）を実行 →
    暗いまま「地下◯階」を約2秒表示（CUT_TEXT_DARK_MS）→ フェードイン（約1.2秒）。
+   文字はフェードイン中も薄くならず、明るくなった後も約2秒（CUT_TEXT_HOLD_MS）残ってから、文字だけが約1秒（CUT_TEXT_FADEOUT_MS）かけてフェードアウトする。
    フェードイン開始時点で凍結解除・ゲージ演出（startGaugeFx）開始・仲間の開始待機アームを行う。
    ホスト／ソロ：exec にリスタート実行関数を渡し、暗転ピークで呼ぶ。実行関数内の startGaugeFx は
    gaugeFxHold で抑止し（startGaugeFxHeld 経由）、フェードイン開始時に演出側が開始する。
@@ -7829,11 +7839,10 @@ function restartCutPeak() {
 function restartCutFadeIn(rc) {
   rc.phase = 'fadein'; rc.phaseT = performance.now();
   if (offerEls) {
-    // 暗転を明けさせる。「地下◯階」の文字もフェードインに合わせて一緒に消していく
+    // 暗転だけを明けさせる。「地下◯階」の文字は薄くならず、そのまま表示され続ける
+    // （フェードイン完了後も CUT_TEXT_HOLD_MS 保持され、その後文字だけがフェードアウトする）
     offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
     offerEls.wrap.style.opacity = '0';
-    offerEls.big.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
-    offerEls.big.style.opacity = '0';
   }
   // 凍結解除はフェードイン開始時点（明け始めたらプレイヤーも仲間も動けてよい）
   if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
@@ -7859,8 +7868,17 @@ function restartCutTick() {
     // 画面は真っ暗なまま、「地下◯階」の文字だけが見えている時間。ここが終わってからフェードインを始める
     if (now - rc.phaseT >= CUT_TEXT_DARK_MS) restartCutFadeIn(rc);
   } else if (rc.phase === 'fadein') {
-    // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
-    if (now - rc.phaseT >= OFFER_FADEIN_MS) restartCutFinish();
+    // 凍結は開始時点で解除済み。フェードインが終わっても文字は消さず、保持フェーズへ
+    if (now - rc.phaseT >= OFFER_FADEIN_MS) { rc.phase = 'texthold'; rc.phaseT = now; }
+  } else if (rc.phase === 'texthold') {
+    // 明るくなった画面の上に「地下◯階」の文字をそのまま残す時間。終わったら文字だけフェードアウト
+    if (now - rc.phaseT >= CUT_TEXT_HOLD_MS) {
+      rc.phase = 'textfade'; rc.phaseT = now;
+      if (offerEls) { offerEls.big.style.transition = 'opacity ' + (CUT_TEXT_FADEOUT_MS / 1000) + 's ease'; offerEls.big.style.opacity = '0'; }
+    }
+  } else if (rc.phase === 'textfade') {
+    // 文字が消えきったらオーバーレイを片付けて演出終了
+    if (now - rc.phaseT >= CUT_TEXT_FADEOUT_MS) restartCutFinish();
   }
 }
 
@@ -7869,7 +7887,7 @@ function restartCutTick() {
    暗転のピーク（真っ暗な状態）で階遷移を実行して全員の配置を確定させ、そのまま真っ暗な状態で
    「地下◯階」の大きな文字だけを約2秒表示してから、ゆっくりフェードインする。
    凍結解除はフェードイン完了ではなくフェードイン開始時点（明け始めたら動けてよい）。
-   文字はフェードインに合わせて一緒に消えていく。
+   文字はフェードイン中も薄くならず、明るくなった後も約2秒（CUT_TEXT_HOLD_MS）残ってから、文字だけが約1秒（CUT_TEXT_FADEOUT_MS）かけてフェードアウトする。
    ホスト／1人練習では advanceFloor から startOfferCutscene(false) が呼ばれ、ホストは meta.offer でゲストにも伝える。
    ゲストは startOfferCutscene(true) で同じ演出を再生し、階遷移そのものは meta.rst（ホストの advanceFloorNow 経由）で追随する。
    ゲストは自分の rst が適用されるまで暗転のまま待ち、フェードインは rst 適用後（＋文字表示）でなければ始まらない。
@@ -7879,6 +7897,8 @@ var offerCut = null;      // 演出状態 {remote, ending, phase, t0, phaseT, tr
 var offerEls = null;      // 演出オーバーレイのDOM参照 {wrap: 暗転用, bigWrap: 文字用ラッパ, big: 文字}
 var OFFER_GLOW_MS = 1800, OFFER_FADE_MS = 1300, OFFER_FADEIN_MS = 1200;
 var CUT_TEXT_DARK_MS = 2000;      // 暗転ピークで階遷移を終えたあと、真っ暗なまま大文字だけを見せる時間（献上・開始演出共通）
+var CUT_TEXT_HOLD_MS = 2000;      // フェードイン完了後も大文字をそのまま表示し続ける時間（献上・開始・やり直し共通）
+var CUT_TEXT_FADEOUT_MS = 1000;   // 保持のあと、大文字だけが単独でフェードアウトして消える時間（同上）
 function buildOfferOverlay() {
   if (offerEls || typeof document === 'undefined' || !document.body) return;
   var wrap = document.createElement('div');
@@ -7924,11 +7944,11 @@ function startOfferCutscene(remote, endingHint) {
 function offerCutFadeIn(oc) {
   oc.phase = 'fadein'; oc.phaseT = performance.now();
   if (offerEls) {
-    // 暗転を明けさせる。「地下◯階」の文字もフェードインに合わせて一緒に消していく
+    // 暗転だけを明けさせる。「地下◯階」の文字は薄くならず、そのまま表示され続ける
+    // （フェードイン完了後も CUT_TEXT_HOLD_MS 保持され、その後文字だけがフェードアウトする。
+    //   エンディング等で文字を出していない場合は従来どおりフェードイン完了で終了する）
     offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
     offerEls.wrap.style.opacity = '0';
-    offerEls.big.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
-    offerEls.big.style.opacity = '0';
   }
   // 凍結解除はフェードイン開始時点（明け始めたらプレイヤーも仲間も動けてよい）
   if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
@@ -7976,6 +7996,7 @@ function offerCutTick() {
       // 遷移後の階を大きく表示する。画面はまだ真っ暗なまま、文字だけが見えるフェーズへ
       // （ゲストは自分の rst が適用されるまでここに来ない＝フェードインは必ず rst 適用後に始まる）
       if (offerEls) { offerEls.big.textContent = '地下' + dungeonFloor + '階'; offerEls.big.style.opacity = '1'; }
+      oc.textShown = true;
       oc.phase = 'textshow'; oc.phaseT = now;
     } else if (now - oc.phaseT > 6000 && !oc.pouchWait) {
       offerCutFadeIn(oc); // ゲストで rst が来ない異常時の保険（真っ暗なまま固まらないようにする。ポーチ待ちの間は除く）
@@ -7986,8 +8007,23 @@ function offerCutTick() {
     if (now - oc.phaseT >= CUT_TEXT_DARK_MS) offerCutFadeIn(oc);
   } else if (oc.phase === 'fadein') {
     offerGlowBoost = Math.max(0, offerGlowBoost - 0.06);
-    // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
-    if (now - oc.phaseT >= OFFER_FADEIN_MS) offerCutFinish();
+    // 凍結は開始時点で解除済み。フェードインが終わっても文字は消さず、保持フェーズへ
+    // （文字を出していない場合＝エンディング・異常時保険は従来どおりここで終了）
+    if (now - oc.phaseT >= OFFER_FADEIN_MS) {
+      if (oc.textShown) { oc.phase = 'texthold'; oc.phaseT = now; }
+      else offerCutFinish();
+    }
+  } else if (oc.phase === 'texthold') {
+    offerGlowBoost = Math.max(0, offerGlowBoost - 0.06);
+    // 明るくなった画面の上に「地下◯階」の文字をそのまま残す時間。終わったら文字だけフェードアウト
+    if (now - oc.phaseT >= CUT_TEXT_HOLD_MS) {
+      oc.phase = 'textfade'; oc.phaseT = now;
+      if (offerEls) { offerEls.big.style.transition = 'opacity ' + (CUT_TEXT_FADEOUT_MS / 1000) + 's ease'; offerEls.big.style.opacity = '0'; }
+    }
+  } else if (oc.phase === 'textfade') {
+    offerGlowBoost = Math.max(0, offerGlowBoost - 0.06);
+    // 文字が消えきったらオーバーレイを片付けて演出終了
+    if (now - oc.phaseT >= CUT_TEXT_FADEOUT_MS) offerCutFinish();
   }
 }
 
