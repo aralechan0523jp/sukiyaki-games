@@ -1590,7 +1590,7 @@ function chestSpotOk(tx, ty) {
 /* ---------------- エンティティ生成 ---------------- */
 function makePlayer() {
   return {
-    x: CX * T + T / 2, y: (CY + 2) * T + T / 2, r: 13, speed: CHEAT ? 344 : 172,
+    x: CX * T + T / 2, y: (CY + 2) * T + T / 2, r: 13, speed: CHEAT ? 280 : 130,
     hp: pMaxHp(), hu: pMaxHu(), face: { x: 0, y: 1 }, swingT: 0, swingCd: 0, ifr: 0,
     bobT: 0, moving: false, down: false, downT: 0, reviveT: 0, hurtT: 0, fetch: null, sleepT: 0, out: false
   };
@@ -1625,7 +1625,7 @@ function makeCompanions() {
     var sp = compSpawnPos(d.x, d.y);
     return {
       role: d.role, kind: d.kind, name: d.name, icon: d.icon, color: d.color, hair: d.hair,
-      x: sp[0] * T + T / 2, y: sp[1] * T + T / 2, r: 12, speed: 148,
+      x: sp[0] * T + T / 2, y: sp[1] * T + T / 2, r: 12, speed: 110,
       baseMaxHp: d.hp || 100, // 基礎の最大HP（ガド200・他100。神モードと献上ボーナスは refreshCompanionMaxHp / 生成時に上乗せ）
       hp: (CHEAT ? 1000 : (d.hp || 100)) + partyBonus.hp, maxhp: (CHEAT ? 1000 : (d.hp || 100)) + partyBonus.hp, hurtT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false,
       face: { x: 0, y: 1 }, swingT: 0, bobT: rnd(0, 6), bubble: '', bubbleT: 0,
@@ -1635,35 +1635,35 @@ function makeCompanions() {
     };
   });
 }
-/* スライム：緑（HP6・攻撃4・速さ80）／赤（HP18・攻撃6・速さ160）／黄（HP45・攻撃12・速さ300）／紫（HP90・攻撃16・速さ500）／青大（HP120・攻撃22・速さ800・ボス）
+/* スライム：緑（HP6・攻撃4・速さ80）／赤（HP18・攻撃6・速さ140）／黄（HP45・攻撃12・速さ160）／紫（HP90・攻撃16・速さ200）／青大（HP120・攻撃22・速さ180・ボス）
    ※HPは「地下1階・1日目」の基準値。階・日数では HP = round(基準値 × 基礎HP / 6) でスケーリングし、攻撃・速さは固定
    黄・紫は外周グループ：ホストから25タイルより外側のマップ全体の床に出現し、緑・赤とは独立の上限（固定24体）で数える
    緑は従来より速く（52→80）、索敵600px・一度見つけたら追い続ける
-   ゴブリン：四隅の洞の番人。HPは基準値40、速さ200、弓矢の遠距離攻撃（詳細は GOBLIN_* 定数）
-   ミミック：宝箱から出現。HP80・攻撃18・速さ600。倒すと金70%で1個＋クリスタル1を落とすお宝モンスター
+   ゴブリン：四隅の洞の番人。HPは基準値40、速さ150、弓矢の遠距離攻撃（詳細は GOBLIN_* 定数）
+   ミミック：宝箱から出現。HP80・攻撃18・速さ200。倒すと金70%で1個＋クリスタル1を落とすお宝モンスター
    大型（エリート：redL/yellowL/purpleL）：固定ステータス（HPは階・日でスケールしない）。解禁階から各階に1体だけ固定配置され、
-     倒してもその階では復活しない。赤大型（HP140・攻撃21・速さ400）は地下3階〜、黄大型（HP180・攻撃19・速さ800）は地下6階〜、
-     紫大型（HP220・攻撃24・速さ800）は地下9階〜。ドロップはクリスタル×10＋赤いゼリー99%（青と同じ）
-   黒スライム（black）：HP120（基準値・スケールする）・攻撃18・速さ500、地下9階〜。飛行（壁・木ブロック・水をすり抜ける）。
+     倒してもその階では復活しない。赤大型（HP140・攻撃21・速さ200）は地下3階〜、黄大型（HP180・攻撃19・速さ250）は地下6階〜、
+     紫大型（HP220・攻撃24・速さ300）は地下9階〜。ドロップはクリスタル×10＋赤いゼリー99%（青と同じ）
+   黒スライム（black）：HP120（基準値・スケールする）・攻撃18・速さ220、地下9階〜。飛行（壁・木ブロック・水をすり抜ける）。
      初期10体＋10秒ごとに1体（上限20）。ドロップはゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー3%
-   コウモリ（bat）：HP20（基準値・スケールする）・攻撃6・速さ140、地下2階〜。飛行。3体グループで出現し、
+   コウモリ（bat）：HP20（基準値・スケールする）・攻撃6・速さ100、地下2階〜。飛行。3体グループで出現し、
      初期18体（6グループ）＋10秒ごとに3体（上限27）。ドロップなし
    基礎HP = 6 + (階数-1)×3 + (経過日数-1)×1（1階1日目=6、12階1日目=39） */
 function makeSlime(x, y, kind) {
   var baseHp = 6 + (dungeonFloor - 1) * 3 + Math.floor(gameTime / dayLen); // 基礎HP = 6 + (階数-1)×3 + (経過日数-1)×1
   var defs = {
     green:  { r: 13, hp1: 6,   speed: 80,  atk: 4,  big: false },
-    red:    { r: 15, hp1: 18,  speed: 160, atk: 6,  big: false },
-    yellow: { r: 17, hp1: 45,  speed: 300, atk: 12, big: false },
-    purple: { r: 19, hp1: 90,  speed: 500, atk: 16, big: false },
-    blue:   { r: 34, hp1: 120, speed: 800, atk: 22, big: true },
-    goblin: { r: 15, hp1: 40,  speed: 200, atk: 8,  big: false },
-    mimic:  { r: 19, hp1: 80,  speed: 600, atk: 18, big: false },
-    redL:    { r: 34, hp1: 140, speed: 400, atk: 21, big: true, fixed: true, elite: true },
-    yellowL: { r: 36, hp1: 180, speed: 800, atk: 19, big: true, fixed: true, elite: true },
-    purpleL: { r: 38, hp1: 220, speed: 800, atk: 24, big: true, fixed: true, elite: true },
-    black:  { r: 19, hp1: 120, speed: 500, atk: 18, big: false, fly: true },
-    bat:    { r: 13, hp1: 20,  speed: 140, atk: 6,  big: false, fly: true }
+    red:    { r: 15, hp1: 18,  speed: 140, atk: 6,  big: false },
+    yellow: { r: 17, hp1: 45,  speed: 160, atk: 12, big: false },
+    purple: { r: 19, hp1: 90,  speed: 200, atk: 16, big: false },
+    blue:   { r: 34, hp1: 120, speed: 180, atk: 22, big: true },
+    goblin: { r: 15, hp1: 40,  speed: 150, atk: 8,  big: false },
+    mimic:  { r: 19, hp1: 80,  speed: 200, atk: 18, big: false },
+    redL:    { r: 34, hp1: 140, speed: 200, atk: 21, big: true, fixed: true, elite: true },
+    yellowL: { r: 36, hp1: 180, speed: 250, atk: 19, big: true, fixed: true, elite: true },
+    purpleL: { r: 38, hp1: 220, speed: 300, atk: 24, big: true, fixed: true, elite: true },
+    black:  { r: 19, hp1: 120, speed: 220, atk: 18, big: false, fly: true },
+    bat:    { r: 13, hp1: 20,  speed: 100, atk: 6,  big: false, fly: true }
   };
   var d = defs[kind] || defs.green;
   var hp = d.fixed ? d.hp1 : Math.round(d.hp1 * baseHp / 6); // HPスケーリング：1階1日目（基礎HP6）で基準値と完全一致。大型（fixed）はスケールしない
@@ -1671,10 +1671,10 @@ function makeSlime(x, y, kind) {
     x: x, y: y, r: d.r, big: d.big, kind: kind || 'green',
     fly: !!d.fly, elite: !!d.elite,
     hp: hp, maxhp: hp,
-    speed: d.speed, atk: d.atk, aggroT: 0,
-    hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, dead: false,
-    whimsyT: rnd(2.5, 5), // 青スライム・ミミックの気まぐれ破壊の次回判定までの秒数（それ以外は未使用）
-    wanderX: -1, wanderY: -1, wanderT: 0, wanderRest: rnd(1, 3), // 青スライムの気まぐれ移動（ワンダリング）用：行き先・制限時間・休止タイマー
+    speed: d.speed, atk: d.atk, aggroT: 0, lockT: null, // lockT：完全執念（青・ミミック・大型）の固定対象。それ以外は未使用
+    hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, brkCd: 0, dead: false,
+    whimsyT: rnd(2.5, 5), // 青スライム・ミミック・大型の気まぐれ破壊の次回判定までの秒数（それ以外は未使用）
+    wanderX: -1, wanderY: -1, wanderT: 0, wanderRest: rnd(1, 3), // 青スライム・大型の気まぐれ移動（ワンダリング）用：行き先・制限時間・休止タイマー
     stuckX: x, stuckY: y, stuckT: 0, stuckCd: 0, // 挟まり最終保険用：足踏み検出のアンカー位置・経過時間・発動後クールダウン
     homeX: x, homeY: y, respawnT: 0, shootCd: rnd(0.6, 1.4), faceX: 1, aimT: 0
   };
@@ -2372,14 +2372,15 @@ function damageSlime(s, dmg, dir) {
   }
 }
 
-/* ---------------- 青スライム・ミミックの破壊行動 ----------------
-   青スライム（大）とミミックだけは、追跡中に進路を塞ぐ壁タイル／木ブロックを攻撃して壊しながら進める。
+/* ---------------- 青スライム・ミミック・大型の破壊行動 ----------------
+   青スライム（大）・ミミック・大型（エリート）だけは、追跡中に進路を塞ぐ壁タイル／木ブロックを攻撃して壊しながら進める。
    さらに、追跡していない時も「気まぐれ」に隣接する壊せるものをたまに攻撃する。
    採掘ではないので資源は一切ドロップしない。壁はタイルHP制（岩3・土2・銅5・鉄7・クリスタル9）、
    木ブロックは既存の hp(3)→taken（2分で復活）の流れを使う。
    対象外：岩盤（タイル7＝掘れない境界）・水（タイル6）・施設・宝箱（タイルではないので巻き込まれない）。
    気まぐれ破壊の判定間隔は BLUE_WHIMSY_MIN〜MAX 秒に1回（攻撃間隔・攻撃力は対人と同じ atkCd 1.0秒／s.atk） */
 var BLUE_WHIMSY_MIN = 2.5, BLUE_WHIMSY_MAX = 5;
+var SLIME_BREAK_CD = 0.25; // 進路確保のブロック破壊専用クールダウン（秒）：対人・対施設の攻撃間隔（atkCd 1秒）とは分離し、追跡中・徘徊中とも0.25秒に1回（1秒に4マス）壊せる
 function slimeBreakTile(tx, ty, dmg) {
   var t = tileAt(tx, ty);
   if (!isWallTile(t) || t === 7) return false;
@@ -2445,11 +2446,11 @@ function blueAdjacentBreakable(s) {
   return list[irnd(0, list.length - 1)];
 }
 
-/* ---------------- 青スライムの気まぐれ移動（ワンダリング） ----------------
-   青スライムだけは、追跡していない時も気まぐれに周囲をうろつく（ミミックは従来どおり動かない）。
+/* ---------------- 青スライム・大型の気まぐれ移動（ワンダリング） ----------------
+   青スライムと大型（エリート）は、追跡していない時も気まぐれに周囲をうろつく（ミミックは従来どおり動かない）。
    行き先は周囲8タイル以内の床からランダムに選び、追跡時の半分の速さでホップ移動する。
    進路が壁タイル／木ブロックで塞がれて進めない時は、追跡時と同じ仕組みで壊して進む
-   （攻撃クールダウン atkCd は対人攻撃・気まぐれ破壊と共有するので、二重に速くはならない）。
+   （破壊クールダウン brkCd は対人攻撃とは分離した専用の0.25秒。気まぐれ破壊は従来どおり atkCd 側）。
    追跡が始まったら行き先は破棄され、従来の追跡に即切り替わる */
 var BLUE_WANDER_RANGE = 8;       // 行き先の探索範囲（タイル）
 var BLUE_WANDER_TIME = 4;        // 1つの行き先へ向かう制限時間（秒）。過ぎたら諦めて休止する
@@ -2485,11 +2486,11 @@ function updateBlueWander(s, dt) {
   tryMove(s, idxB, idyB);
   var intendedB = Math.sqrt(idxB * idxB + idyB * idyB);
   var movedB = Math.sqrt((s.x - oxB) * (s.x - oxB) + (s.y - oyB) * (s.y - oyB));
-  if (intendedB > 0.5 && movedB < intendedB * 0.25 && s.atkCd <= 0) {
+  if (intendedB > 0.5 && movedB < intendedB * 0.25 && s.brkCd <= 0) {
     // 進路が塞がれている：追跡時と同じ障害物判定で壊して進む（岩盤・水・施設・宝箱は壊せない＝breakableAt が null）
     var blk = blueBlocker(s, oxB + idxB, oyB + idyB, sa);
     if (blk) {
-      s.atkCd = 1.0;
+      s.brkCd = SLIME_BREAK_CD;
       if (blk.wb) slimeBreakWood(blk.wb, s.atk || 8);
       else slimeBreakTile(blk.tx, blk.ty, s.atk || 8);
       if (player && dist2(s.x, s.y, player.x, player.y) < 520 * 520) SE.hitRock();
@@ -2557,8 +2558,8 @@ var GOBLIN_LEASH = 480;      // 番人の位置からこれ以上離れたら帰
 var GOBLIN_RESPAWN = 60;     // 復活までの秒数
 var GOBLIN_SHOOT_CD = 1.6;   // 発射間隔(秒)
 var GOBLIN_ARROW_DMG = 8;   // 矢のダメージ（バランス調整で半分に）
-var GOBLIN_ARROW_SPD = 430;  // 矢の速度(px/秒)
-var GOBLIN_ARROW_LIFE = 0.8; // 矢の寿命(秒)。壁は無視して直進する
+var GOBLIN_ARROW_SPD = 300;  // 矢の速度(px/秒)
+var GOBLIN_ARROW_LIFE = 1.15; // 矢の寿命(秒)。壁は無視して直進する。矢速300化に合わせ、到達距離が従来（430×0.8≒344px）と同等になるよう 0.8→1.15 に延長
 function goblinTarget(s) {
   // 一番近いプレイヤー/仲間/リモートプレイヤー（施設は対象外・気絶中は対象外。眠っている間も通常通り狙う）
   var best = null, bd = 1e18;
@@ -3641,6 +3642,7 @@ function update(dt) {
     }
     if (s.hurtT > 0) s.hurtT -= dt;
     if (s.atkCd > 0) s.atkCd -= dt;
+    if (s.brkCd > 0) s.brkCd -= dt;
     if (s.aimT > 0) s.aimT -= dt;
     s.hopT += dt;
     if (!s.fly) unstickEntity(s); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（飛行モンスターは壁の中が正常なので除外）
@@ -3652,11 +3654,26 @@ function update(dt) {
     companions.forEach(function (c) { if (c.down) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; } });
     facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; } });
     netRemoteEnts().forEach(function (e) { if (e.down) return; var rd2 = dist2(s.x, s.y, e.x, e.y); if (rd2 < td) { td = rd2; target = e; targetFac = null; } });
+    // 完全執念（青・ミミック・大型のみ）：一度目をつけた対象（lockT）は、距離がどれだけ離れても諦めず追い続ける。
+    // 諦めるのは対象が気絶／脱落（施設は破壊）した時だけで、その場合は通常の索敵に戻る
+    var persistent = (s.kind === 'blue' || s.kind === 'mimic' || s.elite);
+    if (persistent && s.lockT) {
+      var ltFac = facilities.indexOf(s.lockT) >= 0;
+      var ltValid = ltFac ? !s.lockT.broken : (!s.lockT.down && !s.lockT.out);
+      if (!ltValid) s.lockT = null;
+      else {
+        target = s.lockT;
+        targetFac = ltFac ? s.lockT : null;
+        td = dist2(s.x, s.y, target.x, target.y);
+        s.aggroT = 6; // 執念中はタイマーを切らさない
+      }
+    }
     // 索敵600px。一度見つけたら6秒は諦めず追い続ける（aggroT）
     if (target && td < 600 * 600) s.aggroT = 6;
     else if (s.aggroT > 0) s.aggroT -= dt;
+    if (persistent && !s.lockT && target && td < 600 * 600) s.lockT = target; // 索敵範囲内で目をつけた→執念開始
     if (target && s.aggroT > 0) {
-      if (s.kind === 'blue' && s.wanderX >= 0) { s.wanderX = -1; s.wanderY = -1; s.wanderRest = rnd(BLUE_WANDER_REST_MIN, BLUE_WANDER_REST_MAX); } // 追跡開始：気まぐれ移動は即中断
+      if ((s.kind === 'blue' || s.elite) && s.wanderX >= 0) { s.wanderX = -1; s.wanderY = -1; s.wanderRest = rnd(BLUE_WANDER_REST_MIN, BLUE_WANDER_REST_MAX); } // 追跡開始：気まぐれ移動は即中断
       var stopR = targetFac ? 24 : 14;
       var hop = Math.sin(s.hopT * 5.2) > 0.25;
       var blueBlock = null; // 青スライムが進路を塞がれている障害物（このフレームで移動できなかった場合に記録）
@@ -3667,7 +3684,7 @@ function update(dt) {
         s.y = clamp(s.y + Math.sin(saF) * s.speed * dt, 8, MH * T - 8);
       } else if (hop && td > (s.r + stopR) * (s.r + stopR)) {
         var sa = Math.atan2(target.y - s.y, target.x - s.x);
-        if (s.kind === 'blue' || s.kind === 'mimic') {
+        if (s.kind === 'blue' || s.kind === 'mimic' || s.elite) {
           // 移動前後を比べて「進めていない」ことを検出する（滑って回り込めている間は壊さない）
           var oxB = s.x, oyB = s.y;
           var idxB = Math.cos(sa) * s.speed * dt, idyB = Math.sin(sa) * s.speed * dt;
@@ -3688,17 +3705,19 @@ function update(dt) {
           if (target === p) hurtPlayer(s.atk || 8);
           else if (target.isRemote) netSendEvent(target.uid, { type: 'hurt', dmg: s.atk || 8 });
           else hurtCompanion(target, s.atk || 8);
-        } else if (blueBlock) {
-          // 青スライム・ミミックだけ：ターゲットに届かず進路も塞がれているなら、障害物の壁／木ブロックを壊して進む
-          s.atkCd = 1.0;
-          if (blueBlock.wb) slimeBreakWood(blueBlock.wb, s.atk || 8);
-          else slimeBreakTile(blueBlock.tx, blueBlock.ty, s.atk || 8);
-          if (dist2(s.x, s.y, p.x, p.y) < 520 * 520) SE.hitRock();
         }
       }
+      // 進路確保のブロック破壊は専用クールダウン（SLIME_BREAK_CD 0.25秒）で攻撃とは独立に進める
+      if (blueBlock && s.brkCd <= 0) {
+        // 青スライム・ミミック・大型だけ：ターゲットに届かず進路も塞がれているなら、障害物の壁／木ブロックを壊して進む
+        s.brkCd = SLIME_BREAK_CD;
+        if (blueBlock.wb) slimeBreakWood(blueBlock.wb, s.atk || 8);
+        else slimeBreakTile(blueBlock.tx, blueBlock.ty, s.atk || 8);
+        if (dist2(s.x, s.y, p.x, p.y) < 520 * 520) SE.hitRock();
+      }
     }
-    // 青スライム・ミミックの気まぐれ破壊：追跡していない時だけ、数秒に1回の判定で隣接する壊せるものを攻撃する（追跡中の進路確保が優先）
-    if ((s.kind === 'blue' || s.kind === 'mimic') && !(target && s.aggroT > 0)) {
+    // 青スライム・ミミック・大型の気まぐれ破壊：追跡していない時だけ、数秒に1回の判定で隣接する壊せるものを攻撃する（追跡中の進路確保が優先）
+    if ((s.kind === 'blue' || s.kind === 'mimic' || s.elite) && !(target && s.aggroT > 0)) {
       s.whimsyT -= dt;
       if (s.whimsyT <= 0) {
         s.whimsyT = rnd(BLUE_WHIMSY_MIN, BLUE_WHIMSY_MAX);
@@ -3713,8 +3732,8 @@ function update(dt) {
         }
       }
     }
-    // 青スライムの気まぐれ移動（ワンダリング）：追跡していない時だけ周囲をうろつく（ミミックは対象外）
-    if (s.kind === 'blue' && !(target && s.aggroT > 0)) updateBlueWander(s, dt);
+    // 青スライム・大型の気まぐれ移動（ワンダリング）：追跡していない時だけ周囲をうろつく（ミミックは対象外）
+    if ((s.kind === 'blue' || s.elite) && !(target && s.aggroT > 0)) updateBlueWander(s, dt);
     // （挟まり時のワープ救済は2026-11-29にユーザーの意向で廃止。壁の中に入った場合の押し出し保険 unstickEntity は別途維持）
     if (s.x < 0 || s.y < 0 || s.x > MW * T || s.y > MH * T) slimes.splice(si, 1);
   }
@@ -4549,7 +4568,7 @@ function updateCompanions(dt) {
         c.wanderWait -= dt; // 目的地に着いたら2〜4秒その場で止まる
       } else if (c.wanderT) {
         var wSpeed = c.speed;
-        c.speed = 60; // 徘徊はゆっくり（仲間の通常速度148の約4割）
+        c.speed = 45; // 徘徊はゆっくり（仲間の通常速度110の約4割）
         var wArrived = moveToward(c, c.wanderT.x, c.wanderT.y, dt, 8);
         c.speed = wSpeed;
         if (wArrived) { c.wanderT = null; c.wanderWait = rnd(2, 4); }
@@ -8464,18 +8483,25 @@ function offerCutTick() {
    権威（ホスト／ソロ）が開始パラメータ（種類・開始時刻 t0・角速度 om・初期角度 th・開けた人 op）を決め、
    オンラインでは meta.rou で全員へ配信する。全クライアントが同じパラメータから角度を計算する決定的
    アニメーションなので、誰の画面でも同じ回転になる。等速で回り続け、開けたプレイヤーだけが押せる
-   「ストップ」で減速（約2.1秒）して止まる。停止時刻 stopT もホストが決めて meta.rouStop で配信し、
+   「ストップ」で減速して止まる。減速時間は目押し対策として、停止確定時にホストがランダムに決める
+   （基準約2.1秒＋0.8〜2.0秒）。停止時刻 stopT と減速時間 decelMs はホストが決めて meta.rouStop で配信し、
    結果は「角度の時間関数から▽の下にあるセグメント」を正直に求める（事前に結果を決めて寄せない）。
    結果の適用（partyBonus への加算）は権威だけが行い、ゲストはスナップショット pb で受け取る */
 var ROULETTE_TABLES = {
-  hp: { icon: '❤️', title: 'HP上限ルーレット', values: [10, 20, 30, 50, 100] },
-  hunger: { icon: '🍖', title: '空腹上限ルーレット', values: [20, 40, 60, 100, 200] },
-  atk: { icon: '⚔️', title: '攻撃力ルーレット', values: [1, 2, 3, 4, 5] }
+  hp: { icon: '❤️', title: 'HP上限ルーレット', values: [10, 20, 30, 50, 100], probs: [35, 30, 20, 10, 5] },
+  hunger: { icon: '🍖', title: '空腹上限ルーレット', values: [20, 40, 60, 100, 200], probs: [35, 30, 20, 10, 5] },
+  atk: { icon: '⚔️', title: '攻撃力ルーレット', values: [1, 2, 3], probs: [70, 20, 10], colors: ['#B18CFF', '#6D28D9', '#180E30'] }
 };
-var ROULETTE_PROBS = [35, 30, 20, 10, 5]; // 確率（%）。円盤の分割幅にだけ使い、数値ラベル以外の表示はしない
+var ROULETTE_PROBS = [35, 30, 20, 10, 5]; // 確率（%）の既定値（HP・空腹）。円盤の分割幅にだけ使い、数値ラベル以外の表示はしない
 var ROULETTE_COLORS = ['#B18CFF', '#8B5CF6', '#6D28D9', '#4C1D95', '#180E30']; // 紫グラデーション（値が大きいほど濃い）
-var ROULETTE_DECEL_MS = 2100; // ストップ後の減速時間
-var rouletteState = null; // {id, kind, opener, t0, om, th0, stopT, applied, shownResult, timer, lastSeg, tickN, powerFxAt, powerFxDone}
+/* 種類ごとの区画確率・色（テーブル側に定義があればそちらを使う。攻撃力だけ3区画 70/20/10 で色も濃淡3段） */
+function rouletteProbs(rs) { var t = ROULETTE_TABLES[rs.kind]; return (t && t.probs) || ROULETTE_PROBS; }
+function rouletteColors(rs) { var t = ROULETTE_TABLES[rs.kind]; return (t && t.colors) || ROULETTE_COLORS; }
+var ROULETTE_DECEL_MS = 2100; // ストップ後の減速時間（基準）
+var ROULETTE_DECEL_RAND_MIN_MS = 800, ROULETTE_DECEL_RAND_SPAN_MS = 1200; // 目押し対策：減速時間へのランダム追加（+0.8〜2.0秒）。権威が決めて rouStop で全員へ配る
+/* このルーレットの実際の減速時間（ストップ確定時に権威が decelMs を決める。未確定・旧形式なら基準値） */
+function rouletteDecelMs(rs) { return (rs && rs.decelMs) || ROULETTE_DECEL_MS; }
+var rouletteState = null; // {id, kind, opener, t0, om, th0, stopT, decelMs, applied, shownResult, timer, lastSeg, tickN, powerFxAt, powerFxDone}
 var rouletteEls = null;
 function buildRouletteOverlay() {
   if (rouletteEls || typeof document === 'undefined' || !document.body) return;
@@ -8505,24 +8531,28 @@ function buildRouletteOverlay() {
   document.body.appendChild(wrap);
   rouletteEls = { wrap: wrap, title: title, sub: sub, cvs: cvs, result: result, bStop: bStop, wait: wait };
 }
-/* ルーレットの角度（度・決定的）：t0 から等速 om(度/ms) で回り、stopT 以降は減速して止まる */
+/* ルーレットの角度（度・決定的）：t0 から等速 om(度/ms) で回り、stopT 以降は減速して止まる。
+   減速時間は権威がストップ確定時にランダムに決めた decelMs（基準2.1秒＋0.8〜2.0秒）を使うため、
+   押した瞬間の▽位置からは最終結果を狙えない（目押し対策）。パラメータが全員同じなら全画面で同じ角度になる */
 function rouletteAngleAt(rs, now) {
   if (!rs.stopT || now < rs.stopT) return rs.th0 + rs.om * Math.max(0, now - rs.t0);
-  var u = Math.min(1, (now - rs.stopT) / ROULETTE_DECEL_MS);
+  var T = rouletteDecelMs(rs);
+  var u = Math.min(1, (now - rs.stopT) / T);
   var thStop = rs.th0 + rs.om * (rs.stopT - rs.t0);
-  return thStop + rs.om * ROULETTE_DECEL_MS * (1 - Math.pow(1 - u, 3)) / 3;
+  return thStop + rs.om * T * (1 - Math.pow(1 - u, 3)) / 3;
 }
 /* 指定時刻に▽（真上＝画面角度270度）の下にあるセグメントのインデックス（セグメントは円盤座標で確率幅ぶん並ぶ） */
 function roulettePointerSeg(rs, now) {
   var th = rouletteAngleAt(rs, now) % 360;
   var phi = ((270 - th) % 360 + 360) % 360;
+  var probs = rouletteProbs(rs);
   var acc = 0;
-  for (var i = 0; i < ROULETTE_PROBS.length; i++) { acc += ROULETTE_PROBS[i] * 3.6; if (phi < acc) return i; }
-  return ROULETTE_PROBS.length - 1;
+  for (var i = 0; i < probs.length; i++) { acc += probs[i] * 3.6; if (phi < acc) return i; }
+  return probs.length - 1;
 }
 /* 止まった角度から結果のインデックスを求める */
 function rouletteResultIndex(rs) {
-  return roulettePointerSeg(rs, rs.stopT + ROULETTE_DECEL_MS);
+  return roulettePointerSeg(rs, rs.stopT + rouletteDecelMs(rs));
 }
 function drawRouletteWheel(rs, now) {
   if (!rouletteEls) return;
@@ -8530,14 +8560,15 @@ function drawRouletteWheel(rs, now) {
   var W = rouletteEls.cvs.width, H = rouletteEls.cvs.height;
   var cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 14;
   var tbl = ROULETTE_TABLES[rs.kind];
+  var probs = rouletteProbs(rs), colors = rouletteColors(rs);
   g.clearRect(0, 0, W, H);
   var th = rouletteAngleAt(rs, now) * Math.PI / 180;
   var acc = 0;
   for (var i = 0; i < tbl.values.length; i++) {
-    var sweep = ROULETTE_PROBS[i] * 3.6 * Math.PI / 180;
+    var sweep = probs[i] * 3.6 * Math.PI / 180;
     var a0 = th + acc;
     g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a0 + sweep); g.closePath();
-    g.fillStyle = ROULETTE_COLORS[i]; g.fill();
+    g.fillStyle = colors[i]; g.fill();
     g.strokeStyle = 'rgba(255,217,77,0.55)'; g.lineWidth = 2; g.stroke();
     var mid = a0 + sweep / 2;
     var lx = cx + Math.cos(mid) * R * 0.64, ly = cy + Math.sin(mid) * R * 0.64;
@@ -8598,23 +8629,26 @@ function roulettePressStop() {
   if (NET.mode === 'guest') { netReq({ t: 'rouletteStop' }); return; } // 停止時刻はホストが決める
   netRouletteStopNow();
 }
-/* 停止時刻を確定する（権威）。全員へ meta.rouStop で配信し、全画面で同じ減速になる */
+/* 停止時刻を確定する（権威）。停止時刻に加えて減速時間もここでランダムに決め（目押し対策）、
+   全員へ meta.rouStop で配信するので、全画面で同じ減速・同じ停止位置になる。
+   20秒の自動ストップもこの経路を通るため、同じランダム減速になる */
 function netRouletteStopNow() {
   var rs = rouletteState; if (!rs || rs.stopT) return;
   rs.stopT = Date.now();
-  if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta').update({ rouStop: { id: rs.id, t: rs.stopT } });
+  rs.decelMs = ROULETTE_DECEL_MS + ROULETTE_DECEL_RAND_MIN_MS + Math.floor(Math.random() * ROULETTE_DECEL_RAND_SPAN_MS);
+  if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta').update({ rouStop: { id: rs.id, t: rs.stopT, d: rs.decelMs } });
 }
 function rouletteTick() {
   var rs = rouletteState; if (!rs) return;
   var now = Date.now();
-  // ゲスト：ホストの停止時刻が届いたら取り込む
-  if (NET.mode === 'guest' && !rs.stopT && NET.meta && NET.meta.rouStop && NET.meta.rouStop.id === rs.id) rs.stopT = NET.meta.rouStop.t;
+  // ゲスト：ホストの停止時刻と減速時間が届いたら取り込む（同じパラメータで同じ位置に止まる）
+  if (NET.mode === 'guest' && !rs.stopT && NET.meta && NET.meta.rouStop && NET.meta.rouStop.id === rs.id) { rs.stopT = NET.meta.rouStop.t; if (NET.meta.rouStop.d) rs.decelMs = NET.meta.rouStop.d; }
   // 保険：開けた人が20秒止めなかったら権威が自動で止める
   if (!rs.stopT && NET.mode !== 'guest' && now - rs.t0 > 20000) netRouletteStopNow();
   drawRouletteWheel(rs, now);
   // 爪音：▽の下のセグメントが変わるたびにチックを鳴らす。角度は全クライアントで決定的に同じなので
   // 追加の通信なしで全員に鳴り、回転中は速く・減速中は自然に間隔が広がる。止まり切ったら鳴らさない
-  if (!rs.resultShownAt && !(rs.stopT && now >= rs.stopT + ROULETTE_DECEL_MS)) {
+  if (!rs.resultShownAt && !(rs.stopT && now >= rs.stopT + rouletteDecelMs(rs))) {
     var segNow = roulettePointerSeg(rs, now);
     if (rs.segInit && segNow !== rs.lastSeg) {
       rs.tickN = (rs.tickN || 0) + 1;
@@ -8622,7 +8656,7 @@ function rouletteTick() {
     }
     rs.lastSeg = segNow; rs.segInit = true;
   }
-  if (rs.stopT && now >= rs.stopT + ROULETTE_DECEL_MS) {
+  if (rs.stopT && now >= rs.stopT + rouletteDecelMs(rs)) {
     var idx = rouletteResultIndex(rs);
     var tbl = ROULETTE_TABLES[rs.kind];
     var val = tbl.values[idx];
