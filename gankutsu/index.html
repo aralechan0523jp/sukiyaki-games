@@ -124,6 +124,14 @@
       .helpCard h2 { margin: 0 0 8px; font-size: 20px; }
       .helpCard b { color: #ffd94d; }
       #hurtFlash { position: fixed; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, #ff2d1e66 100%); opacity: 0; pointer-events: none; z-index: 7; transition: opacity .1s; }
+      /* 低HP・低空腹の警告：画面端パルス（クラス hp=赤／hu=オレンジ。両方低い時は赤優先） */
+      #lowWarn { position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0; transition: opacity .35s; }
+      #lowWarn.hp { background: radial-gradient(ellipse at center, transparent 50%, rgba(255,45,30,.62) 100%); animation: lowWarnPulse 1.7s ease-in-out infinite; }
+      #lowWarn.hu { background: radial-gradient(ellipse at center, transparent 50%, rgba(255,150,30,.55) 100%); animation: lowWarnPulse 1.7s ease-in-out infinite; }
+      @keyframes lowWarnPulse { 0%, 100% { opacity: .15; } 50% { opacity: .8; } }
+      /* 低HP・低空腹の警告：自分のHUDバー点滅 */
+      .barFill.lowBlink { animation: lowBarBlink .85s ease-in-out infinite; }
+      @keyframes lowBarBlink { 0%, 100% { opacity: 1; filter: brightness(1); } 50% { opacity: .4; filter: brightness(1.8); } }
       #fadeBlack { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 15; transition: opacity .5s; }
       
 #titleScr .nameRow{display:flex;gap:8px;align-items:center;justify-content:center;margin:8px 0 2px}
@@ -205,6 +213,7 @@
     <button id="btnAction" aria-label="アクション">👊</button>
     <div id="toast"></div>
     <div id="hurtFlash"></div>
+    <div id="lowWarn"></div>
     <div id="fadeBlack"></div>
 
     <div id="panelWrap">
@@ -389,6 +398,11 @@ var SE = {
     setTimeout(function () { beep(587, 1.0, 'sine', 0.03); }, 680);
   },
   coin: function () { beep(880, 0.07, 'square', 0.05); setTimeout(function () { beep(1320, 0.12, 'square', 0.05); }, 60); },
+  lowHp: function () { // 低HP警告：1175Hzの短いビープ3連（ピピピッ）。updateLowWarn から約2.2秒間隔で呼ばれる
+    beep(1175, 0.09, 'square', 0.05);
+    setTimeout(function () { beep(1175, 0.09, 'square', 0.05); }, 180);
+    setTimeout(function () { beep(1175, 0.09, 'square', 0.05); }, 360);
+  },
   gas: function () { // 催眠ガス噴出：シューッというヒス音（ノイズを長めに、2段で噴き出し感を出す）
     noiseBurst(0.85, 0.10, 4500);
     setTimeout(function () { noiseBurst(0.5, 0.05, 3200); }, 160);
@@ -511,6 +525,7 @@ var REPAIR_COST = {
 };
 var SMELT_TIME = 10, COOK_TIME = 3, CRAFT_TIME = 4, REPAIR_TIME = 3, REBUILD_TIME = 20, RELIGHT_TIME = 20; // 再点火の作業時間（秒）
 var DOWN_TIME = 60, REVIVE_TIME = 15; // 気絶（60秒以内に、近くで15秒の復活作業が必要。間に合わないとその階では復活しない＝脱落）
+var LOW_HP = 30, LOW_HUNGER = 25; // 自分のHP・空腹がこの値以下になったら警告表示（画面端パルス＋自分のバー点滅）
 var WAKE_TIME = 5; // 催眠ガスで寝ている仲間・プレイヤーを起こす作業時間（近くで5秒）
 /* 料理・精錬・クラフトの注文キュー（別々のキュー・各最大20件・FIFO・同時進行OK。1品／1個／1件＝1ジョブ）
    精錬ジョブ {kind:'smelt',from,to,t,owner}（精錬キュー。注文時に鉱石＋木材を消費、1個10秒・離れていても進む）
@@ -3972,7 +3987,50 @@ function updateRemoteHud() {
     re.row.classList.toggle('low', r.down || pct <= 30);
   });
 }
+/* ---------------- 低HP・低空腹の警告表示（自分の分だけ） ----------------
+   HP <= LOW_HP で画面端が赤く、空腹 <= LOW_HUNGER でオレンジにゆっくり明滅する（両方低い時は赤優先）。
+   あわせて自分の❤️バー／🍖バーがそれぞれ点滅する（バー同士は独立）。
+   タイトル・ロビー・カットシーン・全員気絶の停止中・スタートのゲージ演出中・気絶/脱落中は出さない。
+   低HPの間は警告音 SE.lowHp（ピピピッ）も約2.2秒間隔で鳴る（空腹では鳴らない）。バイブはなし。
+   判定は実値（player.hp / player.hu）で行うため、ゲージ演出の表示補間（0→実値）とは競合しない */
+function lowWarnActive() {
+  if (state !== 'play' || !player || player.down || player.out) return false;
+  if (typeof WORLD_FROZEN !== 'undefined' && WORLD_FROZEN) return false; // 全員気絶の停止中・演出の凍結中
+  if (typeof startCut !== 'undefined' && startCut) return false; // ゲームスタート演出中
+  if (typeof offerCut !== 'undefined' && offerCut) return false; // 献上演出中
+  if (gaugeFxFactor() < 1) return false; // ゲージ演出（prime〜フィル）中は演出を優先する
+  return true;
+}
+var lowWarnApplied = { mode: null, hp: false, hu: false }; // 適用済み状態（変化した時だけDOMを触る）
+var lowHpSeLast = 0; // 低HP警告音の最終再生時刻（performance.now）
+function updateLowWarn() {
+  var act = lowWarnActive();
+  var hpLow = act && player.hp <= LOW_HP;
+  var huLow = act && player.hu <= LOW_HUNGER;
+  // 低HPの間だけ警告音（ピピピッ）を約2.2秒間隔で鳴らす。低HPに入った瞬間は即鳴らす
+  if (hpLow && typeof SE !== 'undefined' && SE.lowHp) {
+    var nw = performance.now();
+    if (!lowWarnApplied.hp || nw - lowHpSeLast >= 2200) { lowHpSeLast = nw; SE.lowHp(); }
+  }
+  var mode = hpLow ? 'hp' : (huLow ? 'hu' : ''); // 画面端パルスは赤（体力）優先
+  if (mode !== lowWarnApplied.mode) {
+    lowWarnApplied.mode = mode;
+    var lw = document.getElementById('lowWarn');
+    if (lw) lw.className = mode;
+  }
+  if (hpLow !== lowWarnApplied.hp) {
+    lowWarnApplied.hp = hpLow;
+    var hf = document.getElementById('hpFill');
+    if (hf) hf.classList.toggle('lowBlink', hpLow);
+  }
+  if (huLow !== lowWarnApplied.hu) {
+    lowWarnApplied.hu = huLow;
+    var uf = document.getElementById('huFill');
+    if (uf) uf.classList.toggle('lowBlink', huLow);
+  }
+}
 function updateHUD() {
+  updateLowWarn();
   if (!player) return;
   var gf = gaugeFxFactor(); // スタート演出中だけ 0→1 に満ちる表示補間（通常は1）
   document.getElementById('hpFill').style.width = clamp(player.hp * gf, 0, 100) + '%';
