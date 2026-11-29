@@ -786,7 +786,7 @@ function genMap() {
   var gx = cornerPts[cryIdx][0], gy = cornerPts[cryIdx][1];
   var caves = [];
   cornerPts.forEach(function (cp, ci) {
-    carveCircle(cp[0], cp[1], 6, 0);
+    carveCircle(cp[0], cp[1], ci === cryIdx ? 8 : 6, 0); // クリスタル洞だけ広め（半径8）。他は6
     if (ci === cryIdx) caves.push({ x: cp[0], y: cp[1], crystal: true });
     else caves.push({ x: cp[0], y: cp[1], crystal: false, blue: rnd(0, 1) < 0.35, gobN: irnd(1, 5) });
   });
@@ -794,7 +794,7 @@ function genMap() {
   // 角度は円周を個数で等分して散らし（ポケットと同じ方式）、中心は湖・四隅の洞・外周洞窟同士と
   // 縁が重ならない位置を抽選する。四隅の洞と同じく通路ではつながない（掘ってたどり着く空間）。
   // 固定モンスターは置かず、黄・紫スライム（マップ全体スポーン）の湧き床として機能する。
-  var OUTER_CAVE_N = 6; // 外周洞窟の個数
+  var OUTER_CAVE_N = 13; // 外周洞窟の個数（マップの空間を増やすため6→9→13）
   var OUTER_CAVE_DIST_MIN = 35, OUTER_CAVE_DIST_MAX = 70; // 中心からの距離（ユークリッド、タイル）
   var outerCaves = [];
   for (var oci = 0; oci < OUTER_CAVE_N; oci++) {
@@ -996,12 +996,12 @@ function genMap() {
   for (ty = 2; ty < MH - 2; ty++) for (tx = 2; tx < MW - 2; tx++) {
     if (grid[tIdx(tx, ty)] === 1 && rnd(0, 1) < FINAL_DIRT_P) grid[tIdx(tx, ty)] = 2;
   }
-  // クリスタル洞の封じ込めリング＋内側クリスタル：地形の carving が全て終わった後に適用する
+  // クリスタル洞の囲い（クリスタル壁・約半分）＋内側クリスタル：地形の carving が全て終わった後に適用する
   // （この後に grid を掘り直す処理はない。宝箱・木ブロック等の設置物はこの後の床判定に乗る）。
-  // 洞内部の床＝洞中心から床タイルでつながる範囲（中心から半径9タイル以内に限定）。
-  // 1層目：内部の床に8方向で隣接する壁タイルは全てクリスタルにする（岩盤・水は変換しない）。
-  // 2層目：1層目に8方向で隣接する壁タイルの約50%をクリスタルにする（厚さ1〜2マスのばらつき）。
-  // → プレイヤーはクリスタル（鉄ピッケル以上）を掘らないと洞に入れない。掘って開通させると中の敵が出てくる。
+  // 洞内部の床＝洞中心から床タイルでつながる範囲（中心から半径11タイル以内に限定。洞の半径8＋ゆらぎ分）。
+  // 1層目：内部の床に8方向で隣接する壁タイルのうち約半分をクリスタルにする（岩盤・水は変換しない）。
+  // 2層目：クリスタル化した1層目に隣接する壁タイルの約20%をクリスタルにする。
+  // → 完全に囲うのではなく、クリスタル多めの壁でゆるく囲う（抜け道は残る）。
   (function () {
     var inside = {}, inList = [];
     var startI = tIdx(gx, gy);
@@ -1014,7 +1014,7 @@ function genMap() {
           var nx = cx2 + dd[0], ny = cy2 + dd[1];
           if (nx < 1 || ny < 1 || nx >= MW - 1 || ny >= MH - 1) return;
           var ndx = nx - gx, ndy = ny - gy;
-          if (ndx * ndx + ndy * ndy > 9 * 9) return;
+          if (ndx * ndx + ndy * ndy > 11 * 11) return;
           var ni = tIdx(nx, ny);
           if (!seen[ni] && grid[ni] === 0) { seen[ni] = 1; qq.push(ni); }
         });
@@ -1034,10 +1034,12 @@ function genMap() {
         if (isWallCv(grid[wi])) ring1[wi] = 1;
       }
     });
-    Object.keys(ring1).forEach(function (k) { grid[k] = 5; });
-    // 2層目（約50%）
+    // 1層目のうち約半分だけをクリスタルにする（完全に囲わず、抜け道が残る量にする）
+    var ring1Applied = {};
+    Object.keys(ring1).forEach(function (k) { if (rnd(0, 1) < 0.5) { grid[k] = 5; ring1Applied[k] = 1; } });
+    // 2層目（約20%）：実際にクリスタル化した1層目に隣接する壁だけを候補にする
     var ring2 = {};
-    Object.keys(ring1).forEach(function (k) {
+    Object.keys(ring1Applied).forEach(function (k) {
       var rx = k % MW, ry = Math.floor(k / MW);
       for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
@@ -1048,7 +1050,7 @@ function genMap() {
         if (isWallCv(grid[wi])) ring2[wi] = 1;
       }
     });
-    Object.keys(ring2).forEach(function (k) { if (rnd(0, 1) < 0.5) grid[k] = 5; });
+    Object.keys(ring2).forEach(function (k) { if (rnd(0, 1) < 0.2) grid[k] = 5; });
     // 内側クリスタル（約10個）：洞内の床の一部をクリスタルの柱にする。
     // 青スライムのスポーン（洞中心）とゴブリンのスポーン位置＋周囲1タイルは避ける。
     // ゴブリンのスポーン位置は goblinSpots（grid参照のみ・決定的）で先に求める（実スポーンはこの後の placeCaveMonsters）。
