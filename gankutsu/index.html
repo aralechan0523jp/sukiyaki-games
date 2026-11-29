@@ -202,7 +202,7 @@
     <div id="topRight">
       <div id="dayBox"><span id="floorDayLine">地下1階1日目</span><small id="clock">00:00</small></div>
       <div id="topBtns">
-        <button class="roundBtn" id="btnHelp" aria-label="あそびかた">❔</button>
+        <button class="roundBtn" id="btnHelp" aria-label="設定">⚙️</button>
         <button class="roundBtn" id="btnMute" aria-label="音のオン・オフ">🔊</button>
       </div>
     </div>
@@ -526,6 +526,7 @@ var REPAIR_COST = {
 var SMELT_TIME = 10, COOK_TIME = 3, CRAFT_TIME = 4, REPAIR_TIME = 3, REBUILD_TIME = 20, RELIGHT_TIME = 20; // 再点火の作業時間（秒）
 var DOWN_TIME = 60, REVIVE_TIME = 15; // 気絶（60秒以内に、近くで15秒の復活作業が必要。間に合わないとその階では復活しない＝脱落）
 var LOW_HP = 30, LOW_HUNGER = 25; // 自分のHP・空腹がこの値以下になったら警告表示（画面端パルス＋自分のバー点滅）
+var GADO_FIGHT_RANGE = 200; // ガド：誰かが倒れている時、自分の周囲この範囲（px）内にモンスターがいれば蘇生より戦闘を優先する
 var WAKE_TIME = 5; // 催眠ガスで寝ている仲間・プレイヤーを起こす作業時間（近くで5秒）
 /* 料理・精錬・クラフトの注文キュー（別々のキュー・各最大20件・FIFO・同時進行OK。1品／1個／1件＝1ジョブ）
    精錬ジョブ {kind:'smelt',from,to,t,owner}（精錬キュー。注文時に鉱石＋木材を消費、1個10秒・離れていても進む）
@@ -3756,7 +3757,26 @@ function updateCompanions(dt) {
       return;
     }
 
-    var rescueT = netRescueTarget();
+    // ガドだけの例外：誰かが倒れている時でも、自分の周囲 GADO_FIGHT_RANGE 以内にモンスターがいれば
+    // 蘇生（プレイヤー・仲間とも）より、そのモンスターとの戦闘を優先する（仲間共通の攻撃：ダメージ3・間隔0.8秒・LOS判定）。
+    // 近くにモンスターがいなければ、このブロックを通らず従来どおり蘇生に向かう
+    if (c.role === 'miner') {
+      var mateDownG = false;
+      companions.forEach(function (m) { if (m !== c && m.down && !m.out) mateDownG = true; });
+      if (player.down || mateDownG || netRescueTarget()) {
+        var foeP = nearestSlime(c.x, c.y, GADO_FIGHT_RANGE);
+        if (foeP) {
+          if (moveToward(c, foeP.x, foeP.y, dt, foeP.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeP.x, foeP.y)) {
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 3, { x: Math.sign(foeP.x - c.x) || 1, y: 0 });
+          }
+          return;
+        }
+      }
+    }
+
+    // ※クク（cook）はプレイヤー・他プレイヤーの蘇生に行かない（料理・菜園・水汲み・木材採取を続ける）。
+    //   下のブロックはビルド時に patch2.py の P20 が netRescueTarget 方式へ差し替わり、その際に cook 除外が入る
+    var rescueT = (c.role === 'cook') ? null : netRescueTarget();
     if (rescueT) {
       moveToward(c, rescueT.x, rescueT.y, dt, 24);
       if (rescueT.uid && dist2(c.x, c.y, rescueT.x, rescueT.y) < 42 * 42) netWriteReviveBy(rescueT.uid, companions.indexOf(c));
@@ -5355,7 +5375,7 @@ function startGameCore(seed, humans) {
   if (companions.length > 0) setTimeout(function () { if (state === 'play') toast('仲間のガド・ラン・ククも一緒にがんばってるよ🤝', 2600); }, 3800);
 }
 var _bs = document.getElementById('btnStart'); if (_bs) _bs.addEventListener('click', startGame);
-document.getElementById('btnHelp').addEventListener('click', function () { initAudio(); document.getElementById('helpScr').classList.add('open'); });
+document.getElementById('btnHelp').addEventListener('click', function () { initAudio(); if (typeof openSettingsMenu === 'function') openSettingsMenu(); else document.getElementById('helpScr').classList.add('open'); });
 var _btnHelpTitle = document.getElementById('btnHelpTitle'); if (_btnHelpTitle) _btnHelpTitle.addEventListener('click', function () { initAudio(); document.getElementById('helpScr').classList.add('open'); });
 document.getElementById('btnHelpClose').addEventListener('click', function () { document.getElementById('helpScr').classList.remove('open'); });
 document.getElementById('btnContinue').addEventListener('click', function () { document.getElementById('clearScr').classList.remove('open'); });
@@ -6842,6 +6862,82 @@ function giveUpBack() { // 確認「いいえ」：最初のウィンドウ（�
 function giveUpYes() { // 確認「はい」：全員ゲームオーバー
   hideGiveUpDialog();
   giveUpLatch = true;
+  if (NET.mode === 'guest') { netReq({ t: 'giveUp' }); return; } // 実行はホスト（全員に演出＋地下1階リスタート）
+  startGameOverRestart();
+}
+/* ---------------- ⚙️設定メニュー（ゲーム中HUD右上の⚙️ボタン） ----------------
+   ⚙️を押すと小さなメニューを開く：「❓ 遊び方」と「🏳️ 諦める」を横並び＋閉じる×。
+   遊び方は従来のヘルプ画面を開く。「諦める」は確認（はい／やめる）を挟んでから、
+   気絶窓の「諦める」と同じ実行経路：ゲストは netReq({t:'giveUp'}) でホストが startGameOverRestart を実行し、
+   ホスト／ソロは直接 startGameOverRestart（全員ゲームオーバー→地下1階リスタート） */
+var settingsEls = null, settingsConfirmEls = null;
+function buildSettingsMenu() {
+  if (settingsEls || typeof document === 'undefined' || !document.body) return;
+  var wrap = document.createElement('div');
+  wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '29';
+  wrap.style.display = 'none'; wrap.style.alignItems = 'flex-start'; wrap.style.justifyContent = 'flex-end';
+  wrap.style.background = 'rgba(5,3,13,0.35)'; wrap.style.padding = '76px 12px 0';
+  var card = document.createElement('div');
+  card.style.position = 'relative';
+  card.style.background = '#241a38'; card.style.border = '2px solid #8a7a5c88'; card.style.borderRadius = '14px';
+  card.style.padding = '16px 16px 14px'; card.style.color = '#ffe9c9'; card.style.boxShadow = '0 10px 40px #000c';
+  var title = document.createElement('div');
+  title.textContent = '⚙️ 設定';
+  title.style.fontSize = '15px'; title.style.fontWeight = '900'; title.style.margin = '0 30px 12px 2px';
+  var bClose = document.createElement('button');
+  bClose.textContent = '×';
+  bClose.setAttribute('aria-label', '閉じる');
+  bClose.style.position = 'absolute'; bClose.style.top = '6px'; bClose.style.right = '8px';
+  bClose.style.width = '32px'; bClose.style.height = '32px'; bClose.style.borderRadius = '50%';
+  bClose.style.border = '2px solid #8a7a5c'; bClose.style.background = 'transparent'; bClose.style.color = '#ffe9c9';
+  bClose.style.fontSize = '17px'; bClose.style.fontWeight = '900'; bClose.style.cursor = 'pointer'; bClose.style.lineHeight = '1';
+  var row = document.createElement('div');
+  row.style.display = 'flex'; row.style.gap = '12px'; row.style.justifyContent = 'center';
+  function mkBtn(label, danger) {
+    var b = document.createElement('button');
+    b.textContent = label;
+    b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '11px 16px';
+    b.style.borderRadius = '12px'; b.style.cursor = 'pointer';
+    if (danger) { b.style.border = 'none'; b.style.background = '#ff8a7a'; b.style.color = '#4a130c'; }
+    else { b.style.border = '2px solid #8a7a5c'; b.style.background = 'transparent'; b.style.color = '#ffe9c9'; }
+    return b;
+  }
+  var bHelp = mkBtn('❓ 遊び方', false);
+  var bGive = mkBtn('🏳️ 諦める', true);
+  bHelp.addEventListener('click', function () {
+    hideSettingsMenu();
+    document.getElementById('helpScr').classList.add('open');
+  });
+  bGive.addEventListener('click', function () { settingsAskGiveUp(); });
+  bClose.addEventListener('click', function () { hideSettingsMenu(); });
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
+  row.appendChild(bHelp); row.appendChild(bGive);
+  card.appendChild(title); card.appendChild(bClose); card.appendChild(row);
+  wrap.appendChild(card);
+  document.body.appendChild(wrap);
+  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose };
+}
+function openSettingsMenu() {
+  if (typeof state === 'undefined' || state !== 'play') return; // ゲームプレイ中だけ（タイトル・ロビーでは⚙️自体が出ない）
+  buildSettingsMenu();
+  if (!settingsEls) return;
+  settingsEls.wrap.style.display = 'flex';
+}
+function hideSettingsMenu() { if (settingsEls) settingsEls.wrap.style.display = 'none'; }
+function settingsAskGiveUp() { // 「諦める」：メニューを閉じて確認ウィンドウへ（気絶窓と同じ buildGiveUpCard を使用）
+  hideSettingsMenu();
+  if (!settingsConfirmEls) {
+    settingsConfirmEls = buildGiveUpCard(
+      '本当に諦める？', '全員ゲームオーバーになって地下1階からやり直しになる',
+      'はい', function () { settingsGiveUpYes(); },
+      'やめる', function () { hideSettingsConfirm(); });
+  }
+  if (settingsConfirmEls) settingsConfirmEls.wrap.style.display = 'flex';
+}
+function hideSettingsConfirm() { if (settingsConfirmEls) settingsConfirmEls.wrap.style.display = 'none'; }
+function settingsGiveUpYes() { // 確認「はい」：気絶窓の giveUpYes と同じ実行経路でパーティ全員ゲームオーバー
+  hideSettingsConfirm(); hideSettingsMenu();
+  hideGiveUpDialog();
   if (NET.mode === 'guest') { netReq({ t: 'giveUp' }); return; } // 実行はホスト（全員に演出＋地下1階リスタート）
   startGameOverRestart();
 }
