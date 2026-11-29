@@ -607,6 +607,31 @@ var SE = {
       });
     } catch (e) {}
   },
+  chestEmpty: function () { // 宝箱が空っぽだった時の音「カラカラ」：中空の木ノック2回（基音＋2.4倍×0.5＋4.1倍×0.2の倍音、減衰率26、アタックに減衰率160の微ノイズ）。1回目400Hz（t=0）→2回目320Hz（0.11秒〜・少し小さく）
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      [[400, 0, 0.05], [320, 0.11, 0.045]].forEach(function (nd) {
+        var fq = nd[0], ts = t0 + nd[1], gv = nd[2];
+        [[1, 1], [2.4, 0.5], [4.1, 0.2]].forEach(function (hm) {
+          var o = AC.createOscillator(), og = AC.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(fq * hm[0], ts);
+          og.gain.setValueAtTime(gv * hm[1], ts);
+          og.gain.setTargetAtTime(0, ts, 1 / 26); // 時定数＝1/減衰率 の指数減衰
+          o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.25);
+        });
+        // アタックの微ノイズ（減衰率160ですぐ消える）
+        var len = Math.floor(AC.sampleRate * 0.05), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        var s = AC.createBufferSource(); s.buffer = buf;
+        var fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1400;
+        var ng = AC.createGain();
+        ng.gain.setValueAtTime(gv * 0.35, ts);
+        ng.gain.setTargetAtTime(0, ts, 1 / 160);
+        s.connect(fl); fl.connect(ng); ng.connect(AC.destination); s.start(ts); s.stop(ts + 0.06);
+      });
+    } catch (e) {}
+  },
   hammer: function () { // トンカチの打撃音：金属の「キンッ」（高い倍音の重なりが長めに減衰する単発音）
     beep(2500, 0.30, 'sine', 0.013); beep(3760, 0.22, 'sine', 0.008); beep(5120, 0.14, 'sine', 0.004);
     noiseBurst(0.02, 0.008, 4200);
@@ -2811,6 +2836,9 @@ function openChest(ch, openerUid) {
   } else if (ch.content === 'gas') {
     applyGas(ch.x, ch.y);
   } else {
+    // 空っぽ：「カラカラ」は開けた本人だけに鳴らす（ゲストが開けた場合は本人へイベントで届ける。アーティファクト入手SEと同じ流儀）
+    if (openerUid) { if (typeof netSendEvent === 'function') netSendEvent(openerUid, { type: 'chestEmpty' }); }
+    else SE.chestEmpty();
     toast('🗝️ 宝箱は空っぽだった…', 2200);
   }
   refreshHotbar();
@@ -3380,6 +3408,8 @@ function update(dt) {
         }
         if (fireFuel <= 0) {
           fireFuel = 0;
+          // 消火の瞬間：調理中（料理キュー先頭）の進捗は0%にリセットする（キュー自体は保持。再点火したら先頭から作り直し）
+          if (cookQueue.length) cookQueue[0].t = COOK_TIME;
           toast('🔥 焚き火の火が消えた（共有ボックスの木材が尽きた）', 3400);
           if (panelType === 'fire') openPanel('fire');
         }
@@ -5857,8 +5887,8 @@ function render() {
       ctx.font = '800 10.5px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#ffb52e'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillText('🔥 精錬中' + (smeltQueue.length > 1 ? '（キュー' + smeltQueue.length + '件）' : ''), px, py - 57);
     }
-    // 調理の進捗バー（料理キューの先頭）
-    if (f.type === 'fire' && cookQueue.length && !f.broken) {
+    // 調理の進捗バー（料理キューの先頭。火がついている時だけ表示する＝消火中は出さないので再点火バーとも重ならない）
+    if (f.type === 'fire' && cookQueue.length && !f.broken && fireFuel > 0) {
       var cpr = clamp(1 - cookQueue[0].t / COOK_TIME, 0, 1);
       ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(px - 20, py - 54, 40, 6);
       ctx.fillStyle = '#7ee787'; ctx.fillRect(px - 19, py - 53, 38 * cpr, 4);
@@ -6030,9 +6060,12 @@ function startGame() { /* オフライン1人練習（従来の1人用そのま�
 function startGameCore(seed, humans) {
   initAudio();
   endAllHolds();
-  /* 金は特別アイテム：どの開始経路（階移動・金リスタート・地下1階からの再スタート）でも、手持ち＋共有ボックスの金はリセットされず持ち越される。
+  /* 金は特別アイテム：開始経路（階移動・金リスタート・地下1階からの再スタート）を通して、手持ち＋共有ボックスの金は原則リセットされず持ち越される。
+     ただし全滅ゲームオーバーからの再スタートで MEDAL_RESET_NEXT が立っている時だけは例外で、メダルも0にリセットされる。
      さらに GOLD_KEEP_INV が立っている時（金リスタート）は、所持品・ボックス・装備を丸ごと保持する */
-  var keepGoldInv = inv.gold || 0, keepGoldBox = box.gold || 0;
+  var medalReset = (typeof MEDAL_RESET_NEXT !== 'undefined' && MEDAL_RESET_NEXT);
+  if (medalReset) MEDAL_RESET_NEXT = false; // ゲームオーバーリスタート用のフラグはこの開始で消費する
+  var keepGoldInv = medalReset ? 0 : (inv.gold || 0), keepGoldBox = medalReset ? 0 : (box.gold || 0);
   var keepAllInv = (typeof GOLD_KEEP_INV !== 'undefined' && GOLD_KEEP_INV);
   var savedInv = null, savedBox = null, savedEq = null;
   if (keepAllInv) {
@@ -6160,6 +6193,7 @@ var NET = {
   NET.uid = u;
 })();
 var GOLD_KEEP_INV = false; // 金リスタート用：次の startGameCore で所持品・ボックス・装備を丸ごと保持するフラグ（startGameCore が消費する）
+var MEDAL_RESET_NEXT = false; // 全滅ゲームオーバー用：次の startGameCore で幸せのメダル（手持ち＋共有ボックス）を保持せず0にするフラグ（startGameCore が消費する）
 var netDb = null;
 function fbInit() {
   if (netDb) return true;
@@ -6307,7 +6341,7 @@ function attachNetListeners() {
         netHidePouchPanel(); // 階遷移が来たらポーチ選択パネルは閉じる（未確定分は「選ばなかった」扱い）
         spiritOffer = null; // 階リセット時は精霊フェーズ状態も確実に消す（genMap でも消えるが保険）
         hideSpiritOverlay(); // 精霊フェーズ中だった場合も演出を閉じる（階リセットで spiritOffer は消えている）
-        if (!m.keepStats && !m.keepInv) { partyBonus = { hp: 0, hunger: 0, atk: 0 }; NET.pouchMap = {}; myPouches = 0; } // ゲームオーバー（地下1階からやり直し）：献上ボーナスとポーチをリセット
+        if (!m.keepStats && !m.keepInv) { partyBonus = { hp: 0, hunger: 0, atk: 0 }; NET.pouchMap = {}; myPouches = 0; MEDAL_RESET_NEXT = true; } // ゲームオーバー（地下1階からやり直し）：献上ボーナスとポーチをリセットし、幸せのメダルも0にする（次の startGameCore が消費）
         var keepStats = null;
         if (m.keepStats) keepStats = { t: gameTime, k: killCount, m: minedCount }; // 階遷移では累計記録を引き継ぐ
         if (m.keepInv) GOLD_KEEP_INV = true; // 金リスタート：startGameCore に所持品・ボックス・装備を保持させる
@@ -6422,6 +6456,9 @@ function netProcessEvent(ev) {
   } else if (ev.type === 'artifactFx') {
     // 件5b：他のプレイヤーがアーティファクト宝箱を開けた位置に金色のキラキラ（音は本人のみ）
     if (typeof artifactSparkle === 'function') artifactSparkle(ev.x, ev.y);
+  } else if (ev.type === 'chestEmpty') {
+    // 宝箱が空っぽだった（開けた本人だけに届く）：「カラカラ」
+    if (typeof SE !== 'undefined' && SE.chestEmpty) SE.chestEmpty();
   } else if (ev.type === 'pouchGet') {
     // ポーチ入手（本人だけに届く）：入手SE「ポンッ＋キラッ2音」＋自分の位置に紫キラキラ
     if (typeof SE !== 'undefined' && SE.pouchGet) SE.pouchGet();
@@ -8063,6 +8100,7 @@ function startGameOverRestart() {
 /* 地下1階からの完全やり直し（階数リセット・新マップ・道具/持ち物/施設リセットは開始処理が担う） */
 function executeFloor1Restart() {
   partyBonus = { hp: 0, hunger: 0, atk: 0 }; NET.pouchMap = {}; myPouches = 0; // メダル献上のボーナスとポーチはゲームオーバーでリセット
+  MEDAL_RESET_NEXT = true; // 幸せのメダルもゲームオーバーでリセット（手持ち＋共有ボックスを0にする。次の startGameCore が消費する）
   WORLD_FROZEN = false; allDownLatch = false; allDownShown = false;
   hideAllDownDialog(); hideGiveUpDialog();
   dungeonFloor = 1; ended = false; cleared = false;
