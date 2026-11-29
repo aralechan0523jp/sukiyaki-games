@@ -1338,7 +1338,7 @@ function makeCompanions() {
       hp: (CHEAT ? 1000 : (d.hp || 100)) + partyBonus.hp, maxhp: (CHEAT ? 1000 : (d.hp || 100)) + partyBonus.hp, hurtT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false,
       face: { x: 0, y: 1 }, swingT: 0, bobT: rnd(0, 6), bubble: '', bubbleT: 0,
       target: null, bag: {}, bagN: 0, state: 'idle', stateT: 0, stuckT: 0, lastX: 0, lastY: 0, atkCd: 0, cookT: 3,
-      startWaitT: 2, // 階開始直後の小休止（約2秒はその場で待機し、フェードイン直後の画面を落ち着かせる）
+      startWaitT: 1.5, // 階開始直後の小休止（その場で待機し、開始直後の画面を落ち着かせる）。献上・開始演出経由の遷移では、生成時点ではなくフェードイン開始時点で armCompanionStartWait() がこの値をセットし直すので、待機は「明け始め」から約1.5秒で終わる
       homeX: sp[0] * T + T / 2, homeY: sp[1] * T + T / 2
     };
   });
@@ -4030,9 +4030,11 @@ function updateCompanions(dt) {
       return;
     }
 
-    // 階開始直後の小休止：開始から約2秒は作業・戦闘・蘇生の移動を始めず、その場で待機する。
-    // フェードイン直後に仲間が一斉に持ち場へ歩き出すと「移動が暗闇の間に終わっていない」ように
-    // 見えるための対策（初期配置も持ち場付近に寄せてある）。気絶・睡眠の処理は上のブロックで通常どおり進む
+    // 階開始直後の小休止：startWaitT が残っている間は作業・戦闘・蘇生の移動を始めず、その場で待機する。
+    // 待機時間は「生成時点」ではなく「フェードイン開始（＝凍結解除）時点」から約1.5秒になるよう、
+    // 演出側（offerCutFadeIn / startCutFadeIn）が armCompanionStartWait() でセットし直す。
+    // 配置転換そのものは暗闇の中で完了しているので、明け始めてから少し間を置いて動き出せば十分。
+    // 気絶・睡眠の処理は上のブロックで通常どおり進む
     if (c.startWaitT > 0) { c.startWaitT -= dt; return; }
 
     // ガドだけの例外：誰かが倒れている時でも、自分の周囲 GADO_FIGHT_RANGE 以内にモンスターがいれば
@@ -4278,7 +4280,7 @@ function gaugeFxFactor() {
   return p * p * (3 - 2 * p); // smoothstep でふわっと満ちる
 }
 /* 開始演出の暗転が始まる瞬間に呼ぶ：ゲージ表示を最初から 0 にしておく（暗転中に一瞬100が見えるのを防ぐ）。
-   填充アニメーション自体は従来どおり startGaugeFx（フェードイン完了時）から始まる */
+   填充アニメーション自体は startGaugeFx（フェードイン開始時）から始まる */
 function primeGaugeFx() { gaugeFxPrimed = true; updateHUD(); }
 function unprimeGaugeFx() { if (gaugeFxPrimed && gaugeFxStartAt < 0) { gaugeFxPrimed = false; updateHUD(); } }
 function startGaugeFx() {
@@ -5969,7 +5971,14 @@ function attachNetListeners() {
         if (m.keepInv) GOLD_KEEP_INV = true; // 金リスタート：startGameCore に所持品・ボックス・装備を保持させる
         if (m.floor) dungeonFloor = m.floor;
         toast(m.floorMsg || '🔄 最初からやりなおし！', 3000);
-        startOnlineGame(m.seed || NET.seed);
+        if (offerCut) {
+          startOnlineGame(m.seed || NET.seed); // 献上演出中：ゲージ演出は演出側（startOfferCutscene で prime 済み→フェードイン開始で満ち始める）に任せる
+        } else {
+          // やり直し（ゲームオーバー／金リスタート）・神モード階ジャンプ等の遷移：ゲージ演出を挟む
+          if (typeof primeGaugeFx === 'function') primeGaugeFx();
+          startOnlineGame(m.seed || NET.seed);
+          if (typeof startGaugeFx === 'function') startGaugeFx();
+        }
         if (m.carry && m.carry.rst === m.rst && m.carry.map && m.carry.map[NET.uid]) { // ポーチで持ち越したアイテムを新しい階の所持品へ付与
           m.carry.map[NET.uid].forEach(function (k) { applyCarryKey(k); });
           refreshHotbar();
@@ -7357,6 +7366,7 @@ function giveUpGoldRestart() {
 function goldRestartFloor() {
   var keepK = killCount, keepM = minedCount;
   GOLD_KEEP_INV = true;
+  if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく
   if (NET.mode === 'host' && NET.roomRef) {
     var ns = Math.floor(Math.random() * 2000000000) + 1;
     NET.tileDirty = {};
@@ -7370,6 +7380,7 @@ function goldRestartFloor() {
   } else if (NET.mode !== 'guest') {
     startGame(); // 1人練習：startGameCore が GOLD_KEEP_INV を見て所持品・装備を保持する
   }
+  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出：新しい階が始まった時点から満ち始める（SEつき）
   gameTime = 0; dayPrev = 1; killCount = keepK; minedCount = keepM;
   updateHUD();
   toast('🏅 この階層を1日目からやり直した！（所持品はそのまま）', 3000);
@@ -7552,6 +7563,7 @@ function cheatJumpTo(f) {
 function executeCheatJump(f) {
   f = Math.max(1, Math.min(12, Math.floor(f) || 1));
   if (f === dungeonFloor || gameOverActive) return;
+  if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく
   var keep = { t: gameTime, k: killCount, m: minedCount };
   dungeonFloor = f; ended = false;
   if (NET.mode === 'host' && NET.roomRef) {
@@ -7571,6 +7583,7 @@ function executeCheatJump(f) {
   } else if (NET.mode !== 'guest') {
     startGame();
   }
+  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出：ジャンプ先の階が始まった時点から満ち始める（SEつき）
   gameTime = keep.t; killCount = keep.k; minedCount = keep.m; dayPrev = Math.floor(gameTime / dayLen) + 1;
   toast('✨ 神モード：地下' + f + '階へジャンプした（持ち物・道具はリセット／金は保持）', 3400);
   updateHUD();
@@ -7638,6 +7651,7 @@ function executeFloor1Restart() {
   WORLD_FROZEN = false; allDownLatch = false; allDownShown = false;
   hideAllDownDialog(); hideGiveUpDialog();
   dungeonFloor = 1; ended = false; cleared = false;
+  if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく
   if (NET.mode === 'host' && NET.roomRef) {
     var ns = Math.floor(Math.random() * 2000000000) + 1;
     NET.tileDirty = {};
@@ -7651,15 +7665,25 @@ function executeFloor1Restart() {
   } else if (NET.mode !== 'guest') {
     startGame(); // 1人練習：地下1階の新しいマップから
   }
+  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出：新しい階が始まった時点から満ち始める（SEつき）
   toast('🔄 地下1階からやりなおし！', 2600);
 }
 
 /* ---------------- ゲームスタート演出（開始時のみ） ----------------
    タイトル／ロビーからゲームに入った時だけ再生する。献上演出と同じオーバーレイ（暗転＋大文字）を再利用し、
-   暗転（約1.3秒）→「地下1階」の大文字を表示 → フェードイン（約1.2秒）→ 操作可能になる。
-   フェードイン完了のタイミングでゲージ演出（startGaugeFx：HP・空腹・仲間HPバーが 0→実値まで満ちる＋SE.gaugeUp）も始まる。
-   大文字は再開後も約3秒残り、約1秒かけて消える。金リスタート・ゲームオーバーリスタート・階遷移では出さない。
+   暗転（約1.3秒）→ 真っ暗なまま「地下1階」の大文字だけを約2秒表示 → フェードイン（約1.2秒）という順序。
+   凍結解除はフェードイン完了ではなくフェードイン開始時点（明け始めたら動けてよい）。
+   ゲージ演出（startGaugeFx：HP・空腹・仲間HPバーが 0→実値まで満ちる＋SE.gaugeUp）もフェードイン開始から始まる。
+   文字はフェードインに合わせて一緒に消えていく。金リスタート・ゲームオーバーリスタート・階遷移では出さない。
    オンラインでは各クライアントが自分の開始タイミングで同じ演出を再生する（同期はしない）。 */
+/* 仲間の開始待機（startWaitT）を「今から約1.5秒」にセットし直す共通処理。
+   階が切り替わる演出では、待機はマップ生成時点ではなくフェードイン開始（＝凍結解除）時点から
+   数え始めるのが本質（配置転換は暗闇の中で完了しているため）。offerCutFadeIn / startCutFadeIn から呼ぶ */
+var COMPANION_START_WAIT_S = 1.5;
+function armCompanionStartWait() {
+  if (typeof companions === 'undefined' || !companions) return;
+  for (var i = 0; i < companions.length; i++) companions[i].startWaitT = COMPANION_START_WAIT_S;
+}
 var startCut = null; // 演出状態 {phase, phaseT, timer}
 function playStartCutscene() {
   if (startCut || offerCut) return; // 二重発動防止
@@ -7682,10 +7706,16 @@ function playStartCutscene() {
 function startCutFadeIn(sc) {
   sc.phase = 'fadein'; sc.phaseT = performance.now();
   if (offerEls) {
-    // 暗転だけを明けさせる。「地下1階」の文字は消さずに残す
+    // 暗転を明けさせる。「地下1階」の文字もフェードインに合わせて一緒に消していく
     offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
     offerEls.wrap.style.opacity = '0';
+    offerEls.big.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
+    offerEls.big.style.opacity = '0';
   }
+  // 凍結解除はフェードイン開始時点（明け始めたらプレイヤーも仲間も動けてよい）
+  if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
+  armCompanionStartWait(); // 仲間の開始待機はこの時点から約1.5秒
+  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出（＋SE）もフェードイン開始から始める
 }
 function startCutFinish() {
   if (offerEls) { offerEls.wrap.style.display = 'none'; offerEls.wrap.style.opacity = '0'; offerEls.bigWrap.style.display = 'none'; offerEls.big.style.opacity = '0'; }
@@ -7700,45 +7730,34 @@ function startCutTick() {
   if (sc.phase === 'fade') {
     if (offerEls && offerEls.wrap.style.opacity !== '1') offerEls.wrap.style.opacity = '1'; // CSS transition でゆっくり暗転
     if (now - sc.phaseT >= OFFER_FADE_MS) {
-      // 暗転のピーク：「地下1階」を大きく出す
+      // 暗転のピーク：「地下1階」を大きく出す。画面はまだ真っ暗なまま、文字だけが見えるフェーズへ
       if (offerEls) { offerEls.big.textContent = '地下1階'; offerEls.big.style.opacity = '1'; }
-      startCutFadeIn(sc);
+      sc.phase = 'textshow'; sc.phaseT = now;
     }
+  } else if (sc.phase === 'textshow') {
+    // 真っ暗なまま「地下1階」の文字だけが見えている時間。ここが終わってからフェードインを始める
+    if (now - sc.phaseT >= CUT_TEXT_DARK_MS) startCutFadeIn(sc);
   } else if (sc.phase === 'fadein') {
-    if (now - sc.phaseT >= OFFER_FADEIN_MS) {
-      // フェードイン完了＝操作可能に。ゲージ演出（＋SE）もここから始める。文字は残したまま保持フェーズへ
-      if (!allDownShown) WORLD_FROZEN = false;
-      if (typeof startGaugeFx === 'function') startGaugeFx();
-      sc.phase = 'texthold'; sc.phaseT = now;
-    }
-  } else if (sc.phase === 'texthold') {
-    // ゲームは再開済み。文字だけが画面中央に残っている
-    if (now - sc.phaseT >= OFFER_TEXT_HOLD_MS) {
-      if (offerEls) {
-        offerEls.big.style.transition = 'opacity ' + (OFFER_TEXT_FADEOUT_MS / 1000) + 's ease';
-        offerEls.big.style.opacity = '0'; // ゆっくり消えていく
-      }
-      sc.phase = 'textfade'; sc.phaseT = now;
-    }
-  } else if (sc.phase === 'textfade') {
-    if (now - sc.phaseT >= OFFER_TEXT_FADEOUT_MS) startCutFinish();
+    // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
+    if (now - sc.phaseT >= OFFER_FADEIN_MS) startCutFinish();
   }
 }
 
 /* ---------------- アーティファクト献上の演出 ----------------
    献上が成立した瞬間、全員の時間が止まり、コアが強く光って（SEつき）、画面がゆっくり真っ暗になる。
-   暗転のピークで「地下◯階」の大きな文字を出し、階遷移を実行してからゆっくりフェードインする。
-   フェードインが終わった時点でゲームは再開するが、文字は画面中央に残り続け、
-   再開から3秒後にゆっくりフェードアウトして消える（文字はタップ透過なので操作の邪魔にならない）。
+   暗転のピーク（真っ暗な状態）で階遷移を実行して全員の配置を確定させ、そのまま真っ暗な状態で
+   「地下◯階」の大きな文字だけを約2秒表示してから、ゆっくりフェードインする。
+   凍結解除はフェードイン完了ではなくフェードイン開始時点（明け始めたら動けてよい）。
+   文字はフェードインに合わせて一緒に消えていく。
    ホスト／1人練習では advanceFloor から startOfferCutscene(false) が呼ばれ、ホストは meta.offer でゲストにも伝える。
    ゲストは startOfferCutscene(true) で同じ演出を再生し、階遷移そのものは meta.rst（ホストの advanceFloorNow 経由）で追随する。
+   ゲストは自分の rst が適用されるまで暗転のまま待ち、フェードインは rst 適用後（＋文字表示）でなければ始まらない。
    地下12階の献上は「地下◯階」表示を省略し、暗転→フェードインでエンディング画面（ゲストは world 同期で表示）へつなぐ。 */
 var offerGlowBoost = 0;   // コア発光の上乗せ（0..1）。base の render が参照する
 var offerCut = null;      // 演出状態 {remote, ending, phase, t0, phaseT, transitioned, rstDone, timer}
 var offerEls = null;      // 演出オーバーレイのDOM参照 {wrap: 暗転用, bigWrap: 文字用ラッパ, big: 文字}
 var OFFER_GLOW_MS = 1800, OFFER_FADE_MS = 1300, OFFER_FADEIN_MS = 1200;
-var OFFER_TEXT_HOLD_MS = 3000;    // フェードイン完了（再開）から文字を残す時間
-var OFFER_TEXT_FADEOUT_MS = 1000; // 文字がゆっくり消える時間
+var CUT_TEXT_DARK_MS = 2000;      // 暗転ピークで階遷移を終えたあと、真っ暗なまま大文字だけを見せる時間（献上・開始演出共通）
 function buildOfferOverlay() {
   if (offerEls || typeof document === 'undefined' || !document.body) return;
   var wrap = document.createElement('div');
@@ -7765,6 +7784,7 @@ function buildOfferOverlay() {
 }
 function startOfferCutscene(remote, endingHint) {
   if (offerCut) return; // 二重発動防止（同時に2人が献上しても演出は1回だけ。階も1つだけ進む）
+  if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく（フェードイン開始で満ち始める）
   var ending = (typeof endingHint === 'boolean') ? endingHint : (dungeonFloor >= 12);
   offerCut = { remote: !!remote, ending: ending, phase: 'glow', t0: performance.now(), phaseT: performance.now(), transitioned: false, rstDone: false, timer: null };
   WORLD_FROZEN = true; // 全員の時間を止める（メインループ／ウォッチドッグ／guestUpdate が update を止める）
@@ -7783,14 +7803,21 @@ function startOfferCutscene(remote, endingHint) {
 function offerCutFadeIn(oc) {
   oc.phase = 'fadein'; oc.phaseT = performance.now();
   if (offerEls) {
-    // 暗転だけを明けさせる。「地下◯階」の文字は消さずに残す
+    // 暗転を明けさせる。「地下◯階」の文字もフェードインに合わせて一緒に消していく
     offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
     offerEls.wrap.style.opacity = '0';
+    offerEls.big.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
+    offerEls.big.style.opacity = '0';
   }
+  // 凍結解除はフェードイン開始時点（明け始めたらプレイヤーも仲間も動けてよい）
+  if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
+  armCompanionStartWait(); // 仲間の開始待機はこの時点から約1.5秒
+  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出もフェードイン開始から満ち始める
 }
 function offerCutFinish() {
   if (offerEls) { offerEls.wrap.style.display = 'none'; offerEls.wrap.style.opacity = '0'; offerEls.bigWrap.style.display = 'none'; offerEls.big.style.opacity = '0'; }
   offerGlowBoost = 0;
+  if (typeof unprimeGaugeFx === 'function') unprimeGaugeFx(); // 保険：ゲージ演出が始まらなかった場合は 0 表示を解除する
   if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
   if (offerCut && offerCut.timer) clearInterval(offerCut.timer);
   offerCut = null;
@@ -7825,31 +7852,21 @@ function offerCutTick() {
       // エンディング：階数表示は省略。ゲストは world 同期で cleared が立つ（エンディング画面が出る）のを少し待つ
       if (!oc.remote || cleared || now - oc.phaseT > 2500) offerCutFadeIn(oc);
     } else if (oc.rstDone) {
-      // 移動先の階を大きく表示し、文字を残したままフェードインへ進む
+      // 遷移後の階を大きく表示する。画面はまだ真っ暗なまま、文字だけが見えるフェーズへ
+      // （ゲストは自分の rst が適用されるまでここに来ない＝フェードインは必ず rst 適用後に始まる）
       if (offerEls) { offerEls.big.textContent = '地下' + dungeonFloor + '階'; offerEls.big.style.opacity = '1'; }
-      offerCutFadeIn(oc);
+      oc.phase = 'textshow'; oc.phaseT = now;
     } else if (now - oc.phaseT > 6000 && !oc.pouchWait) {
       offerCutFadeIn(oc); // ゲストで rst が来ない異常時の保険（真っ暗なまま固まらないようにする。ポーチ待ちの間は除く）
     }
+  } else if (oc.phase === 'textshow') {
+    // 画面は真っ暗なまま、「地下◯階」の文字だけが見えている時間。ここが終わってからフェードインを始める
+    offerGlowBoost = 1;
+    if (now - oc.phaseT >= CUT_TEXT_DARK_MS) offerCutFadeIn(oc);
   } else if (oc.phase === 'fadein') {
     offerGlowBoost = Math.max(0, offerGlowBoost - 0.06);
-    if (now - oc.phaseT >= OFFER_FADEIN_MS) {
-      if (oc.ending) { offerCutFinish(); return; }
-      // フェードイン完了＝ゲーム再開。凍結だけ解除し、文字は残したまま保持フェーズへ
-      if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
-      oc.phase = 'texthold'; oc.phaseT = now;
-    }
-  } else if (oc.phase === 'texthold') {
-    // ゲームは再開済み。文字だけが画面中央に残っている
-    if (now - oc.phaseT >= OFFER_TEXT_HOLD_MS) {
-      if (offerEls) {
-        offerEls.big.style.transition = 'opacity ' + (OFFER_TEXT_FADEOUT_MS / 1000) + 's ease';
-        offerEls.big.style.opacity = '0'; // ゆっくり消えていく
-      }
-      oc.phase = 'textfade'; oc.phaseT = now;
-    }
-  } else if (oc.phase === 'textfade') {
-    if (now - oc.phaseT >= OFFER_TEXT_FADEOUT_MS) offerCutFinish();
+    // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
+    if (now - oc.phaseT >= OFFER_FADEIN_MS) offerCutFinish();
   }
 }
 
