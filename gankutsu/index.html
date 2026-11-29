@@ -5953,8 +5953,11 @@ function attachNetListeners() {
       }
       if (m.rst && m.rst !== NET.lastRst) {
         NET.lastRst = m.rst;
+        // やり直し系（ゲームオーバー／金リスタート）の rst は暗転演出（restartCut）の対象。
+        // 神モード階ジャンプは keepStats のみで dayReset/keepInv が無いので対象外（従来どおり即時遷移）
+        var isRestartRst = !offerCut && !!(m.dayReset || (!m.keepStats && !m.keepInv));
         if (offerCut) offerCut.rstDone = true; // 献上演出中は、階遷移が来ても暗転が明けるまで時間停止を維持する
-        else WORLD_FROZEN = false;
+        else if (!isRestartRst) WORLD_FROZEN = false; // やり直し系は restartCut が凍結を管理する（フェードイン開始で解除）
         allDownShown = false; allDownLatch = false;
         NET.pendingPick = {}; NET.pendingShroom = {};
         NET.fetchJobs = {}; NET.sleepT = {};
@@ -5971,8 +5974,14 @@ function attachNetListeners() {
         toast(m.floorMsg || '🔄 最初からやりなおし！', 3000);
         if (offerCut) {
           startOnlineGame(m.seed || NET.seed); // 献上演出中：ゲージ演出は演出側（startOfferCutscene で prime 済み→フェードイン開始で満ち始める）に任せる
+        } else if (isRestartRst) {
+          // やり直し系（ゲームオーバー／金リスタート）：rst の適用（再生成・配置）を真っ暗な中で済ませてから、
+          // 暗いまま「地下◯階」を約2秒表示→フェードインする演出を再生する。ゲージ演出はフェードイン開始時に演出側が開始する
+          if (typeof primeGaugeFx === 'function') primeGaugeFx();
+          startRestartCutscene({ remote: true, instantBlack: true, floorText: '地下' + dungeonFloor + '階' });
+          startOnlineGame(m.seed || NET.seed);
         } else {
-          // やり直し（ゲームオーバー／金リスタート）・神モード階ジャンプ等の遷移：ゲージ演出を挟む
+          // 神モード階ジャンプ等の遷移（やり直し系は上の restartCut 経路）：ゲージ演出を挟む
           if (typeof primeGaugeFx === 'function') primeGaugeFx();
           startOnlineGame(m.seed || NET.seed);
           if (typeof startGaugeFx === 'function') startGaugeFx();
@@ -5990,7 +5999,7 @@ function attachNetListeners() {
       } else if (m.frozen && !WORLD_FROZEN) {
         WORLD_FROZEN = true; allDownShown = true;
         showAllDownDialog(false);
-      } else if (!m.frozen && WORLD_FROZEN && !offerCut && !startCut) { // 献上演出・スタート演出中はホストの heartbeat 等で勝手に解凍しない
+      } else if (!m.frozen && WORLD_FROZEN && !offerCut && !startCut && !restartCut) { // 献上演出・スタート演出・やり直し演出中はホストの heartbeat 等で勝手に解凍しない
         WORLD_FROZEN = false; allDownShown = false;
         hideAllDownDialog();
         hideGiveUpDialog(); // 全員気絶モーダルが閉じたら、あきらめ窓も閉じたままにする
@@ -7358,10 +7367,18 @@ function giveUpGoldRestart() {
   goldRestartFloor();
   refreshHotbar();
 }
-/* 金リスタートの実行（ホスト／ソロ）：同じ階層を新しいマップで1日目からやり直す。
+/* 金リスタートの入口（ホスト／ソロ）：暗転演出を挟んでから実行する。
+   暗転→暗闇の中で doGoldRestartNow（再生成・配置確定）→暗いまま「地下◯階」を約2秒表示→フェードイン */
+function goldRestartFloor() {
+  startRestartCutscene({
+    floorText: '地下' + dungeonFloor + '階', // 同じ階をやり直すので階数は変わらない
+    exec: function () { doGoldRestartNow(); }
+  });
+}
+/* 金リスタートの実行本体：同じ階層を新しいマップで1日目からやり直す。
    全員スタート地点から・HP/空腹は全回復（開始処理が担う）。所持品・装備は GOLD_KEEP_INV で保持し、累計記録（キル・採掘）も保持する。
    オンラインでは meta.rst（keepInv/dayReset）で全ゲストにも同じ再開をさせる */
-function goldRestartFloor() {
+function doGoldRestartNow() {
   var keepK = killCount, keepM = minedCount;
   GOLD_KEEP_INV = true;
   if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく
@@ -7378,7 +7395,7 @@ function goldRestartFloor() {
   } else if (NET.mode !== 'guest') {
     startGame(); // 1人練習：startGameCore が GOLD_KEEP_INV を見て所持品・装備を保持する
   }
-  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出：新しい階が始まった時点から満ち始める（SEつき）
+  startGaugeFxHeld(); // ゲージ演出：暗転演出中はフェードイン開始まで抑止され、演出側が開始する（単独実行時は即開始）
   gameTime = 0; dayPrev = 1; killCount = keepK; minedCount = keepM;
   updateHUD();
   toast('🏅 この階層を1日目からやり直した！（所持品はそのまま）', 3000);
@@ -7630,7 +7647,9 @@ function showGameOver() {
 function hideGameOver() {
   if (gameOverEls) { gameOverEls.wrap.style.display = 'none'; gameOverEls.wrap.style.opacity = '0'; }
 }
-/* ゲームオーバー開始（あきらめる／全員気絶ダイアログの「はい」共通）。演出のあと地下1階へ */
+/* ゲームオーバー開始（あきらめる／全員気絶ダイアログの「はい」共通）。
+   ゲームオーバー画面（赤文字）を現行どおり約2.6秒出したあと、暗転演出へ入る：
+   暗闇の中で地下1階リスタートを実行→暗いまま「地下1階」を約2秒表示→フェードイン */
 function startGameOverRestart() {
   if (gameOverActive) return;
   gameOverActive = true;
@@ -7638,9 +7657,13 @@ function startGameOverRestart() {
   showGameOver();
   if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta').update({ gov: Date.now() }); // 全員の画面に演出を出す
   setTimeout(function () {
-    executeFloor1Restart();
-    hideGameOver();
-    gameOverActive = false;
+    startRestartCutscene({
+      instantBlack: true, // ゲームオーバー画面で既に真っ暗なので、暗転フェーズは省略して即ピークへ
+      floorText: '地下1階',
+      exec: function () { executeFloor1Restart(); },
+      onPeak: function () { hideGameOver(); }, // 階数表示へ切り替わる時点で赤文字画面を消す（フェードインで下から覗かないように）
+      onDone: function () { gameOverActive = false; }
+    });
   }, 2600);
 }
 /* 地下1階からの完全やり直し（階数リセット・新マップ・道具/持ち物/施設リセットは開始処理が担う） */
@@ -7663,7 +7686,7 @@ function executeFloor1Restart() {
   } else if (NET.mode !== 'guest') {
     startGame(); // 1人練習：地下1階の新しいマップから
   }
-  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出：新しい階が始まった時点から満ち始める（SEつき）
+  startGaugeFxHeld(); // ゲージ演出：暗転演出中はフェードイン開始まで抑止され、演出側が開始する（単独実行時は即開始）
   toast('🔄 地下1階からやりなおし！', 2600);
 }
 
@@ -7738,6 +7761,106 @@ function startCutTick() {
   } else if (sc.phase === 'fadein') {
     // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
     if (now - sc.phaseT >= OFFER_FADEIN_MS) startCutFinish();
+  }
+}
+
+/* ---------------- やり直し系の暗転演出（restartCut） ----------------
+   諦める→ゲームオーバー再開（地下1階）と、メダルでの階リスタート（同じ階を1日目から）に、
+   献上・開始演出と同じ暗転シーケンスを適用する：
+   暗転（真っ暗）→ 暗闇の中でリスタート処理（マップ再生成・全員の配置確定）を実行 →
+   暗いまま「地下◯階」を約2秒表示（CUT_TEXT_DARK_MS）→ フェードイン（約1.2秒）。
+   フェードイン開始時点で凍結解除・ゲージ演出（startGaugeFx）開始・仲間の開始待機アームを行う。
+   ホスト／ソロ：exec にリスタート実行関数を渡し、暗転ピークで呼ぶ。実行関数内の startGaugeFx は
+   gaugeFxHold で抑止し（startGaugeFxHeld 経由）、フェードイン開始時に演出側が開始する。
+   ゲスト：meta.rst の適用（startOnlineGame）を暗闇の中で済ませてから、remote:true で
+   文字表示→フェードインだけを再生する（rst ハンドラから呼ばれる）。
+   ゲームオーバー経路は赤文字画面（既に真っ暗）を先に出すため、instantBlack で暗転フェーズを省略する。
+   神モードの階ジャンプはこの演出を通らない（従来どおり即時遷移）。 */
+var restartCut = null; // 演出状態 {phase, phaseT, timer, remote, exec, executed, floorText, onPeak, onDone}
+var gaugeFxHold = false; // true の間、リスタート実行関数内の startGaugeFx 呼び出しを抑止する
+function startGaugeFxHeld() { if (!gaugeFxHold && typeof startGaugeFx === 'function') startGaugeFx(); }
+function startRestartCutscene(opts) {
+  opts = opts || {};
+  if (restartCut || offerCut || startCut) {
+    // 別の演出が進行中の場合は重ねず、実行だけその場で済ませる（従来の即時遷移と同じ挙動）
+    if (opts.exec) opts.exec();
+    if (opts.onPeak) opts.onPeak();
+    if (opts.onDone) opts.onDone();
+    return;
+  }
+  if (typeof primeGaugeFx === 'function') primeGaugeFx(); // 遷移開始時点でゲージ表示を 0 にしておく（フェードイン開始で満ち始める）
+  restartCut = {
+    phase: opts.instantBlack ? 'peak' : 'fade', phaseT: performance.now(), timer: null,
+    remote: !!opts.remote, exec: opts.exec || null, executed: false,
+    floorText: opts.floorText || ('地下' + dungeonFloor + '階'),
+    onPeak: opts.onPeak || null, onDone: opts.onDone || null
+  };
+  WORLD_FROZEN = true; // 演出中は世界を止める（フェードイン開始で解除）
+  if (typeof closePanel === 'function') closePanel();
+  buildOfferOverlay();
+  if (offerEls) {
+    offerEls.bigWrap.style.display = 'flex'; offerEls.big.style.opacity = '0'; offerEls.big.textContent = ''; offerEls.big.style.transition = 'opacity .45s ease';
+    offerEls.wrap.style.display = 'flex';
+    if (opts.instantBlack) {
+      // 既に真っ暗（ゲームオーバー画面の後／ゲストの rst 適用直後）：トランジションなしで即座に真っ暗にする
+      offerEls.wrap.style.transition = 'none';
+      offerEls.wrap.style.opacity = '1';
+      void offerEls.wrap.offsetWidth; // 強制リフロー
+    } else {
+      offerEls.wrap.style.opacity = '0'; offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADE_MS / 1000) + 's ease';
+    }
+  }
+  if (opts.instantBlack) restartCutPeak(); // ピーク処理（exec・文字表示）を即時に行って textshow へ
+  restartCut.timer = setInterval(restartCutTick, 50);
+}
+function restartCutPeak() {
+  var rc = restartCut; if (!rc || rc.executed) return;
+  rc.executed = true;
+  if (rc.exec) {
+    gaugeFxHold = true; // 実行関数内の startGaugeFx は抑止し、フェードイン開始時に演出側が呼ぶ
+    try { rc.exec(); } finally { gaugeFxHold = false; }
+  }
+  WORLD_FROZEN = true; // 実行関数が凍結を解除していても、フェードイン開始までは止めたままにする
+  if (rc.onPeak) rc.onPeak();
+  // 遷移後の階を大きく表示する。画面はまだ真っ暗なまま、文字だけが見えるフェーズへ
+  if (offerEls) { offerEls.big.textContent = rc.floorText; offerEls.big.style.opacity = '1'; }
+  rc.phase = 'textshow'; rc.phaseT = performance.now();
+}
+function restartCutFadeIn(rc) {
+  rc.phase = 'fadein'; rc.phaseT = performance.now();
+  if (offerEls) {
+    // 暗転を明けさせる。「地下◯階」の文字もフェードインに合わせて一緒に消していく
+    offerEls.wrap.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
+    offerEls.wrap.style.opacity = '0';
+    offerEls.big.style.transition = 'opacity ' + (OFFER_FADEIN_MS / 1000) + 's ease';
+    offerEls.big.style.opacity = '0';
+  }
+  // 凍結解除はフェードイン開始時点（明け始めたらプレイヤーも仲間も動けてよい）
+  if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
+  armCompanionStartWait(); // 仲間の開始待機はこの時点から約1.5秒
+  if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出（＋SE）もフェードイン開始から始める
+}
+function restartCutFinish() {
+  var rc = restartCut;
+  if (offerEls) { offerEls.wrap.style.display = 'none'; offerEls.wrap.style.opacity = '0'; offerEls.bigWrap.style.display = 'none'; offerEls.big.style.opacity = '0'; }
+  if (typeof unprimeGaugeFx === 'function') unprimeGaugeFx(); // 保険：ゲージ演出が始まらなかった場合は 0 表示を解除する
+  if (!allDownShown) WORLD_FROZEN = false;
+  if (rc && rc.timer) clearInterval(rc.timer);
+  restartCut = null;
+  if (rc && rc.onDone) rc.onDone();
+}
+function restartCutTick() {
+  var rc = restartCut; if (!rc) return;
+  var now = performance.now();
+  if (rc.phase === 'fade') {
+    if (offerEls && offerEls.wrap.style.opacity !== '1') offerEls.wrap.style.opacity = '1'; // CSS transition でゆっくり暗転
+    if (now - rc.phaseT >= OFFER_FADE_MS) restartCutPeak();
+  } else if (rc.phase === 'textshow') {
+    // 画面は真っ暗なまま、「地下◯階」の文字だけが見えている時間。ここが終わってからフェードインを始める
+    if (now - rc.phaseT >= CUT_TEXT_DARK_MS) restartCutFadeIn(rc);
+  } else if (rc.phase === 'fadein') {
+    // 凍結は開始時点で解除済み。フェードインが終わったらオーバーレイを片付けて演出終了
+    if (now - rc.phaseT >= OFFER_FADEIN_MS) restartCutFinish();
   }
 }
 
