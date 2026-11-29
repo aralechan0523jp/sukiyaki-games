@@ -292,9 +292,10 @@ var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  var vv = window.visualViewport; // 実際に見えている領域を使う（innerHeight のずれが PWA の下帯・ぼやけの原因になるため）
-  W = vv ? Math.round(vv.width) : window.innerWidth;
-  H = vv ? Math.round(vv.height) : window.innerHeight;
+  var vv = window.visualViewport; // 候補の中で最大の寸法を使う（iPad PWA では visualViewport が実寸より小さく返り、下に黒帯が出るため）
+  var ws = [window.innerWidth, document.documentElement.clientWidth]; if (vv) ws.push(Math.round(vv.width));
+  var hs = [window.innerHeight, document.documentElement.clientHeight]; if (vv) hs.push(Math.round(vv.height));
+  W = Math.max.apply(null, ws); H = Math.max.apply(null, hs);
   cv.width = W * DPR; cv.height = H * DPR;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
