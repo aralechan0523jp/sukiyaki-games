@@ -611,6 +611,7 @@ function applyCraftByKey(key) {
   else if (key === 'compass') hasCompass = true;
   else if (key === 'torch3') addInv('torch', 5);
   else if (key === 'htorch') addInv('htorch', 1);
+  else if (key === 'medal') addInv('gold', 1);
   else if (key === 'pick2') pickTier = 2;
   else if (key === 'pick3') pickTier = 3;
   else if (key === 'pick4') pickTier = 4;
@@ -634,7 +635,7 @@ function orderCraft(rc) {
   var benchF = facByType('bench');
   if (!benchF || benchF.broken) return false;
   if (craftQueue.length >= JOB_QUEUE_MAX) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）終わるまで待ってね', 2800); return false; }
-  if (rc.key !== 'torch3' && rc.key !== 'htorch' && craftQueuedForMe(rc.key)) { toast('🔨 それは作成中だよ'); return false; }
+  if (rc.key !== 'torch3' && rc.key !== 'htorch' && rc.key !== 'medal' && craftQueuedForMe(rc.key)) { toast('🔨 それは作成中だよ'); return false; }
   if (!CHEAT && !canAffordPlus(rc.cost)) return false;
   if (NET.mode === 'guest') {
     var bpCr = (typeof CHEAT !== 'undefined' && CHEAT) ? {} : boxPortionOf(rc.cost); // 神モード：素材フリー
@@ -2620,12 +2621,13 @@ function openPanel(type) {
       { key: 'pick4', icon: '⛏️', name: 'クリスタルのピッケル', desc: '', cost: { crystal: 30, stone: 80 }, show: pickTier < 4, done: pickTier >= 4, doneText: '作成済み（所持中）' },
       { key: 'sword1', icon: '🗡️', name: '銅の剣', desc: '', cost: { copperIngot: 10, stone: 30 }, show: swordTier < 1, done: swordTier >= 1, doneText: '作成済み（所持中）' },
       { key: 'sword2', icon: '🗡️', name: '鉄の剣', desc: '', cost: { ironIngot: 20, stone: 60 }, show: swordTier < 2, done: swordTier >= 2, doneText: '作成済み（所持中）' },
-      { key: 'sword3', icon: '🗡️', name: 'クリスタルの剣', desc: '最上位の剣。', cost: { crystal: 30, stone: 90 }, show: swordTier < 3, done: swordTier >= 3, doneText: '作成済み（所持中）' }
+      { key: 'sword3', icon: '🗡️', name: 'クリスタルの剣', desc: '最上位の剣。', cost: { crystal: 30, stone: 90 }, show: swordTier < 3, done: swordTier >= 3, doneText: '作成済み（所持中）' },
+      { key: 'medal', icon: '🏅', name: '幸せのメダル', desc: '幸せになれる不思議なメダル', cost: { redJelly: 1, ironIngot: 2 }, show: true, done: false }
     ];
     recipes.forEach(function (rc) {
       if (!rc.show && !rc.done) return;
       if (rc.done) { row(rc.icon, rc.name, rc.doneText, '✓', function () {}, true); return; }
-      if (rc.key !== 'torch3' && rc.key !== 'htorch' && craftQueuedForMe(rc.key)) {
+      if (rc.key !== 'torch3' && rc.key !== 'htorch' && rc.key !== 'medal' && craftQueuedForMe(rc.key)) {
         // 装備系は自分の分が作成中なら二重注文できない（完了後に「作成済み」になる）
         row(rc.icon, rc.name, costText(rc.cost) + (rc.desc ? '<br>' + rc.desc : ''), '作成中', function () {}, true);
         return;
