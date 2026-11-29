@@ -422,7 +422,7 @@ var ITEMS = {
   copperOre:    { name: '銅鉱石',       icon: '🟠' },
   ironOre:      { name: '鉄鉱石',       icon: '⚪️' },
   crystal:      { name: 'クリスタル',   icon: '💎' },
-  gold:         { name: '金',           icon: '🪙' },
+  gold:         { name: 'メダル',       icon: '🏅' },
   copperIngot:  { name: '銅インゴット', icon: '🟧' },
   ironIngot:    { name: '鉄インゴット', icon: '⬜' },
   mushroom:     { name: 'きのこ',       icon: '🍄' },
@@ -1908,7 +1908,7 @@ function damageSlime(s, dmg, dir) {
       // ミミックはお宝モンスター：金は70%で1個＋クリスタル1個は確定（ゼリー・キノコ・赤いゼリーは落とさない）
       if (Math.random() < 0.7) spawnDrop(s.x, s.y, 'gold', 1);
       spawnDrop(s.x, s.y, 'crystal', 1);
-      toast('🎉 ミミックを倒した！🪙金GET！');
+      toast('🎉 ミミックを倒した！🏅メダルGET！');
     } else if (s.kind === 'blue') {
       // 青い大スライム：ゼリー×10＋クリスタル×10＋赤いゼリー99%
       spawnDrop(s.x, s.y, 'jelly', 10);
@@ -6283,7 +6283,7 @@ function netProcessReq(q) {
       // ゲストの「金1個で復活」：ボックス分がある場合だけホストが検証・差し引いて許可を返す（全額手持ち払いはホスト側処理なし）
       // 脱落したゲストからは受け付けない（気絶中のみ有効。手持ちで払った分は返す）
       if (rq && rq.out) {
-        if (q.boxCost && Object.keys(q.boxCost).length) { netRefundHand(q.u, { gold: 1 }, q.boxCost); netSendEvent(q.u, { type: 'toast', msg: '💀 脱落後は金の復活は使えないよ' }); }
+        if (q.boxCost && Object.keys(q.boxCost).length) { netRefundHand(q.u, { gold: 1 }, q.boxCost); netSendEvent(q.u, { type: 'toast', msg: '💀 脱落後はメダルの復活は使えないよ' }); }
         break;
       }
       if (q.boxCost && Object.keys(q.boxCost).length) {
@@ -6292,7 +6292,7 @@ function netProcessReq(q) {
           netSendEvent(q.u, { type: 'goldReviveOk' });
         } else {
           netRefundHand(q.u, { gold: 1 }, q.boxCost);
-          netSendEvent(q.u, { type: 'toast', msg: '🪙 金が足りなくて復活できなかった…手持ち分は戻ってきた' });
+          netSendEvent(q.u, { type: 'toast', msg: '🏅 メダルが足りなくて復活できなかった…手持ち分は戻ってきた' });
         }
       }
       break;
@@ -6301,12 +6301,12 @@ function netProcessReq(q) {
       // ゲストの「金1個でリスタート」：ボックス分をホストが検証・差し引いてから、ホストが階層リスタートを実行する（全員が meta.rst で追随）
       // 脱落したゲストからは受け付けない（気絶中のみ有効。手持ちで払った分は返す）
       if (rq && rq.out) {
-        if (q.boxCost) { netRefundHand(q.u, { gold: 1 }, q.boxCost); netSendEvent(q.u, { type: 'toast', msg: '💀 脱落後は金のリスタートは使えないよ' }); }
+        if (q.boxCost) { netRefundHand(q.u, { gold: 1 }, q.boxCost); netSendEvent(q.u, { type: 'toast', msg: '💀 脱落後はメダルのリスタートは使えないよ' }); }
         break;
       }
       if (q.boxCost && Object.keys(q.boxCost).length && !netVerifyBoxPay(q, { gold: 1 })) {
         netRefundHand(q.u, { gold: 1 }, q.boxCost);
-        netSendEvent(q.u, { type: 'toast', msg: '🪙 金が足りなくてリスタートできなかった…手持ち分は戻ってきた' });
+        netSendEvent(q.u, { type: 'toast', msg: '🏅 メダルが足りなくてリスタートできなかった…手持ち分は戻ってきた' });
         break;
       }
       if (q.boxCost) netDeductBox(q.boxCost);
@@ -6763,7 +6763,7 @@ function buildGiveUpModal() {
   msg.textContent = '😵 気絶してしまった…';
   var goldLine = document.createElement('div');
   goldLine.style.fontSize = '15px'; goldLine.style.fontWeight = '900'; goldLine.style.margin = '8px 0 2px'; goldLine.style.color = '#ffd94d';
-  goldLine.textContent = '🪙 金 ×0（手持ち＋共有ボックス）';
+  goldLine.textContent = '🏅 メダル ×0（手持ち＋共有ボックス）';
   var sub = document.createElement('div');
   sub.style.fontSize = '12.5px'; sub.style.margin = '6px 0 12px'; sub.style.lineHeight = '1.6'; sub.style.color = '#d8c9a8';
   sub.textContent = 'あきらめると全員ゲームオーバーになり、地下1階からやり直しになります。';
@@ -6781,8 +6781,8 @@ function buildGiveUpModal() {
     card.appendChild(b);
     return b;
   }
-  var bGoldRevive = mkBtn('🪙 金1個で 復活', 'その場で復活', true);
-  var bGoldRestart = mkBtn('🪙 金1個で リスタート', 'この階層からやり直し', true);
+  var bGoldRevive = mkBtn('🏅 メダル1個で 復活', 'その場で復活', true);
+  var bGoldRestart = mkBtn('🏅 メダル1個で リスタート', 'この階層からやり直し', true);
   var bWait = mkBtn('助けを待つ', '', false);
   var bGive = mkBtn('諦める', '', false);
   bGoldRevive.addEventListener('click', function () { giveUpGoldRevive(); });
@@ -6798,7 +6798,7 @@ function goldCountPlus() { return countPlus('gold'); }
 function refreshGiveUpGold() {
   if (!giveUpEls || !giveUpEls.goldLine) return;
   var n = goldCountPlus();
-  giveUpEls.goldLine.textContent = '🪙 金 ×' + n + '（手持ち＋共有ボックス）';
+  giveUpEls.goldLine.textContent = '🏅 メダル ×' + n + '（手持ち＋共有ボックス）';
   // 金が0の間は、所持行と金ボタンを半透明で出すのではなく丸ごと隠す（金が入ったら表示する）
   var disp = n >= 1 ? '' : 'none';
   giveUpEls.goldLine.style.display = disp;
@@ -6844,7 +6844,7 @@ function doGoldReviveLocal() {
   player.down = false; player.hp = (typeof pMaxHp === 'function') ? pMaxHp() : 100; player.reviveT = 0; player.downT = 0; player.sleepT = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
   burst(player.x, player.y, '#ffd94d', 18, 130); SE.levelup();
-  toast('🪙 金の力で復活した！（HP満タン）', 2800);
+  toast('🏅 メダルの力で復活した！（HP満タン）', 2800);
   refreshHotbar();
 }
 /* 「🪙 金1個で 復活」：支払いは手持ち優先・残りを共有ボックスから。ゲストでボックス分がある場合はホストの確認を待ってから復活する */
@@ -6856,7 +6856,7 @@ function giveUpGoldRevive() {
     var bp = boxPortionOf({ gold: 1 });
     payHandPortion({ gold: 1 });
     netReq({ t: 'goldRevive', boxCost: bp });
-    if (Object.keys(bp).length) toast('🪙 復活をお願いした（ホストが金を確認しているよ）', 2400);
+    if (Object.keys(bp).length) toast('🏅 復活をお願いした（ホストがメダルを確認しているよ）', 2400);
     else doGoldReviveLocal(); // 全額手持ち払いならホストの確認は不要（ボックスに触らない）
     refreshHotbar();
     return;
@@ -6874,7 +6874,7 @@ function giveUpGoldRestart() {
     var bp = boxPortionOf({ gold: 1 });
     payHandPortion({ gold: 1 });
     netReq({ t: 'goldRestart', boxCost: bp });
-    toast('🪙 リスタートをお願いした（ホストが実行するよ）', 2400);
+    toast('🏅 リスタートをお願いした（ホストが実行するよ）', 2400);
     refreshHotbar();
     return;
   }
@@ -6896,14 +6896,14 @@ function goldRestartFloor() {
     NET.roomRef.child('world').remove();
     NET.roomRef.child('req').remove();
     NET.roomRef.child('ev').remove();
-    NET.roomRef.child('meta').update({ seed: ns, rst: Date.now(), frozen: 0, phase: 'play', hostBeat: Date.now(), floor: dungeonFloor, keepStats: 1, keepInv: 1, dayReset: 1, floorMsg: '🪙 金の力で、この階層を1日目からやり直した！（所持品はそのまま）' });
+    NET.roomRef.child('meta').update({ seed: ns, rst: Date.now(), frozen: 0, phase: 'play', hostBeat: Date.now(), floor: dungeonFloor, keepStats: 1, keepInv: 1, dayReset: 1, floorMsg: '🏅 メダルの力で、この階層を1日目からやり直した！（所持品はそのまま）' });
     startOnlineGame(ns);
   } else if (NET.mode !== 'guest') {
     startGame(); // 1人練習：startGameCore が GOLD_KEEP_INV を見て所持品・装備を保持する
   }
   gameTime = 0; dayPrev = 1; killCount = keepK; minedCount = keepM;
   updateHUD();
-  toast('🪙 この階層を1日目からやり直した！（所持品はそのまま）', 3000);
+  toast('🏅 この階層を1日目からやり直した！（所持品はそのまま）', 3000);
 }
 function giveUpAskConfirm() { // 「諦める」：最初のウィンドウを閉じて確認ウィンドウへ（即ゲームオーバーにはしない）
   giveUpOpen = false;
