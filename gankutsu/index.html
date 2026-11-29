@@ -774,18 +774,21 @@ function genMap() {
   carvePath(CX, CY, lx, ly, 1);
   carveCircle(lx, ly, 5, 6);
   carveCircle(lx - ldx * 2, ly - ldy * 2, 3, 6); // 小さい方の円は中心寄りに重ねる（従来の南西配置の (+2,-2) を8方向に一般化）
-  // クリスタル洞（北東・最遠方）
+  // 四隅の洞：4つの隅（右上・右下・左下・左上）のうち1つが、その階のクリスタル洞になる。
+  // どの隅がクリスタル洞かは階ごとにシード付き乱数で決める（オンラインでも全員一致）。
+  // クリスタル洞の中身は固定（青い大スライム1体＋ゴブリン3体）。残り3つは中身が階ごとにランダム
+  // （青い大スライム35%／ゴブリン1〜5体。抽選はシード付き乱数）。
   // 四隅の洞はスタート（拠点）と直結しない：部屋だけを掘り抜き、プレイヤーが壁を掘ってたどり着く仕様
-  var gx = CX + 56, gy = CY - 38;
-  carveCircle(gx, gy, 6, 0);
-  // 四隅の洞：クリスタル洞（北東）は中身固定のまま。残り3つ（左上・右下・左下）も同じ形の洞として追加し、
-  // 中身は階ごとにランダム（青い大スライム35%／ゴブリン1〜5体。抽選はシード付き乱数なのでオンラインでも全員一致）
   // 地底湖（中心は8方向いずれも拠点から約22タイル、広がりは最大約5.7タイル）とは、
   // 斜め方向の湖中心と最寄りの洞中心との距離が約45.7タイルあり、洞の半径（約6.7）と合わせても重ならない
-  var caves = [{ x: gx, y: gy, crystal: true }];
-  [[CX - 56, CY - 38], [CX + 56, CY + 38], [CX - 56, CY + 38]].forEach(function (cp) {
+  var cornerPts = [[CX + 56, CY - 38], [CX + 56, CY + 38], [CX - 56, CY + 38], [CX - 56, CY - 38]]; // 右上・右下・左下・左上
+  var cryIdx = irnd(0, 3);
+  var gx = cornerPts[cryIdx][0], gy = cornerPts[cryIdx][1];
+  var caves = [];
+  cornerPts.forEach(function (cp, ci) {
     carveCircle(cp[0], cp[1], 6, 0);
-    caves.push({ x: cp[0], y: cp[1], crystal: false, blue: rnd(0, 1) < 0.35, gobN: irnd(1, 5) });
+    if (ci === cryIdx) caves.push({ x: cp[0], y: cp[1], crystal: true });
+    else caves.push({ x: cp[0], y: cp[1], crystal: false, blue: rnd(0, 1) < 0.35, gobN: irnd(1, 5) });
   });
   // 外周の洞窟（ランダムな空間）：四隅の洞とは別に、中心から35〜70タイルの範囲へ6個。
   // 角度は円周を個数で等分して散らし（ポケットと同じ方式）、中心は湖・四隅の洞・外周洞窟同士と
@@ -856,9 +859,6 @@ function genMap() {
     d = Math.abs(tx - CX) + Math.abs(ty - CY);
     var cryP = d < 25 ? 0.05 : (d < 50 ? 0.15 : (d < 80 ? 0.45 : 1));
     if (rnd(0, 1) < cryP && tileAt(tx, ty) !== 6) vein(tx, ty, 5, irnd(2, 4));
-  }
-  for (ty = gy - 8; ty <= gy + 8; ty++) for (tx = gx - 8; tx <= gx + 8; tx++) { // 洞の壁はクリスタル多め
-    if (tx > 1 && ty > 1 && tx < MW - 2 && ty < MH - 2 && isWallTile(grid[tIdx(tx, ty)]) && rnd01() < 0.4) grid[tIdx(tx, ty)] = 5;
   }
   // 拠点周辺の岩盤化：中心からマンハッタン距離12〜30の床を岩壁（1）に埋め戻し、
   // 拠点の周りはピッケルで掘って進む地形にする（斜め4方向の開けた空間も埋まる）。
@@ -996,6 +996,93 @@ function genMap() {
   for (ty = 2; ty < MH - 2; ty++) for (tx = 2; tx < MW - 2; tx++) {
     if (grid[tIdx(tx, ty)] === 1 && rnd(0, 1) < FINAL_DIRT_P) grid[tIdx(tx, ty)] = 2;
   }
+  // クリスタル洞の封じ込めリング＋内側クリスタル：地形の carving が全て終わった後に適用する
+  // （この後に grid を掘り直す処理はない。宝箱・木ブロック等の設置物はこの後の床判定に乗る）。
+  // 洞内部の床＝洞中心から床タイルでつながる範囲（中心から半径9タイル以内に限定）。
+  // 1層目：内部の床に8方向で隣接する壁タイルは全てクリスタルにする（岩盤・水は変換しない）。
+  // 2層目：1層目に8方向で隣接する壁タイルの約50%をクリスタルにする（厚さ1〜2マスのばらつき）。
+  // → プレイヤーはクリスタル（鉄ピッケル以上）を掘らないと洞に入れない。掘って開通させると中の敵が出てくる。
+  (function () {
+    var inside = {}, inList = [];
+    var startI = tIdx(gx, gy);
+    if (grid[startI] === 0) {
+      var seen = {}; seen[startI] = 1; var qq = [startI];
+      while (qq.length) {
+        var ci2 = qq.pop(), cx2 = ci2 % MW, cy2 = Math.floor(ci2 / MW);
+        inside[ci2] = 1; inList.push(ci2);
+        [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (dd) {
+          var nx = cx2 + dd[0], ny = cy2 + dd[1];
+          if (nx < 1 || ny < 1 || nx >= MW - 1 || ny >= MH - 1) return;
+          var ndx = nx - gx, ndy = ny - gy;
+          if (ndx * ndx + ndy * ndy > 9 * 9) return;
+          var ni = tIdx(nx, ny);
+          if (!seen[ni] && grid[ni] === 0) { seen[ni] = 1; qq.push(ni); }
+        });
+      }
+    }
+    function isWallCv(t) { return t === 1 || t === 2 || t === 3 || t === 4 || t === 5; } // 岩盤(7)・水(6)は変換しない
+    // 1層目
+    var ring1 = {};
+    inList.forEach(function (fi) {
+      var fx = fi % MW, fy = Math.floor(fi / MW);
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        var wx = fx + dx, wy = fy + dy;
+        if (wx < 1 || wy < 1 || wx >= MW - 1 || wy >= MH - 1) continue;
+        var wi = tIdx(wx, wy);
+        if (inside[wi] || ring1[wi]) continue;
+        if (isWallCv(grid[wi])) ring1[wi] = 1;
+      }
+    });
+    Object.keys(ring1).forEach(function (k) { grid[k] = 5; });
+    // 2層目（約50%）
+    var ring2 = {};
+    Object.keys(ring1).forEach(function (k) {
+      var rx = k % MW, ry = Math.floor(k / MW);
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        var wx = rx + dx, wy = ry + dy;
+        if (wx < 1 || wy < 1 || wx >= MW - 1 || wy >= MH - 1) continue;
+        var wi = tIdx(wx, wy);
+        if (inside[wi] || ring1[wi] || ring2[wi]) continue;
+        if (isWallCv(grid[wi])) ring2[wi] = 1;
+      }
+    });
+    Object.keys(ring2).forEach(function (k) { if (rnd(0, 1) < 0.5) grid[k] = 5; });
+    // 内側クリスタル（約10個）：洞内の床の一部をクリスタルの柱にする。
+    // 青スライムのスポーン（洞中心）とゴブリンのスポーン位置＋周囲1タイルは避ける。
+    // ゴブリンのスポーン位置は goblinSpots（grid参照のみ・決定的）で先に求める（実スポーンはこの後の placeCaveMonsters）。
+    var avoid = {};
+    function markAvoid(ax, ay) {
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var vx = ax + dx, vy = ay + dy;
+        if (vx >= 0 && vy >= 0 && vx < MW && vy < MH) avoid[tIdx(vx, vy)] = 1;
+      }
+    }
+    markAvoid(gx, gy);
+    goblinSpots(gx, gy, 3).forEach(function (gp) { markAvoid(Math.floor(gp.x / T), Math.floor(gp.y / T)); });
+    var cand = inList.filter(function (fi) { return !avoid[fi]; });
+    // シード付き乱数でシャッフル
+    for (var si = cand.length - 1; si > 0; si--) { var sj = irnd(0, si); var st = cand[si]; cand[si] = cand[sj]; cand[sj] = st; }
+    var pillars = [];
+    function pillarOk(fi, minCheb) {
+      var fx = fi % MW, fy = Math.floor(fi / MW);
+      for (var pi2 = 0; pi2 < pillars.length; pi2++) {
+        var px = pillars[pi2] % MW, py = Math.floor(pillars[pi2] / MW);
+        if (Math.max(Math.abs(fx - px), Math.abs(fy - py)) < minCheb) return false;
+      }
+      return true;
+    }
+    // 第1パス：柱同士はチェビシェフ距離2以上。第2パス：距離条件を外して10個に届かせる（仕様の緩和）
+    for (var pass = 0; pass < 2 && pillars.length < 10; pass++) {
+      for (var ci3 = 0; ci3 < cand.length && pillars.length < 10; ci3++) {
+        var fi2 = cand[ci3];
+        if (grid[fi2] !== 0) continue;
+        if (pass === 0 && !pillarOk(fi2, 2)) continue;
+        grid[fi2] = 5; pillars.push(fi2);
+      }
+    }
+  })();
   // タイルHP初期化
   for (i = 0; i < MW * MH; i++) { var t = grid[i]; tileHp[i] = TILE_HP[t] || 0; }
   // 野生キノコ（壁際の床）：マップ全体で7個まで配置（畑とは別）
@@ -1222,7 +1309,7 @@ function goblinSpots(cx, cy, n) {
   }
   return out;
 }
-/* 洞のモンスター初期配置：クリスタル洞（北東）は青い大スライム1体＋ゴブリン3体で固定。
+/* 洞のモンスター初期配置：クリスタル洞（四隅のどれか1つ。場所は階ごとにランダム）は青い大スライム1体＋ゴブリン3体で固定。
    追加の洞（左上・右下・左下）は genMap の抽選どおり（青35%／ゴブリン1〜5体） */
 function placeCaveMonsters(spots) {
   slimes.push(makeSlime(spots.gx * T + T / 2, spots.gy * T + T / 2, 'blue'));
