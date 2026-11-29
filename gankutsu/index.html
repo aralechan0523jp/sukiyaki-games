@@ -461,9 +461,9 @@ var ITEMS = {
   water:        { name: '水',           icon: '💧' },
   artifact:     { name: 'アーティファクト', icon: '🏺' },
   meat:         { name: '肉',           icon: '🍗' },
-  grilledMush:  { name: '焼ききのこ',   icon: '🍢', food: { hu: 32, hp: 25, mateHp: 32 } },
+  grilledMush:  { name: '焼ききのこ',   icon: '🍢', food: { hu: 32, hp: 15, mateHp: 32 } },
   stew:         { name: 'シチュー',     icon: '🍲', food: { hu: 55, hp: 25 } },
-  grilledMeat:  { name: '焼いた肉',     icon: '🍖', food: { hu: 75, hp: 75, mateHp: 100 } },
+  grilledMeat:  { name: '焼いた肉',     icon: '🍖', food: { hu: 100, hp: 50, mateHp: 100 } },
   htorch:       { name: 'たいまつ',     icon: '🔥' },
   torch:        { name: '篝火',         icon: '🪔' }
 };
@@ -652,9 +652,9 @@ function humanNearPos(x, y, maxD) {
 }
 /* 焚き火の料理メニュー（料理には別途 💧水 が1品につき1個必要。ただし焼いた肉だけは水いらず＝noWater） */
 var DISHES = [
-  { icon: '🍢', name: '焼ききのこ', desc: '空腹+32／体力+25', cost: { mushroom: 1 }, give: 'grilledMush' },
+  { icon: '🍢', name: '焼ききのこ', desc: '空腹+32／体力+15', cost: { mushroom: 1 }, give: 'grilledMush' },
   { icon: '🍲', name: 'きのこシチュー', desc: '空腹+55／体力+25（回復ごはん）', cost: { mushroom: 2, jelly: 1 }, give: 'stew' },
-  { icon: '🍖', name: '焼いた肉', desc: '空腹+75／体力+75', cost: { meat: 1 }, give: 'grilledMeat', noWater: true }
+  { icon: '🍖', name: '焼いた肉', desc: '空腹+100／体力+50', cost: { meat: 1 }, give: 'grilledMeat', noWater: true }
 ];
 /* 料理の注文：材料＋水1個（焼いた肉は水なし）を注文時に消費してキューに積む。注文できたら true */
 function orderDish(d) {
