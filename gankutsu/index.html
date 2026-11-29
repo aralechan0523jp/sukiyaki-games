@@ -819,7 +819,7 @@ function genMap() {
       if (vx > 1 && vy > 1 && vx < MW - 2 && vy < MH - 2 && isWallTile(grid[tIdx(vx, vy)]) && grid[tIdx(vx, vy)] !== 7) grid[tIdx(vx, vy)] = type;
     }
   }
-  for (i = 0; i < 45; i++) { // 銅（中距離）：混ざる量を半分以下に抑える（鉱脈の試行回数100→45）
+  for (i = 0; i < 68; i++) { // 銅（中距離）：量を約1.5倍に増量（鉱脈の試行回数45→68）
     tx = CX + irnd(-51, 51); ty = CY + irnd(-39, 39);
     var d = Math.abs(tx - CX) + Math.abs(ty - CY);
     if (d > 9 && d < 78 && tileAt(tx, ty) !== 6) vein(tx, ty, 3, irnd(3, 6));
@@ -1107,7 +1107,7 @@ function makePlayer() {
 var COMP_SPRITE_KIND = { miner: 'gado', lamp: 'ran', cook: 'kuku' };
 function makeCompanions() {
   var defs = [
-    { role: 'miner', kind: 'miner', name: 'ガド', icon: '🛡️', color: '#e07b26', hair: '#33302e', x: CX - 1, y: CY + 3 },
+    { role: 'miner', kind: 'miner', name: 'ガド', icon: '🛡️', color: '#e07b26', hair: '#33302e', x: CX - 1, y: CY + 3, hp: 200 }, // ガドだけ最大HP200（他は100）
     { role: 'lamp', kind: 'lamp', name: 'ラン', icon: '⛏️', color: '#e8b71f', hair: '#6b4a2a', x: CX + 1, y: CY + 3 },
     { role: 'cook', kind: 'cook', name: 'クク', icon: '🍳', color: '#e86a92', hair: '#8a3324', x: CX - 4, y: CY + 3 }
   ];
@@ -1115,7 +1115,7 @@ function makeCompanions() {
     return {
       role: d.role, kind: d.kind, name: d.name, icon: d.icon, color: d.color, hair: d.hair,
       x: d.x * T + T / 2, y: d.y * T + T / 2, r: 12, speed: 148,
-      hp: 100, maxhp: 100, hurtT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false,
+      hp: d.hp || 100, maxhp: d.hp || 100, hurtT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false,
       face: { x: 0, y: 1 }, swingT: 0, bobT: rnd(0, 6), bubble: '', bubbleT: 0,
       target: null, bag: {}, bagN: 0, state: 'idle', stateT: 0, stuckT: 0, lastX: 0, lastY: 0, atkCd: 0, cookT: 3,
       homeX: d.x * T + T / 2, homeY: d.y * T + T / 2
@@ -1161,6 +1161,8 @@ function makeSlime(x, y, kind) {
     speed: d.speed, atk: d.atk, aggroT: 0,
     hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, dead: false,
     whimsyT: rnd(2.5, 5), // 青スライム・ミミックの気まぐれ破壊の次回判定までの秒数（それ以外は未使用）
+    wanderX: -1, wanderY: -1, wanderT: 0, wanderRest: rnd(1, 3), // 青スライムの気まぐれ移動（ワンダリング）用：行き先・制限時間・休止タイマー
+    stuckX: x, stuckY: y, stuckT: 0, stuckCd: 0, // 挟まり最終保険用：足踏み検出のアンカー位置・経過時間・発動後クールダウン
     homeX: x, homeY: y, respawnT: 0, shootCd: rnd(0.6, 1.4), faceX: 1, aimT: 0
   };
 }
@@ -1884,6 +1886,107 @@ function blueAdjacentBreakable(s) {
   }
   if (!list.length) return null;
   return list[irnd(0, list.length - 1)];
+}
+
+/* ---------------- 青スライムの気まぐれ移動（ワンダリング） ----------------
+   青スライムだけは、追跡していない時も気まぐれに周囲をうろつく（ミミックは従来どおり動かない）。
+   行き先は周囲8タイル以内の床からランダムに選び、追跡時の半分の速さでホップ移動する。
+   進路が壁タイル／木ブロックで塞がれて進めない時は、追跡時と同じ仕組みで壊して進む
+   （攻撃クールダウン atkCd は対人攻撃・気まぐれ破壊と共有するので、二重に速くはならない）。
+   追跡が始まったら行き先は破棄され、従来の追跡に即切り替わる */
+var BLUE_WANDER_RANGE = 8;       // 行き先の探索範囲（タイル）
+var BLUE_WANDER_TIME = 4;        // 1つの行き先へ向かう制限時間（秒）。過ぎたら諦めて休止する
+var BLUE_WANDER_REST_MIN = 1, BLUE_WANDER_REST_MAX = 3; // 行き先の合間の休止（秒）
+function bluePickWanderDest(s) {
+  var ctx = Math.floor(s.x / T), cty = Math.floor(s.y / T);
+  for (var tr = 0; tr < 12; tr++) {
+    var tx = ctx + irnd(-BLUE_WANDER_RANGE, BLUE_WANDER_RANGE), ty = cty + irnd(-BLUE_WANDER_RANGE, BLUE_WANDER_RANGE);
+    if (tx < 1 || ty < 1 || tx >= MW - 1 || ty >= MH - 1) continue;
+    if (tileAt(tx, ty) !== 0 || isSolidTile(tx, ty)) continue; // 床で、施設・未収穫の木ブロックの無いマス
+    s.wanderX = tx * T + T / 2; s.wanderY = ty * T + T / 2; s.wanderT = BLUE_WANDER_TIME;
+    return true;
+  }
+  return false;
+}
+function updateBlueWander(s, dt) {
+  if (s.wanderX < 0) { // 休止中：次の行き先を選ぶまで待つ
+    s.wanderRest -= dt;
+    if (s.wanderRest <= 0 && !bluePickWanderDest(s)) s.wanderRest = rnd(BLUE_WANDER_REST_MIN, BLUE_WANDER_REST_MAX);
+    return;
+  }
+  var dx = s.wanderX - s.x, dy = s.wanderY - s.y;
+  s.wanderT -= dt;
+  if (dx * dx + dy * dy <= 24 * 24 || s.wanderT <= 0) { // 到着 or 時間切れ：休止に入る
+    s.wanderX = -1; s.wanderY = -1; s.wanderRest = rnd(BLUE_WANDER_REST_MIN, BLUE_WANDER_REST_MAX);
+    return;
+  }
+  var hop = Math.sin(s.hopT * 5.2) > 0.25; // 追跡時と同じホップ移動
+  if (!hop) return;
+  var sa = Math.atan2(dy, dx), spd = s.speed * 0.5; // 速さは追跡時の半分
+  var oxB = s.x, oyB = s.y;
+  var idxB = Math.cos(sa) * spd * dt, idyB = Math.sin(sa) * spd * dt;
+  tryMove(s, idxB, idyB);
+  var intendedB = Math.sqrt(idxB * idxB + idyB * idyB);
+  var movedB = Math.sqrt((s.x - oxB) * (s.x - oxB) + (s.y - oyB) * (s.y - oyB));
+  if (intendedB > 0.5 && movedB < intendedB * 0.25 && s.atkCd <= 0) {
+    // 進路が塞がれている：追跡時と同じ障害物判定で壊して進む（岩盤・水・施設・宝箱は壊せない＝breakableAt が null）
+    var blk = blueBlocker(s, oxB + idxB, oyB + idyB, sa);
+    if (blk) {
+      s.atkCd = 1.0;
+      if (blk.wb) slimeBreakWood(blk.wb, s.atk || 8);
+      else slimeBreakTile(blk.tx, blk.ty, s.atk || 8);
+      if (player && dist2(s.x, s.y, player.x, player.y) < 520 * 520) SE.hitRock();
+    }
+  }
+}
+
+/* ---------------- スライムの挟まり最終保険 ----------------
+   追跡中（移動意図あり）なのに3秒間で8px未満しか動けていない地上スライムを、
+   拠点中心から到達可能な最も近い床タイルへ押し出す（パーティクル付き）。
+   到達可能判定は拠点中心からのBFSで、壁・水・無事な施設・未収穫の木ブロックを障害物として扱う。
+   最も近い到達可能タイルが今いるタイルなら「挟まっていない」ので何もしない。
+   半径10タイル以内に無ければ何もせず、次の機会（3秒後）に再試行する。発動後は5秒クールダウン。
+   対象は地上スライム全種（ミミック含む）。飛行（黒・コウモリ）は挟まらないので対象外、ゴブリンは専用AIで対象外。
+   攻撃が実際に届いている（射程内＋視線あり）場合は戦闘中なので対象にしない */
+var SLIME_STUCK_TIME = 3;    // 足踏みと判定するまでの秒数
+var SLIME_STUCK_DIST = 8;    // この距離(px)未満の移動は「動けていない」とみなす
+var SLIME_STUCK_CD = 5;      // 押し出し後のクールダウン（秒）
+var SLIME_STUCK_RADIUS = 10; // 押し出し先の探索半径（タイル）
+function slimeReachableGrid() {
+  var seen = new Uint8Array(MW * MH);
+  var start = tIdx(CX, CY);
+  var q = [start]; seen[start] = 1;
+  for (var qi = 0; qi < q.length; qi++) {
+    var cur = q[qi], cx = cur % MW, cy = (cur - cx) / MW;
+    var nbs = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
+    for (var ni = 0; ni < 4; ni++) {
+      var nx = nbs[ni][0], ny = nbs[ni][1];
+      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      var idx = tIdx(nx, ny);
+      if (seen[idx]) continue;
+      if (tileAt(nx, ny) !== 0 || isSolidTile(nx, ny)) continue; // 床で、施設・未収穫の木ブロックが無いマスだけ通れる
+      seen[idx] = 1; q.push(idx);
+    }
+  }
+  return seen;
+}
+function slimeStuckRescue(s) {
+  var seen = slimeReachableGrid();
+  var ctx = Math.floor(s.x / T), cty = Math.floor(s.y / T);
+  var best = null, bd = 1e18;
+  for (var ty = cty - SLIME_STUCK_RADIUS; ty <= cty + SLIME_STUCK_RADIUS; ty++) {
+    for (var tx = ctx - SLIME_STUCK_RADIUS; tx <= ctx + SLIME_STUCK_RADIUS; tx++) {
+      if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+      if (!seen[tIdx(tx, ty)]) continue;
+      var d = (tx - ctx) * (tx - ctx) + (ty - cty) * (ty - cty);
+      if (d < bd) { bd = d; best = { tx: tx, ty: ty }; }
+    }
+  }
+  if (!best) return false;                       // 近くに到達可能な床が無い：何もしない
+  if (best.tx === ctx && best.ty === cty) return false; // 今いる場所が到達可能＝挟まっていない
+  s.x = best.tx * T + T / 2; s.y = best.ty * T + T / 2;
+  burst(s.x, s.y, (SLIME_COLORS[s.kind] || {}).burst || '#cbbffa', 12, 90); // ゴブリン復活と同程度の小さな演出
+  return true;
 }
 
 /* ---------------- ゴブリン（クリスタル洞の番人・弓の遠距離攻撃） ----------------
@@ -2842,6 +2945,7 @@ function update(dt) {
     if (target && td < 600 * 600) s.aggroT = 6;
     else if (s.aggroT > 0) s.aggroT -= dt;
     if (target && s.aggroT > 0) {
+      if (s.kind === 'blue' && s.wanderX >= 0) { s.wanderX = -1; s.wanderY = -1; s.wanderRest = rnd(BLUE_WANDER_REST_MIN, BLUE_WANDER_REST_MAX); } // 追跡開始：気まぐれ移動は即中断
       var stopR = targetFac ? 24 : 14;
       var hop = Math.sin(s.hopT * 5.2) > 0.25;
       var blueBlock = null; // 青スライムが進路を塞がれている障害物（このフレームで移動できなかった場合に記録）
@@ -2897,6 +3001,29 @@ function update(dt) {
           }
         }
       }
+    }
+    // 青スライムの気まぐれ移動（ワンダリング）：追跡していない時だけ周囲をうろつく（ミミックは対象外）
+    if (s.kind === 'blue' && !(target && s.aggroT > 0)) updateBlueWander(s, dt);
+    // 挟まり最終保険（地上スライムのみ。飛行は挟まらず、ゴブリンは専用AIでここを通らない）
+    if (!s.fly) {
+      var chasingI = !!(target && s.aggroT > 0);
+      var intentI = chasingI || (s.kind === 'blue' && s.wanderX >= 0); // 青のワンダリング中も「移動意図あり」
+      var fightingI = false;
+      if (chasingI && target) {
+        var atkRI = targetFac ? s.r + 30 : s.r + 20;
+        if (td < atkRI * atkRI && !losBlocked(s.x, s.y, target.x, target.y)) fightingI = true; // 攻撃が実際に届いている＝戦闘中で挟まっていない
+      }
+      if (s.stuckCd > 0) { s.stuckCd -= dt; s.stuckX = s.x; s.stuckY = s.y; s.stuckT = 0; }
+      else if (intentI && !fightingI) {
+        if (dist2(s.x, s.y, s.stuckX, s.stuckY) > SLIME_STUCK_DIST * SLIME_STUCK_DIST) { s.stuckX = s.x; s.stuckY = s.y; s.stuckT = 0; }
+        else {
+          s.stuckT += dt;
+          if (s.stuckT >= SLIME_STUCK_TIME) {
+            s.stuckT = 0;
+            if (slimeStuckRescue(s)) { s.stuckCd = SLIME_STUCK_CD; s.stuckX = s.x; s.stuckY = s.y; }
+          }
+        }
+      } else { s.stuckX = s.x; s.stuckY = s.y; s.stuckT = 0; }
     }
     if (s.x < 0 || s.y < 0 || s.x > MW * T || s.y > MH * T) slimes.splice(si, 1);
   }
@@ -3523,6 +3650,47 @@ function updateCompanions(dt) {
       moveToward(c, rescueT.x, rescueT.y, dt, 24);
       if (rescueT.uid && dist2(c.x, c.y, rescueT.x, rescueT.y) < 42 * 42) netWriteReviveBy(rescueT.uid, companions.indexOf(c));
       return;
+    }
+
+    // 仲間の蘇生（ガドとランだけ。ククは行かない）：気絶した仲間がいれば一番近い相手へ駆けつけ、
+    // そば（72px以内）で復活作業の作業者として加わる。進捗・気絶/離脱時のリセットは netTickMateRevive が
+    // 作業者キー 'cpu<仲間index>' で数える。プレイヤーの蘇生（上のブロック）が常に優先する
+    if (c.role === 'miner' || c.role === 'lamp') {
+      var downMateR = null, dmRD = 1e18;
+      companions.forEach(function (m) {
+        if (m === c || !m.down || m.out) return;
+        var d = dist2(c.x, c.y, m.x, m.y);
+        if (d < dmRD) { dmRD = d; downMateR = m; }
+      });
+      if (downMateR) {
+        moveToward(c, downMateR.x, downMateR.y, dt, 24);
+        if (dist2(c.x, c.y, downMateR.x, downMateR.y) < 72 * 72) {
+          if (!downMateR.revive) downMateR.revive = { t: 0, helpers: {} };
+          if (!downMateR.revive.helpers) downMateR.revive.helpers = {};
+          downMateR.revive.helpers['cpu' + companions.indexOf(c)] = Date.now();
+        }
+        return;
+      }
+    }
+
+    // ランの戦闘：自分の周囲140px以内にモンスターがいたら仕事を中断して戦う（仲間共通の攻撃：ダメージ3・間隔0.8秒・LOS判定）。
+    // 拠点全体の防衛はガドの役目のまま、ランは近くの敵だけを相手にする。追うのは戦い始めた場所（c.fightA）から
+    // 200px程度までで、それ以上は諦めて仕事に戻る。敵がいなくなったら採掘などに復帰する
+    if (c.role === 'lamp') {
+      if (!c.fightA) {
+        if (nearestSlime(c.x, c.y, 140)) c.fightA = { x: c.x, y: c.y };
+      }
+      if (c.fightA) {
+        var foeL2 = nearestSlime(c.x, c.y, 170);
+        if (!foeL2 || dist2(c.x, c.y, c.fightA.x, c.fightA.y) > 200 * 200 || dist2(foeL2.x, foeL2.y, c.fightA.x, c.fightA.y) > 260 * 260) {
+          c.fightA = null; // 敵がいない／追いすぎた：仕事に戻る
+        } else {
+          if (moveToward(c, foeL2.x, foeL2.y, dt, foeL2.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeL2.x, foeL2.y)) {
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeL2, 3, { x: Math.sign(foeL2.x - c.x) || 1, y: 0 });
+          }
+          return;
+        }
+      }
     }
 
     var coreF = facilities.filter(function (f) { return f.type === 'core'; })[0];
@@ -5440,6 +5608,12 @@ function netTickMateRevive(c, dt) {
       down = !player || !!player.down;
       sleeping = !!player && player.sleepT > 0;
       near = !!player && !player.down && !sleeping && dist2(player.x, player.y, c.x, c.y) < 72 * 72;
+    } else if (k.indexOf('cpu') === 0) {
+      // CPU仲間の作業者（ガド・ランが仲間を助ける時に 'cpu<仲間index>' で登録される。人間の作業者と同じ規則）
+      var compR = companions[+k.slice(3)];
+      down = !compR || !!compR.down;
+      sleeping = !!compR && compR.sleepT > 0;
+      near = !!compR && !compR.down && !sleeping && dist2(compR.x, compR.y, c.x, c.y) < 72 * 72;
     } else {
       var r = NET.players[k];
       down = !!(r && r.down);
@@ -5627,7 +5801,7 @@ function netBuildWorld() {
     mt: companions.map(function (c) {
       return [Math.round(c.x), Math.round(c.y), c.face.x, c.face.y, Math.round(c.hp), c.down ? 1 : 0, Math.round(c.downT * 10) / 10,
         c.revive ? Math.round(c.revive.t / REVIVE_TIME * 100) / 100 : 0, c.swingT > 0 ? 1 : 0, (c.bubbleT > 0 ? c.bubble : ''), Math.round(c.bobT * 10) / 10,
-        Math.round((c.sleepT || 0) * 10) / 10, c.wake ? Math.round(c.wake.t / WAKE_TIME * 100) / 100 : 0, c.out ? 1 : 0];
+        Math.round((c.sleepT || 0) * 10) / 10, c.wake ? Math.round(c.wake.t / WAKE_TIME * 100) / 100 : 0, c.out ? 1 : 0, c.maxhp || 100];
     })
   };
 }
@@ -5747,6 +5921,7 @@ function applyWorld(w) {
       c.sleepT = a[11] || 0; // 睡眠の残り（旧スナップショットには無いので undefined を許容）
       c.wake = a[12] > 0 ? { t: a[12] * WAKE_TIME, by: 'host' } : null; // 起こす作業の進捗（同上）
       c.out = !!a[13]; // 脱落（その階では復活しない。同上）
+      c.maxhp = a[14] || c.maxhp || 100; // 最大HP（ガド200・他100。ゲスト側のHPバー割合を合わせる。同上）
     });
   }
 }
