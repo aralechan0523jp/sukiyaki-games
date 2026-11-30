@@ -5851,7 +5851,7 @@ function render() {
     ctx.beginPath(); ctx.ellipse(px, py + 10, 19, 5, 0, 0, 7); ctx.fill();
     if (imgReady(woodLogImg)) { // 項目18：丸太の絵（幅38pxで1マスに収まる。当たり判定・占有も1タイル）。項目17：木ブロックに劣化表示はなし
       var lw = 38, lh = lw * woodLogImg.naturalHeight / woodLogImg.naturalWidth; // 1マス（40px）に収まる大きさ
-      ctx.drawImage(woodLogImg, px - lw / 2, py - lh / 2 - 2, lw, lh);
+      ctx.drawImage(woodLogImg, px - lw / 2, py - lh / 2 + 2, lw, lh); // 影に接地させる（浮き見え対策で4px下げた）
       return;
     }
     // 奥の丸太
