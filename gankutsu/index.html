@@ -1549,7 +1549,7 @@ function genMap() {
   addFac('furnace', CX + 2, CY + 3, '🔥', '製錬炉');
   addFac('box', CX - 2, CY + 3, '📦', '共有ボックス');
   // 木材ブロック（倒木）：HP3（ピッケル威力で減り方が変わる）で壊れて木材1〜3個、4分で別の場所に復活。
-  // 拠点周辺バンド（中心から11〜24マス）に重点配置し、残りは全域に点在させる（全体の上限20個）。
+  // 拠点周辺バンド（中心から11〜24マス）に重点配置し、残りは全域に点在させる（全体の上限30個）。
   // 未収穫のブロックは当たり判定を持つため、細い通路を塞がないよう
   // 「上下左右のうち床タイルが3つ以上あるタイル」にだけ置く（1マス幅の通路や袋小路には置かない）
   function floorNeighbors(tx, ty) {
@@ -1585,7 +1585,7 @@ function genMap() {
     putWood(bt2.tx, bt2.ty); bandPlaced++;
   }
   // 全域ランダム配置（中心から25マス以上の床：バンド内はバンド配置分だけにし、周辺の実数を最大17個に保つ）
-  for (i = 0; i < 6000 && woodBlocks.length < 20; i++) {
+  for (i = 0; i < 6000 && woodBlocks.length < 30; i++) {
     tx = irnd(2, MW - 3); ty = irnd(2, MH - 3);
     if (Math.abs(tx - CX) + Math.abs(ty - CY) <= 24) continue;
     if (!woodSpotOk(tx, ty)) continue;
