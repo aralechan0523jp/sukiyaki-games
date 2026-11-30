@@ -1941,7 +1941,7 @@ function beginHold(id) {
   doAction();
   // パネルを開いた／閉じた押しっぱなしでは繰り返さない（開閉が暴れないように）
   holdSuppress = hadPanel || !!panelType;
-  holdTimer = HOLD_INTERVAL;
+  holdTimer = (player && player.swingCd > 0) ? 0 : HOLD_INTERVAL; // 振った直後はクールダウン明けに即連動（tickHold側）
 }
 function endHold(id) {
   if (!holdSources[id]) return;
@@ -1955,13 +1955,11 @@ function endAllHolds() { holdSources = {}; holdSuppress = false; holdTimer = 0; 
 function tickHold(dt) {
   if (!anyHold() || state !== 'play' || holdSuppress) return;
   if (!player || player.down || panelType) return;
-  holdTimer -= dt;
-  if (holdTimer <= 0) {
-    doAction();
-    if (panelType) { holdSuppress = true; return; }
-    // 振りクールダウンが僅かに残っていたせいで空振りした回は、その残り時間だけ待って打ち直す（0.4秒丸ごと空くと「たまに止まる」ように見えるため）
-    holdTimer = (player && player.swingCd > 0.02) ? player.swingCd : HOLD_INTERVAL;
-  }
+  if (holdTimer > 0) { holdTimer -= dt; return; } // 振り以外（食べる等）の後の待ち時間だけ別に数える
+  if (player.swingCd > 0) return; // 振りはクールダウンが明けたフレームで即打つ（別タイマーとのズレで空振りしない）
+  doAction();
+  if (panelType) { holdSuppress = true; return; }
+  if (player.swingCd <= 0) holdTimer = HOLD_INTERVAL; // 振らなかった（食べた・置いた等）→従来間隔で次回
 }
 window.addEventListener('blur', endAllHolds);
 window.addEventListener('keydown', function (e) {
