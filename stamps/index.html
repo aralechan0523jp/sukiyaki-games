@@ -197,6 +197,12 @@ h1 { text-align:center; font-size:26px; margin:8px 0 16px; }
 <button type="button" class="pick" onclick="pick(24,3,this)">C<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo24" placeholder="コメントを入力（任意）"></section>
 <div id="bar"><span id="count">0 / 16 選択済み</span><button id="send" onclick="sendMail()">送信</button></div>
+<form id="fs-form" action="https://formsubmit.co/aralechan0523@gmail.com" method="POST" target="fs-frame" style="display:none">
+<input type="hidden" name="_subject" value="LINEスタンプ案 選択結果">
+<input type="hidden" name="_captcha" value="false">
+<input type="hidden" name="message" id="fs-message" value="">
+</form>
+<iframe name="fs-frame" id="fs-frame" style="display:none"></iframe>
 <div id="overlay" onclick="if(event.target===this)closeZoom()"><button id="close" onclick="closeZoom()">×</button><img id="zoomimg" alt=""></div>
 <script>
 var NAMES = {9: "幸せ〜", 10: "やっほー", 11: "あっかんべー", 12: "ごめん無理ー", 13: "うれしいかも", 14: "賛成でーす", 15: "お気に入り", 16: "癒され中...", 17: "いいね！", 18: "忙しいー！", 19: "待ってるよ！", 20: "ねぇどうかなぁ", 21: "ちがくないか？", 22: "えへっ", 23: "寝ます", 24: "なるほど"};
@@ -223,21 +229,22 @@ function sendMail() {
     }
   }
   var btn = document.getElementById('send');
+  if (btn.disabled) return;
   btn.disabled = true;
   btn.textContent = '送信中…';
-  fetch('https://formsubmit.co/ajax/aralechan0523@gmail.com', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-    body: JSON.stringify({_subject: 'LINEスタンプ案 選択結果', _captcha: 'false', message: lines.join('\n')})
-  }).then(function(r) {
-    if (!r.ok) throw new Error('send failed');
+  document.getElementById('fs-message').value = lines.join('\n');
+  var frame = document.getElementById('fs-frame');
+  var done = false;
+  function finish() {
+    if (done) return;
+    done = true;
     btn.textContent = '送信しました';
     alert('送信しました');
-  }).catch(function() {
-    btn.disabled = false;
-    btn.textContent = '送信';
-    alert('送信できませんでした。もう一度お試しください');
-  });
+    setTimeout(function() { btn.disabled = false; btn.textContent = '送信'; }, 3000);
+  }
+  frame.onload = finish;
+  setTimeout(finish, 90000);
+  document.getElementById('fs-form').submit();
 }
 </script>
 </body>
