@@ -8053,38 +8053,53 @@ function buildSettingsMenu() {
     var b = document.createElement('button');
     b.textContent = label;
     b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '11px 16px';
-    b.style.borderRadius = '12px'; b.style.cursor = 'pointer';
-    if (danger) { b.style.border = 'none'; b.style.background = '#ff8a7a'; b.style.color = '#4a130c'; }
+    b.style.borderRadius = '12px'; b.style.cursor = 'pointer'; b.style.width = '100%'; b.style.textAlign = 'left';
+    if (danger) { b.style.border = '2px solid #c05a5a'; b.style.background = '#6e3438'; b.style.color = '#ffd9d4'; }
     else { b.style.border = '2px solid #8a7a5c'; b.style.background = 'transparent'; b.style.color = '#ffe9c9'; }
     return b;
   }
+  function mkToggleBtn(label) { // 設定メニューのトグルボタン（左ラベル＋右にオン/オフ表示）
+    var b = document.createElement('button');
+    b.style.display = 'flex'; b.style.justifyContent = 'space-between'; b.style.alignItems = 'center';
+    b.style.width = '100%'; b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '11px 16px';
+    b.style.borderRadius = '12px'; b.style.cursor = 'pointer';
+    var l = document.createElement('span'); l.textContent = label;
+    var s = document.createElement('span');
+    b.appendChild(l); b.appendChild(s);
+    b._labelSpan = l; b._stateSpan = s;
+    return b;
+  }
   var bHelp = mkBtn('❓ 遊び方', false);
+  var bMute = mkToggleBtn('🔊 音量');
+  var bAutoPick = mkToggleBtn('🍖 満腹でピッケル');
   var bGive = mkBtn('🏳️ 諦める', true);
+  var bTitle = mkBtn('🏠 タイトルに戻る', true);
   bHelp.addEventListener('click', function () {
     hideSettingsMenu();
     document.getElementById('helpScr').classList.add('open');
   });
   bGive.addEventListener('click', function () { settingsAskGiveUp(); });
-  bClose.addEventListener('click', function () { hideSettingsMenu(); });
-  wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
-  row.appendChild(bHelp); row.appendChild(bGive);
-  card.appendChild(title); card.appendChild(bClose); card.appendChild(row);
-  // 2段目：音量オン/オフ（旧HUDの独立🔊ボタンから移動）と「タイトルに戻る」
-  var row2 = document.createElement('div');
-  row2.style.display = 'flex'; row2.style.gap = '12px'; row2.style.justifyContent = 'center'; row2.style.marginTop = '12px';
-  var bMute = mkBtn('🔊 音：オン', false);
-  var bTitle = mkBtn('🏠 タイトルに戻る', false);
   bMute.addEventListener('click', function () { if (typeof toggleMute === 'function') toggleMute(); refreshSettingsMuteLabel(); });
   bTitle.addEventListener('click', function () { settingsAskTitle(); });
-  row2.appendChild(bMute); row2.appendChild(bTitle);
-  card.appendChild(row2);
-  // 3段目：項目21「満腹でピッケル」トグル（食べた直後、空腹90以上かつHP90以上なら自動でピッケル選択に戻す。既定オン、localStorage保持）
-  var row3 = document.createElement('div');
-  row3.style.display = 'flex'; row3.style.gap = '12px'; row3.style.justifyContent = 'center'; row3.style.marginTop = '12px';
-  var bAutoPick = mkBtn('⛏️ 満腹でピッケル：オン', false);
   bAutoPick.addEventListener('click', function () { toggleAutoPickSetting(); });
-  row3.appendChild(bAutoPick);
-  card.appendChild(row3);
+  bClose.addEventListener('click', function () { hideSettingsMenu(); });
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
+  row.style.flexDirection = 'column'; row.style.gap = '10px'; row.style.alignItems = 'stretch';
+  row.appendChild(bHelp);
+  row.appendChild(bMute);
+  var apBox = document.createElement('div');
+  apBox.appendChild(bAutoPick);
+  var apDesc = document.createElement('div');
+  apDesc.textContent = 'ピッケルに自動で持ち替える';
+  apDesc.style.fontSize = '12px'; apDesc.style.color = '#bdb2dd'; apDesc.style.margin = '5px 4px 0'; apDesc.style.fontWeight = '700';
+  apBox.appendChild(apDesc);
+  row.appendChild(apBox);
+  var divider = document.createElement('div');
+  divider.style.height = '2px'; divider.style.background = '#6e6890'; divider.style.borderRadius = '1px'; divider.style.margin = '3px 0';
+  row.appendChild(divider);
+  row.appendChild(bGive);
+  row.appendChild(bTitle);
+  card.appendChild(title); card.appendChild(bClose); card.appendChild(row);
   // 神モード中だけ出す：階ジャンプ（1〜12階。今いる階は押せない）
   var cheatBox = document.createElement('div');
   cheatBox.style.display = 'none'; cheatBox.style.marginTop = '14px';
@@ -8114,11 +8129,21 @@ function buildSettingsMenu() {
   document.body.appendChild(wrap);
   settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, cheatBox: cheatBox, jumpBtns: jumpBtns };
 }
+function paintSettingsToggle(b, on) { // 設定メニューのトグル配色（オン＝金色、オフ＝グレー）と右端の状態表示
+  if (!b) return;
+  if (on) { b.style.border = '2px solid #ffcd50'; b.style.background = '#604a1a'; b.style.color = '#fff0c8'; }
+  else { b.style.border = '2px solid #6e6890'; b.style.background = '#35314e'; b.style.color = '#b8b4cc'; }
+  if (b._stateSpan) { b._stateSpan.textContent = on ? 'オン' : 'オフ'; b._stateSpan.style.color = on ? '#ffdc78' : '#9a96b2'; }
+}
 function refreshSettingsMuteLabel() { // 音量トグルの表示を現在のミュート状態に合わせる
-  if (settingsEls && settingsEls.bMute) settingsEls.bMute.textContent = (typeof muted !== 'undefined' && muted) ? '🔇 音：オフ' : '🔊 音：オン';
+  if (settingsEls && settingsEls.bMute) {
+    var off = (typeof muted !== 'undefined' && muted);
+    if (settingsEls.bMute._labelSpan) settingsEls.bMute._labelSpan.textContent = off ? '🔇 音量' : '🔊 音量';
+    paintSettingsToggle(settingsEls.bMute, !off);
+  }
 }
 function refreshSettingsAutoPickLabel() { // 項目21「満腹でピッケル」トグルの表示を現在の設定に合わせる
-  if (settingsEls && settingsEls.bAutoPick) settingsEls.bAutoPick.textContent = (typeof autoPickEnabled === 'function' && !autoPickEnabled()) ? '⛏️ 満腹でピッケル：オフ' : '⛏️ 満腹でピッケル：オン';
+  if (settingsEls && settingsEls.bAutoPick) paintSettingsToggle(settingsEls.bAutoPick, !((typeof autoPickEnabled === 'function') && !autoPickEnabled()));
 }
 function toggleAutoPickSetting() { // 項目21：オン/オフを切り替えて localStorage に保存（判定本体は base の autoPickEnabled/maybeAutoPick）
   var on = (typeof autoPickEnabled === 'function') ? autoPickEnabled() : true;
