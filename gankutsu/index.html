@@ -1930,7 +1930,7 @@ function refreshHotbar() {
 /* ---------------- 入力 ---------------- */
 var keys = {}, padVec = { x: 0, y: 0 }, padPointer = null;
 /* 👊長押し：押し続けている間、一定間隔で doAction() を繰り返す。離すと止まる */
-var HOLD_INTERVAL = 0.5; // 秒（振りのクールダウン0.5秒に合わせる）
+var HOLD_INTERVAL = 0.4; // 秒（振りのクールダウン0.4秒に合わせる）
 var holdSources = {}, holdTimer = 0, holdSuppress = false;
 function anyHold() { return Object.keys(holdSources).length > 0; }
 function beginHold(id) {
@@ -2373,7 +2373,7 @@ function doAction() {
   if (useSelectedItem()) return;
   // 振る（攻撃 or 採掘）
   if (player.swingCd > 0) return;
-  player.swingCd = 0.5; player.swingT = 0.22; SE.swing();
+  player.swingCd = 0.4; player.swingT = 0.22; SE.swing();
   // 振りが確定したこの箇所が消費の唯一の入口（木ブロック・攻撃・採掘・空振りすべてここを通る）。
   // ピッケル／剣を選択中の振りだけ空腹−0.3。オンラインでも各クライアントが自キャラ分だけ減らす
   if (selKey === 'pick' || selKey === 'sword') player.hu = clamp(player.hu - SWING_HUNGER_COST, 0, pMaxHu());
