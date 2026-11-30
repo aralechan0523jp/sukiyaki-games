@@ -757,7 +757,7 @@ h1 { text-align:center; font-size:26px; margin:8px 0 16px; }
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(26,9,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo26" placeholder="コメントを入力（任意）"></section>
-<div id="bar"><span id="count">0 / 26 選択済み</span><button id="send" onclick="sendMail()">送信</button></div>
+<div id="bar"><span id="count">0 / 26 選択済み</span><button id="send" onclick="sendMail()">報告する</button></div>
 <form id="fs-form" action="https://formsubmit.co/aralechan0523@gmail.com" method="POST" target="fs-frame" style="display:none">
 <input type="hidden" name="_subject" value="LINEスタンプ案 選択結果">
 <input type="hidden" name="_captcha" value="false">
@@ -792,7 +792,7 @@ function sendMail() {
   var btn = document.getElementById('send');
   if (btn.disabled) return;
   btn.disabled = true;
-  btn.textContent = '送信中…';
+  btn.textContent = '15秒このまま待ってちょ';
   document.getElementById('fs-message').value = lines.join('\n');
   var frame = document.getElementById('fs-frame');
   var done = false;
@@ -802,7 +802,7 @@ function sendMail() {
     btn.textContent = 'データを更新したよん';
     var toast = document.getElementById('toast');
     toast.style.display = 'block';
-    setTimeout(function() { toast.style.display = 'none'; btn.disabled = false; btn.textContent = '送信'; }, 3000);
+    setTimeout(function() { toast.style.display = 'none'; btn.disabled = false; btn.textContent = '報告する'; }, 3000);
   }
   frame.onload = finish;
   setTimeout(finish, 90000);
