@@ -222,7 +222,22 @@ function sendMail() {
       lines.push('テーマ' + n + '：' + memo);
     }
   }
-  location.href = 'mailto:aralechan0523@gmail.com?subject=' + encodeURIComponent('LINEスタンプ案 選択結果') + '&body=' + encodeURIComponent(lines.join('\n'));
+  var btn = document.getElementById('send');
+  btn.disabled = true;
+  btn.textContent = '送信中…';
+  fetch('https://formsubmit.co/ajax/aralechan0523@gmail.com', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    body: JSON.stringify({_subject: 'LINEスタンプ案 選択結果', _captcha: 'false', message: lines.join('\n')})
+  }).then(function(r) {
+    if (!r.ok) throw new Error('send failed');
+    btn.textContent = '送信しました';
+    alert('送信しました');
+  }).catch(function() {
+    btn.disabled = false;
+    btn.textContent = '送信';
+    alert('送信できませんでした。もう一度お試しください');
+  });
 }
 </script>
 </body>
