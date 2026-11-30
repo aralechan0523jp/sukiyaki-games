@@ -1573,18 +1573,18 @@ function genMap() {
     var wb = { tx: tx, ty: ty, x: tx * T + T / 2, y: ty * T + T / 2, hp: 3, taken: false, respawnT: 0 };
     woodBlocks.push(wb); woodTileMap[tx + ',' + ty] = wb;
   }
-  // 周辺バンド重点配置：候補タイルを集めてランダムに最大10個
+  // 周辺バンド重点配置：候補タイルを集めてランダムに最大17個
   var bandTiles = [];
   for (ty = 2; ty < MH - 2; ty++) for (tx = 2; tx < MW - 2; tx++) {
     var bd = Math.abs(tx - CX) + Math.abs(ty - CY);
     if (bd >= 11 && bd <= 24 && woodSpotOk(tx, ty)) bandTiles.push({ tx: tx, ty: ty });
   }
   var bandPlaced = 0;
-  while (bandTiles.length && bandPlaced < 10) {
+  while (bandTiles.length && bandPlaced < 17) {
     var bt2 = bandTiles.splice(irnd(0, bandTiles.length - 1), 1)[0];
     putWood(bt2.tx, bt2.ty); bandPlaced++;
   }
-  // 全域ランダム配置（中心から25マス以上の床：バンド内はバンド配置分だけにし、周辺の実数を最大10個に保つ）
+  // 全域ランダム配置（中心から25マス以上の床：バンド内はバンド配置分だけにし、周辺の実数を最大17個に保つ）
   for (i = 0; i < 6000 && woodBlocks.length < 20; i++) {
     tx = irnd(2, MW - 3); ty = irnd(2, MH - 3);
     if (Math.abs(tx - CX) + Math.abs(ty - CY) <= 24) continue;
@@ -2027,11 +2027,11 @@ function nearestWoodBlock(x, y, maxD) {
 }
 /* 項目12：木ブロックの復活位置（ランダム）。有効条件は生成時と同じ（床タイル／周囲に床が3つ以上／
    水・施設・キノコ・宝箱・他の木ブロックと重ならない）。中心からマンハッタン11〜24の近帯を優先し、
-   近帯の現存ブロックが既に10個あれば25以上の遠方に復活させる。候補が無ければ null（元の場所で復活） */
+   近帯の現存ブロックが既に17個あれば25以上の遠方に復活させる。候補が無ければ null（元の場所で復活） */
 function woodRespawnSpot(self) {
   var nearActive = 0;
   woodBlocks.forEach(function (w) { if (!w.taken && Math.abs(w.tx - CX) + Math.abs(w.ty - CY) <= 24) nearActive++; });
-  var wantNear = nearActive < 10;
+  var wantNear = nearActive < 17;
   var cands = [];
   for (var ty = 2; ty < MH - 2; ty++) for (var tx = 2; tx < MW - 2; tx++) {
     var d = Math.abs(tx - CX) + Math.abs(ty - CY);
