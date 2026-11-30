@@ -3801,14 +3801,24 @@ function update(dt) {
     // 諦めるのは対象が気絶／脱落（施設は破壊）した時だけで、その場合は通常の索敵に戻る
     var persistent = (s.kind === 'blue' || s.kind === 'mimic' || s.elite);
     if (persistent && s.lockT) {
-      var ltFac = facilities.indexOf(s.lockT) >= 0;
-      var ltValid = ltFac ? !s.lockT.broken : (!s.lockT.down && !s.lockT.out);
-      if (!ltValid) s.lockT = null;
-      else {
-        target = s.lockT;
-        targetFac = ltFac ? s.lockT : null;
-        td = dist2(s.x, s.y, target.x, target.y);
-        s.aggroT = 6; // 執念中はタイマーを切らさない
+      // リモートプレイヤーの対象は毎回作り直されるスナップショットなので、そのままだと座標が凍結して
+      // 「いない場所を攻撃し続け、本人の現在位置にダメージが届く」バグになる。毎フレーム最新位置に差し替える
+      if (s.lockT.isRemote && typeof netRemoteEnts === 'function') {
+        var freshLt = null;
+        netRemoteEnts().forEach(function (e) { if (e.uid === s.lockT.uid) freshLt = e; });
+        if (typeof NET !== 'undefined' && NET.players && NET.players[s.lockT.uid] && NET.players[s.lockT.uid].out) freshLt = null; // 脱落した人は対象外
+        if (!freshLt) s.lockT = null; else s.lockT = freshLt;
+      }
+      if (s.lockT) {
+        var ltFac = facilities.indexOf(s.lockT) >= 0;
+        var ltValid = ltFac ? !s.lockT.broken : (!s.lockT.down && !s.lockT.out);
+        if (!ltValid) s.lockT = null;
+        else {
+          target = s.lockT;
+          targetFac = ltFac ? s.lockT : null;
+          td = dist2(s.x, s.y, target.x, target.y);
+          s.aggroT = 6; // 執念中はタイマーを切らさない
+        }
       }
     }
     // 索敵600px。一度見つけたら6秒は諦めず追い続ける（aggroT）
