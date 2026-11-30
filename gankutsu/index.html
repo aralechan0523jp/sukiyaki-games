@@ -3966,7 +3966,7 @@ function navFindPath(sx, sy, gx, gy) {
   navStamp++;
   // 施設タイル（未破壊）と未収穫の木材ブロックは通行不可。BFS内判定を軽くするため index の集合を先に作る
   var facSet = {};
-  for (var fi = 0; fi < facilities.length; fi++) { var ff = facilities[fi]; if (!ff.broken) facSet[ff.ty * MW + ff.tx] = 1; }
+  for (var fi = 0; fi < facilities.length; fi++) { var ff = facilities[fi]; if (!ff.broken) { facSet[ff.ty * MW + ff.tx] = 1; if (ff.type === 'core') facSet[(ff.ty - 1) * MW + ff.tx] = 1; } }
   for (var wi = 0; wi < woodBlocks.length; wi++) { var ww = woodBlocks[wi]; if (!ww.taken) facSet[ww.ty * MW + ww.tx] = 1; }
   var start = sty * MW + stx, goal = gty * MW + gtx;
   var queue = [start];
@@ -4031,7 +4031,7 @@ function findRouteWood(c, tx, ty) {
   navStamp++;
   // 施設タイル（未破壊）だけ通行不可。木ブロックのタイルは grid=0（床）なので、そのまま通れる＝緩和になる
   var facSet = {};
-  for (var fi = 0; fi < facilities.length; fi++) { var ff = facilities[fi]; if (!ff.broken) facSet[ff.ty * MW + ff.tx] = 1; }
+  for (var fi = 0; fi < facilities.length; fi++) { var ff = facilities[fi]; if (!ff.broken) { facSet[ff.ty * MW + ff.tx] = 1; if (ff.type === 'core') facSet[(ff.ty - 1) * MW + ff.tx] = 1; } }
   var start = sty * MW + stx, goal = gty * MW + gtx;
   var queue = [start];
   navSeen[start] = navStamp; navPrev[start] = -1;
@@ -4408,7 +4408,7 @@ function findFetchDigTarget(c, shore) {
   if (!navPrev || navPrev.length !== N) { navPrev = new Int32Array(N); navSeen = new Int32Array(N); navStamp = 0; }
   navStamp++;
   var facSet = {};
-  for (var fi = 0; fi < facilities.length; fi++) { var ff = facilities[fi]; if (!ff.broken) facSet[ff.ty * MW + ff.tx] = 1; }
+  for (var fi = 0; fi < facilities.length; fi++) { var ff = facilities[fi]; if (!ff.broken) { facSet[ff.ty * MW + ff.tx] = 1; if (ff.type === 'core') facSet[(ff.ty - 1) * MW + ff.tx] = 1; } }
   var woodSet = {};
   woodBlocks.forEach(function (wb) { if (!wb.taken) woodSet[wb.ty * MW + wb.tx] = wb; });
   function passable(ni) {
