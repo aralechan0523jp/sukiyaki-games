@@ -4889,6 +4889,15 @@ function speck(g, n, colors, smin, smax) {
 /* 項目15/16/17/18：画像アセット。オンライン版では patch が TILE_SPRITE_URLS / CORE_SPRITE_URLS /
    CRACK_URLS / WOODBLOCK_URL（data URL）を差し込む。未定義（1人用単体）なら従来の canvas 描画にフォールバック */
 var tileSpriteImgs = {}, crackImgs = [null, null, null], coreSpriteImgs = [], woodLogImg = null;
+var coreDimCache = {};
+function dimCoreImg(i, img) { // 消火中のコア用：絵の不透明部分だけを暗くしたコピー（source-atop で背景は透過のまま）
+  if (coreDimCache[i]) return coreDimCache[i];
+  if (!img || !img.naturalWidth) return null;
+  var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  var g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(18,22,36,0.52)'; g.fillRect(0, 0, c.width, c.height);
+  coreDimCache[i] = c; return c;
+}
 var CORE_FLOOR_RGB = [[62, 159, 199], [170, 138, 222], [241, 147, 212], [159, 242, 149], [202, 63, 98], [105, 62, 199], [203, 102, 63], [157, 202, 63], [62, 196, 186], [203, 169, 69], [191, 41, 155], [235, 240, 255]]; // 項目15：階ごとのコアの光色（1階青・2階薄紫・3階薄ピンク・4階薄緑・5階赤・6階紫・7階オレンジ・8階黄緑・9階水色・10階黄・11階濃いピンク・12階白）
 function imgReady(im) { return !!(im && im.complete && im.naturalWidth > 0); }
 function loadGameSprites() {
@@ -5778,8 +5787,8 @@ function render() {
     var px = wb.x - ox, py = wb.y - oy;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(px, py + 10, 19, 5, 0, 0, 7); ctx.fill();
-    if (imgReady(woodLogImg)) { // 項目18：丸太の絵（幅約66px。はみ出しは見た目のみで、当たり判定・占有は1タイルのまま）。項目17：木ブロックに劣化表示はなし
-      var lw = 66, lh = lw * woodLogImg.naturalHeight / woodLogImg.naturalWidth;
+    if (imgReady(woodLogImg)) { // 項目18：丸太の絵（幅38pxで1マスに収まる。当たり判定・占有も1タイル）。項目17：木ブロックに劣化表示はなし
+      var lw = 38, lh = lw * woodLogImg.naturalHeight / woodLogImg.naturalWidth; // 1マス（40px）に収まる大きさ
       ctx.drawImage(woodLogImg, px - lw / 2, py - lh / 2 - 2, lw, lh);
       return;
     }
@@ -5830,16 +5839,17 @@ function render() {
     } else if (f.type === 'core') {
       // 焚き火が消えている間はコアも発光せず、くすんだ色で静止する（ただし献上演出中は強く光る）
       var coreLit = fireFuel > 0 || og > 0;
-      var pulse = coreLit ? 1 + Math.sin(gameTime * 2.2) * 0.07 + og * 0.3 : 1;
-      var coreImg = coreSpriteImgs[Math.max(0, Math.min(11, (dungeonFloor || 1) - 1))]; // 項目15：階ごとの色の絵
+      var coreIdx = Math.max(0, Math.min(11, (dungeonFloor || 1) - 1));
+      var coreImg = coreSpriteImgs[coreIdx]; // 項目15：階ごとの色の絵
       if (imgReady(coreImg)) { // 項目15：地面から生えるクリスタル群の絵（画像が無い/読込前は従来の図形描画）
-        ctx.save(); ctx.translate(px, py + 14); ctx.scale(pulse, pulse);
-        var ch2 = 52, cw2 = ch2 * coreImg.naturalWidth / coreImg.naturalHeight;
-        ctx.drawImage(coreImg, -cw2 / 2, -ch2, cw2, ch2);
-        if (!coreLit) { ctx.fillStyle = 'rgba(18,22,36,0.52)'; ctx.fillRect(-cw2 / 2, -ch2, cw2, ch2); } // 消火中はくすませる
+        // ずっしり静止（脈動なし）・大きさは従来の2倍。消火中は「絵の部分だけ暗くした版」を使う（背景は透過のままなので四角く暗くならない）
+        var cimg = coreLit ? coreImg : (dimCoreImg(coreIdx, coreImg) || coreImg);
+        ctx.save(); ctx.translate(px, py + 14);
+        var ch2 = 104, cw2 = ch2 * coreImg.naturalWidth / coreImg.naturalHeight;
+        ctx.drawImage(cimg, -cw2 / 2, -ch2, cw2, ch2);
         ctx.restore();
       } else {
-        ctx.save(); ctx.translate(px, py - 8); ctx.scale(pulse, pulse);
+        ctx.save(); ctx.translate(px, py - 8);
         ctx.fillStyle = coreLit ? '#37c8e8' : '#46525e';
         ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(13, -4); ctx.lineTo(7, 18); ctx.lineTo(-7, 18); ctx.lineTo(-13, -4); ctx.closePath(); ctx.fill();
         ctx.fillStyle = coreLit ? '#a5f6ff' : '#5f7080';
