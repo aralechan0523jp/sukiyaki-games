@@ -700,7 +700,7 @@ h1 { text-align:center; font-size:26px; margin:8px 0 16px; }
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(24,9,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo24" placeholder="コメントを入力（任意）"></section>
-<div id="bar"><span id="count">0 / 24 選択済み</span><button id="send" onclick="sendMail()">送信</button></div>
+<div id="bar"><span id="count">0 / 26 選択済み</span><button id="send" onclick="sendMail()">送信</button></div>
 <form id="fs-form" action="https://formsubmit.co/aralechan0523@gmail.com" method="POST" target="fs-frame" style="display:none">
 <input type="hidden" name="_subject" value="LINEスタンプ案 選択結果">
 <input type="hidden" name="_captcha" value="false">
@@ -709,19 +709,19 @@ h1 { text-align:center; font-size:26px; margin:8px 0 16px; }
 <iframe name="fs-frame" id="fs-frame" style="display:none"></iframe>
 <div id="overlay" onclick="if(event.target===this)closeZoom()"><button id="close" onclick="closeZoom()">×</button><img id="zoomimg" alt=""></div>
 <script>
-var NAMES = {1: "おっけー！", 2: "がんばります！", 3: "ありがとうね！", 4: "おつかれさん！", 5: "ゲーム中〜", 6: "おはよう", 7: "連絡ちょうだい", 8: "元気です", 9: "幸せ〜", 10: "やっほー", 11: "あっかんべー", 12: "ごめん無理ー", 13: "うれしいかも", 14: "賛成でーす", 15: "お気に入り", 16: "癒され中...", 17: "いいね！", 18: "忙しいー！", 19: "待ってるよ！", 20: "ねぇどうかなぁ", 21: "ちがくないか？", 22: "えへっ", 23: "寝ます", 24: "なるほど"};
+var NAMES = {1: "おっけー！", 2: "がんばります！", 3: "ありがとうね！", 4: "おつかれさん！", 5: "ゲーム中〜", 6: "おはよう", 7: "連絡ちょうだい", 8: "元気です", 9: "幸せ〜", 10: "やっほー", 11: "あっかんべー", 12: "ごめん無理ー", 13: "うれしいかも", 14: "賛成でーす", 15: "お気に入り", 16: "癒され中...", 17: "いいね！", 18: "忙しいー！", 19: "待ってるよ！", 20: "ねぇどうかなぁ", 21: "ちがくないか？", 22: "えへっ", 23: "寝ます", 24: "なるほど", 25: "ごめんなさい", 26: "ほらねぇ〜"};
 var sel = {};
 function pick(n, i, btn) {
   sel[n] = i;
   document.querySelectorAll('.opt[data-theme="' + n + '"]').forEach(function(o){ o.classList.toggle('sel', +o.dataset.idx === i); });
-  document.getElementById('count').textContent = Object.keys(sel).length + ' / 24 選択済み';
+  document.getElementById('count').textContent = Object.keys(sel).length + ' / 26 選択済み';
 }
 function zoom(img) { var o = document.getElementById('overlay'); document.getElementById('zoomimg').src = img.src; o.style.display = 'flex'; }
 function closeZoom() { document.getElementById('overlay').style.display = 'none'; }
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeZoom(); });
 function sendMail() {
   var lines = ['LINEスタンプ案 選択結果', ''];
-  for (var n = 1; n <= 24; n++) {
+  for (var n = 1; n <= 26; n++) {
     var memoEl = document.getElementById('memo' + n);
     var memo = memoEl ? memoEl.value.trim() : '';
     if (sel[n]) {
