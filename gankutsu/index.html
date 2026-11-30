@@ -793,6 +793,8 @@ function isSolidTile(tx, ty) {
   if (isWallTile(t) || t === 6) return true;
   var f = facilityTiles[tx + ',' + ty];
   if (f && !f.broken) return true; // 壊れた施設（瓦礫）は当たり判定なし：プレイヤー・仲間・スライム全員が上を通れる
+  var fcU = facilityTiles[tx + ',' + (ty + 1)];
+  if (fcU && fcU.type === 'core' && !fcU.broken) return true; // コアは絵が上に長いので、真上の1マスも固体（裏に入り込まないため）
   var wb = woodTileMap[tx + ',' + ty];
   if (wb && !wb.taken) return true; // 未収穫の木材ブロック（倒木）は固体：プレイヤー・仲間・スライムは重なれない（収穫済みの間は通行可）
   if (typeof chests !== 'undefined' && chests) { // 宝箱（未開封・開封済みとも固体。ミミック化／破壊で消えた宝箱は判定なし）
@@ -807,11 +809,6 @@ function collideCircle(x, y, r) {
     if (!isSolidTile(tx, ty)) continue;
     var cx = clamp(x, tx * T, tx * T + T), cy = clamp(y, ty * T, ty * T + T);
     if (dist2(x, y, cx, cy) < r * r) return true;
-  }
-  // コアは絵が大きい（幅約76px・高さ104px）ので、タイル判定に加えて中心から半径30pxの円でも判定する
-  for (var fi = 0; fi < facilities.length; fi++) {
-    var cf = facilities[fi];
-    if (cf.type === 'core' && !cf.broken && dist2(x, y, cf.x, cf.y) < (r + 30) * (r + 30)) return true;
   }
   return false;
 }
