@@ -371,7 +371,7 @@ var SE = {
     if (!AC || muted) return;
     try {
       var t0 = AC.currentTime;
-      [[1900, 0.14, 10], [2950, 0.09, 12], [4200, 0.05, 15]].forEach(function (pt) {
+      [[1900, 0.085, 10], [2950, 0.055, 12], [4200, 0.03, 15]].forEach(function (pt) {
         var o = AC.createOscillator(), og = AC.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(pt[0], t0);
         og.gain.setValueAtTime(pt[1], t0);
@@ -380,10 +380,10 @@ var SE = {
       });
       var ko = AC.createOscillator(), kg = AC.createGain(); // 岩のノック（160Hz）
       ko.type = 'sine'; ko.frequency.setValueAtTime(160, t0);
-      kg.gain.setValueAtTime(0.11, t0);
+      kg.gain.setValueAtTime(0.065, t0);
       kg.gain.setTargetAtTime(0, t0, 1 / 18);
       ko.connect(kg); kg.connect(AC.destination); ko.start(t0); ko.stop(t0 + 0.25);
-      noiseBurst(0.05, 0.03, 3000);
+      noiseBurst(0.05, 0.018, 3000);
     } catch (e) {}
   },
   crystalHit: function () { // クリスタルを叩く音「crystal_hit_B」：ガラスのカチン。4200Hz（0.20秒・減衰率16）＋6300Hz（0.14秒・減衰率20）＋2100Hz（0.10秒・減衰率26）＋アタックノイズ
