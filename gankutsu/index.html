@@ -3384,7 +3384,7 @@ function openPanel(type) {
     if (!lit) body.appendChild(el('<div style="font-size:13px;color:#ff8a7a;font-weight:700;margin-bottom:6px;">火が消えているので料理できない。</div>'));
     body.appendChild(el(queueStatusHtml('cook')));
     DISHES.forEach(function (d) {
-      row(d.icon, d.name, costText(d.cost) + (d.noWater ? '' : '　💧水 1個'), '作る', function () {
+      row(itemIconHtml(d.give), d.name, costText(d.cost) + (d.noWater ? '' : '　💧水 1個'), '作る', function () {
         orderDish(d);
         openPanel('fire');
       }, !lit || (!CHEAT && !canAffordPlus(d.cost)) || (!d.noWater && !CHEAT && countPlus('water') < 1) || cookQueue.length >= JOB_QUEUE_MAX);
