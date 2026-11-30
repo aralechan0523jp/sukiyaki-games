@@ -2080,11 +2080,17 @@ function nearPunchFacility(maxD) {
   });
   return best;
 }
+/* 施設までの距離（コアだけ中心＋真上のマスの2点で測る：真上が固体化した分、北側からでも届くように） */
+function facDist2(f) {
+  var d = dist2(player.x, player.y, f.x, f.y);
+  if (f.type === 'core') { var d2 = dist2(player.x, player.y, f.x, f.y - T); if (d2 < d) d = d2; }
+  return d;
+}
 function nearHandFacility(maxD) {
   var best = null, bd = maxD * maxD;
   facilities.forEach(function (f) {
     if (!HAND_FACILITIES[f.type]) return;
-    var d = dist2(player.x, player.y, f.x, f.y);
+    var d = facDist2(f);
     if (d < bd) { bd = d; best = f; }
   });
   return best;
@@ -2142,7 +2148,7 @@ function doHandAction() {
   var downRemote = netNearestDownRemote(58);
   if (downRemote) { NET.revivingTarget = downRemote.uid; toast('🖐️ ' + downRemote.name + ' 復活中（15秒）', 2800); return; }
   // 気絶した仲間が近くにいれば復活作業を開始（施設メニューより優先。開始済みの場合は下の処理へ進む）
-  var downMate = null, dmD = 58 * 58;
+  var downMate = null, dmD = 62 * 62;
   companions.forEach(function (c) { if (!c.down || c.out) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < dmD) { dmD = d; downMate = c; } });
   if (downMate && !downMate.revive) {
     downMate.revive = { t: 0, helpers: {} };
@@ -2166,7 +2172,7 @@ function doHandAction() {
   var sleepRemote = netNearestSleepRemote(58);
   if (sleepRemote) { NET.wakingTarget = sleepRemote.uid; toast('🖐️ ' + sleepRemote.name + ' を起こし中（5秒）', 2400); return; }
   // 寝ている仲間が近くにいれば起こす作業を開始（復活の次・施設メニューより先。開始済みの場合は下の処理へ進む）
-  var sleepMate = null, smD = 58 * 58;
+  var sleepMate = null, smD = 62 * 62;
   companions.forEach(function (c) { if (c.down || !(c.sleepT > 0) || c.wake) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < smD) { smD = d; sleepMate = c; } });
   if (sleepMate) {
     sleepMate.wake = { t: 0, by: NET.mode === 'guest' ? NET.uid : 'host' };
@@ -2176,7 +2182,7 @@ function doHandAction() {
     return;
   }
   // 🖐️専用施設のメニュー（近くでは施設が優先）
-  var fac = nearHandFacility(58);
+  var fac = nearHandFacility(62);
   if (fac) { openPanel(fac.type); return; }
   // 地底湖で水を汲む（水に向かって🖐️：3秒チャンネル・上限10個。施設メニューが開かない時だけ発動）
   if (tryStartFetch()) return;
@@ -2364,7 +2370,7 @@ function doAction() {
   initAudio();
   // コア・製錬炉・共有ボックス・焚き火・作業台は🖐️専用なので、👊では絶対に開かず通常アクションを行う。
   // 仲間への食べ物の受け渡し・宝箱を開ける・水を汲む・畑の水やりも🖐️専用（👊ではできない）
-  var fac = nearPunchFacility(58);
+  var fac = nearPunchFacility(62);
   if (fac) { openPanel(fac.type); return; }
   // キノコ畑の収穫・水やり・菜園への植え付けはすべて🖐️専用（doHandAction 側で処理する）。👊ではできない
   // 食べる／篝火を置く（選択中アイテムの使用。アイテム欄の再タップ使用と共用）
@@ -6183,7 +6189,7 @@ function render() {
       ctx.fillText('🔨', px, py - 68 - hbn * 5);
     }
     // 近ければラベル
-    if (player && dist2(player.x, player.y, f.x, f.y) < 62 * 62) {
+    if (player && facDist2(f) < 62 * 62) {
       ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
       var label = (HAND_FACILITIES[f.type] ? '🖐️ ' : '👊 ') + f.label + (f.broken ? '（壊れている）' : '');
       var tw = pillTextWidth(label) + 14;
