@@ -24,6 +24,7 @@ h1 { text-align:center; font-size:26px; margin:8px 0 16px; }
 #overlay { position:fixed; inset:0; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; z-index:50; }
 #overlay img { max-width:94vw; max-height:88vh; border-radius:8px; }
 #close { position:absolute; top:14px; right:16px; width:44px; height:44px; border-radius:50%; border:none; background:#fff; font-size:22px; cursor:pointer; }
+#toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:rgba(40,36,30,.92); color:#fff; font-size:17px; font-weight:bold; padding:13px 26px; border-radius:999px; display:none; z-index:60; box-shadow:0 2px 10px rgba(0,0,0,.25); }
 </style>
 </head>
 <body>
@@ -764,6 +765,7 @@ h1 { text-align:center; font-size:26px; margin:8px 0 16px; }
 </form>
 <iframe name="fs-frame" id="fs-frame" style="display:none"></iframe>
 <div id="overlay" onclick="if(event.target===this)closeZoom()"><button id="close" onclick="closeZoom()">×</button><img id="zoomimg" alt=""></div>
+<div id="toast">データを更新したよん</div>
 <script>
 var NAMES = {1: "おっけー！", 2: "がんばります！", 3: "ありがとうね！", 4: "おつかれさん！", 5: "ゲーム中〜", 6: "おはよう", 7: "連絡ちょうだい", 8: "元気です", 9: "幸せ〜", 10: "やっほー", 11: "あっかんべー", 12: "ごめん無理ー", 13: "うれしいかも", 14: "賛成でーす", 15: "お気に入り", 16: "癒され中...", 17: "いいね！", 18: "忙しいー！", 19: "待ってるよ！", 20: "ねぇどうかなぁ", 21: "ちがくないか？", 22: "えへっ", 23: "寝ます", 24: "なるほど", 25: "ごめんなさい", 26: "ほらねぇ〜"};
 var sel = {};
@@ -797,9 +799,10 @@ function sendMail() {
   function finish() {
     if (done) return;
     done = true;
-    btn.textContent = '送信しました';
-    alert('送信しました');
-    setTimeout(function() { btn.disabled = false; btn.textContent = '送信'; }, 3000);
+    btn.textContent = 'データを更新したよん';
+    var toast = document.getElementById('toast');
+    toast.style.display = 'block';
+    setTimeout(function() { toast.style.display = 'none'; btn.disabled = false; btn.textContent = '送信'; }, 3000);
   }
   frame.onload = finish;
   setTimeout(finish, 90000);
