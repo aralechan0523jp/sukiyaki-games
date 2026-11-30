@@ -1844,19 +1844,21 @@ function smokePuff(x, y) {
 }
 /* キラキラ共通：催眠ガスの煙と同じ smoke パーティクルの仕組みで、色パレットの粒が放射状に広がり、
    少し上昇しながら1.5〜2.5秒で消える（描画も煙と同じくキャラより手前） */
-function sparkleBurst(x, y, cols) {
-  for (var i = 0; i < 36; i++) {
-    var a = rnd(0, Math.PI * 2), d0 = rnd(0, 18), sp = rnd(40, 110);
-    particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, t: 0, life: rnd(1.5, 2.5), color: cols[i % cols.length], size: rnd(3, 7), smoke: 1, grow: rnd(5, 10) });
+function sparkleBurst(x, y, cols, opt) {
+  var o = opt || {};
+  var n = o.n || 36, spMin = o.spMin || 40, spMax = o.spMax || 110;
+  for (var i = 0; i < n; i++) {
+    var a = rnd(0, Math.PI * 2), d0 = rnd(0, 18), sp = rnd(spMin, spMax);
+    particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, t: 0, life: rnd(o.lifeMin || 1.5, o.lifeMax || 2.5), color: cols[i % cols.length], size: rnd(o.sizeMin || 3, o.sizeMax || 7), smoke: 1, grow: rnd(o.growMin || 5, o.growMax || 10) });
   }
 }
 /* アーティファクト入手のキラキラ（金色〜黄色） */
 function artifactSparkle(x, y) {
   sparkleBurst(x, y, ['#ffd94d', '#ffe98a', '#f0a62c', '#fff3b0']);
 }
-/* 能力アップ／ポーチ入手のキラキラ：アーティファクトの金キラキラの色違い（紫系） */
+/* 能力アップ／ポーチ入手のキラキラ：アーティファクトの金キラキラの色違い（紫系）。控えめ版（粒少なめ・小さめ・短め） */
 function powerSparkle(x, y) {
-  sparkleBurst(x, y, ['#b18cff', '#8b5cf6', '#d8c8ff', '#c4b0ff']);
+  sparkleBurst(x, y, ['#b18cff', '#8b5cf6', '#d8c8ff', '#c4b0ff'], { n: 16, spMin: 25, spMax: 70, lifeMin: 0.9, lifeMax: 1.5, sizeMin: 2, sizeMax: 4.5, growMin: 3, growMax: 6 });
 }
 
 /* コアの光エフェクトA：焚き火がついている間（コアが光っている間）、階カラーの柔らかい光の粒が
