@@ -409,6 +409,7 @@ var SE = {
   },
   brk: function () { noiseBurst(0.22, 0.16, 700); beep(160, 0.15, 'triangle', 0.05, 60); },
   pickup: function () { beep(500, 0.1, 'sine', 0.07, 1400); }, // 拾う音（2026-12-01に別案3「ポップな上昇スイープ1音」で決定）
+  order: function () { beep(1046, 0.16, 'sine', 0.055); }, // 料理注文の音（2026-12-01に注文案5「明るい1音」で決定。以前は食べる音と共有していた）
   eat: function () { // 食べる音「ガブガブ案3」（2026-12-01に決定）：大きくガブッ（0.17秒）→ガブガブ2回→ゴクン。かじり＝LP1000Hzノイズ（山なり）＋歯のスナップ（HPノイズ）＋125Hzサインの沈み込み
     if (!AC || muted) return;
     try {
@@ -1007,7 +1008,7 @@ function orderDish(d) {
   }
   payCostPlus(fullCost);
   cookQueue.push({ kind: 'cook', give: d.give, name: d.name, cost: fullCost, t: COOK_TIME });
-  SE.eat();
+  SE.order();
   toast(cookQueue.length > 1 ? '🍲 ' + d.name + ' を注文（待ち' + (cookQueue.length - 1) + '件）' : '🍲 ' + d.name + ' を調理中（約' + COOK_TIME + '秒）');
   refreshHotbar();
   return true;
