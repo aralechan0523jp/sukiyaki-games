@@ -408,36 +408,42 @@ var SE = {
     } catch (e) {}
   },
   brk: function () { noiseBurst(0.22, 0.16, 700); beep(160, 0.15, 'triangle', 0.05, 60); },
-  pickup: function () { beep(660, 0.07, 'sine', 0.06); setTimeout(function () { beep(990, 0.09, 'sine', 0.06); }, 55); },
-  eat: function () { // 食べる音「モグモグ＋ゴクン」（2026-12-01に案3で決定）：ローパス800Hzノイズの咀嚼2回（山なりエンベロープ＋150Hzサインの沈み込み）、最後にゴクン（サイン380→130Hz）
+  pickup: function () { beep(500, 0.1, 'sine', 0.07, 1400); }, // 拾う音（2026-12-01に別案3「ポップな上昇スイープ1音」で決定）
+  eat: function () { // 食べる音「ガブガブ案3」（2026-12-01に決定）：大きくガブッ（0.17秒）→ガブガブ2回→ゴクン。かじり＝LP1000Hzノイズ（山なり）＋歯のスナップ（HPノイズ）＋125Hzサインの沈み込み
     if (!AC || muted) return;
     try {
       var t0 = AC.currentTime;
-      function chew(ts) {
-        var dur = 0.11, len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      function gabu(ts, dur, vol) {
+        var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
         for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         var s = AC.createBufferSource(); s.buffer = buf;
-        var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 800;
+        var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1000;
         var g = AC.createGain();
         var curve = new Float32Array(17);
-        for (var j = 0; j < curve.length; j++) curve[j] = 0.13 * Math.pow(Math.sin(Math.PI * j / (curve.length - 1)), 1.5);
+        for (var j = 0; j < curve.length; j++) curve[j] = vol * Math.pow(Math.sin(Math.PI * j / (curve.length - 1)), 1.1);
         g.gain.setValueCurveAtTime(curve, ts, dur);
         s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur + 0.02);
+        var s2 = AC.createBufferSource(); s2.buffer = buf;
+        var f2 = AC.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 2500;
+        var g2 = AC.createGain();
+        g2.gain.setValueAtTime(vol * 0.5, ts);
+        g2.gain.setTargetAtTime(0, ts, 0.008);
+        s2.connect(f2); f2.connect(g2); g2.connect(AC.destination); s2.start(ts); s2.stop(ts + 0.05);
         var o = AC.createOscillator(), og = AC.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(150, ts);
+        o.type = 'sine'; o.frequency.setValueAtTime(125, ts);
         var c2 = new Float32Array(17);
-        for (var k = 0; k < c2.length; k++) c2[k] = 0.05 * Math.pow(Math.sin(Math.PI * k / (c2.length - 1)), 1.5);
+        for (var k = 0; k < c2.length; k++) c2[k] = vol * 0.4 * Math.pow(Math.sin(Math.PI * k / (c2.length - 1)), 1.1);
         og.gain.setValueCurveAtTime(c2, ts, dur);
         o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + dur + 0.02);
       }
-      chew(t0); chew(t0 + 0.17);
-      var gs = t0 + 0.38, o2 = AC.createOscillator(), g2 = AC.createGain();
+      gabu(t0, 0.17, 0.17); gabu(t0 + 0.24, 0.14, 0.15); gabu(t0 + 0.42, 0.14, 0.15);
+      var gs = t0 + 0.6, o2 = AC.createOscillator(), g3 = AC.createGain();
       o2.type = 'sine'; o2.frequency.setValueAtTime(380, gs);
       o2.frequency.exponentialRampToValueAtTime(130, gs + 0.2);
       var c3 = new Float32Array(17);
-      for (var m = 0; m < c3.length; m++) c3[m] = 0.055 * Math.pow(Math.sin(Math.PI * m / (c3.length - 1)), 1.2);
-      g2.gain.setValueCurveAtTime(c3, gs, 0.2);
-      o2.connect(g2); g2.connect(AC.destination); o2.start(gs); o2.stop(gs + 0.22);
+      for (var m2 = 0; m2 < c3.length; m2++) c3[m2] = 0.05 * Math.pow(Math.sin(Math.PI * m2 / (c3.length - 1)), 1.2);
+      g3.gain.setValueCurveAtTime(c3, gs, 0.2);
+      o2.connect(g3); g3.connect(AC.destination); o2.start(gs); o2.stop(gs + 0.22);
     } catch (e) {}
   },
   cookDone: function () { // 料理完成音：2026-12-01に「ククと同じに」で cookDoneKuku と同一化（旧「C6」シュー＋上昇2音は廃止）。委譲で常にクク版と一致させる
@@ -466,19 +472,33 @@ var SE = {
       s.connect(f); f.connect(ng); ng.connect(AC.destination); s.start(t0); s.stop(t0 + dur + 0.02);
     } catch (e) {}
   },
-  craft: function () { // クラフト完成音「G3」：サイン波＋倍音（基本波＋0.4×2倍音＋0.15×3倍音）の2音（880Hz→0.07秒後に1175Hz）。指数減衰（rate≒10.5）で約0.4秒の短い音
+  craft: function () { // クラフト完成音（2026-12-01に案1「トントン＋キラッ」で決定）：木を打つノック2回（LP900Hzノイズ＋180Hzサイン、時定数0.02の指数減衰）→ 0.28秒後に2093Hzベル（倍音2.76倍×0.45・5.4倍×0.2、時定数0.09）
     if (!AC || muted) return;
     try {
       var t0 = AC.currentTime;
-      [[880, 0], [1175, 0.07]].forEach(function (nd) {
-        var f = nd[0], ts = t0 + nd[1];
-        [[1, 1], [2, 0.4], [3, 0.15]].forEach(function (hm) {
-          var o = AC.createOscillator(), g = AC.createGain();
-          o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
-          g.gain.setValueAtTime(0.036 * hm[1], ts);
-          g.gain.setTargetAtTime(0, ts, 0.095); // 時定数0.095 ≒ decay 10.5 の指数減衰
-          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.45);
-        });
+      function knock(ts) {
+        var dur = 0.09, len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        var s = AC.createBufferSource(); s.buffer = buf;
+        var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+        var g = AC.createGain();
+        g.gain.setValueAtTime(0.15, ts);
+        g.gain.setTargetAtTime(0, ts, 0.02);
+        s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur + 0.02);
+        var o = AC.createOscillator(), og = AC.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(180, ts);
+        og.gain.setValueAtTime(0.1, ts);
+        og.gain.setTargetAtTime(0, ts, 0.02);
+        o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + dur + 0.02);
+      }
+      knock(t0); knock(t0 + 0.13);
+      var bs = t0 + 0.28;
+      [[1, 1], [2.76, 0.45], [5.4, 0.2]].forEach(function (hm) {
+        var o = AC.createOscillator(), og = AC.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(2093 * hm[0], bs);
+        og.gain.setValueAtTime(0.045 * hm[1], bs);
+        og.gain.setTargetAtTime(0, bs, 0.09);
+        o.connect(og); og.connect(AC.destination); o.start(bs); o.stop(bs + 0.45);
       });
     } catch (e) {}
   },
@@ -686,7 +706,7 @@ var SE = {
     beep(2500, 0.30, 'sine', 0.013); beep(3760, 0.22, 'sine', 0.008); beep(5120, 0.14, 'sine', 0.004);
     noiseBurst(0.02, 0.008, 4200);
   },
-  hurt: function () { beep(140, 0.16, 'sawtooth', 0.08, 70); noiseBurst(0.1, 0.08, 800); },
+  hurt: function () { beep(95, 0.12, 'sine', 0.15, 45); noiseBurst(0.08, 0.1, 500); }, // ダメージ音（2026-12-01に案1「重いドスッ」の短め版で決定）
   slime: function () { beep(220, 0.1, 'sine', 0.06, 440); },
   bow: function () { noiseBurst(0.05, 0.035, 2400); beep(840, 0.07, 'sine', 0.028, 300); },
   levelup: function () { var n = [523, 659, 784, 1047]; for (var i = 0; i < n.length; i++) (function (f, k) { setTimeout(function () { beep(f, 0.16, 'square', 0.06); }, k * 110); })(n[i], i); },
@@ -733,7 +753,20 @@ var SE = {
     setTimeout(function () { beep(392, 1.2, 'sine', 0.045); }, 420);
     setTimeout(function () { beep(587, 1.0, 'sine', 0.03); }, 680);
   },
-  coin: function () { beep(880, 0.07, 'square', 0.05); setTimeout(function () { beep(1320, 0.12, 'square', 0.05); }, 60); },
+  coin: function () { // 精錬の音（2026-12-01に別案2「チャリン＋ベル」で決定。注文時と焼き上がり時の2回鳴る）：矩形波1568Hzのチャリン→0.09秒後に2637Hzベル（倍音2.76倍×0.45・5.4倍×0.2、時定数0.12）
+    beep(1568, 0.07, 'square', 0.045);
+    if (!AC || muted) return;
+    try {
+      var ts = AC.currentTime + 0.09;
+      [[1, 1], [2.76, 0.45], [5.4, 0.2]].forEach(function (hm) {
+        var o = AC.createOscillator(), og = AC.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(2637 * hm[0], ts);
+        og.gain.setValueAtTime(0.05 * hm[1], ts);
+        og.gain.setTargetAtTime(0, ts, 0.12);
+        o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.55);
+      });
+    } catch (e) {}
+  },
   lowHp: function () { // 低HP警告：1175Hzの短いビープ3連（ピピピッ）。updateLowWarn から約2.2秒間隔で呼ばれる
     beep(1175, 0.09, 'square', 0.05);
     setTimeout(function () { beep(1175, 0.09, 'square', 0.05); }, 180);
