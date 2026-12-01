@@ -12,7 +12,7 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 .card { background:#fff; border-radius:14px; padding:14px; margin:0 auto 14px; max-width:640px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
 .card h2 { font-size:18px; margin:0 0 10px; }
 .opts { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-.opt img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; display:block; cursor:pointer; }
+.opt img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; display:block; }
 .otherbox { width:100%; aspect-ratio:1; border-radius:10px; background:#f1ebdd; color:#8a8271; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:bold; }
 .opt .pick { width:100%; margin-top:6px; padding:9px 0; font-size:16px; background:#fff; border:2px solid #d8d2c4; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
 .opt .radio { width:18px; height:18px; border:2px solid #b9b2a2; border-radius:50%; display:inline-block; }
@@ -22,9 +22,6 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 #bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #e3ddcf; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:12px; }
 #count { font-size:15px; white-space:nowrap; }
 #send { flex:1; padding:14px; font-size:18px; font-weight:bold; color:#fff; background:#e2574c; border:none; border-radius:12px; cursor:pointer; }
-#overlay { position:fixed; inset:0; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; z-index:50; }
-#overlay img { max-width:94vw; max-height:88vh; border-radius:8px; }
-#close { position:absolute; top:14px; right:16px; width:44px; height:44px; border-radius:50%; border:none; background:#fff; font-size:22px; cursor:pointer; }
 #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:rgba(40,36,30,.92); color:#fff; font-size:17px; font-weight:bold; padding:13px 26px; border-radius:999px; display:none; z-index:80; box-shadow:0 2px 10px rgba(0,0,0,.25); }
 #sheet { position:fixed; inset:0; background:#fff; display:none; z-index:70; overflow-y:auto; padding:14px 12px 30px; }
 .sheet-head { display:flex; align-items:center; justify-content:space-between; max-width:640px; margin:0 auto 12px; }
@@ -41,1190 +38,1190 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 </head>
 <body>
 <h1>LINEスタンプ案</h1>
-<p class="intro">画像はクリックで拡大表示するぜ<br>デザイン案が全滅の場合は「その他」を選ぶのじゃ<br>要望があればコメント欄へ</p>
+<p class="intro">デザイン案が全滅の場合は「その他」を選ぶのじゃ<br>要望があればコメント欄へ</p>
 <section class="card"><h2>1）おっけー！</h2><div class="opts"><div class="opt" data-theme="1" data-idx="1">
-<img data-k="1-1" alt="テーマ1 案1" onclick="zoom(this)">
+<img data-k="1-1" alt="テーマ1 案1">
 <button type="button" class="pick" onclick="pick(1,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="2">
-<img data-k="1-2" alt="テーマ1 案2" onclick="zoom(this)">
+<img data-k="1-2" alt="テーマ1 案2">
 <button type="button" class="pick" onclick="pick(1,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="3">
-<img data-k="1-3" alt="テーマ1 案3" onclick="zoom(this)">
+<img data-k="1-3" alt="テーマ1 案3">
 <button type="button" class="pick" onclick="pick(1,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="4">
-<img data-k="1-4" alt="テーマ1 案4" onclick="zoom(this)">
+<img data-k="1-4" alt="テーマ1 案4">
 <button type="button" class="pick" onclick="pick(1,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="5">
-<img data-k="1-5" alt="テーマ1 案5" onclick="zoom(this)">
+<img data-k="1-5" alt="テーマ1 案5">
 <button type="button" class="pick" onclick="pick(1,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="6">
-<img data-k="1-6" alt="テーマ1 案6" onclick="zoom(this)">
+<img data-k="1-6" alt="テーマ1 案6">
 <button type="button" class="pick" onclick="pick(1,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="7">
-<img data-k="1-7" alt="テーマ1 案7" onclick="zoom(this)">
+<img data-k="1-7" alt="テーマ1 案7">
 <button type="button" class="pick" onclick="pick(1,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="8">
-<img data-k="1-8" alt="テーマ1 案8" onclick="zoom(this)">
+<img data-k="1-8" alt="テーマ1 案8">
 <button type="button" class="pick" onclick="pick(1,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="9">
-<img data-k="1-9" alt="テーマ1 案9" onclick="zoom(this)">
+<img data-k="1-9" alt="テーマ1 案9">
 <button type="button" class="pick" onclick="pick(1,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="10">
-<img data-k="1-10" alt="テーマ1 案10" onclick="zoom(this)">
+<img data-k="1-10" alt="テーマ1 案10">
 <button type="button" class="pick" onclick="pick(1,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="11">
-<img data-k="1-11" alt="テーマ1 案11" onclick="zoom(this)">
+<img data-k="1-11" alt="テーマ1 案11">
 <button type="button" class="pick" onclick="pick(1,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="12">
-<img data-k="1-12" alt="テーマ1 案12" onclick="zoom(this)">
+<img data-k="1-12" alt="テーマ1 案12">
 <button type="button" class="pick" onclick="pick(1,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="13">
-<img data-k="1-13" alt="テーマ1 案13" onclick="zoom(this)">
+<img data-k="1-13" alt="テーマ1 案13">
 <button type="button" class="pick" onclick="pick(1,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="1" data-idx="14">
-<img data-k="1-14" alt="テーマ1 案14" onclick="zoom(this)">
+<img data-k="1-14" alt="テーマ1 案14">
 <button type="button" class="pick" onclick="pick(1,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="1" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(1,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo1" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>2）いってきます</h2><div class="opts"><div class="opt" data-theme="2" data-idx="1">
-<img data-k="2-1" alt="テーマ2 案1" onclick="zoom(this)">
+<img data-k="2-1" alt="テーマ2 案1">
 <button type="button" class="pick" onclick="pick(2,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="2">
-<img data-k="2-2" alt="テーマ2 案2" onclick="zoom(this)">
+<img data-k="2-2" alt="テーマ2 案2">
 <button type="button" class="pick" onclick="pick(2,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="3">
-<img data-k="2-3" alt="テーマ2 案3" onclick="zoom(this)">
+<img data-k="2-3" alt="テーマ2 案3">
 <button type="button" class="pick" onclick="pick(2,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="4">
-<img data-k="2-4" alt="テーマ2 案4" onclick="zoom(this)">
+<img data-k="2-4" alt="テーマ2 案4">
 <button type="button" class="pick" onclick="pick(2,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="5">
-<img data-k="2-5" alt="テーマ2 案5" onclick="zoom(this)">
+<img data-k="2-5" alt="テーマ2 案5">
 <button type="button" class="pick" onclick="pick(2,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="6">
-<img data-k="2-6" alt="テーマ2 案6" onclick="zoom(this)">
+<img data-k="2-6" alt="テーマ2 案6">
 <button type="button" class="pick" onclick="pick(2,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="7">
-<img data-k="2-7" alt="テーマ2 案7" onclick="zoom(this)">
+<img data-k="2-7" alt="テーマ2 案7">
 <button type="button" class="pick" onclick="pick(2,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="8">
-<img data-k="2-8" alt="テーマ2 案8" onclick="zoom(this)">
+<img data-k="2-8" alt="テーマ2 案8">
 <button type="button" class="pick" onclick="pick(2,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="9">
-<img data-k="2-9" alt="テーマ2 案9" onclick="zoom(this)">
+<img data-k="2-9" alt="テーマ2 案9">
 <button type="button" class="pick" onclick="pick(2,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="10">
-<img data-k="2-10" alt="テーマ2 案10" onclick="zoom(this)">
+<img data-k="2-10" alt="テーマ2 案10">
 <button type="button" class="pick" onclick="pick(2,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="11">
-<img data-k="2-11" alt="テーマ2 案11" onclick="zoom(this)">
+<img data-k="2-11" alt="テーマ2 案11">
 <button type="button" class="pick" onclick="pick(2,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="12">
-<img data-k="2-12" alt="テーマ2 案12" onclick="zoom(this)">
+<img data-k="2-12" alt="テーマ2 案12">
 <button type="button" class="pick" onclick="pick(2,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="13">
-<img data-k="2-13" alt="テーマ2 案13" onclick="zoom(this)">
+<img data-k="2-13" alt="テーマ2 案13">
 <button type="button" class="pick" onclick="pick(2,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="2" data-idx="14">
-<img data-k="2-14" alt="テーマ2 案14" onclick="zoom(this)">
+<img data-k="2-14" alt="テーマ2 案14">
 <button type="button" class="pick" onclick="pick(2,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="2" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(2,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo2" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>3）ただいま</h2><div class="opts"><div class="opt" data-theme="3" data-idx="1">
-<img data-k="3-1" alt="テーマ3 案1" onclick="zoom(this)">
+<img data-k="3-1" alt="テーマ3 案1">
 <button type="button" class="pick" onclick="pick(3,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="2">
-<img data-k="3-2" alt="テーマ3 案2" onclick="zoom(this)">
+<img data-k="3-2" alt="テーマ3 案2">
 <button type="button" class="pick" onclick="pick(3,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="3">
-<img data-k="3-3" alt="テーマ3 案3" onclick="zoom(this)">
+<img data-k="3-3" alt="テーマ3 案3">
 <button type="button" class="pick" onclick="pick(3,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="4">
-<img data-k="3-4" alt="テーマ3 案4" onclick="zoom(this)">
+<img data-k="3-4" alt="テーマ3 案4">
 <button type="button" class="pick" onclick="pick(3,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="5">
-<img data-k="3-5" alt="テーマ3 案5" onclick="zoom(this)">
+<img data-k="3-5" alt="テーマ3 案5">
 <button type="button" class="pick" onclick="pick(3,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="6">
-<img data-k="3-6" alt="テーマ3 案6" onclick="zoom(this)">
+<img data-k="3-6" alt="テーマ3 案6">
 <button type="button" class="pick" onclick="pick(3,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="7">
-<img data-k="3-7" alt="テーマ3 案7" onclick="zoom(this)">
+<img data-k="3-7" alt="テーマ3 案7">
 <button type="button" class="pick" onclick="pick(3,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="8">
-<img data-k="3-8" alt="テーマ3 案8" onclick="zoom(this)">
+<img data-k="3-8" alt="テーマ3 案8">
 <button type="button" class="pick" onclick="pick(3,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="9">
-<img data-k="3-9" alt="テーマ3 案9" onclick="zoom(this)">
+<img data-k="3-9" alt="テーマ3 案9">
 <button type="button" class="pick" onclick="pick(3,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="10">
-<img data-k="3-10" alt="テーマ3 案10" onclick="zoom(this)">
+<img data-k="3-10" alt="テーマ3 案10">
 <button type="button" class="pick" onclick="pick(3,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="11">
-<img data-k="3-11" alt="テーマ3 案11" onclick="zoom(this)">
+<img data-k="3-11" alt="テーマ3 案11">
 <button type="button" class="pick" onclick="pick(3,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="12">
-<img data-k="3-12" alt="テーマ3 案12" onclick="zoom(this)">
+<img data-k="3-12" alt="テーマ3 案12">
 <button type="button" class="pick" onclick="pick(3,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="13">
-<img data-k="3-13" alt="テーマ3 案13" onclick="zoom(this)">
+<img data-k="3-13" alt="テーマ3 案13">
 <button type="button" class="pick" onclick="pick(3,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="3" data-idx="14">
-<img data-k="3-14" alt="テーマ3 案14" onclick="zoom(this)">
+<img data-k="3-14" alt="テーマ3 案14">
 <button type="button" class="pick" onclick="pick(3,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="3" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(3,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo3" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>4）おつかれさん！</h2><div class="opts"><div class="opt" data-theme="4" data-idx="1">
-<img data-k="4-1" alt="テーマ4 案1" onclick="zoom(this)">
+<img data-k="4-1" alt="テーマ4 案1">
 <button type="button" class="pick" onclick="pick(4,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="2">
-<img data-k="4-2" alt="テーマ4 案2" onclick="zoom(this)">
+<img data-k="4-2" alt="テーマ4 案2">
 <button type="button" class="pick" onclick="pick(4,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="3">
-<img data-k="4-3" alt="テーマ4 案3" onclick="zoom(this)">
+<img data-k="4-3" alt="テーマ4 案3">
 <button type="button" class="pick" onclick="pick(4,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="4">
-<img data-k="4-4" alt="テーマ4 案4" onclick="zoom(this)">
+<img data-k="4-4" alt="テーマ4 案4">
 <button type="button" class="pick" onclick="pick(4,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="5">
-<img data-k="4-5" alt="テーマ4 案5" onclick="zoom(this)">
+<img data-k="4-5" alt="テーマ4 案5">
 <button type="button" class="pick" onclick="pick(4,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="6">
-<img data-k="4-6" alt="テーマ4 案6" onclick="zoom(this)">
+<img data-k="4-6" alt="テーマ4 案6">
 <button type="button" class="pick" onclick="pick(4,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="7">
-<img data-k="4-7" alt="テーマ4 案7" onclick="zoom(this)">
+<img data-k="4-7" alt="テーマ4 案7">
 <button type="button" class="pick" onclick="pick(4,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="8">
-<img data-k="4-8" alt="テーマ4 案8" onclick="zoom(this)">
+<img data-k="4-8" alt="テーマ4 案8">
 <button type="button" class="pick" onclick="pick(4,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="9">
-<img data-k="4-9" alt="テーマ4 案9" onclick="zoom(this)">
+<img data-k="4-9" alt="テーマ4 案9">
 <button type="button" class="pick" onclick="pick(4,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="10">
-<img data-k="4-10" alt="テーマ4 案10" onclick="zoom(this)">
+<img data-k="4-10" alt="テーマ4 案10">
 <button type="button" class="pick" onclick="pick(4,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="11">
-<img data-k="4-11" alt="テーマ4 案11" onclick="zoom(this)">
+<img data-k="4-11" alt="テーマ4 案11">
 <button type="button" class="pick" onclick="pick(4,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="12">
-<img data-k="4-12" alt="テーマ4 案12" onclick="zoom(this)">
+<img data-k="4-12" alt="テーマ4 案12">
 <button type="button" class="pick" onclick="pick(4,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="13">
-<img data-k="4-13" alt="テーマ4 案13" onclick="zoom(this)">
+<img data-k="4-13" alt="テーマ4 案13">
 <button type="button" class="pick" onclick="pick(4,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="4" data-idx="14">
-<img data-k="4-14" alt="テーマ4 案14" onclick="zoom(this)">
+<img data-k="4-14" alt="テーマ4 案14">
 <button type="button" class="pick" onclick="pick(4,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="4" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(4,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo4" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>5）ゲーム中〜</h2><div class="opts"><div class="opt" data-theme="5" data-idx="1">
-<img data-k="5-1" alt="テーマ5 案1" onclick="zoom(this)">
+<img data-k="5-1" alt="テーマ5 案1">
 <button type="button" class="pick" onclick="pick(5,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="2">
-<img data-k="5-2" alt="テーマ5 案2" onclick="zoom(this)">
+<img data-k="5-2" alt="テーマ5 案2">
 <button type="button" class="pick" onclick="pick(5,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="3">
-<img data-k="5-3" alt="テーマ5 案3" onclick="zoom(this)">
+<img data-k="5-3" alt="テーマ5 案3">
 <button type="button" class="pick" onclick="pick(5,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="4">
-<img data-k="5-4" alt="テーマ5 案4" onclick="zoom(this)">
+<img data-k="5-4" alt="テーマ5 案4">
 <button type="button" class="pick" onclick="pick(5,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="5">
-<img data-k="5-5" alt="テーマ5 案5" onclick="zoom(this)">
+<img data-k="5-5" alt="テーマ5 案5">
 <button type="button" class="pick" onclick="pick(5,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="6">
-<img data-k="5-6" alt="テーマ5 案6" onclick="zoom(this)">
+<img data-k="5-6" alt="テーマ5 案6">
 <button type="button" class="pick" onclick="pick(5,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="7">
-<img data-k="5-7" alt="テーマ5 案7" onclick="zoom(this)">
+<img data-k="5-7" alt="テーマ5 案7">
 <button type="button" class="pick" onclick="pick(5,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="8">
-<img data-k="5-8" alt="テーマ5 案8" onclick="zoom(this)">
+<img data-k="5-8" alt="テーマ5 案8">
 <button type="button" class="pick" onclick="pick(5,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="9">
-<img data-k="5-9" alt="テーマ5 案9" onclick="zoom(this)">
+<img data-k="5-9" alt="テーマ5 案9">
 <button type="button" class="pick" onclick="pick(5,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="10">
-<img data-k="5-10" alt="テーマ5 案10" onclick="zoom(this)">
+<img data-k="5-10" alt="テーマ5 案10">
 <button type="button" class="pick" onclick="pick(5,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="11">
-<img data-k="5-11" alt="テーマ5 案11" onclick="zoom(this)">
+<img data-k="5-11" alt="テーマ5 案11">
 <button type="button" class="pick" onclick="pick(5,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="12">
-<img data-k="5-12" alt="テーマ5 案12" onclick="zoom(this)">
+<img data-k="5-12" alt="テーマ5 案12">
 <button type="button" class="pick" onclick="pick(5,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="13">
-<img data-k="5-13" alt="テーマ5 案13" onclick="zoom(this)">
+<img data-k="5-13" alt="テーマ5 案13">
 <button type="button" class="pick" onclick="pick(5,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="5" data-idx="14">
-<img data-k="5-14" alt="テーマ5 案14" onclick="zoom(this)">
+<img data-k="5-14" alt="テーマ5 案14">
 <button type="button" class="pick" onclick="pick(5,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="5" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(5,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo5" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>6）おはよう</h2><div class="opts"><div class="opt" data-theme="6" data-idx="1">
-<img data-k="6-1" alt="テーマ6 案1" onclick="zoom(this)">
+<img data-k="6-1" alt="テーマ6 案1">
 <button type="button" class="pick" onclick="pick(6,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="2">
-<img data-k="6-2" alt="テーマ6 案2" onclick="zoom(this)">
+<img data-k="6-2" alt="テーマ6 案2">
 <button type="button" class="pick" onclick="pick(6,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="3">
-<img data-k="6-3" alt="テーマ6 案3" onclick="zoom(this)">
+<img data-k="6-3" alt="テーマ6 案3">
 <button type="button" class="pick" onclick="pick(6,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="4">
-<img data-k="6-4" alt="テーマ6 案4" onclick="zoom(this)">
+<img data-k="6-4" alt="テーマ6 案4">
 <button type="button" class="pick" onclick="pick(6,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="5">
-<img data-k="6-5" alt="テーマ6 案5" onclick="zoom(this)">
+<img data-k="6-5" alt="テーマ6 案5">
 <button type="button" class="pick" onclick="pick(6,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="6">
-<img data-k="6-6" alt="テーマ6 案6" onclick="zoom(this)">
+<img data-k="6-6" alt="テーマ6 案6">
 <button type="button" class="pick" onclick="pick(6,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="7">
-<img data-k="6-7" alt="テーマ6 案7" onclick="zoom(this)">
+<img data-k="6-7" alt="テーマ6 案7">
 <button type="button" class="pick" onclick="pick(6,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="8">
-<img data-k="6-8" alt="テーマ6 案8" onclick="zoom(this)">
+<img data-k="6-8" alt="テーマ6 案8">
 <button type="button" class="pick" onclick="pick(6,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="9">
-<img data-k="6-9" alt="テーマ6 案9" onclick="zoom(this)">
+<img data-k="6-9" alt="テーマ6 案9">
 <button type="button" class="pick" onclick="pick(6,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="10">
-<img data-k="6-10" alt="テーマ6 案10" onclick="zoom(this)">
+<img data-k="6-10" alt="テーマ6 案10">
 <button type="button" class="pick" onclick="pick(6,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="11">
-<img data-k="6-11" alt="テーマ6 案11" onclick="zoom(this)">
+<img data-k="6-11" alt="テーマ6 案11">
 <button type="button" class="pick" onclick="pick(6,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="12">
-<img data-k="6-12" alt="テーマ6 案12" onclick="zoom(this)">
+<img data-k="6-12" alt="テーマ6 案12">
 <button type="button" class="pick" onclick="pick(6,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="13">
-<img data-k="6-13" alt="テーマ6 案13" onclick="zoom(this)">
+<img data-k="6-13" alt="テーマ6 案13">
 <button type="button" class="pick" onclick="pick(6,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="6" data-idx="14">
-<img data-k="6-14" alt="テーマ6 案14" onclick="zoom(this)">
+<img data-k="6-14" alt="テーマ6 案14">
 <button type="button" class="pick" onclick="pick(6,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="6" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(6,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo6" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>7）連絡ちょうだい</h2><div class="opts"><div class="opt" data-theme="7" data-idx="1">
-<img data-k="7-1" alt="テーマ7 案1" onclick="zoom(this)">
+<img data-k="7-1" alt="テーマ7 案1">
 <button type="button" class="pick" onclick="pick(7,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="2">
-<img data-k="7-2" alt="テーマ7 案2" onclick="zoom(this)">
+<img data-k="7-2" alt="テーマ7 案2">
 <button type="button" class="pick" onclick="pick(7,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="3">
-<img data-k="7-3" alt="テーマ7 案3" onclick="zoom(this)">
+<img data-k="7-3" alt="テーマ7 案3">
 <button type="button" class="pick" onclick="pick(7,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="4">
-<img data-k="7-4" alt="テーマ7 案4" onclick="zoom(this)">
+<img data-k="7-4" alt="テーマ7 案4">
 <button type="button" class="pick" onclick="pick(7,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="5">
-<img data-k="7-5" alt="テーマ7 案5" onclick="zoom(this)">
+<img data-k="7-5" alt="テーマ7 案5">
 <button type="button" class="pick" onclick="pick(7,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="6">
-<img data-k="7-6" alt="テーマ7 案6" onclick="zoom(this)">
+<img data-k="7-6" alt="テーマ7 案6">
 <button type="button" class="pick" onclick="pick(7,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="7">
-<img data-k="7-7" alt="テーマ7 案7" onclick="zoom(this)">
+<img data-k="7-7" alt="テーマ7 案7">
 <button type="button" class="pick" onclick="pick(7,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="8">
-<img data-k="7-8" alt="テーマ7 案8" onclick="zoom(this)">
+<img data-k="7-8" alt="テーマ7 案8">
 <button type="button" class="pick" onclick="pick(7,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="9">
-<img data-k="7-9" alt="テーマ7 案9" onclick="zoom(this)">
+<img data-k="7-9" alt="テーマ7 案9">
 <button type="button" class="pick" onclick="pick(7,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="10">
-<img data-k="7-10" alt="テーマ7 案10" onclick="zoom(this)">
+<img data-k="7-10" alt="テーマ7 案10">
 <button type="button" class="pick" onclick="pick(7,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="11">
-<img data-k="7-11" alt="テーマ7 案11" onclick="zoom(this)">
+<img data-k="7-11" alt="テーマ7 案11">
 <button type="button" class="pick" onclick="pick(7,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="12">
-<img data-k="7-12" alt="テーマ7 案12" onclick="zoom(this)">
+<img data-k="7-12" alt="テーマ7 案12">
 <button type="button" class="pick" onclick="pick(7,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="13">
-<img data-k="7-13" alt="テーマ7 案13" onclick="zoom(this)">
+<img data-k="7-13" alt="テーマ7 案13">
 <button type="button" class="pick" onclick="pick(7,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="7" data-idx="14">
-<img data-k="7-14" alt="テーマ7 案14" onclick="zoom(this)">
+<img data-k="7-14" alt="テーマ7 案14">
 <button type="button" class="pick" onclick="pick(7,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="7" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(7,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo7" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>8）元気です</h2><div class="opts"><div class="opt" data-theme="8" data-idx="1">
-<img data-k="8-1" alt="テーマ8 案1" onclick="zoom(this)">
+<img data-k="8-1" alt="テーマ8 案1">
 <button type="button" class="pick" onclick="pick(8,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="2">
-<img data-k="8-2" alt="テーマ8 案2" onclick="zoom(this)">
+<img data-k="8-2" alt="テーマ8 案2">
 <button type="button" class="pick" onclick="pick(8,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="3">
-<img data-k="8-3" alt="テーマ8 案3" onclick="zoom(this)">
+<img data-k="8-3" alt="テーマ8 案3">
 <button type="button" class="pick" onclick="pick(8,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="4">
-<img data-k="8-4" alt="テーマ8 案4" onclick="zoom(this)">
+<img data-k="8-4" alt="テーマ8 案4">
 <button type="button" class="pick" onclick="pick(8,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="5">
-<img data-k="8-5" alt="テーマ8 案5" onclick="zoom(this)">
+<img data-k="8-5" alt="テーマ8 案5">
 <button type="button" class="pick" onclick="pick(8,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="6">
-<img data-k="8-6" alt="テーマ8 案6" onclick="zoom(this)">
+<img data-k="8-6" alt="テーマ8 案6">
 <button type="button" class="pick" onclick="pick(8,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="7">
-<img data-k="8-7" alt="テーマ8 案7" onclick="zoom(this)">
+<img data-k="8-7" alt="テーマ8 案7">
 <button type="button" class="pick" onclick="pick(8,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="8">
-<img data-k="8-8" alt="テーマ8 案8" onclick="zoom(this)">
+<img data-k="8-8" alt="テーマ8 案8">
 <button type="button" class="pick" onclick="pick(8,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="9">
-<img data-k="8-9" alt="テーマ8 案9" onclick="zoom(this)">
+<img data-k="8-9" alt="テーマ8 案9">
 <button type="button" class="pick" onclick="pick(8,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="10">
-<img data-k="8-10" alt="テーマ8 案10" onclick="zoom(this)">
+<img data-k="8-10" alt="テーマ8 案10">
 <button type="button" class="pick" onclick="pick(8,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="11">
-<img data-k="8-11" alt="テーマ8 案11" onclick="zoom(this)">
+<img data-k="8-11" alt="テーマ8 案11">
 <button type="button" class="pick" onclick="pick(8,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="12">
-<img data-k="8-12" alt="テーマ8 案12" onclick="zoom(this)">
+<img data-k="8-12" alt="テーマ8 案12">
 <button type="button" class="pick" onclick="pick(8,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="13">
-<img data-k="8-13" alt="テーマ8 案13" onclick="zoom(this)">
+<img data-k="8-13" alt="テーマ8 案13">
 <button type="button" class="pick" onclick="pick(8,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="8" data-idx="14">
-<img data-k="8-14" alt="テーマ8 案14" onclick="zoom(this)">
+<img data-k="8-14" alt="テーマ8 案14">
 <button type="button" class="pick" onclick="pick(8,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="8" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(8,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo8" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>9）幸せ〜</h2><div class="opts"><div class="opt" data-theme="9" data-idx="1">
-<img data-k="9-1" alt="テーマ9 案1" onclick="zoom(this)">
+<img data-k="9-1" alt="テーマ9 案1">
 <button type="button" class="pick" onclick="pick(9,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="2">
-<img data-k="9-2" alt="テーマ9 案2" onclick="zoom(this)">
+<img data-k="9-2" alt="テーマ9 案2">
 <button type="button" class="pick" onclick="pick(9,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="3">
-<img data-k="9-3" alt="テーマ9 案3" onclick="zoom(this)">
+<img data-k="9-3" alt="テーマ9 案3">
 <button type="button" class="pick" onclick="pick(9,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="4">
-<img data-k="9-4" alt="テーマ9 案4" onclick="zoom(this)">
+<img data-k="9-4" alt="テーマ9 案4">
 <button type="button" class="pick" onclick="pick(9,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="5">
-<img data-k="9-5" alt="テーマ9 案5" onclick="zoom(this)">
+<img data-k="9-5" alt="テーマ9 案5">
 <button type="button" class="pick" onclick="pick(9,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="6">
-<img data-k="9-6" alt="テーマ9 案6" onclick="zoom(this)">
+<img data-k="9-6" alt="テーマ9 案6">
 <button type="button" class="pick" onclick="pick(9,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="7">
-<img data-k="9-7" alt="テーマ9 案7" onclick="zoom(this)">
+<img data-k="9-7" alt="テーマ9 案7">
 <button type="button" class="pick" onclick="pick(9,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="8">
-<img data-k="9-8" alt="テーマ9 案8" onclick="zoom(this)">
+<img data-k="9-8" alt="テーマ9 案8">
 <button type="button" class="pick" onclick="pick(9,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="9">
-<img data-k="9-9" alt="テーマ9 案9" onclick="zoom(this)">
+<img data-k="9-9" alt="テーマ9 案9">
 <button type="button" class="pick" onclick="pick(9,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="10">
-<img data-k="9-10" alt="テーマ9 案10" onclick="zoom(this)">
+<img data-k="9-10" alt="テーマ9 案10">
 <button type="button" class="pick" onclick="pick(9,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="11">
-<img data-k="9-11" alt="テーマ9 案11" onclick="zoom(this)">
+<img data-k="9-11" alt="テーマ9 案11">
 <button type="button" class="pick" onclick="pick(9,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="12">
-<img data-k="9-12" alt="テーマ9 案12" onclick="zoom(this)">
+<img data-k="9-12" alt="テーマ9 案12">
 <button type="button" class="pick" onclick="pick(9,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="13">
-<img data-k="9-13" alt="テーマ9 案13" onclick="zoom(this)">
+<img data-k="9-13" alt="テーマ9 案13">
 <button type="button" class="pick" onclick="pick(9,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="9" data-idx="14">
-<img data-k="9-14" alt="テーマ9 案14" onclick="zoom(this)">
+<img data-k="9-14" alt="テーマ9 案14">
 <button type="button" class="pick" onclick="pick(9,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="9" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(9,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo9" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>10）やっほー</h2><div class="opts"><div class="opt" data-theme="10" data-idx="1">
-<img data-k="10-1" alt="テーマ10 案1" onclick="zoom(this)">
+<img data-k="10-1" alt="テーマ10 案1">
 <button type="button" class="pick" onclick="pick(10,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="2">
-<img data-k="10-2" alt="テーマ10 案2" onclick="zoom(this)">
+<img data-k="10-2" alt="テーマ10 案2">
 <button type="button" class="pick" onclick="pick(10,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="3">
-<img data-k="10-3" alt="テーマ10 案3" onclick="zoom(this)">
+<img data-k="10-3" alt="テーマ10 案3">
 <button type="button" class="pick" onclick="pick(10,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="4">
-<img data-k="10-4" alt="テーマ10 案4" onclick="zoom(this)">
+<img data-k="10-4" alt="テーマ10 案4">
 <button type="button" class="pick" onclick="pick(10,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="5">
-<img data-k="10-5" alt="テーマ10 案5" onclick="zoom(this)">
+<img data-k="10-5" alt="テーマ10 案5">
 <button type="button" class="pick" onclick="pick(10,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="6">
-<img data-k="10-6" alt="テーマ10 案6" onclick="zoom(this)">
+<img data-k="10-6" alt="テーマ10 案6">
 <button type="button" class="pick" onclick="pick(10,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="7">
-<img data-k="10-7" alt="テーマ10 案7" onclick="zoom(this)">
+<img data-k="10-7" alt="テーマ10 案7">
 <button type="button" class="pick" onclick="pick(10,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="8">
-<img data-k="10-8" alt="テーマ10 案8" onclick="zoom(this)">
+<img data-k="10-8" alt="テーマ10 案8">
 <button type="button" class="pick" onclick="pick(10,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="9">
-<img data-k="10-9" alt="テーマ10 案9" onclick="zoom(this)">
+<img data-k="10-9" alt="テーマ10 案9">
 <button type="button" class="pick" onclick="pick(10,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="10">
-<img data-k="10-10" alt="テーマ10 案10" onclick="zoom(this)">
+<img data-k="10-10" alt="テーマ10 案10">
 <button type="button" class="pick" onclick="pick(10,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="11">
-<img data-k="10-11" alt="テーマ10 案11" onclick="zoom(this)">
+<img data-k="10-11" alt="テーマ10 案11">
 <button type="button" class="pick" onclick="pick(10,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="12">
-<img data-k="10-12" alt="テーマ10 案12" onclick="zoom(this)">
+<img data-k="10-12" alt="テーマ10 案12">
 <button type="button" class="pick" onclick="pick(10,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="13">
-<img data-k="10-13" alt="テーマ10 案13" onclick="zoom(this)">
+<img data-k="10-13" alt="テーマ10 案13">
 <button type="button" class="pick" onclick="pick(10,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="10" data-idx="14">
-<img data-k="10-14" alt="テーマ10 案14" onclick="zoom(this)">
+<img data-k="10-14" alt="テーマ10 案14">
 <button type="button" class="pick" onclick="pick(10,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="10" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(10,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo10" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>11）あっかんべー</h2><div class="opts"><div class="opt" data-theme="11" data-idx="1">
-<img data-k="11-1" alt="テーマ11 案1" onclick="zoom(this)">
+<img data-k="11-1" alt="テーマ11 案1">
 <button type="button" class="pick" onclick="pick(11,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="2">
-<img data-k="11-2" alt="テーマ11 案2" onclick="zoom(this)">
+<img data-k="11-2" alt="テーマ11 案2">
 <button type="button" class="pick" onclick="pick(11,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="3">
-<img data-k="11-3" alt="テーマ11 案3" onclick="zoom(this)">
+<img data-k="11-3" alt="テーマ11 案3">
 <button type="button" class="pick" onclick="pick(11,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="4">
-<img data-k="11-4" alt="テーマ11 案4" onclick="zoom(this)">
+<img data-k="11-4" alt="テーマ11 案4">
 <button type="button" class="pick" onclick="pick(11,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="5">
-<img data-k="11-5" alt="テーマ11 案5" onclick="zoom(this)">
+<img data-k="11-5" alt="テーマ11 案5">
 <button type="button" class="pick" onclick="pick(11,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="6">
-<img data-k="11-6" alt="テーマ11 案6" onclick="zoom(this)">
+<img data-k="11-6" alt="テーマ11 案6">
 <button type="button" class="pick" onclick="pick(11,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="7">
-<img data-k="11-7" alt="テーマ11 案7" onclick="zoom(this)">
+<img data-k="11-7" alt="テーマ11 案7">
 <button type="button" class="pick" onclick="pick(11,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="8">
-<img data-k="11-8" alt="テーマ11 案8" onclick="zoom(this)">
+<img data-k="11-8" alt="テーマ11 案8">
 <button type="button" class="pick" onclick="pick(11,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="9">
-<img data-k="11-9" alt="テーマ11 案9" onclick="zoom(this)">
+<img data-k="11-9" alt="テーマ11 案9">
 <button type="button" class="pick" onclick="pick(11,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="10">
-<img data-k="11-10" alt="テーマ11 案10" onclick="zoom(this)">
+<img data-k="11-10" alt="テーマ11 案10">
 <button type="button" class="pick" onclick="pick(11,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="11">
-<img data-k="11-11" alt="テーマ11 案11" onclick="zoom(this)">
+<img data-k="11-11" alt="テーマ11 案11">
 <button type="button" class="pick" onclick="pick(11,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="12">
-<img data-k="11-12" alt="テーマ11 案12" onclick="zoom(this)">
+<img data-k="11-12" alt="テーマ11 案12">
 <button type="button" class="pick" onclick="pick(11,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="13">
-<img data-k="11-13" alt="テーマ11 案13" onclick="zoom(this)">
+<img data-k="11-13" alt="テーマ11 案13">
 <button type="button" class="pick" onclick="pick(11,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="11" data-idx="14">
-<img data-k="11-14" alt="テーマ11 案14" onclick="zoom(this)">
+<img data-k="11-14" alt="テーマ11 案14">
 <button type="button" class="pick" onclick="pick(11,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="11" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(11,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo11" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>12）ごめん無理ー</h2><div class="opts"><div class="opt" data-theme="12" data-idx="1">
-<img data-k="12-1" alt="テーマ12 案1" onclick="zoom(this)">
+<img data-k="12-1" alt="テーマ12 案1">
 <button type="button" class="pick" onclick="pick(12,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="2">
-<img data-k="12-2" alt="テーマ12 案2" onclick="zoom(this)">
+<img data-k="12-2" alt="テーマ12 案2">
 <button type="button" class="pick" onclick="pick(12,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="3">
-<img data-k="12-3" alt="テーマ12 案3" onclick="zoom(this)">
+<img data-k="12-3" alt="テーマ12 案3">
 <button type="button" class="pick" onclick="pick(12,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="4">
-<img data-k="12-4" alt="テーマ12 案4" onclick="zoom(this)">
+<img data-k="12-4" alt="テーマ12 案4">
 <button type="button" class="pick" onclick="pick(12,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="5">
-<img data-k="12-5" alt="テーマ12 案5" onclick="zoom(this)">
+<img data-k="12-5" alt="テーマ12 案5">
 <button type="button" class="pick" onclick="pick(12,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="6">
-<img data-k="12-6" alt="テーマ12 案6" onclick="zoom(this)">
+<img data-k="12-6" alt="テーマ12 案6">
 <button type="button" class="pick" onclick="pick(12,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="7">
-<img data-k="12-7" alt="テーマ12 案7" onclick="zoom(this)">
+<img data-k="12-7" alt="テーマ12 案7">
 <button type="button" class="pick" onclick="pick(12,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="8">
-<img data-k="12-8" alt="テーマ12 案8" onclick="zoom(this)">
+<img data-k="12-8" alt="テーマ12 案8">
 <button type="button" class="pick" onclick="pick(12,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="9">
-<img data-k="12-9" alt="テーマ12 案9" onclick="zoom(this)">
+<img data-k="12-9" alt="テーマ12 案9">
 <button type="button" class="pick" onclick="pick(12,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="10">
-<img data-k="12-10" alt="テーマ12 案10" onclick="zoom(this)">
+<img data-k="12-10" alt="テーマ12 案10">
 <button type="button" class="pick" onclick="pick(12,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="11">
-<img data-k="12-11" alt="テーマ12 案11" onclick="zoom(this)">
+<img data-k="12-11" alt="テーマ12 案11">
 <button type="button" class="pick" onclick="pick(12,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="12">
-<img data-k="12-12" alt="テーマ12 案12" onclick="zoom(this)">
+<img data-k="12-12" alt="テーマ12 案12">
 <button type="button" class="pick" onclick="pick(12,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="13">
-<img data-k="12-13" alt="テーマ12 案13" onclick="zoom(this)">
+<img data-k="12-13" alt="テーマ12 案13">
 <button type="button" class="pick" onclick="pick(12,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="12" data-idx="14">
-<img data-k="12-14" alt="テーマ12 案14" onclick="zoom(this)">
+<img data-k="12-14" alt="テーマ12 案14">
 <button type="button" class="pick" onclick="pick(12,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="12" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(12,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo12" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>13）うれしいかも</h2><div class="opts"><div class="opt" data-theme="13" data-idx="1">
-<img data-k="13-1" alt="テーマ13 案1" onclick="zoom(this)">
+<img data-k="13-1" alt="テーマ13 案1">
 <button type="button" class="pick" onclick="pick(13,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="2">
-<img data-k="13-2" alt="テーマ13 案2" onclick="zoom(this)">
+<img data-k="13-2" alt="テーマ13 案2">
 <button type="button" class="pick" onclick="pick(13,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="3">
-<img data-k="13-3" alt="テーマ13 案3" onclick="zoom(this)">
+<img data-k="13-3" alt="テーマ13 案3">
 <button type="button" class="pick" onclick="pick(13,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="4">
-<img data-k="13-4" alt="テーマ13 案4" onclick="zoom(this)">
+<img data-k="13-4" alt="テーマ13 案4">
 <button type="button" class="pick" onclick="pick(13,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="5">
-<img data-k="13-5" alt="テーマ13 案5" onclick="zoom(this)">
+<img data-k="13-5" alt="テーマ13 案5">
 <button type="button" class="pick" onclick="pick(13,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="6">
-<img data-k="13-6" alt="テーマ13 案6" onclick="zoom(this)">
+<img data-k="13-6" alt="テーマ13 案6">
 <button type="button" class="pick" onclick="pick(13,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="7">
-<img data-k="13-7" alt="テーマ13 案7" onclick="zoom(this)">
+<img data-k="13-7" alt="テーマ13 案7">
 <button type="button" class="pick" onclick="pick(13,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="8">
-<img data-k="13-8" alt="テーマ13 案8" onclick="zoom(this)">
+<img data-k="13-8" alt="テーマ13 案8">
 <button type="button" class="pick" onclick="pick(13,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="9">
-<img data-k="13-9" alt="テーマ13 案9" onclick="zoom(this)">
+<img data-k="13-9" alt="テーマ13 案9">
 <button type="button" class="pick" onclick="pick(13,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="10">
-<img data-k="13-10" alt="テーマ13 案10" onclick="zoom(this)">
+<img data-k="13-10" alt="テーマ13 案10">
 <button type="button" class="pick" onclick="pick(13,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="11">
-<img data-k="13-11" alt="テーマ13 案11" onclick="zoom(this)">
+<img data-k="13-11" alt="テーマ13 案11">
 <button type="button" class="pick" onclick="pick(13,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="12">
-<img data-k="13-12" alt="テーマ13 案12" onclick="zoom(this)">
+<img data-k="13-12" alt="テーマ13 案12">
 <button type="button" class="pick" onclick="pick(13,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="13">
-<img data-k="13-13" alt="テーマ13 案13" onclick="zoom(this)">
+<img data-k="13-13" alt="テーマ13 案13">
 <button type="button" class="pick" onclick="pick(13,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="13" data-idx="14">
-<img data-k="13-14" alt="テーマ13 案14" onclick="zoom(this)">
+<img data-k="13-14" alt="テーマ13 案14">
 <button type="button" class="pick" onclick="pick(13,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="13" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(13,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo13" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>14）賛成でーす</h2><div class="opts"><div class="opt" data-theme="14" data-idx="1">
-<img data-k="14-1" alt="テーマ14 案1" onclick="zoom(this)">
+<img data-k="14-1" alt="テーマ14 案1">
 <button type="button" class="pick" onclick="pick(14,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="2">
-<img data-k="14-2" alt="テーマ14 案2" onclick="zoom(this)">
+<img data-k="14-2" alt="テーマ14 案2">
 <button type="button" class="pick" onclick="pick(14,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="3">
-<img data-k="14-3" alt="テーマ14 案3" onclick="zoom(this)">
+<img data-k="14-3" alt="テーマ14 案3">
 <button type="button" class="pick" onclick="pick(14,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="4">
-<img data-k="14-4" alt="テーマ14 案4" onclick="zoom(this)">
+<img data-k="14-4" alt="テーマ14 案4">
 <button type="button" class="pick" onclick="pick(14,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="5">
-<img data-k="14-5" alt="テーマ14 案5" onclick="zoom(this)">
+<img data-k="14-5" alt="テーマ14 案5">
 <button type="button" class="pick" onclick="pick(14,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="6">
-<img data-k="14-6" alt="テーマ14 案6" onclick="zoom(this)">
+<img data-k="14-6" alt="テーマ14 案6">
 <button type="button" class="pick" onclick="pick(14,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="7">
-<img data-k="14-7" alt="テーマ14 案7" onclick="zoom(this)">
+<img data-k="14-7" alt="テーマ14 案7">
 <button type="button" class="pick" onclick="pick(14,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="8">
-<img data-k="14-8" alt="テーマ14 案8" onclick="zoom(this)">
+<img data-k="14-8" alt="テーマ14 案8">
 <button type="button" class="pick" onclick="pick(14,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="9">
-<img data-k="14-9" alt="テーマ14 案9" onclick="zoom(this)">
+<img data-k="14-9" alt="テーマ14 案9">
 <button type="button" class="pick" onclick="pick(14,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="10">
-<img data-k="14-10" alt="テーマ14 案10" onclick="zoom(this)">
+<img data-k="14-10" alt="テーマ14 案10">
 <button type="button" class="pick" onclick="pick(14,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="11">
-<img data-k="14-11" alt="テーマ14 案11" onclick="zoom(this)">
+<img data-k="14-11" alt="テーマ14 案11">
 <button type="button" class="pick" onclick="pick(14,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="12">
-<img data-k="14-12" alt="テーマ14 案12" onclick="zoom(this)">
+<img data-k="14-12" alt="テーマ14 案12">
 <button type="button" class="pick" onclick="pick(14,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="13">
-<img data-k="14-13" alt="テーマ14 案13" onclick="zoom(this)">
+<img data-k="14-13" alt="テーマ14 案13">
 <button type="button" class="pick" onclick="pick(14,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="14" data-idx="14">
-<img data-k="14-14" alt="テーマ14 案14" onclick="zoom(this)">
+<img data-k="14-14" alt="テーマ14 案14">
 <button type="button" class="pick" onclick="pick(14,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="14" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(14,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo14" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>15）お気に入り</h2><div class="opts"><div class="opt" data-theme="15" data-idx="1">
-<img data-k="15-1" alt="テーマ15 案1" onclick="zoom(this)">
+<img data-k="15-1" alt="テーマ15 案1">
 <button type="button" class="pick" onclick="pick(15,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="2">
-<img data-k="15-2" alt="テーマ15 案2" onclick="zoom(this)">
+<img data-k="15-2" alt="テーマ15 案2">
 <button type="button" class="pick" onclick="pick(15,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="3">
-<img data-k="15-3" alt="テーマ15 案3" onclick="zoom(this)">
+<img data-k="15-3" alt="テーマ15 案3">
 <button type="button" class="pick" onclick="pick(15,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="4">
-<img data-k="15-4" alt="テーマ15 案4" onclick="zoom(this)">
+<img data-k="15-4" alt="テーマ15 案4">
 <button type="button" class="pick" onclick="pick(15,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="5">
-<img data-k="15-5" alt="テーマ15 案5" onclick="zoom(this)">
+<img data-k="15-5" alt="テーマ15 案5">
 <button type="button" class="pick" onclick="pick(15,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="6">
-<img data-k="15-6" alt="テーマ15 案6" onclick="zoom(this)">
+<img data-k="15-6" alt="テーマ15 案6">
 <button type="button" class="pick" onclick="pick(15,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="7">
-<img data-k="15-7" alt="テーマ15 案7" onclick="zoom(this)">
+<img data-k="15-7" alt="テーマ15 案7">
 <button type="button" class="pick" onclick="pick(15,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="8">
-<img data-k="15-8" alt="テーマ15 案8" onclick="zoom(this)">
+<img data-k="15-8" alt="テーマ15 案8">
 <button type="button" class="pick" onclick="pick(15,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="9">
-<img data-k="15-9" alt="テーマ15 案9" onclick="zoom(this)">
+<img data-k="15-9" alt="テーマ15 案9">
 <button type="button" class="pick" onclick="pick(15,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="10">
-<img data-k="15-10" alt="テーマ15 案10" onclick="zoom(this)">
+<img data-k="15-10" alt="テーマ15 案10">
 <button type="button" class="pick" onclick="pick(15,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="11">
-<img data-k="15-11" alt="テーマ15 案11" onclick="zoom(this)">
+<img data-k="15-11" alt="テーマ15 案11">
 <button type="button" class="pick" onclick="pick(15,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="12">
-<img data-k="15-12" alt="テーマ15 案12" onclick="zoom(this)">
+<img data-k="15-12" alt="テーマ15 案12">
 <button type="button" class="pick" onclick="pick(15,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="13">
-<img data-k="15-13" alt="テーマ15 案13" onclick="zoom(this)">
+<img data-k="15-13" alt="テーマ15 案13">
 <button type="button" class="pick" onclick="pick(15,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="15" data-idx="14">
-<img data-k="15-14" alt="テーマ15 案14" onclick="zoom(this)">
+<img data-k="15-14" alt="テーマ15 案14">
 <button type="button" class="pick" onclick="pick(15,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="15" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(15,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo15" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>16）癒され中...</h2><div class="opts"><div class="opt" data-theme="16" data-idx="1">
-<img data-k="16-1" alt="テーマ16 案1" onclick="zoom(this)">
+<img data-k="16-1" alt="テーマ16 案1">
 <button type="button" class="pick" onclick="pick(16,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="2">
-<img data-k="16-2" alt="テーマ16 案2" onclick="zoom(this)">
+<img data-k="16-2" alt="テーマ16 案2">
 <button type="button" class="pick" onclick="pick(16,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="3">
-<img data-k="16-3" alt="テーマ16 案3" onclick="zoom(this)">
+<img data-k="16-3" alt="テーマ16 案3">
 <button type="button" class="pick" onclick="pick(16,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="4">
-<img data-k="16-4" alt="テーマ16 案4" onclick="zoom(this)">
+<img data-k="16-4" alt="テーマ16 案4">
 <button type="button" class="pick" onclick="pick(16,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="5">
-<img data-k="16-5" alt="テーマ16 案5" onclick="zoom(this)">
+<img data-k="16-5" alt="テーマ16 案5">
 <button type="button" class="pick" onclick="pick(16,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="6">
-<img data-k="16-6" alt="テーマ16 案6" onclick="zoom(this)">
+<img data-k="16-6" alt="テーマ16 案6">
 <button type="button" class="pick" onclick="pick(16,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="7">
-<img data-k="16-7" alt="テーマ16 案7" onclick="zoom(this)">
+<img data-k="16-7" alt="テーマ16 案7">
 <button type="button" class="pick" onclick="pick(16,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="8">
-<img data-k="16-8" alt="テーマ16 案8" onclick="zoom(this)">
+<img data-k="16-8" alt="テーマ16 案8">
 <button type="button" class="pick" onclick="pick(16,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="9">
-<img data-k="16-9" alt="テーマ16 案9" onclick="zoom(this)">
+<img data-k="16-9" alt="テーマ16 案9">
 <button type="button" class="pick" onclick="pick(16,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="10">
-<img data-k="16-10" alt="テーマ16 案10" onclick="zoom(this)">
+<img data-k="16-10" alt="テーマ16 案10">
 <button type="button" class="pick" onclick="pick(16,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="11">
-<img data-k="16-11" alt="テーマ16 案11" onclick="zoom(this)">
+<img data-k="16-11" alt="テーマ16 案11">
 <button type="button" class="pick" onclick="pick(16,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="12">
-<img data-k="16-12" alt="テーマ16 案12" onclick="zoom(this)">
+<img data-k="16-12" alt="テーマ16 案12">
 <button type="button" class="pick" onclick="pick(16,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="13">
-<img data-k="16-13" alt="テーマ16 案13" onclick="zoom(this)">
+<img data-k="16-13" alt="テーマ16 案13">
 <button type="button" class="pick" onclick="pick(16,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="16" data-idx="14">
-<img data-k="16-14" alt="テーマ16 案14" onclick="zoom(this)">
+<img data-k="16-14" alt="テーマ16 案14">
 <button type="button" class="pick" onclick="pick(16,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="16" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(16,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo16" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>17）いいね！</h2><div class="opts"><div class="opt" data-theme="17" data-idx="1">
-<img data-k="17-1" alt="テーマ17 案1" onclick="zoom(this)">
+<img data-k="17-1" alt="テーマ17 案1">
 <button type="button" class="pick" onclick="pick(17,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="2">
-<img data-k="17-2" alt="テーマ17 案2" onclick="zoom(this)">
+<img data-k="17-2" alt="テーマ17 案2">
 <button type="button" class="pick" onclick="pick(17,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="3">
-<img data-k="17-3" alt="テーマ17 案3" onclick="zoom(this)">
+<img data-k="17-3" alt="テーマ17 案3">
 <button type="button" class="pick" onclick="pick(17,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="4">
-<img data-k="17-4" alt="テーマ17 案4" onclick="zoom(this)">
+<img data-k="17-4" alt="テーマ17 案4">
 <button type="button" class="pick" onclick="pick(17,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="5">
-<img data-k="17-5" alt="テーマ17 案5" onclick="zoom(this)">
+<img data-k="17-5" alt="テーマ17 案5">
 <button type="button" class="pick" onclick="pick(17,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="6">
-<img data-k="17-6" alt="テーマ17 案6" onclick="zoom(this)">
+<img data-k="17-6" alt="テーマ17 案6">
 <button type="button" class="pick" onclick="pick(17,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="7">
-<img data-k="17-7" alt="テーマ17 案7" onclick="zoom(this)">
+<img data-k="17-7" alt="テーマ17 案7">
 <button type="button" class="pick" onclick="pick(17,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="8">
-<img data-k="17-8" alt="テーマ17 案8" onclick="zoom(this)">
+<img data-k="17-8" alt="テーマ17 案8">
 <button type="button" class="pick" onclick="pick(17,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="9">
-<img data-k="17-9" alt="テーマ17 案9" onclick="zoom(this)">
+<img data-k="17-9" alt="テーマ17 案9">
 <button type="button" class="pick" onclick="pick(17,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="10">
-<img data-k="17-10" alt="テーマ17 案10" onclick="zoom(this)">
+<img data-k="17-10" alt="テーマ17 案10">
 <button type="button" class="pick" onclick="pick(17,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="11">
-<img data-k="17-11" alt="テーマ17 案11" onclick="zoom(this)">
+<img data-k="17-11" alt="テーマ17 案11">
 <button type="button" class="pick" onclick="pick(17,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="12">
-<img data-k="17-12" alt="テーマ17 案12" onclick="zoom(this)">
+<img data-k="17-12" alt="テーマ17 案12">
 <button type="button" class="pick" onclick="pick(17,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="13">
-<img data-k="17-13" alt="テーマ17 案13" onclick="zoom(this)">
+<img data-k="17-13" alt="テーマ17 案13">
 <button type="button" class="pick" onclick="pick(17,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="17" data-idx="14">
-<img data-k="17-14" alt="テーマ17 案14" onclick="zoom(this)">
+<img data-k="17-14" alt="テーマ17 案14">
 <button type="button" class="pick" onclick="pick(17,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="17" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(17,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo17" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>18）忙しいー！</h2><div class="opts"><div class="opt" data-theme="18" data-idx="1">
-<img data-k="18-1" alt="テーマ18 案1" onclick="zoom(this)">
+<img data-k="18-1" alt="テーマ18 案1">
 <button type="button" class="pick" onclick="pick(18,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="2">
-<img data-k="18-2" alt="テーマ18 案2" onclick="zoom(this)">
+<img data-k="18-2" alt="テーマ18 案2">
 <button type="button" class="pick" onclick="pick(18,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="3">
-<img data-k="18-3" alt="テーマ18 案3" onclick="zoom(this)">
+<img data-k="18-3" alt="テーマ18 案3">
 <button type="button" class="pick" onclick="pick(18,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="4">
-<img data-k="18-4" alt="テーマ18 案4" onclick="zoom(this)">
+<img data-k="18-4" alt="テーマ18 案4">
 <button type="button" class="pick" onclick="pick(18,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="5">
-<img data-k="18-5" alt="テーマ18 案5" onclick="zoom(this)">
+<img data-k="18-5" alt="テーマ18 案5">
 <button type="button" class="pick" onclick="pick(18,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="6">
-<img data-k="18-6" alt="テーマ18 案6" onclick="zoom(this)">
+<img data-k="18-6" alt="テーマ18 案6">
 <button type="button" class="pick" onclick="pick(18,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="7">
-<img data-k="18-7" alt="テーマ18 案7" onclick="zoom(this)">
+<img data-k="18-7" alt="テーマ18 案7">
 <button type="button" class="pick" onclick="pick(18,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="8">
-<img data-k="18-8" alt="テーマ18 案8" onclick="zoom(this)">
+<img data-k="18-8" alt="テーマ18 案8">
 <button type="button" class="pick" onclick="pick(18,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="9">
-<img data-k="18-9" alt="テーマ18 案9" onclick="zoom(this)">
+<img data-k="18-9" alt="テーマ18 案9">
 <button type="button" class="pick" onclick="pick(18,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="10">
-<img data-k="18-10" alt="テーマ18 案10" onclick="zoom(this)">
+<img data-k="18-10" alt="テーマ18 案10">
 <button type="button" class="pick" onclick="pick(18,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="11">
-<img data-k="18-11" alt="テーマ18 案11" onclick="zoom(this)">
+<img data-k="18-11" alt="テーマ18 案11">
 <button type="button" class="pick" onclick="pick(18,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="12">
-<img data-k="18-12" alt="テーマ18 案12" onclick="zoom(this)">
+<img data-k="18-12" alt="テーマ18 案12">
 <button type="button" class="pick" onclick="pick(18,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="13">
-<img data-k="18-13" alt="テーマ18 案13" onclick="zoom(this)">
+<img data-k="18-13" alt="テーマ18 案13">
 <button type="button" class="pick" onclick="pick(18,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="18" data-idx="14">
-<img data-k="18-14" alt="テーマ18 案14" onclick="zoom(this)">
+<img data-k="18-14" alt="テーマ18 案14">
 <button type="button" class="pick" onclick="pick(18,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="18" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(18,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo18" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>19）待ってるよ！</h2><div class="opts"><div class="opt" data-theme="19" data-idx="1">
-<img data-k="19-1" alt="テーマ19 案1" onclick="zoom(this)">
+<img data-k="19-1" alt="テーマ19 案1">
 <button type="button" class="pick" onclick="pick(19,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="2">
-<img data-k="19-2" alt="テーマ19 案2" onclick="zoom(this)">
+<img data-k="19-2" alt="テーマ19 案2">
 <button type="button" class="pick" onclick="pick(19,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="3">
-<img data-k="19-3" alt="テーマ19 案3" onclick="zoom(this)">
+<img data-k="19-3" alt="テーマ19 案3">
 <button type="button" class="pick" onclick="pick(19,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="4">
-<img data-k="19-4" alt="テーマ19 案4" onclick="zoom(this)">
+<img data-k="19-4" alt="テーマ19 案4">
 <button type="button" class="pick" onclick="pick(19,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="5">
-<img data-k="19-5" alt="テーマ19 案5" onclick="zoom(this)">
+<img data-k="19-5" alt="テーマ19 案5">
 <button type="button" class="pick" onclick="pick(19,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="6">
-<img data-k="19-6" alt="テーマ19 案6" onclick="zoom(this)">
+<img data-k="19-6" alt="テーマ19 案6">
 <button type="button" class="pick" onclick="pick(19,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="7">
-<img data-k="19-7" alt="テーマ19 案7" onclick="zoom(this)">
+<img data-k="19-7" alt="テーマ19 案7">
 <button type="button" class="pick" onclick="pick(19,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="8">
-<img data-k="19-8" alt="テーマ19 案8" onclick="zoom(this)">
+<img data-k="19-8" alt="テーマ19 案8">
 <button type="button" class="pick" onclick="pick(19,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="9">
-<img data-k="19-9" alt="テーマ19 案9" onclick="zoom(this)">
+<img data-k="19-9" alt="テーマ19 案9">
 <button type="button" class="pick" onclick="pick(19,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="10">
-<img data-k="19-10" alt="テーマ19 案10" onclick="zoom(this)">
+<img data-k="19-10" alt="テーマ19 案10">
 <button type="button" class="pick" onclick="pick(19,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="11">
-<img data-k="19-11" alt="テーマ19 案11" onclick="zoom(this)">
+<img data-k="19-11" alt="テーマ19 案11">
 <button type="button" class="pick" onclick="pick(19,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="12">
-<img data-k="19-12" alt="テーマ19 案12" onclick="zoom(this)">
+<img data-k="19-12" alt="テーマ19 案12">
 <button type="button" class="pick" onclick="pick(19,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="13">
-<img data-k="19-13" alt="テーマ19 案13" onclick="zoom(this)">
+<img data-k="19-13" alt="テーマ19 案13">
 <button type="button" class="pick" onclick="pick(19,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="19" data-idx="14">
-<img data-k="19-14" alt="テーマ19 案14" onclick="zoom(this)">
+<img data-k="19-14" alt="テーマ19 案14">
 <button type="button" class="pick" onclick="pick(19,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="19" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(19,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo19" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>20）どっか行こ！</h2><div class="opts"><div class="opt" data-theme="20" data-idx="1">
-<img data-k="20-1" alt="テーマ20 案1" onclick="zoom(this)">
+<img data-k="20-1" alt="テーマ20 案1">
 <button type="button" class="pick" onclick="pick(20,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="2">
-<img data-k="20-2" alt="テーマ20 案2" onclick="zoom(this)">
+<img data-k="20-2" alt="テーマ20 案2">
 <button type="button" class="pick" onclick="pick(20,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="3">
-<img data-k="20-3" alt="テーマ20 案3" onclick="zoom(this)">
+<img data-k="20-3" alt="テーマ20 案3">
 <button type="button" class="pick" onclick="pick(20,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="4">
-<img data-k="20-4" alt="テーマ20 案4" onclick="zoom(this)">
+<img data-k="20-4" alt="テーマ20 案4">
 <button type="button" class="pick" onclick="pick(20,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="5">
-<img data-k="20-5" alt="テーマ20 案5" onclick="zoom(this)">
+<img data-k="20-5" alt="テーマ20 案5">
 <button type="button" class="pick" onclick="pick(20,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="6">
-<img data-k="20-6" alt="テーマ20 案6" onclick="zoom(this)">
+<img data-k="20-6" alt="テーマ20 案6">
 <button type="button" class="pick" onclick="pick(20,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="7">
-<img data-k="20-7" alt="テーマ20 案7" onclick="zoom(this)">
+<img data-k="20-7" alt="テーマ20 案7">
 <button type="button" class="pick" onclick="pick(20,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="8">
-<img data-k="20-8" alt="テーマ20 案8" onclick="zoom(this)">
+<img data-k="20-8" alt="テーマ20 案8">
 <button type="button" class="pick" onclick="pick(20,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="9">
-<img data-k="20-9" alt="テーマ20 案9" onclick="zoom(this)">
+<img data-k="20-9" alt="テーマ20 案9">
 <button type="button" class="pick" onclick="pick(20,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="10">
-<img data-k="20-10" alt="テーマ20 案10" onclick="zoom(this)">
+<img data-k="20-10" alt="テーマ20 案10">
 <button type="button" class="pick" onclick="pick(20,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="11">
-<img data-k="20-11" alt="テーマ20 案11" onclick="zoom(this)">
+<img data-k="20-11" alt="テーマ20 案11">
 <button type="button" class="pick" onclick="pick(20,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="12">
-<img data-k="20-12" alt="テーマ20 案12" onclick="zoom(this)">
+<img data-k="20-12" alt="テーマ20 案12">
 <button type="button" class="pick" onclick="pick(20,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="13">
-<img data-k="20-13" alt="テーマ20 案13" onclick="zoom(this)">
+<img data-k="20-13" alt="テーマ20 案13">
 <button type="button" class="pick" onclick="pick(20,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="20" data-idx="14">
-<img data-k="20-14" alt="テーマ20 案14" onclick="zoom(this)">
+<img data-k="20-14" alt="テーマ20 案14">
 <button type="button" class="pick" onclick="pick(20,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="20" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(20,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo20" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>21）ちがくないか？</h2><div class="opts"><div class="opt" data-theme="21" data-idx="1">
-<img data-k="21-1" alt="テーマ21 案1" onclick="zoom(this)">
+<img data-k="21-1" alt="テーマ21 案1">
 <button type="button" class="pick" onclick="pick(21,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="2">
-<img data-k="21-2" alt="テーマ21 案2" onclick="zoom(this)">
+<img data-k="21-2" alt="テーマ21 案2">
 <button type="button" class="pick" onclick="pick(21,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="3">
-<img data-k="21-3" alt="テーマ21 案3" onclick="zoom(this)">
+<img data-k="21-3" alt="テーマ21 案3">
 <button type="button" class="pick" onclick="pick(21,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="4">
-<img data-k="21-4" alt="テーマ21 案4" onclick="zoom(this)">
+<img data-k="21-4" alt="テーマ21 案4">
 <button type="button" class="pick" onclick="pick(21,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="5">
-<img data-k="21-5" alt="テーマ21 案5" onclick="zoom(this)">
+<img data-k="21-5" alt="テーマ21 案5">
 <button type="button" class="pick" onclick="pick(21,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="6">
-<img data-k="21-6" alt="テーマ21 案6" onclick="zoom(this)">
+<img data-k="21-6" alt="テーマ21 案6">
 <button type="button" class="pick" onclick="pick(21,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="7">
-<img data-k="21-7" alt="テーマ21 案7" onclick="zoom(this)">
+<img data-k="21-7" alt="テーマ21 案7">
 <button type="button" class="pick" onclick="pick(21,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="8">
-<img data-k="21-8" alt="テーマ21 案8" onclick="zoom(this)">
+<img data-k="21-8" alt="テーマ21 案8">
 <button type="button" class="pick" onclick="pick(21,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="9">
-<img data-k="21-9" alt="テーマ21 案9" onclick="zoom(this)">
+<img data-k="21-9" alt="テーマ21 案9">
 <button type="button" class="pick" onclick="pick(21,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="10">
-<img data-k="21-10" alt="テーマ21 案10" onclick="zoom(this)">
+<img data-k="21-10" alt="テーマ21 案10">
 <button type="button" class="pick" onclick="pick(21,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="11">
-<img data-k="21-11" alt="テーマ21 案11" onclick="zoom(this)">
+<img data-k="21-11" alt="テーマ21 案11">
 <button type="button" class="pick" onclick="pick(21,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="12">
-<img data-k="21-12" alt="テーマ21 案12" onclick="zoom(this)">
+<img data-k="21-12" alt="テーマ21 案12">
 <button type="button" class="pick" onclick="pick(21,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="13">
-<img data-k="21-13" alt="テーマ21 案13" onclick="zoom(this)">
+<img data-k="21-13" alt="テーマ21 案13">
 <button type="button" class="pick" onclick="pick(21,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="21" data-idx="14">
-<img data-k="21-14" alt="テーマ21 案14" onclick="zoom(this)">
+<img data-k="21-14" alt="テーマ21 案14">
 <button type="button" class="pick" onclick="pick(21,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="21" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(21,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo21" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>22）えへっ</h2><div class="opts"><div class="opt" data-theme="22" data-idx="1">
-<img data-k="22-1" alt="テーマ22 案1" onclick="zoom(this)">
+<img data-k="22-1" alt="テーマ22 案1">
 <button type="button" class="pick" onclick="pick(22,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="2">
-<img data-k="22-2" alt="テーマ22 案2" onclick="zoom(this)">
+<img data-k="22-2" alt="テーマ22 案2">
 <button type="button" class="pick" onclick="pick(22,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="3">
-<img data-k="22-3" alt="テーマ22 案3" onclick="zoom(this)">
+<img data-k="22-3" alt="テーマ22 案3">
 <button type="button" class="pick" onclick="pick(22,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="4">
-<img data-k="22-4" alt="テーマ22 案4" onclick="zoom(this)">
+<img data-k="22-4" alt="テーマ22 案4">
 <button type="button" class="pick" onclick="pick(22,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="5">
-<img data-k="22-5" alt="テーマ22 案5" onclick="zoom(this)">
+<img data-k="22-5" alt="テーマ22 案5">
 <button type="button" class="pick" onclick="pick(22,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="6">
-<img data-k="22-6" alt="テーマ22 案6" onclick="zoom(this)">
+<img data-k="22-6" alt="テーマ22 案6">
 <button type="button" class="pick" onclick="pick(22,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="7">
-<img data-k="22-7" alt="テーマ22 案7" onclick="zoom(this)">
+<img data-k="22-7" alt="テーマ22 案7">
 <button type="button" class="pick" onclick="pick(22,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="8">
-<img data-k="22-8" alt="テーマ22 案8" onclick="zoom(this)">
+<img data-k="22-8" alt="テーマ22 案8">
 <button type="button" class="pick" onclick="pick(22,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="9">
-<img data-k="22-9" alt="テーマ22 案9" onclick="zoom(this)">
+<img data-k="22-9" alt="テーマ22 案9">
 <button type="button" class="pick" onclick="pick(22,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="10">
-<img data-k="22-10" alt="テーマ22 案10" onclick="zoom(this)">
+<img data-k="22-10" alt="テーマ22 案10">
 <button type="button" class="pick" onclick="pick(22,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="11">
-<img data-k="22-11" alt="テーマ22 案11" onclick="zoom(this)">
+<img data-k="22-11" alt="テーマ22 案11">
 <button type="button" class="pick" onclick="pick(22,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="12">
-<img data-k="22-12" alt="テーマ22 案12" onclick="zoom(this)">
+<img data-k="22-12" alt="テーマ22 案12">
 <button type="button" class="pick" onclick="pick(22,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="13">
-<img data-k="22-13" alt="テーマ22 案13" onclick="zoom(this)">
+<img data-k="22-13" alt="テーマ22 案13">
 <button type="button" class="pick" onclick="pick(22,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="22" data-idx="14">
-<img data-k="22-14" alt="テーマ22 案14" onclick="zoom(this)">
+<img data-k="22-14" alt="テーマ22 案14">
 <button type="button" class="pick" onclick="pick(22,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="22" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(22,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo22" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>23）寝ます</h2><div class="opts"><div class="opt" data-theme="23" data-idx="1">
-<img data-k="23-1" alt="テーマ23 案1" onclick="zoom(this)">
+<img data-k="23-1" alt="テーマ23 案1">
 <button type="button" class="pick" onclick="pick(23,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="2">
-<img data-k="23-2" alt="テーマ23 案2" onclick="zoom(this)">
+<img data-k="23-2" alt="テーマ23 案2">
 <button type="button" class="pick" onclick="pick(23,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="3">
-<img data-k="23-3" alt="テーマ23 案3" onclick="zoom(this)">
+<img data-k="23-3" alt="テーマ23 案3">
 <button type="button" class="pick" onclick="pick(23,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="4">
-<img data-k="23-4" alt="テーマ23 案4" onclick="zoom(this)">
+<img data-k="23-4" alt="テーマ23 案4">
 <button type="button" class="pick" onclick="pick(23,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="5">
-<img data-k="23-5" alt="テーマ23 案5" onclick="zoom(this)">
+<img data-k="23-5" alt="テーマ23 案5">
 <button type="button" class="pick" onclick="pick(23,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="6">
-<img data-k="23-6" alt="テーマ23 案6" onclick="zoom(this)">
+<img data-k="23-6" alt="テーマ23 案6">
 <button type="button" class="pick" onclick="pick(23,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="7">
-<img data-k="23-7" alt="テーマ23 案7" onclick="zoom(this)">
+<img data-k="23-7" alt="テーマ23 案7">
 <button type="button" class="pick" onclick="pick(23,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="8">
-<img data-k="23-8" alt="テーマ23 案8" onclick="zoom(this)">
+<img data-k="23-8" alt="テーマ23 案8">
 <button type="button" class="pick" onclick="pick(23,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="9">
-<img data-k="23-9" alt="テーマ23 案9" onclick="zoom(this)">
+<img data-k="23-9" alt="テーマ23 案9">
 <button type="button" class="pick" onclick="pick(23,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="10">
-<img data-k="23-10" alt="テーマ23 案10" onclick="zoom(this)">
+<img data-k="23-10" alt="テーマ23 案10">
 <button type="button" class="pick" onclick="pick(23,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="11">
-<img data-k="23-11" alt="テーマ23 案11" onclick="zoom(this)">
+<img data-k="23-11" alt="テーマ23 案11">
 <button type="button" class="pick" onclick="pick(23,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="12">
-<img data-k="23-12" alt="テーマ23 案12" onclick="zoom(this)">
+<img data-k="23-12" alt="テーマ23 案12">
 <button type="button" class="pick" onclick="pick(23,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="13">
-<img data-k="23-13" alt="テーマ23 案13" onclick="zoom(this)">
+<img data-k="23-13" alt="テーマ23 案13">
 <button type="button" class="pick" onclick="pick(23,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="23" data-idx="14">
-<img data-k="23-14" alt="テーマ23 案14" onclick="zoom(this)">
+<img data-k="23-14" alt="テーマ23 案14">
 <button type="button" class="pick" onclick="pick(23,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="23" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(23,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo23" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>24）なるほど</h2><div class="opts"><div class="opt" data-theme="24" data-idx="1">
-<img data-k="24-1" alt="テーマ24 案1" onclick="zoom(this)">
+<img data-k="24-1" alt="テーマ24 案1">
 <button type="button" class="pick" onclick="pick(24,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="2">
-<img data-k="24-2" alt="テーマ24 案2" onclick="zoom(this)">
+<img data-k="24-2" alt="テーマ24 案2">
 <button type="button" class="pick" onclick="pick(24,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="3">
-<img data-k="24-3" alt="テーマ24 案3" onclick="zoom(this)">
+<img data-k="24-3" alt="テーマ24 案3">
 <button type="button" class="pick" onclick="pick(24,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="4">
-<img data-k="24-4" alt="テーマ24 案4" onclick="zoom(this)">
+<img data-k="24-4" alt="テーマ24 案4">
 <button type="button" class="pick" onclick="pick(24,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="5">
-<img data-k="24-5" alt="テーマ24 案5" onclick="zoom(this)">
+<img data-k="24-5" alt="テーマ24 案5">
 <button type="button" class="pick" onclick="pick(24,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="6">
-<img data-k="24-6" alt="テーマ24 案6" onclick="zoom(this)">
+<img data-k="24-6" alt="テーマ24 案6">
 <button type="button" class="pick" onclick="pick(24,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="7">
-<img data-k="24-7" alt="テーマ24 案7" onclick="zoom(this)">
+<img data-k="24-7" alt="テーマ24 案7">
 <button type="button" class="pick" onclick="pick(24,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="8">
-<img data-k="24-8" alt="テーマ24 案8" onclick="zoom(this)">
+<img data-k="24-8" alt="テーマ24 案8">
 <button type="button" class="pick" onclick="pick(24,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="9">
-<img data-k="24-9" alt="テーマ24 案9" onclick="zoom(this)">
+<img data-k="24-9" alt="テーマ24 案9">
 <button type="button" class="pick" onclick="pick(24,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="10">
-<img data-k="24-10" alt="テーマ24 案10" onclick="zoom(this)">
+<img data-k="24-10" alt="テーマ24 案10">
 <button type="button" class="pick" onclick="pick(24,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="11">
-<img data-k="24-11" alt="テーマ24 案11" onclick="zoom(this)">
+<img data-k="24-11" alt="テーマ24 案11">
 <button type="button" class="pick" onclick="pick(24,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="12">
-<img data-k="24-12" alt="テーマ24 案12" onclick="zoom(this)">
+<img data-k="24-12" alt="テーマ24 案12">
 <button type="button" class="pick" onclick="pick(24,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="13">
-<img data-k="24-13" alt="テーマ24 案13" onclick="zoom(this)">
+<img data-k="24-13" alt="テーマ24 案13">
 <button type="button" class="pick" onclick="pick(24,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="24" data-idx="14">
-<img data-k="24-14" alt="テーマ24 案14" onclick="zoom(this)">
+<img data-k="24-14" alt="テーマ24 案14">
 <button type="button" class="pick" onclick="pick(24,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="24" data-idx="15">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(24,15,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo24" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>25）！！</h2><div class="opts"><div class="opt" data-theme="25" data-idx="1">
-<img data-k="25-1" alt="テーマ25 案1" onclick="zoom(this)">
+<img data-k="25-1" alt="テーマ25 案1">
 <button type="button" class="pick" onclick="pick(25,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="2">
-<img data-k="25-2" alt="テーマ25 案2" onclick="zoom(this)">
+<img data-k="25-2" alt="テーマ25 案2">
 <button type="button" class="pick" onclick="pick(25,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="3">
-<img data-k="25-3" alt="テーマ25 案3" onclick="zoom(this)">
+<img data-k="25-3" alt="テーマ25 案3">
 <button type="button" class="pick" onclick="pick(25,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="4">
-<img data-k="25-4" alt="テーマ25 案4" onclick="zoom(this)">
+<img data-k="25-4" alt="テーマ25 案4">
 <button type="button" class="pick" onclick="pick(25,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="5">
-<img data-k="25-5" alt="テーマ25 案5" onclick="zoom(this)">
+<img data-k="25-5" alt="テーマ25 案5">
 <button type="button" class="pick" onclick="pick(25,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="6">
-<img data-k="25-6" alt="テーマ25 案6" onclick="zoom(this)">
+<img data-k="25-6" alt="テーマ25 案6">
 <button type="button" class="pick" onclick="pick(25,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="7">
-<img data-k="25-7" alt="テーマ25 案7" onclick="zoom(this)">
+<img data-k="25-7" alt="テーマ25 案7">
 <button type="button" class="pick" onclick="pick(25,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="25" data-idx="8">
-<img data-k="25-8" alt="テーマ25 案8" onclick="zoom(this)">
+<img data-k="25-8" alt="テーマ25 案8">
 <button type="button" class="pick" onclick="pick(25,8,this)">8<span class="radio"></span></button>
 </div><div class="opt other" data-theme="25" data-idx="9">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(25,9,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo25" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>26）うれしい</h2><div class="opts"><div class="opt" data-theme="26" data-idx="1">
-<img data-k="26-1" alt="テーマ26 案1" onclick="zoom(this)">
+<img data-k="26-1" alt="テーマ26 案1">
 <button type="button" class="pick" onclick="pick(26,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="2">
-<img data-k="26-2" alt="テーマ26 案2" onclick="zoom(this)">
+<img data-k="26-2" alt="テーマ26 案2">
 <button type="button" class="pick" onclick="pick(26,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="3">
-<img data-k="26-3" alt="テーマ26 案3" onclick="zoom(this)">
+<img data-k="26-3" alt="テーマ26 案3">
 <button type="button" class="pick" onclick="pick(26,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="4">
-<img data-k="26-4" alt="テーマ26 案4" onclick="zoom(this)">
+<img data-k="26-4" alt="テーマ26 案4">
 <button type="button" class="pick" onclick="pick(26,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="5">
-<img data-k="26-5" alt="テーマ26 案5" onclick="zoom(this)">
+<img data-k="26-5" alt="テーマ26 案5">
 <button type="button" class="pick" onclick="pick(26,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="6">
-<img data-k="26-6" alt="テーマ26 案6" onclick="zoom(this)">
+<img data-k="26-6" alt="テーマ26 案6">
 <button type="button" class="pick" onclick="pick(26,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="7">
-<img data-k="26-7" alt="テーマ26 案7" onclick="zoom(this)">
+<img data-k="26-7" alt="テーマ26 案7">
 <button type="button" class="pick" onclick="pick(26,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="26" data-idx="8">
-<img data-k="26-8" alt="テーマ26 案8" onclick="zoom(this)">
+<img data-k="26-8" alt="テーマ26 案8">
 <button type="button" class="pick" onclick="pick(26,8,this)">8<span class="radio"></span></button>
 </div><div class="opt other" data-theme="26" data-idx="9">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(26,9,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo26" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>27）なんでよーもう！</h2><div class="opts"><div class="opt" data-theme="27" data-idx="1">
-<img data-k="27-1" alt="テーマ27 案1" onclick="zoom(this)">
+<img data-k="27-1" alt="テーマ27 案1">
 <button type="button" class="pick" onclick="pick(27,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="2">
-<img data-k="27-2" alt="テーマ27 案2" onclick="zoom(this)">
+<img data-k="27-2" alt="テーマ27 案2">
 <button type="button" class="pick" onclick="pick(27,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="3">
-<img data-k="27-3" alt="テーマ27 案3" onclick="zoom(this)">
+<img data-k="27-3" alt="テーマ27 案3">
 <button type="button" class="pick" onclick="pick(27,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="4">
-<img data-k="27-4" alt="テーマ27 案4" onclick="zoom(this)">
+<img data-k="27-4" alt="テーマ27 案4">
 <button type="button" class="pick" onclick="pick(27,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="5">
-<img data-k="27-5" alt="テーマ27 案5" onclick="zoom(this)">
+<img data-k="27-5" alt="テーマ27 案5">
 <button type="button" class="pick" onclick="pick(27,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="6">
-<img data-k="27-6" alt="テーマ27 案6" onclick="zoom(this)">
+<img data-k="27-6" alt="テーマ27 案6">
 <button type="button" class="pick" onclick="pick(27,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="7">
-<img data-k="27-7" alt="テーマ27 案7" onclick="zoom(this)">
+<img data-k="27-7" alt="テーマ27 案7">
 <button type="button" class="pick" onclick="pick(27,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="27" data-idx="8">
-<img data-k="27-8" alt="テーマ27 案8" onclick="zoom(this)">
+<img data-k="27-8" alt="テーマ27 案8">
 <button type="button" class="pick" onclick="pick(27,8,this)">8<span class="radio"></span></button>
 </div><div class="opt other" data-theme="27" data-idx="9">
 <div class="otherbox">その他</div>
@@ -1239,102 +1236,102 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 <button type="button" class="pick" onclick="pick(29,1,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo29" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>30）予定どう？</h2><div class="opts"><div class="opt" data-theme="30" data-idx="1">
-<img data-k="30-1" alt="テーマ30 案1" onclick="zoom(this)">
+<img data-k="30-1" alt="テーマ30 案1">
 <button type="button" class="pick" onclick="pick(30,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="2">
-<img data-k="30-2" alt="テーマ30 案2" onclick="zoom(this)">
+<img data-k="30-2" alt="テーマ30 案2">
 <button type="button" class="pick" onclick="pick(30,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="3">
-<img data-k="30-3" alt="テーマ30 案3" onclick="zoom(this)">
+<img data-k="30-3" alt="テーマ30 案3">
 <button type="button" class="pick" onclick="pick(30,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="4">
-<img data-k="30-4" alt="テーマ30 案4" onclick="zoom(this)">
+<img data-k="30-4" alt="テーマ30 案4">
 <button type="button" class="pick" onclick="pick(30,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="5">
-<img data-k="30-5" alt="テーマ30 案5" onclick="zoom(this)">
+<img data-k="30-5" alt="テーマ30 案5">
 <button type="button" class="pick" onclick="pick(30,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="6">
-<img data-k="30-6" alt="テーマ30 案6" onclick="zoom(this)">
+<img data-k="30-6" alt="テーマ30 案6">
 <button type="button" class="pick" onclick="pick(30,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="7">
-<img data-k="30-7" alt="テーマ30 案7" onclick="zoom(this)">
+<img data-k="30-7" alt="テーマ30 案7">
 <button type="button" class="pick" onclick="pick(30,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="30" data-idx="8">
-<img data-k="30-8" alt="テーマ30 案8" onclick="zoom(this)">
+<img data-k="30-8" alt="テーマ30 案8">
 <button type="button" class="pick" onclick="pick(30,8,this)">8<span class="radio"></span></button>
 </div><div class="opt other" data-theme="30" data-idx="9">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(30,9,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo30" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>31）おめでとう</h2><div class="opts"><div class="opt" data-theme="31" data-idx="1">
-<img data-k="31-1" alt="テーマ31 案1" onclick="zoom(this)">
+<img data-k="31-1" alt="テーマ31 案1">
 <button type="button" class="pick" onclick="pick(31,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="2">
-<img data-k="31-2" alt="テーマ31 案2" onclick="zoom(this)">
+<img data-k="31-2" alt="テーマ31 案2">
 <button type="button" class="pick" onclick="pick(31,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="3">
-<img data-k="31-3" alt="テーマ31 案3" onclick="zoom(this)">
+<img data-k="31-3" alt="テーマ31 案3">
 <button type="button" class="pick" onclick="pick(31,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="4">
-<img data-k="31-4" alt="テーマ31 案4" onclick="zoom(this)">
+<img data-k="31-4" alt="テーマ31 案4">
 <button type="button" class="pick" onclick="pick(31,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="5">
-<img data-k="31-5" alt="テーマ31 案5" onclick="zoom(this)">
+<img data-k="31-5" alt="テーマ31 案5">
 <button type="button" class="pick" onclick="pick(31,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="6">
-<img data-k="31-6" alt="テーマ31 案6" onclick="zoom(this)">
+<img data-k="31-6" alt="テーマ31 案6">
 <button type="button" class="pick" onclick="pick(31,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="7">
-<img data-k="31-7" alt="テーマ31 案7" onclick="zoom(this)">
+<img data-k="31-7" alt="テーマ31 案7">
 <button type="button" class="pick" onclick="pick(31,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="31" data-idx="8">
-<img data-k="31-8" alt="テーマ31 案8" onclick="zoom(this)">
+<img data-k="31-8" alt="テーマ31 案8">
 <button type="button" class="pick" onclick="pick(31,8,this)">8<span class="radio"></span></button>
 </div><div class="opt other" data-theme="31" data-idx="9">
 <div class="otherbox">その他</div>
 <button type="button" class="pick" onclick="pick(31,9,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo31" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>32）がんばるぞ</h2><div class="opts"><div class="opt" data-theme="32" data-idx="1">
-<img data-k="32-1" alt="テーマ32 案1" onclick="zoom(this)">
+<img data-k="32-1" alt="テーマ32 案1">
 <button type="button" class="pick" onclick="pick(32,1,this)">1<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="2">
-<img data-k="32-2" alt="テーマ32 案2" onclick="zoom(this)">
+<img data-k="32-2" alt="テーマ32 案2">
 <button type="button" class="pick" onclick="pick(32,2,this)">2<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="3">
-<img data-k="32-3" alt="テーマ32 案3" onclick="zoom(this)">
+<img data-k="32-3" alt="テーマ32 案3">
 <button type="button" class="pick" onclick="pick(32,3,this)">3<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="4">
-<img data-k="32-4" alt="テーマ32 案4" onclick="zoom(this)">
+<img data-k="32-4" alt="テーマ32 案4">
 <button type="button" class="pick" onclick="pick(32,4,this)">4<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="5">
-<img data-k="32-5" alt="テーマ32 案5" onclick="zoom(this)">
+<img data-k="32-5" alt="テーマ32 案5">
 <button type="button" class="pick" onclick="pick(32,5,this)">5<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="6">
-<img data-k="32-6" alt="テーマ32 案6" onclick="zoom(this)">
+<img data-k="32-6" alt="テーマ32 案6">
 <button type="button" class="pick" onclick="pick(32,6,this)">6<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="7">
-<img data-k="32-7" alt="テーマ32 案7" onclick="zoom(this)">
+<img data-k="32-7" alt="テーマ32 案7">
 <button type="button" class="pick" onclick="pick(32,7,this)">7<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="8">
-<img data-k="32-8" alt="テーマ32 案8" onclick="zoom(this)">
+<img data-k="32-8" alt="テーマ32 案8">
 <button type="button" class="pick" onclick="pick(32,8,this)">8<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="9">
-<img data-k="32-9" alt="テーマ32 案9" onclick="zoom(this)">
+<img data-k="32-9" alt="テーマ32 案9">
 <button type="button" class="pick" onclick="pick(32,9,this)">9<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="10">
-<img data-k="32-10" alt="テーマ32 案10" onclick="zoom(this)">
+<img data-k="32-10" alt="テーマ32 案10">
 <button type="button" class="pick" onclick="pick(32,10,this)">10<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="11">
-<img data-k="32-11" alt="テーマ32 案11" onclick="zoom(this)">
+<img data-k="32-11" alt="テーマ32 案11">
 <button type="button" class="pick" onclick="pick(32,11,this)">11<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="12">
-<img data-k="32-12" alt="テーマ32 案12" onclick="zoom(this)">
+<img data-k="32-12" alt="テーマ32 案12">
 <button type="button" class="pick" onclick="pick(32,12,this)">12<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="13">
-<img data-k="32-13" alt="テーマ32 案13" onclick="zoom(this)">
+<img data-k="32-13" alt="テーマ32 案13">
 <button type="button" class="pick" onclick="pick(32,13,this)">13<span class="radio"></span></button>
 </div><div class="opt" data-theme="32" data-idx="14">
-<img data-k="32-14" alt="テーマ32 案14" onclick="zoom(this)">
+<img data-k="32-14" alt="テーマ32 案14">
 <button type="button" class="pick" onclick="pick(32,14,this)">14<span class="radio"></span></button>
 </div><div class="opt other" data-theme="32" data-idx="15">
 <div class="otherbox">その他</div>
@@ -1384,7 +1381,6 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 <input type="hidden" name="message" id="fs-message" value="">
 </form>
 <iframe name="fs-frame" id="fs-frame" style="display:none"></iframe>
-<div id="overlay" onclick="if(event.target===this)closeZoom()"><button id="close" onclick="closeZoom()">×</button><img id="zoomimg" alt=""></div>
 <div id="toast">データを更新したよん</div>
 <script>
 var NAMES = {1: "おっけー！", 2: "いってきます", 3: "ただいま", 4: "おつかれさん！", 5: "ゲーム中〜", 6: "おはよう", 7: "連絡ちょうだい", 8: "元気です", 9: "幸せ〜", 10: "やっほー", 11: "あっかんべー", 12: "ごめん無理ー", 13: "うれしいかも", 14: "賛成でーす", 15: "お気に入り", 16: "癒され中...", 17: "いいね！", 18: "忙しいー！", 19: "待ってるよ！", 20: "どっか行こ！", 21: "ちがくないか？", 22: "えへっ", 23: "寝ます", 24: "なるほど", 25: "！！", 26: "うれしい", 27: "なんでよーもう！", 30: "予定どう？", 31: "おめでとう", 32: "がんばるぞ", 28: "", 29: "", 33: "", 34: "", 35: "", 36: "", 37: "", 38: "", 39: "", 40: ""};
@@ -1396,9 +1392,7 @@ function pick(n, i, btn) {
   document.querySelectorAll('.opt[data-theme="' + n + '"]').forEach(function(o){ o.classList.toggle('sel', +o.dataset.idx === sel[n]); });
   document.getElementById('count').textContent = Object.keys(sel).length + ' / 40 選択済み';
 }
-function zoom(img) { var o = document.getElementById('overlay'); document.getElementById('zoomimg').src = img.src; o.style.display = 'flex'; }
-function closeZoom() { document.getElementById('overlay').style.display = 'none'; }
-document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { closeZoom(); closeSheet(); } });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { closeSheet(); } });
 function sheetCell(n) {
   var d = document.createElement('div');
   d.className = 'scell';
@@ -1457,10 +1451,6 @@ function sendMail() {
 <script src="img-1.js"></script>
 <script src="img-2.js"></script>
 <script src="img-3.js"></script>
-<script src="img-4.js"></script>
-<script src="img-5.js"></script>
-<script src="img-6.js"></script>
-<script src="img-7.js"></script>
 <script>
 (function(){ if(!window.IMG) return; document.querySelectorAll('img[data-k]').forEach(function(im){ var s = window.IMG[im.dataset.k]; if(s) im.src = s; }); })();
 </script>
