@@ -3341,7 +3341,7 @@ function openPanel(type) {
     body.appendChild(el(queueStatusHtml('craft')));
     var recipes = [
       { key: 'htorch', icon: itemIconHtml('htorch'), name: 'たいまつ', desc: '一定時間自分のまわりが明るくなる', cost: { wood: 1, stone: 4 }, show: true, done: false },
-      { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45 }, show: true, done: false },
+      { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
       { key: 'lantern', icon: lanternIconHtml(), name: 'ランタン', desc: '自分のまわりが明るくなる', cost: { copperIngot: 10, jelly: 10 }, show: !hasLantern, done: hasLantern, doneText: '作成済み（所持中）' },
       { key: 'compass', icon: itemIconHtml('compass'), name: '方位磁石', desc: 'アーティファクトのある方向を矢印で示す', cost: { redJelly: 1, copperIngot: 3 }, show: !hasCompass, done: hasCompass, doneText: '作成済み（所持中）' },
       { key: 'pick2', icon: '⛏️', name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: pickTier < 2, done: pickTier >= 2, doneText: '作成済み（所持中）' },
