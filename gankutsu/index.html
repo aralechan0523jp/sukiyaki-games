@@ -426,10 +426,11 @@ var SE = {
       for (var ci = 0; ci < clen; ci++) cd[ci] = Math.random() * 2 - 1;
       var cs = AC.createBufferSource(); cs.buffer = cbuf;
       var cf = AC.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 150;
+      var cf2 = AC.createBiquadFilter(); cf2.type = 'lowpass'; cf2.frequency.value = 700; // 亀裂の高域を切る（無いと白ノイズが「バチッ」と鋭く鳴る。試聴サンプルはLP700で帯域制限していた）
       var cg = AC.createGain();
       cg.gain.setValueAtTime(0.1, t0);
       cg.gain.setTargetAtTime(0, t0, 0.008);
-      cs.connect(cf); cf.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.1);
+      cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.1);
       nz(t0 + 0.01, 0.55, 180, 0.17, 0.08);
       var o = AC.createOscillator(), og = AC.createGain();
       o.type = 'sine'; o.frequency.setValueAtTime(30, t0);
@@ -457,10 +458,11 @@ var SE = {
       for (var ci = 0; ci < clen; ci++) cd[ci] = Math.random() * 2 - 1;
       var cs = AC.createBufferSource(); cs.buffer = cbuf;
       var cf = AC.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 320;
+      var cf2 = AC.createBiquadFilter(); cf2.type = 'lowpass'; cf2.frequency.value = 1700; // 亀裂の高域を制限（試聴サンプルと同じ帯域にする）
       var cg = AC.createGain();
       cg.gain.setValueAtTime(0.1, t0);
       cg.gain.setTargetAtTime(0, t0, 0.007);
-      cs.connect(cf); cf.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.05);
+      cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.05);
       nz(t0 + 0.01, 0.3, 300, 0.16, 0.1);
       nz(t0 + 0.06, 0.22, 260, 0.12, 0.09);
       var o = AC.createOscillator(), og = AC.createGain();
