@@ -763,7 +763,7 @@ var SE = {
       s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
     } catch (e) {}
   },
-  sizzle: function () { // 料理中の音「シュー」（2026-12-02に完成音から分離）：ハイパス3000Hzノイズ、sin(πt)^0.7 エンベロープ、1.4秒。料理が始まった時に鳴らす
+  sizzle: function (volMul) { // 料理中の音「シュー」（2026-12-02に完成音から分離）：ハイパス3000Hzノイズ、sin(πt)^0.7 エンベロープ、1.4秒。料理が始まった時に鳴らす。volMul＝音量倍率（クク用に0.5を指定できる）
     if (!AC || muted) return;
     var t0 = AC.currentTime;
     try {
@@ -773,12 +773,12 @@ var SE = {
       var f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3000;
       var g = AC.createGain();
       var curve = new Float32Array(33);
-      for (var j = 0; j < curve.length; j++) curve[j] = 0.05 * Math.pow(Math.sin(Math.PI * j / (curve.length - 1)), 0.7);
+      for (var j = 0; j < curve.length; j++) curve[j] = 0.05 * (volMul || 1) * Math.pow(Math.sin(Math.PI * j / (curve.length - 1)), 0.7);
       g.gain.setValueCurveAtTime(curve, t0, dur);
       s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0); s.stop(t0 + dur + 0.02);
     } catch (e) {}
   },
-  cookDoneKuku: function () { // 料理の完成音「チリン」（2026-12-02に料理中のシューと分離）：2637Hzベル1音（倍音2.76倍×0.45・5.4倍×0.2、減衰率7）。クク・プレイヤー共通（cookDone が委譲）
+  cookDoneKuku: function (volMul) { // 料理の完成音「チリン」（2026-12-02に料理中のシューと分離）：2637Hzベル1音（倍音2.76倍×0.45・5.4倍×0.2、減衰率7）。クク・プレイヤー共通（cookDone が委譲）。volMul＝音量倍率（ククは0.5）
     if (!AC || muted) return;
     var t0 = AC.currentTime;
     try { // チリン：2637Hz のベル1音（減衰率7、約0.4秒）
@@ -786,7 +786,7 @@ var SE = {
       [[1, 1], [2.76, 0.45], [5.4, 0.2]].forEach(function (hm) {
         var o = AC.createOscillator(), og = AC.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(2637 * hm[0], ts);
-        og.gain.setValueAtTime(0.010 * hm[1], ts);
+        og.gain.setValueAtTime(0.010 * (volMul || 1) * hm[1], ts);
         og.gain.setTargetAtTime(0, ts, 1 / 7); // 時定数＝1/減衰率 の指数減衰
         o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.55);
       });
@@ -4901,7 +4901,7 @@ function updateCompanions(dt) {
               c.cooking = false;
               var cg = c.cookGive || 'grilledMush'; c.cookGive = null;
               addBox(cg, 1);
-              SE.cookDoneKuku(); // ククの自動料理の完成は専用音（シュー＋チリン・プレイヤー版の30%）
+              SE.cookDoneKuku(0.5); // ククの自動料理の完成音はプレイヤーの50%（2026-12-02ユーザー指示）
               sayBubble(c, cg === 'grilledMeat' ? '焼いた肉できたよ🍖' : '焼ききのこできたよ🍢');
               if (panelType === 'box') openPanel('box');
               c.state = 'idle';
@@ -4913,10 +4913,10 @@ function updateCompanions(dt) {
           if (!cookQueue.length) {
             if ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4) {
               addBox('mushroom', -1); addBox('water', -1);
-              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; SE.sizzle(); // 焚き火の料理は1品3秒（プレイヤーと同じ）。調理開始でシュー
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; SE.sizzle(0.5); // 焚き火の料理は1品3秒（プレイヤーと同じ）。調理開始でシュー（ククは音量50%）
             } else if ((box.meat || 0) >= 1 && (box.grilledMeat || 0) < 4) {
               addBox('meat', -1); // 焼いた肉は水いらず（ボックスの肉だけ消費）
-              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMeat'; SE.sizzle();
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMeat'; SE.sizzle(0.5);
             } else c.state = 'idle';
           }
           // 料理キューがある間は焚き火のそばで順番待ちする
