@@ -38,7 +38,8 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 .opt.decided img { box-shadow:0 0 0 3px #e53935; }
 .decided-badge { position:absolute; top:2px; right:2px; width:22px; height:22px; border-radius:50%; background:#e53935; color:#fff; font-size:8px; font-weight:bold; display:flex; align-items:center; justify-content:center; transform:rotate(12deg); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); z-index:2; pointer-events:none; }
 .decided-tag { display:inline-block; background:#e53935; color:#fff; font-size:11px; font-weight:bold; border-radius:4px; padding:2px 7px; margin-left:8px; vertical-align:middle; }
-.candidate-stamp { position:absolute; top:2px; right:2px; padding:1px 3px; border:2px double #d32f2f; border-radius:3px; color:#d32f2f; background:rgba(255,255,255,.85); font-family:"Hiragino Mincho ProN","YuMincho","Yu Mincho",serif; font-size:8px; font-weight:bold; letter-spacing:1px; line-height:1.1; transform:rotate(-8deg); box-shadow:0 1px 2px rgba(0,0,0,.2); z-index:2; pointer-events:none; }
+.candidate-badge { position:absolute; top:2px; right:2px; width:22px; height:22px; border-radius:50%; background:#43a047; color:#fff; font-size:8px; font-weight:bold; display:flex; align-items:center; justify-content:center; transform:rotate(12deg); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); z-index:2; pointer-events:none; }
+.candidate-tag { display:inline-block; background:#43a047; color:#fff; font-size:11px; font-weight:bold; border-radius:4px; padding:2px 7px; margin-left:8px; vertical-align:middle; }
 </style>
 </head>
 <body>
@@ -1718,10 +1719,17 @@ var CANDIDATES = {10: 4, 11: 4, 13: 1, 16: 1, 18: 13, 19: 13, 21: 11, 22: 2, 25:
     var n = +k, i = CANDIDATES[k];
     var opt = document.querySelector('.opt[data-theme="' + n + '"][data-idx="' + i + '"]');
     if (opt) {
-      var s = document.createElement('span');
-      s.className = 'candidate-stamp';
-      s.textContent = '候補';
-      opt.appendChild(s);
+      var b = document.createElement('span');
+      b.className = 'candidate-badge';
+      b.textContent = '候補';
+      opt.appendChild(b);
+      var h2 = opt.closest('.card') ? opt.closest('.card').querySelector('h2') : null;
+      if (h2 && !h2.querySelector('.candidate-tag')) {
+        var tag = document.createElement('span');
+        tag.className = 'candidate-tag';
+        tag.textContent = '候補';
+        h2.appendChild(tag);
+      }
     }
   });
 })();
