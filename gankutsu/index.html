@@ -319,6 +319,7 @@ function rnd01() {
 }
 function rnd(a, b) { return a + rnd01() * (b - a); }
 function irnd(a, b) { return Math.floor(rnd(a, b + 1)); }
+function oreDropN() { var r = Math.random(); return r < 0.5 ? 1 : r < 0.75 ? 2 : r < 0.9 ? 3 : 5; } // 鉄鉱石・クリスタルのドロップ数（2026-12-02決定：1個50%／2個25%／3個15%／5個10%）
 function dist2(x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1; return dx * dx + dy * dy; }
 function hash2(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
 
@@ -407,7 +408,43 @@ var SE = {
       s.connect(fl); fl.connect(ng); ng.connect(AC.destination); s.start(t0); s.stop(t0 + 0.04);
     } catch (e) {}
   },
-  brk: function () { noiseBurst(0.22, 0.16, 700); beep(160, 0.15, 'triangle', 0.05, 60); },
+  brk: function () { // ブロック破壊音（2026-12-02に案13「石壁の崩落」の短縮版で決定）：亀裂（広帯域ノイズ）＋破砕2段（LP420/350）＋地響きサブ（45→20Hz）※音程低め調整＋破片5個。全体約0.45秒
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      function nz(ts, dur, lp, vol, tau) {
+        var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        var s = AC.createBufferSource(); s.buffer = buf;
+        var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+        var g = AC.createGain();
+        g.gain.setValueAtTime(vol, ts);
+        g.gain.setTargetAtTime(0, ts, tau);
+        s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur + 0.05);
+      }
+      // 亀裂：ハイパス気味の短いノイズ
+      var clen = Math.floor(AC.sampleRate * 0.03), cbuf = AC.createBuffer(1, clen, AC.sampleRate), cd = cbuf.getChannelData(0);
+      for (var ci = 0; ci < clen; ci++) cd[ci] = Math.random() * 2 - 1;
+      var cs = AC.createBufferSource(); cs.buffer = cbuf;
+      var cf = AC.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 320;
+      var cg = AC.createGain();
+      cg.gain.setValueAtTime(0.12, t0);
+      cg.gain.setTargetAtTime(0, t0, 0.007);
+      cs.connect(cf); cf.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.05);
+      nz(t0 + 0.005, 0.18, 420, 0.16, 0.055);
+      nz(t0 + 0.07, 0.16, 350, 0.14, 0.055);
+      // 地響きサブ
+      var o = AC.createOscillator(), og = AC.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(45, t0);
+      o.frequency.exponentialRampToValueAtTime(20, t0 + 0.3);
+      og.gain.setValueAtTime(0.16, t0);
+      og.gain.setTargetAtTime(0, t0, 0.11);
+      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.35);
+      // 破片5個
+      var dt2 = 0.05;
+      for (var k = 0; k < 5; k++) { nz(t0 + dt2, 0.035, [650, 900, 1250][k % 3], 0.07, 0.01); dt2 += 0.025 + Math.random() * 0.025; }
+    } catch (e) {}
+  },
   pickup: function () { beep(500, 0.1, 'sine', 0.07, 1400); }, // 拾う音（2026-12-01に別案3「ポップな上昇スイープ1音」で決定）
   order: function () { beep(1046, 0.16, 'sine', 0.055); }, // 料理注文の音（2026-12-01に注文案5「明るい1音」で決定。以前は食べる音と共有していた）
   eat: function () { // 食べる音「ガブガブ案3」（2026-12-01に決定）：大きくガブッ（0.17秒）→ガブガブ2回→ゴクン。かじり＝LP1000Hzノイズ（山なり）＋歯のスナップ（HPノイズ）＋125Hzサインの沈み込み
@@ -2398,7 +2435,7 @@ function useSelectedItem() {
     var torchThere = torches.some(function (tc) { return tc.tx === ft0.tx && tc.ty === ft0.ty; });
     if (tileAt(ft0.tx, ft0.ty) === 0 && !facilityTiles[ft0.tx + ',' + ft0.ty] && !torchThere) {
       addInv('torch', -1);
-      torches.push({ x: ft0.tx * T + T / 2, y: ft0.ty * T + T / 2, tx: ft0.tx, ty: ft0.ty }); if (NET.mode === 'guest') netReq({ t: 'torch', tx: ft0.tx, ty: ft0.ty });
+      torches.push({ x: ft0.tx * T + T / 2, y: ft0.ty * T + T / 2, tx: ft0.tx, ty: ft0.ty, hp: 3 }); if (NET.mode === 'guest') netReq({ t: 'torch', tx: ft0.tx, ty: ft0.ty });
       SE.craft(); toast('🪔 篝火を置いた'); refreshHotbar();
     } else toast('ここには置けない');
     return true;
@@ -2432,6 +2469,22 @@ function doAction() {
       wblk.taken = true; wblk.respawnT = 240; wblk.hp = 3;
       spawnDrop(wblk.x, wblk.y, 'wood', irnd(1, 3));
       SE.brk(); toast('🪵 木材ブロックを壊した！');
+    }
+    return;
+  }
+  // 目の前の篝火を叩く：3ヒットで壊れてゼリー×1・石×5（道具を問わず1ヒット。2026-12-02追加）
+  var tch = null, tchD = 42 * 42;
+  torches.forEach(function (tc) { var d = dist2(player.x + player.face.x * 26, player.y + player.face.y * 26, tc.x, tc.y); if (d < tchD) { tchD = d; tch = tc; } });
+  if (tch) {
+    SE.hitRock(); burst(tch.x, tch.y, '#ffb066', 5, 80);
+    if (isGuestMode()) { netReq({ t: 'torchHit', tx: tch.tx, ty: tch.ty }); }
+    else {
+      tch.hp = (tch.hp == null ? 3 : tch.hp) - 1;
+      if (tch.hp <= 0) {
+        torches.splice(torches.indexOf(tch), 1);
+        spawnDrop(tch.x, tch.y, 'jelly', 1); spawnDrop(tch.x, tch.y, 'stone', 5);
+        SE.brk(); toast('🪔 篝火を壊した');
+      }
     }
     return;
   }
@@ -2493,8 +2546,8 @@ function mineTile(tx, ty, tier, who) {
     if (t === 1) spawnDrop(cxp, cyp, 'stone', Math.random() < 0.85 ? 1 : 2);
     else if (t === 2) { if (Math.random() < 0.65) spawnDrop(cxp, cyp, 'stone', 1); if (Math.random() < 0.16) spawnDrop(cxp, cyp, 'mushroom', 1); }
     else if (t === 3) spawnDrop(cxp, cyp, 'copperOre', irnd(1, 2));
-    else if (t === 4) spawnDrop(cxp, cyp, 'ironOre', irnd(1, 2));
-    else if (t === 5) { spawnDrop(cxp, cyp, 'crystal', irnd(1, 2)); if ((who === player || who === null) && Math.random() < 0.03) spawnDrop(cxp, cyp, 'redJelly', 1); } // クリスタル壁：人間の採掘だけ、独立判定3%で赤いゼリー×1が追加で落ちる（who===null はホストが受けるゲストの採掘分。仲間・モンスターの破壊では出ない）
+    else if (t === 4) spawnDrop(cxp, cyp, 'ironOre', oreDropN());
+    else if (t === 5) { spawnDrop(cxp, cyp, 'crystal', oreDropN()); if ((who === player || who === null) && Math.random() < 0.03) spawnDrop(cxp, cyp, 'redJelly', 1); } // クリスタル壁：人間の採掘だけ、独立判定3%で赤いゼリー×1が追加で落ちる（who===null はホストが受けるゲストの採掘分。仲間・モンスターの破壊では出ない）
   }
   return true;
 }
@@ -7184,7 +7237,7 @@ function netBuildWorld() {
     wb: woodBlocks.map(function (w) { return [w.taken ? 1 : 0, w.hp, w.tx, w.ty]; }), // 項目12：復活位置（ランダム化）も同期する
     sh: shrooms.map(function (s) { return s.taken ? '1' : '0'; }).join(''),
     pl: plots.map(function (p) { return [p.stage, p.wet ? 1 : 0, p.planted ? 1 : 0]; }), // 畑：[成長段階, 水やり済み, 植え付け済み]
-    tc: torches.map(function (t) { return [t.tx, t.ty]; }),
+    tc: torches.map(function (t) { return [t.tx, t.ty, t.hp == null ? 3 : t.hp]; }),
     cq: cookQueue.map(function (j) { return [j.give, j.name, Math.round(j.t * 10) / 10]; }), // 料理キュー（ホスト権威）
     sq: smeltQueue.map(function (j) { return [j.from, j.to, Math.round(j.t * 10) / 10]; }), // 精錬キュー（ホスト権威）
     bq: craftQueue.map(function (j) { return [j.key, j.name, Math.round(j.t * 10) / 10, j.owner || '']; }), // クラフトキュー（ホスト権威。owner は作成中表示と二重注文防止用）
@@ -7291,7 +7344,7 @@ function applyWorld(w) {
   if (typeof w.sh === 'string') for (var si = 0; si < shrooms.length && si < w.sh.length; si++) shrooms[si].taken = w.sh[si] === '1';
   Object.keys(NET.pendingShroom).forEach(function (i) { if (shrooms[+i] && shrooms[+i].taken) delete NET.pendingShroom[i]; });
   if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; } });
-  if (w.tc) torches = w.tc.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2 }; });
+  if (w.tc) torches = w.tc.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
   smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
   craftQueue = (w.bq || []).map(function (a) { return { kind: 'craft', key: a[0], name: a[1], t: a[2], cost: {}, owner: a[3] || 'host' }; });
@@ -7399,7 +7452,18 @@ function netProcessReq(q) {
     }
     case 'torch': {
       var txi = q.tx | 0, tyi = q.ty | 0;
-      if (grid[tyi * MW + txi] === 0 && !torches.some(function (t) { return t.tx === txi && t.ty === tyi; })) torches.push({ tx: txi, ty: tyi, x: txi * T + T / 2, y: tyi * T + T / 2 });
+      if (grid[tyi * MW + txi] === 0 && !torches.some(function (t) { return t.tx === txi && t.ty === tyi; })) torches.push({ tx: txi, ty: tyi, x: txi * T + T / 2, y: tyi * T + T / 2, hp: 3 });
+      break;
+    }
+    case 'torchHit': {
+      // ゲストが篝火を叩いた（ホスト権威）：3ヒットで壊れてゼリー×1・石×5
+      var ti2 = torches.findIndex(function (t) { return t.tx === (q.tx | 0) && t.ty === (q.ty | 0); });
+      if (ti2 >= 0) {
+        var tt2 = torches[ti2];
+        tt2.hp = (tt2.hp == null ? 3 : tt2.hp) - 1;
+        burst(tt2.x, tt2.y, '#ffb066', 5, 80); SE.hitRock();
+        if (tt2.hp <= 0) { torches.splice(ti2, 1); spawnDrop(tt2.x, tt2.y, 'jelly', 1); spawnDrop(tt2.x, tt2.y, 'stone', 5); SE.brk(); }
+      }
       break;
     }
     case 'smelt': {
@@ -7737,7 +7801,7 @@ function netTickFetchJobs(dt) {
    ゲストは手持ち分だけ先に払い、ボックス分（boxCost）をリクエストに含めて送ってくる。
    ホストは実コストとボックス残量を検証してから差し引く（ゲストのスナップショットだけで先行消費しない）。
    共有ボックスが壊れている間はボックス払い不可。 */
-var CRAFT_COSTS = { pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, lantern: { copperIngot: 10, jelly: 10 }, compass: { redJelly: 1, copperIngot: 3 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45 } };
+var CRAFT_COSTS = { pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, lantern: { copperIngot: 10, jelly: 10 }, compass: { redJelly: 1, copperIngot: 3 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } };
 function netVerifyBoxPay(q, realCost) {
   var bp = q.boxCost || {};
   var bf = facByType('box');
