@@ -2448,7 +2448,7 @@ function doHandAction() {
     if (dropKey === 'water') { // 水は落とすと拾えなくなり、床が濡れるだけ（60秒で乾く）
       if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey }); // ゲスト：濡れ跡の生成はホスト権威
       else wetPatches.push({ x: player.x + player.face.x * 18, y: player.y + player.face.y * 18, t: 60, seed: (Math.random() * 99999) | 0 });
-      SE.spill();
+      SE.pickup(); // こぼし音は水汲みと同じ「拾う音」に統一（2026-12-02ユーザー指示。雫9のSE.spillは未使用として残置）
       addFloater(player.x, player.y - 30, '💧 こぼした', '#a5d8ff');
     } else {
       if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey }); // ゲスト：ドロップ生成はホスト権威
