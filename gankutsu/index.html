@@ -432,6 +432,7 @@ var SE = {
       cg.gain.setTargetAtTime(0, t0, 0.008);
       cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.1);
       nz(t0 + 0.01, 0.55, 180, 0.17, 0.08);
+      nz(t0 + 0.01, 0.3, 550, 0.11, 0.05); // 聞こえる成分（石の崩れ）：超低音だけだとスマホ/iPadのスピーカーで再生できず無音に聞こえるため中低域を追加
       var o = AC.createOscillator(), og = AC.createGain();
       o.type = 'sine'; o.frequency.setValueAtTime(30, t0);
       o.frequency.exponentialRampToValueAtTime(13, t0 + 0.26);
