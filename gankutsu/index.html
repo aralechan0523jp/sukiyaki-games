@@ -7482,7 +7482,9 @@ function applyWorld(w) {
   }
   if (w.fc) w.fc.forEach(function (a) {
     var f = facByType(a[0]); if (!f) return;
+    var wasBrokenF = f.broken;
     f.hp = a[1]; f.broken = !!a[2];
+    if (NET.worldSeen && !wasBrokenF && f.broken) { SE.brkBig(); burst(f.x, f.y, '#9a8f80', 22, 150); shake = Math.max(shake, 7); } // ゲスト側の施設破壊音（従来は無音だった・2026-12-02）
     f.rebuilding = a[3] >= 0 ? { t: a[3] } : null;
     f.relight = (a[4] !== undefined && a[4] >= 0) ? { t: a[4] } : null; // 再点火の進捗（旧スナップショットには無いので undefined を許容）
     f.repairing = (a[5] !== undefined && a[5] >= 0) ? { t: a[5] } : null; // 修復の進捗（同上）
@@ -7513,10 +7515,13 @@ function applyWorld(w) {
   if (w.ch) {
     var prevCh = {};
     chests.forEach(function (c) { prevCh[c.tx + ',' + c.ty] = c; });
+    var chestBroke = false;
     chests = w.ch.map(function (a) {
       var old = prevCh[a[0] + ',' + a[1]];
+      if (NET.worldSeen && old && !old.gone && a[3]) chestBroke = true;
       return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, content: old ? old.content : 'empty', opened: !!a[2], gone: !!a[3], hp: (typeof a[4] === 'number' ? a[4] : (old && typeof old.hp === 'number' ? old.hp : 3)) };
     });
+    if (chestBroke) SE.brkBig(); // ゲスト側の宝箱破壊音（従来は無音だった）
   }
   if (w.mt) {
     if (companions.length !== w.mt.length) { companions = netDefaultCompanions(w.mt.length); buildPartyHud(); }
@@ -7539,6 +7544,7 @@ function applyWorld(w) {
       c.cooking = !!a[15]; // 自動料理中（ククの湯気演出用。同上）
     });
   }
+  NET.worldSeen = true; // 初回スナップショット適用済み（破壊音の誤発防止に、applyWorld の最後で立てる）
 }
 
 /* ---------------- req 処理（ホスト） ---------------- */
