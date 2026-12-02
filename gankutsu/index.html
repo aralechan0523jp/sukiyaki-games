@@ -366,7 +366,27 @@ function noiseBurst(dur, vol, freq) {
   } catch (e) {}
 }
 var SE = {
-  swing: function () { noiseBurst(0.06, 0.05, 1600); },
+  swing: function () { // 空振り音（2026-12-02にパンチD「ドゥンッ」で決定）：低い帯域ノイズ（420→210Hzへ掃引）＋110Hzサインの重み。対象に当たった時は鳴らさない（doAction側で空振り時のみ呼ぶ）
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      var len = Math.floor(AC.sampleRate * 0.12), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var s = AC.createBufferSource(); s.buffer = buf;
+      var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(420, t0); lp.frequency.exponentialRampToValueAtTime(210, t0 + 0.12);
+      var hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(210, t0); hp.frequency.exponentialRampToValueAtTime(105, t0 + 0.12);
+      var g = AC.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.16, t0 + 0.02);
+      g.gain.setTargetAtTime(0, t0 + 0.03, 0.03);
+      s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(AC.destination); s.start(t0); s.stop(t0 + 0.14);
+      var o = AC.createOscillator(), og = AC.createGain();
+      o.type = 'sine'; o.frequency.value = 110;
+      og.gain.setValueAtTime(0.05, t0);
+      og.gain.setTargetAtTime(0, t0 + 0.01, 0.03);
+      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.14);
+    } catch (e) {}
+  },
   hitRock: function () { noiseBurst(0.09, 0.14, 500); beep(90, 0.07, 'triangle', 0.06); },
   oreHit: function () { // 鉱石（銅・鉄）を叩く音「ore_hit_B」：金属のキンッ＋岩のゴツッ。金属部分音1900Hz（減衰率10）＋2950Hz＋4200Hz、160Hzのノック、ノイズ少し
     if (!AC || muted) return;
@@ -2486,7 +2506,7 @@ function doAction() {
   if (useSelectedItem()) return;
   // 振る（攻撃 or 採掘）
   if (player.swingCd > 0) return;
-  player.swingCd = 0.4; player.swingT = 0.22; SE.swing();
+  player.swingCd = 0.4; player.swingT = 0.22; // 空振り音は対象に当たらなかった時だけ、最後に鳴らす
   // 振りが確定したこの箇所が消費の唯一の入口（木ブロック・攻撃・採掘・空振りすべてここを通る）。
   // ピッケル／剣を選択中の振りだけ空腹−0.3。オンラインでも各クライアントが自キャラ分だけ減らす
   if (selKey === 'pick' || selKey === 'sword') player.hu = clamp(player.hu - SWING_HUNGER_COST, 0, pMaxHu());
@@ -2536,6 +2556,7 @@ function doAction() {
   // 壁タイル（岩・土・銅・鉄・クリスタル）の採掘はピッケル選択中だけ。剣や他アイテム選択中の👊は壁に対して素振りになる
   if (selKey === 'pick' && isWallTile(tileAt(ft.tx, ft.ty))) { mineTile(ft.tx, ft.ty, pickTier, player); return; }
   // 宝箱を開ける・水を汲むのは🖐️専用（doHandAction 側）。👊では開けず、通常の振りになる
+  SE.swing(); // ここまで来た＝何にも当たらなかった（空振り）時だけ空振り音を鳴らす。当たった時は当たった音だけ（2026-12-02）
 }
 var PICK_POWER = { 1: 1, 2: 2, 3: 3, 4: 5 }; // クリスタルのピッケルは鉄の約1.7倍（クリスタルHP9を2振り）
 /* 項目14：鉱石の必要回数表（「硬い！」ゲートは廃止し、段階不足でも掘れる）。
@@ -4271,6 +4292,9 @@ function findBlockingWood(c, vx, vy) {
 function moveToward(c, tx, ty, dt, stopD) {
   var dx = tx - c.x, dy = ty - c.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d <= (stopD || 6)) { c.stuckT = 0; c._watchD = undefined; c._nav = null; c._navStillT = 0; c._navEngTx = undefined; c._digWb = null; c._digGoalWb = null; return true; }
+  // 目標地点そのものが固体タイルの中（コアの北マス等）にある場合：隣の床まで来ていれば到達扱いにする。
+  // そのまま押し付け続けると、経路の再計算が同じウェイポイントを返し続けて永久に固まるため（2026-12-02 ガドのコア引っかかり対策）
+  if (d <= T * 1.5 && isSolidTile(Math.floor(tx / T), Math.floor(ty / T))) { c.stuckT = 0; c._watchD = undefined; c._nav = null; c._navStillT = 0; c._navEngTx = undefined; c._digWb = null; c._digGoalWb = null; return true; }
   // 木ブロック掘り進み（全仲間・全タスク共通の移動レイヤー挙動）：掘りかけのブロックがあれば移動より先に掘り続ける。
   // 壊し方は通常の収穫フローと同じ（0.75秒間隔で叩き、ダメージはパーティ最良ピッケルの威力ぶん。ドロップは本人のバッグへ直接入る）
   if (c._digWb) {
@@ -4354,7 +4378,7 @@ function moveToward(c, tx, ty, dt, stopD) {
     if (c._navStillT >= 5) {
       c._navStillT = 0;
       var wpt = navNearestFloor(Math.floor(tx / T), Math.floor(ty / T), 5);
-      if (wpt && dist2(c.x, c.y, wpt.x, wpt.y) > T * T) { c.x = wpt.x; c.y = wpt.y; c._nav = null; c.stuckT = 0; c._watchD = undefined; }
+      if (wpt && dist2(c.x, c.y, wpt.x, wpt.y) > 20 * 20) { c.x = wpt.x; c.y = wpt.y; c._nav = null; c.stuckT = 0; c._watchD = undefined; }
     }
   }
   return false;
@@ -4381,7 +4405,7 @@ function findCompanionMineTarget(ax, ay, rMin, rMax, tier) {
       var wx = ax + irnd(-rad, rad), wy = ay + irnd(-rad, rad);
       if (!companionMineable(tileAt(wx, wy), tier)) continue;
       for (var di = 0; di < 4; di++) {
-        if (tileAt(wx + dirs[di][0], wy + dirs[di][1]) === 0 && !facilityTiles[(wx + dirs[di][0]) + ',' + (wy + dirs[di][1])]) {
+        if (tileAt(wx + dirs[di][0], wy + dirs[di][1]) === 0 && !isSolidTile(wx + dirs[di][0], wy + dirs[di][1])) {
           return { tx: wx, ty: wy, sx: (wx + dirs[di][0]) * T + T / 2, sy: (wy + dirs[di][1]) * T + T / 2 };
         }
       }
@@ -4861,9 +4885,7 @@ function updateCompanions(dt) {
           if (wdx * wdx + wdy * wdy > 25) continue;
           var wtx = CX + wdx, wty = CY + wdy;
           if (tileAt(wtx, wty) !== 0) continue;
-          if (facilityTiles[wtx + ',' + wty]) continue;
-          var wwm = woodTileMap[wtx + ',' + wty];
-          if (wwm && !wwm.taken) continue;
+          if (isSolidTile(wtx, wty)) continue; // 施設・コアの北マス・宝箱・木ブロックなど「立てないタイル」は徘徊先にしない（コア北マスを選ぶと到達できず固まる不具合の修正。2026-12-02）
           wSpot = { x: wtx * T + T / 2, y: wty * T + T / 2 };
         }
         if (wSpot) c.wanderT = wSpot;
