@@ -2424,7 +2424,7 @@ function doHandAction() {
     addInv(selKey, -1);
     if (selKey === 'water') { // 水は落とすと拾えなくなり、床が濡れるだけ（60秒で乾く）
       if (isGuestMode()) netReq({ t: 'dropItem', key: selKey }); // ゲスト：濡れ跡の生成はホスト権威
-      else wetPatches.push({ x: player.x + player.face.x * 18, y: player.y + player.face.y * 18, t: 60 });
+      else wetPatches.push({ x: player.x + player.face.x * 18, y: player.y + player.face.y * 18, t: 60, seed: (Math.random() * 99999) | 0 });
       SE.pickup();
       addFloater(player.x, player.y - 30, '💧 こぼした', '#a5d8ff');
     } else {
@@ -6257,15 +6257,21 @@ function render() {
       drawPillLabel(px, py - 27, '🖐️ 宝箱', '#ffd94d');
     }
   });
-  // 床の濡れ跡（水を落とした場所。60秒で乾く）
+  // 床の濡れ跡（水を落とした場所。60秒で乾く。飛沫は無し・ギザギザの本体だけ：2026-12-02にユーザーが飛沫を却下）
   wetPatches.forEach(function (wp) {
     var wx = wp.x - ox, wy = wp.y - oy;
-    if (wx < -40 || wy < -40 || wx > W + 40 || wy > H + 40) return;
-    var wa = clamp(wp.t / 60, 0, 1) * 0.38 + 0.05;
-    ctx.fillStyle = 'rgba(38,78,140,' + wa.toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(wx, wy, 17, 10, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(90,150,220,' + (wa * 0.8).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(wx - 5, wy - 2, 5, 3, 0, 0, 7); ctx.fill();
+    if (wx < -50 || wy < -50 || wx > W + 50 || wy > H + 50) return;
+    var wa = clamp(wp.t / 60, 0, 1) * 0.42 + 0.05;
+    var sd = (wp.seed || 1) >>> 0; // 形は seed で固定（全員同じ形に見える）
+    var rnd = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    var pts = [];
+    for (var wq = 0; wq < 14; wq++) { var ang = wq / 14 * Math.PI * 2, wob = 0.74 + rnd() * 0.38; pts.push([wx + Math.cos(ang) * 16 * wob, wy + Math.sin(ang) * 10 * wob]); }
+    ctx.fillStyle = 'rgba(22,48,92,' + wa.toFixed(3) + ')'; // 2026-12-02：色を暗めに
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (var wq2 = 1; wq2 < pts.length; wq2++) ctx.lineTo(pts[wq2][0], pts[wq2][1]); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(14,34,68,' + (wa * 0.85).toFixed(3) + ')';
+    ctx.beginPath(); ctx.moveTo(wx + (pts[0][0] - wx) * 0.6, wy + (pts[0][1] - wy) * 0.6); for (var wq3 = 1; wq3 < pts.length; wq3++) ctx.lineTo(wx + (pts[wq3][0] - wx) * 0.6, wy + (pts[wq3][1] - wy) * 0.6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(52,96,158,' + (wa * 0.75).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(wx - 4, wy - 3, 4.5, 2.6, 0, 0, 7); ctx.fill();
   });
   // ドロップ
   drops.forEach(function (d) {
@@ -7356,7 +7362,7 @@ function netBuildWorld() {
     sh: shrooms.map(function (s) { return s.taken ? '1' : '0'; }).join(''),
     pl: plots.map(function (p) { return [p.stage, p.wet ? 1 : 0, p.planted ? 1 : 0]; }), // 畑：[成長段階, 水やり済み, 植え付け済み]
     tc: torches.map(function (t) { return [t.tx, t.ty, t.hp == null ? 3 : t.hp]; }),
-    wp: wetPatches.map(function (w2) { return [Math.round(w2.x), Math.round(w2.y), Math.round(w2.t)]; }),
+    wp: wetPatches.map(function (w2) { return [Math.round(w2.x), Math.round(w2.y), Math.round(w2.t), w2.seed || 1]; }),
     cq: cookQueue.map(function (j) { return [j.give, j.name, Math.round(j.t * 10) / 10]; }), // 料理キュー（ホスト権威）
     sq: smeltQueue.map(function (j) { return [j.from, j.to, Math.round(j.t * 10) / 10]; }), // 精錬キュー（ホスト権威）
     bq: craftQueue.map(function (j) { return [j.key, j.name, Math.round(j.t * 10) / 10, j.owner || '']; }), // クラフトキュー（ホスト権威。owner は作成中表示と二重注文防止用）
@@ -7464,7 +7470,7 @@ function applyWorld(w) {
   Object.keys(NET.pendingShroom).forEach(function (i) { if (shrooms[+i] && shrooms[+i].taken) delete NET.pendingShroom[i]; });
   if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; } });
   if (w.tc) torches = w.tc.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
-  if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2] }; });
+  if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
   smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
   craftQueue = (w.bq || []).map(function (a) { return { kind: 'craft', key: a[0], name: a[1], t: a[2], cost: {}, owner: a[3] || 'host' }; });
@@ -7869,7 +7875,7 @@ function netProcessReq(q) {
     case 'dropItem': {
       // ゲストの任意ドロップ（🖐️で周りに何も無い時）：ホスト権威で本人の足元に生成する。水はアイテムにならず濡れ跡になる
       if (rq && !rq.down && ITEMS[q.key]) {
-        if (q.key === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60 });
+        if (q.key === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60, seed: (Math.random() * 99999) | 0 });
         else spawnDrop(rq.x, rq.y, q.key, 1);
       }
       break;
