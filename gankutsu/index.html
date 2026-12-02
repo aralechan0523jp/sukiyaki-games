@@ -1004,6 +1004,7 @@ function orderDish(d) {
     var bpC = (typeof CHEAT !== 'undefined' && CHEAT) ? {} : boxPortionOf(fullCost); // 神モード：素材フリー
     if (!(typeof CHEAT !== 'undefined' && CHEAT)) payHandPortion(fullCost);
     netReq({ t: 'cook', give: d.give, name: d.name, cost: fullCost, boxCost: bpC });
+    SE.order();
     toast('🍲 ' + d.name + ' の調理をお願いした'); refreshHotbar(); return true;
   }
   payCostPlus(fullCost);
@@ -3672,7 +3673,7 @@ function update(dt) {
       if (job.t <= 0) {
         smeltQueue.shift();
         var smeltBoxed = deliverProduct(job, job.to); SE.coin();
-        addFloater(furnF.x, furnF.y - 36, ITEMS[job.to].icon + ' ' + ITEMS[job.to].name + ' +1' + (smeltBoxed ? ' 📦' : ''), '#ffe9a8');
+        addFloater(furnF.x, furnF.y - 36, ITEMS[job.to].name + ' +1' + (smeltBoxed ? ' 📦' : ''), '#ffe9a8'); // 2026-12-02：インゴットの絵文字（🟧⬜）はフローターに出さない
         if (!smeltQueue.length) toast('🔥 精錬の注文が全部終わった！');
         refreshHotbar();
         if (panelType === 'furnace') openPanel('furnace');
