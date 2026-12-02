@@ -822,7 +822,7 @@ var SE = {
     noiseBurst(0.02, 0.008, 4200);
   },
   hurt: function () { beep(95, 0.12, 'sine', 0.15, 45); noiseBurst(0.08, 0.1, 500); }, // ダメージ音（2026-12-01に案1「重いドスッ」の短め版で決定）
-  slime: function (volMul) { // スライムを殴った音「バシッ7」（2026-12-02決定。旧「ピヨッ」から変更）：HP2100Hzノイズのスナップ（減衰率70）＋サイン235→105Hzの本体（減衰率14.4）。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（ガドは0.5）
+  slime: function (volMul) { // スライムを殴った音「バシッ7」（2026-12-02決定。旧「ピヨッ」から変更）：HP2100Hzノイズのスナップ（減衰率70）＋サイン235→105Hzの本体（減衰率14.4）。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（CPU仲間は0.5）
     if (!AC || muted) return;
     var t0 = AC.currentTime;
     try { // スナップ
@@ -4766,7 +4766,7 @@ function updateCompanions(dt) {
         var foeP = nearestSlime(c.x, c.y, GADO_FIGHT_RANGE);
         if (foeP) {
           if (moveToward(c, foeP.x, foeP.y, dt, foeP.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeP.x, foeP.y)) {
-            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }, 0.5); // ガドの攻撃は4（仲間共通の3より強い）。音は50%（2026-12-02）
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }, 0.5); // ガドの攻撃は4（仲間共通の3より強い）。CPUの音は一律50%
           }
           return;
         }
@@ -4816,7 +4816,7 @@ function updateCompanions(dt) {
           c.fightA = null; // 敵がいない／追いすぎた：仕事に戻る
         } else {
           if (moveToward(c, foeL2.x, foeL2.y, dt, foeL2.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeL2.x, foeL2.y)) {
-            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeL2, 3 + partyBonus.atk, { x: Math.sign(foeL2.x - c.x) || 1, y: 0 });
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeL2, 3 + partyBonus.atk, { x: Math.sign(foeL2.x - c.x) || 1, y: 0 }, 0.5); // CPU仲間の音は一律50%（2026-12-02）
           }
           return;
         }
@@ -4956,7 +4956,7 @@ function updateCompanions(dt) {
       if (foeG) {
         c.wanderT = null; // 徘徊は即中断して迎撃へ
         if (moveToward(c, foeG.x, foeG.y, dt, foeG.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeG.x, foeG.y)) {
-          c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeG, 4 + partyBonus.atk, { x: Math.sign(foeG.x - c.x) || 1, y: 0 }, 0.5); // ガドの攻撃は4（仲間共通の3より強い）。音は50%
+          c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeG, 4 + partyBonus.atk, { x: Math.sign(foeG.x - c.x) || 1, y: 0 }, 0.5); // ガドの攻撃は4（仲間共通の3より強い）。CPUの音は一律50%
         }
       } else if (c.wanderWait > 0) {
         c.wanderWait -= dt; // 目的地に着いたら2〜4秒その場で止まる
@@ -6312,11 +6312,11 @@ function render() {
     var rnd = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     var pts = [];
     for (var wq = 0; wq < 14; wq++) { var ang = wq / 14 * Math.PI * 2, wob = 0.74 + rnd() * 0.38; pts.push([wx + Math.cos(ang) * 16 * wob, wy + Math.sin(ang) * 10 * wob]); }
-    ctx.fillStyle = 'rgba(22,48,92,' + wa.toFixed(3) + ')'; // 2026-12-02：色を暗めに
+    ctx.fillStyle = 'rgba(10,24,54,' + wa.toFixed(3) + ')'; // 2026-12-02：暗さ案2で決定
     ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (var wq2 = 1; wq2 < pts.length; wq2++) ctx.lineTo(pts[wq2][0], pts[wq2][1]); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(14,34,68,' + (wa * 0.85).toFixed(3) + ')';
+    ctx.fillStyle = 'rgba(5,15,38,' + (wa * 0.85).toFixed(3) + ')';
     ctx.beginPath(); ctx.moveTo(wx + (pts[0][0] - wx) * 0.6, wy + (pts[0][1] - wy) * 0.6); for (var wq3 = 1; wq3 < pts.length; wq3++) ctx.lineTo(wx + (pts[wq3][0] - wx) * 0.6, wy + (pts[wq3][1] - wy) * 0.6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(52,96,158,' + (wa * 0.75).toFixed(3) + ')';
+    ctx.fillStyle = 'rgba(26,52,96,' + (wa * 0.75).toFixed(3) + ')';
     ctx.beginPath(); ctx.ellipse(wx - 4, wy - 3, 4.5, 2.6, 0, 0, 7); ctx.fill();
   });
   // ドロップ
