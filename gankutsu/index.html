@@ -822,7 +822,7 @@ var SE = {
     noiseBurst(0.02, 0.008, 4200);
   },
   hurt: function () { beep(95, 0.12, 'sine', 0.15, 45); noiseBurst(0.08, 0.1, 500); }, // ダメージ音（2026-12-01に案1「重いドスッ」の短め版で決定）
-  slime: function () { // スライムを殴った音「バシッ7」（2026-12-02決定。旧「ピヨッ」から変更）：HP2100Hzノイズのスナップ（減衰率70）＋サイン235→105Hzの本体（減衰率14.4）。プレイヤー・仲間共通（damageSlimeから呼ばれる）
+  slime: function (volMul) { // スライムを殴った音「バシッ7」（2026-12-02決定。旧「ピヨッ」から変更）：HP2100Hzノイズのスナップ（減衰率70）＋サイン235→105Hzの本体（減衰率14.4）。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（ガドは0.5）
     if (!AC || muted) return;
     var t0 = AC.currentTime;
     try { // スナップ
@@ -830,7 +830,7 @@ var SE = {
       for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-70 * i / AC.sampleRate);
       var s = AC.createBufferSource(); s.buffer = buf;
       var f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2100;
-      var g = AC.createGain(); g.gain.value = 0.20;
+      var g = AC.createGain(); g.gain.value = 0.20 * (volMul || 1);
       s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
     } catch (e) {}
     try { // 本体
@@ -838,7 +838,7 @@ var SE = {
       o.type = 'sine';
       o.frequency.setValueAtTime(235, t0);
       o.frequency.setTargetAtTime(105, t0, 0.0556);
-      og.gain.setValueAtTime(0.16, t0);
+      og.gain.setValueAtTime(0.16 * (volMul || 1), t0);
       og.gain.setTargetAtTime(0, t0, 0.069);
       o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.3);
     } catch (e) {}
@@ -2000,7 +2000,7 @@ function placeSpecialMonsters() {
 }
 function spawnDrop(x, y, key, n) {
   if (NET.mode === 'guest') return; /* ドロップはホスト管理 */
-  for (var i = 0; i < (n || 1); i++) drops.push({ id: ++NET.dropSeq, x: x + rnd(-9, 9), y: y + rnd(-9, 9), key: key, t: 0, vx: rnd(-30, 30), vy: rnd(-30, 30), pickCd: 0 });
+  for (var i = 0; i < (n || 1); i++) drops.push({ id: ++NET.dropSeq, x: x + rnd(-9, 9), y: y + rnd(-9, 9), key: key, t: 0, vx: rnd(-30, 30), vy: rnd(-30, 30), pickCd: 0, lit: 0 });
 }
 function addFloater(x, y, text, color) { floaters.push({ x: x, y: y, text: text, color: color || '#fff', t: 0 }); }
 function burst(x, y, color, n, spd) {
@@ -2461,6 +2461,8 @@ function doHandAction() {
       return;
     }
   }
+  // 篝火を選択中なら、🖐️でも👊と同じ配置になる（2026-12-02追加：ドロップより優先）
+  if (selKey === 'torch' && (inv.torch || 0) > 0) { useSelectedItem(); return; }
   // 何も対象が無い時（最低優先）：選択中のアイテムを1個、足元に落とす（2026-12-02追加）
   if (ITEMS[selKey] && (inv[selKey] || 0) > 0) {
     var dropKey = selKey; // addInv→refreshHotbarで選択が'pick'に戻ることがあるため先に固定する（最後の1個を落とすと別アイテムになったり ITEMS['pick'] でエラーになるバグの修正・2026-12-02）
@@ -2472,7 +2474,7 @@ function doHandAction() {
       addFloater(player.x, player.y - 30, '💧 こぼした', '#a5d8ff');
     } else {
       if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey }); // ゲスト：ドロップ生成はホスト権威
-      else { spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, dropKey, 1); if (drops.length) drops[drops.length - 1].pickCd = 2; } // 落とした直後2秒は拾えない（落とした瞬間に拾い直すのを防ぐ）
+      else { spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, dropKey, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (dropKey === 'htorch') drops[drops.length - 1].lit = 1; } } // 落とした直後2秒は拾えない（落とした瞬間に拾い直すのを防ぐ）。たいまつは落ちても明かりになり30秒で消える
       SE.pickup();
       addFloater(player.x, player.y - 30, ITEMS[dropKey].icon + ' 落とした', '#cfd8dc');
     }
@@ -2685,14 +2687,14 @@ function mineTile(tx, ty, tier, who) {
   }
   return true;
 }
-function damageSlime(s, dmg, dir) {
+function damageSlime(s, dmg, dir, volMul) {
   if (NET.mode === 'guest') { netHitSlime(s, dmg, dir); return; }
   s.hp -= dmg; s.hurtT = 0.18;
   if (s.fly) { s.x += dir.x * 16; s.y += dir.y * 16; } // 飛行モンスターは壁をすり抜けるのでノックバックも直接移動
   else tryMove(s, dir.x * 16, dir.y * 16); // ノックバックも衝突判定付き：壁にめり込まず、手前で止まる／壁沿いに滑る
   addFloater(s.x, s.y - s.r - 8, '-' + dmg, '#ff9a8a');
   var scol = SLIME_COLORS[s.kind || 'green'] || SLIME_COLORS.green;
-  burst(s.x, s.y, scol.burst, 6, 90); SE.slime();
+  burst(s.x, s.y, scol.burst, 6, 90); SE.slime(volMul);
   if (s.hp <= 0 && !s.dead) {
     s.dead = true; killCount++;
     burst(s.x, s.y, scol.burst, 16, 130);
@@ -3753,7 +3755,7 @@ function update(dt) {
         drops.splice(i, 1); refreshHotbar(); continue;
       }
     }
-    if (d.t > 240) drops.splice(i, 1);
+    if (d.t > (d.lit ? 30 : 240)) drops.splice(i, 1); // 落としたたいまつは30秒で燃え尽きて消滅
   }
   /* --- 野生キノコ（触れると収穫） --- */
   shrooms.forEach(function (s) {
@@ -4764,7 +4766,7 @@ function updateCompanions(dt) {
         var foeP = nearestSlime(c.x, c.y, GADO_FIGHT_RANGE);
         if (foeP) {
           if (moveToward(c, foeP.x, foeP.y, dt, foeP.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeP.x, foeP.y)) {
-            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }); // ガドの攻撃は4（仲間共通の3より強い）
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }, 0.5); // ガドの攻撃は4（仲間共通の3より強い）。音は50%（2026-12-02）
           }
           return;
         }
@@ -4954,7 +4956,7 @@ function updateCompanions(dt) {
       if (foeG) {
         c.wanderT = null; // 徘徊は即中断して迎撃へ
         if (moveToward(c, foeG.x, foeG.y, dt, foeG.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeG.x, foeG.y)) {
-          c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeG, 4 + partyBonus.atk, { x: Math.sign(foeG.x - c.x) || 1, y: 0 }); // ガドの攻撃は4（仲間共通の3より強い）
+          c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeG, 4 + partyBonus.atk, { x: Math.sign(foeG.x - c.x) || 1, y: 0 }, 0.5); // ガドの攻撃は4（仲間共通の3より強い）。音は50%
         }
       } else if (c.wanderWait > 0) {
         c.wanderWait -= dt; // 目的地に着いたら2〜4秒その場で止まる
@@ -6530,6 +6532,7 @@ function render() {
   companions.forEach(function (c) { punch(c.x - ox, c.y - oy, c.role === 'lamp' ? 138 : 74, 0.9); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) { if (!r.down) punch(r.x - ox, r.y - oy, 110, 0.9); });
   torches.forEach(function (tc) { punch(tc.x - ox, tc.y - oy, 112 + Math.sin(gameTime * 9 + tc.x) * 6, 0.92); });
+  drops.forEach(function (d) { if (d.lit) punch(d.x - ox, d.y - oy, 112 + Math.sin(gameTime * 9 + d.x) * 6, 0.92); }); // 落としたたいまつの明かり（2026-12-02追加）
   // クリスタル壁・キノコのほのかな光（開始・献上の演出中は出さない：暗転した画面にこの光だけが浮いて見えてしまうため）
   var cutActive = (typeof startCut !== 'undefined' && !!startCut) || (typeof offerCut !== 'undefined' && !!offerCut);
   if (!cutActive) {
@@ -7400,7 +7403,7 @@ function netBuildWorld() {
     box: box,
     sl: slimes.map(function (s) { return [Math.round(s.x), Math.round(s.y), s.kind, Math.round(s.hp), s.maxhp, Math.round(s.hopT * 10) / 10, s.faceX < 0 ? -1 : 1, s.aimT > 0 ? 1 : 0]; }),
     ar: arrows.map(function (a) { return [Math.round(a.x), Math.round(a.y), Math.round(a.vx), Math.round(a.vy)]; }),
-    dr: drops.map(function (d) { return [d.id || 0, Math.round(d.x), Math.round(d.y), d.key, Math.round((d.pickCd || 0) * 10) / 10]; }), // 5番目：手ドロップ直後の拾得クールダウン残り秒
+    dr: drops.map(function (d) { return [d.id || 0, Math.round(d.x), Math.round(d.y), d.key, Math.round((d.pickCd || 0) * 10) / 10, d.lit ? 1 : 0]; }), // 5番目：手ドロップ直後の拾得クールダウン残り秒／6番目：落ちたたいまつの明かり
     fc: facilities.map(function (f) { return [f.type, Math.round(f.hp), f.broken ? 1 : 0, f.rebuilding ? Math.round(f.rebuilding.t * 10) / 10 : -1, f.relight ? Math.round(f.relight.t * 10) / 10 : -1, f.repairing ? Math.round(f.repairing.t * 10) / 10 : -1]; }),
     wb: woodBlocks.map(function (w) { return [w.taken ? 1 : 0, w.hp, w.tx, w.ty]; }), // 項目12：復活位置（ランダム化）も同期する
     sh: shrooms.map(function (s) { return s.taken ? '1' : '0'; }).join(''),
@@ -7499,7 +7502,7 @@ function applyWorld(w) {
     arrows.forEach(function (x) { x._snap = false; });
   }
   if (w.dr) {
-    drops = w.dr.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100, pickCd: a[4] || 0 }; });
+    drops = w.dr.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100, pickCd: a[4] || 0, lit: a[5] || 0 }; });
     Object.keys(NET.pendingPick).forEach(function (id) { if (!w.dr.some(function (a) { return a[0] === +id; })) delete NET.pendingPick[id]; });
   }
   if (w.fc) w.fc.forEach(function (a) {
@@ -7926,7 +7929,7 @@ function netProcessReq(q) {
       // ゲストの任意ドロップ（🖐️で周りに何も無い時）：ホスト権威で本人の足元に生成する。水はアイテムにならず濡れ跡になる
       if (rq && !rq.down && ITEMS[q.key]) {
         if (q.key === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60, seed: (Math.random() * 99999) | 0 });
-        else { spawnDrop(rq.x, rq.y, q.key, 1); if (drops.length) drops[drops.length - 1].pickCd = 2; } // 落とした直後2秒は本人が拾い直せない
+        else { spawnDrop(rq.x, rq.y, q.key, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (q.key === 'htorch') drops[drops.length - 1].lit = 1; } } // 落とした直後2秒は本人が拾い直せない。たいまつは明かり＋30秒消滅
       }
       break;
     }
