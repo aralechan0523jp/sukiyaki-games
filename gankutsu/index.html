@@ -6287,7 +6287,7 @@ function render() {
       if (player && !player.down && dist2(player.x, player.y, c.x, c.y) < 62 * 62) {
         if (c.down && !c.out) promptText = c.revive ? null : '🖐️ 復活させる';
         else if (!c.down && c.sleepT > 0) promptText = c.wake ? null : '🖐️ 起こす';
-        else if (!c.down && c.hp < c.maxhp) promptText = '🖐️ 食べ物を渡す';
+        else if (!c.down && c.hp < c.maxhp && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0) promptText = '🖐️ 食べ物を渡す'; // 案内は食べ物を選択中だけ（常時表示は邪魔なため・2026-12-02）
       }
       // 座標は画面変換して描く
       drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, toolTier: 1, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText }); // toolTier: 剣は銅ティア(1)＝プレイヤーの銅の剣と同じ見た目。ピッケル側も従来のデフォルト(1)のまま
@@ -7326,7 +7326,7 @@ function netRemoteDrawList() {
       sleep: !!r.slp, wakeP: r.wakeP || 0,
       promptText: (r.down && !r.out && player && !player.down && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 復活させる'
         : (!r.down && r.slp && player && !player.down && !(player.sleepT > 0) && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 起こす'
-        : (!r.down && !r.slp && (r.hp !== undefined ? r.hp : 100) < (r.mhp || 100) && player && !player.down && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 食べ物を渡す' : null
+        : (!r.down && !r.slp && (r.hp !== undefined ? r.hp : 100) < (r.mhp || 100) && player && !player.down && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0 && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 食べ物を渡す' : null
     });
   });
   return out;
