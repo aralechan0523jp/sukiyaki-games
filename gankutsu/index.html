@@ -1980,7 +1980,7 @@ function placeSpecialMonsters() {
 }
 function spawnDrop(x, y, key, n) {
   if (NET.mode === 'guest') return; /* ドロップはホスト管理 */
-  for (var i = 0; i < (n || 1); i++) drops.push({ id: ++NET.dropSeq, x: x + rnd(-9, 9), y: y + rnd(-9, 9), key: key, t: 0, vx: rnd(-30, 30), vy: rnd(-30, 30) });
+  for (var i = 0; i < (n || 1); i++) drops.push({ id: ++NET.dropSeq, x: x + rnd(-9, 9), y: y + rnd(-9, 9), key: key, t: 0, vx: rnd(-30, 30), vy: rnd(-30, 30), pickCd: 0 });
 }
 function addFloater(x, y, text, color) { floaters.push({ x: x, y: y, text: text, color: color || '#fff', t: 0 }); }
 function burst(x, y, color, n, spd) {
@@ -2443,17 +2443,18 @@ function doHandAction() {
   }
   // 何も対象が無い時（最低優先）：選択中のアイテムを1個、足元に落とす（2026-12-02追加）
   if (ITEMS[selKey] && (inv[selKey] || 0) > 0) {
-    addInv(selKey, -1);
-    if (selKey === 'water') { // 水は落とすと拾えなくなり、床が濡れるだけ（60秒で乾く）
-      if (isGuestMode()) netReq({ t: 'dropItem', key: selKey }); // ゲスト：濡れ跡の生成はホスト権威
+    var dropKey = selKey; // addInv→refreshHotbarで選択が'pick'に戻ることがあるため先に固定する（最後の1個を落とすと別アイテムになったり ITEMS['pick'] でエラーになるバグの修正・2026-12-02）
+    addInv(dropKey, -1);
+    if (dropKey === 'water') { // 水は落とすと拾えなくなり、床が濡れるだけ（60秒で乾く）
+      if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey }); // ゲスト：濡れ跡の生成はホスト権威
       else wetPatches.push({ x: player.x + player.face.x * 18, y: player.y + player.face.y * 18, t: 60, seed: (Math.random() * 99999) | 0 });
       SE.spill();
       addFloater(player.x, player.y - 30, '💧 こぼした', '#a5d8ff');
     } else {
-      if (isGuestMode()) netReq({ t: 'dropItem', key: selKey }); // ゲスト：ドロップ生成はホスト権威
-      else spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, selKey, 1);
+      if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey }); // ゲスト：ドロップ生成はホスト権威
+      else { spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, dropKey, 1); if (drops.length) drops[drops.length - 1].pickCd = 2; } // 落とした直後2秒は拾えない（落とした瞬間に拾い直すのを防ぐ）
       SE.pickup();
-      addFloater(player.x, player.y - 30, ITEMS[selKey].icon + ' 落とした', '#cfd8dc');
+      addFloater(player.x, player.y - 30, ITEMS[dropKey].icon + ' 落とした', '#cfd8dc');
     }
     refreshHotbar(); updateHUD();
   }
@@ -3720,8 +3721,9 @@ function update(dt) {
   /* --- ドロップ --- */
   for (var i = drops.length - 1; i >= 0; i--) {
     var d = drops[i]; d.t += dt;
+    if (d.pickCd > 0) d.pickCd -= dt; // 手で落とした直後の拾い直し防止クールダウン
     d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.86; d.vy *= 0.86;
-    if (!p.down && d.t > 0.35) {
+    if (!p.down && d.t > 0.35 && !(d.pickCd > 0)) {
       var dd = dist2(p.x, p.y, d.x, d.y);
       if (dd < 52 * 52) { var a = Math.atan2(p.y - d.y, p.x - d.x); d.x += Math.cos(a) * 190 * dt; d.y += Math.sin(a) * 190 * dt; }
       if (dd < 22 * 22) {
@@ -7378,7 +7380,7 @@ function netBuildWorld() {
     box: box,
     sl: slimes.map(function (s) { return [Math.round(s.x), Math.round(s.y), s.kind, Math.round(s.hp), s.maxhp, Math.round(s.hopT * 10) / 10, s.faceX < 0 ? -1 : 1, s.aimT > 0 ? 1 : 0]; }),
     ar: arrows.map(function (a) { return [Math.round(a.x), Math.round(a.y), Math.round(a.vx), Math.round(a.vy)]; }),
-    dr: drops.map(function (d) { return [d.id || 0, Math.round(d.x), Math.round(d.y), d.key]; }),
+    dr: drops.map(function (d) { return [d.id || 0, Math.round(d.x), Math.round(d.y), d.key, Math.round((d.pickCd || 0) * 10) / 10]; }), // 5番目：手ドロップ直後の拾得クールダウン残り秒
     fc: facilities.map(function (f) { return [f.type, Math.round(f.hp), f.broken ? 1 : 0, f.rebuilding ? Math.round(f.rebuilding.t * 10) / 10 : -1, f.relight ? Math.round(f.relight.t * 10) / 10 : -1, f.repairing ? Math.round(f.repairing.t * 10) / 10 : -1]; }),
     wb: woodBlocks.map(function (w) { return [w.taken ? 1 : 0, w.hp, w.tx, w.ty]; }), // 項目12：復活位置（ランダム化）も同期する
     sh: shrooms.map(function (s) { return s.taken ? '1' : '0'; }).join(''),
@@ -7477,7 +7479,7 @@ function applyWorld(w) {
     arrows.forEach(function (x) { x._snap = false; });
   }
   if (w.dr) {
-    drops = w.dr.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100 }; });
+    drops = w.dr.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100, pickCd: a[4] || 0 }; });
     Object.keys(NET.pendingPick).forEach(function (id) { if (!w.dr.some(function (a) { return a[0] === +id; })) delete NET.pendingPick[id]; });
   }
   if (w.fc) w.fc.forEach(function (a) {
@@ -7566,7 +7568,7 @@ function netProcessReq(q) {
       var di = drops.findIndex(function (d) { return d.id === q.id; });
       if (di >= 0) {
         var d = drops[di];
-        if (!rq || dist2(rq.x, rq.y, d.x, d.y) < 110 * 110) { drops.splice(di, 1); netGive(q.u, d.key, 1); }
+        if (!(d.pickCd > 0) && (!rq || dist2(rq.x, rq.y, d.x, d.y) < 110 * 110)) { drops.splice(di, 1); netGive(q.u, d.key, 1); }
       }
       break;
     }
@@ -7904,7 +7906,7 @@ function netProcessReq(q) {
       // ゲストの任意ドロップ（🖐️で周りに何も無い時）：ホスト権威で本人の足元に生成する。水はアイテムにならず濡れ跡になる
       if (rq && !rq.down && ITEMS[q.key]) {
         if (q.key === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60, seed: (Math.random() * 99999) | 0 });
-        else spawnDrop(rq.x, rq.y, q.key, 1);
+        else { spawnDrop(rq.x, rq.y, q.key, 1); if (drops.length) drops[drops.length - 1].pickCd = 2; } // 落とした直後2秒は本人が拾い直せない
       }
       break;
     }
@@ -8179,7 +8181,7 @@ function guestUpdate(dt) {
   if (!p.down) {
     for (var di2 = 0; di2 < drops.length; di2++) {
       var dd = drops[di2];
-      if (!dd.id || NET.pendingPick[dd.id]) continue;
+      if (!dd.id || NET.pendingPick[dd.id] || dd.pickCd > 0) continue; // 落とした直後2秒は拾わない
       if (dist2(p.x, p.y, dd.x, dd.y) < 22 * 22) { NET.pendingPick[dd.id] = 1; netReq({ t: 'pickup', id: dd.id }); }
     }
     shrooms.forEach(function (s, si) {
