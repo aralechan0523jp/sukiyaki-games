@@ -6528,11 +6528,11 @@ function render() {
     if (f.type === 'core' && (fireFuel > 0 || og > 0)) punch(f.x - ox, f.y - oy, (215 + coreLv * 26 + Math.sin(gameTime * 2.2) * 9) * (1 + og * 1.15), 0.97);
     if (f.type === 'fire' && fireFuel > 0) punch(f.x - ox, f.y - oy, 128 + Math.sin(gameTime * 11) * 8, 0.92);
   });
-  punch(player.x - ox, player.y - oy, hasLantern ? 218 : ((inv.htorch || 0) > 0 ? 120 : 60), 0.95);
+  punch(player.x - ox, player.y - oy, hasLantern ? 180 : ((inv.htorch || 0) > 0 ? 120 : 60), 0.95);
   companions.forEach(function (c) { punch(c.x - ox, c.y - oy, c.role === 'lamp' ? 138 : 74, 0.9); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) { if (!r.down) punch(r.x - ox, r.y - oy, 110, 0.9); });
-  torches.forEach(function (tc) { punch(tc.x - ox, tc.y - oy, 112 + Math.sin(gameTime * 9 + tc.x) * 6, 0.92); });
-  drops.forEach(function (d) { if (d.lit) punch(d.x - ox, d.y - oy, 112 + Math.sin(gameTime * 9 + d.x) * 6, 0.92); }); // 落としたたいまつの明かり（2026-12-02追加）
+  torches.forEach(function (tc) { punch(tc.x - ox, tc.y - oy, 100 + Math.sin(gameTime * 9 + tc.x) * 5, 0.92); }); // 篝火の明かり半径100（2026-12-02変更）
+  drops.forEach(function (d) { if (d.lit) punch(d.x - ox, d.y - oy, 60 + Math.sin(gameTime * 9 + d.x) * 3, 0.92); }); // 落としたたいまつの明かり：半径60（2026-12-02変更）
   // クリスタル壁・キノコのほのかな光（開始・献上の演出中は出さない：暗転した画面にこの光だけが浮いて見えてしまうため）
   var cutActive = (typeof startCut !== 'undefined' && !!startCut) || (typeof offerCut !== 'undefined' && !!offerCut);
   if (!cutActive) {
