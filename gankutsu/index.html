@@ -2376,19 +2376,13 @@ function doHandAction() {
   // 近くの仲間に食べ物を渡して回復（ゼリー・キノコでは体力は増えない）
   var mate = null, mateD = 60 * 60;
   companions.forEach(function (c) { if (c.down) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < mateD) { mateD = d; mate = c; } });
-  if (mate && (mate.hp < mate.maxhp || (ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0))) {
+  if (mate && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0) { // 食べ物を選択中だけ渡せる（2026-12-02仕様変更：自動選択は廃止）
     if (mate.hp >= mate.maxhp) { toast(mate.name + ' は元気（HP満タン）'); return; }
-    if (ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0 && !healFoodKey(selKey)) {
+    if (!healFoodKey(selKey)) {
       toast('🍄 ゼリー・キノコでは回復しない', 3000);
       return;
     }
-    var foodKey = pickFoodForCompanion();
-    if (!foodKey) {
-      var hasAnyFood = ITEM_ORDER.some(function (k) { return ITEMS[k].food && (inv[k] || 0) > 0; });
-      if (hasAnyFood) toast('🍲 回復食を持っていない', 3000);
-      else toast('渡せる料理を持っていない', 2800);
-      return;
-    }
+    var foodKey = selKey;
     var heal = foodHealAmount(foodKey);
     addInv(foodKey, -1);
     if (NET.mode === 'guest') { netReq({ t: 'feedMate', i: companions.indexOf(mate), key: foodKey }); refreshHotbar(); updateHUD(); return; }
@@ -2409,15 +2403,10 @@ function doHandAction() {
       var d = dist2(player.x, player.y, e.x, e.y);
       if (d < rpD) { rpD = d; rp = { uid: e.uid, x: e.x, y: e.y, hp: (rr.hp !== undefined ? rr.hp : 100), maxhp: rr.mhp || 100, name: rr.name || '仲間' }; }
     });
-    if (rp && (rp.hp < rp.maxhp || (ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0))) {
+    if (rp && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0) { // 食べ物を選択中だけ渡せる（自動選択は廃止）
       if (rp.hp >= rp.maxhp) { toast(rp.name + ' は元気（HP満タン）'); return; }
-      if (ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0 && !healFoodKey(selKey)) { toast('🍄 ゼリー・キノコでは回復しない', 3000); return; }
-      var pFood = pickFoodForCompanion();
-      if (!pFood) {
-        var hasAnyFood2 = ITEM_ORDER.some(function (k) { return ITEMS[k].food && (inv[k] || 0) > 0; });
-        if (hasAnyFood2) toast('🍲 回復食を持っていない', 3000); else toast('渡せる料理を持っていない', 2800);
-        return;
-      }
+      if (!healFoodKey(selKey)) { toast('🍄 ゼリー・キノコでは回復しない', 3000); return; }
+      var pFood = selKey;
       var pHeal = foodHealAmount(pFood);
       addInv(pFood, -1);
       if (isGuestMode()) netReq({ t: 'feedPlayer', u: rp.uid, key: pFood });
