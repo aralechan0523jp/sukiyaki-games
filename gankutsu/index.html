@@ -996,6 +996,7 @@ function slimeKindR(kind) { return SLIME_R[kind] || 13; }
 /* ---------------- ゲーム状態 ---------------- */
 var state = 'title'; // title | play
 var player, companions = [], slimes = [], arrows = [], drops = [], particles = [], floaters = [], torches = [], shrooms = [], plots = [], facilities = [], woodBlocks = [];
+var wetPatches = []; // 水を落とした場所の濡れ跡（拾えず、60秒で乾く。見た目のみ）
 var inv = {}, box = {};
 var pickTier = 1, swordTier = 0, hasLantern = false, hasCompass = false; // hasCompass＝方位磁石（アーティファクトの方向を示す装備フラグ。ランタンと同じ所持フラグ型）
 /* 手持ちたいまつ（htorch）：持っている間だけ自分の明かりが広がる。1本60秒で燃え尽き、常に1本ずつ燃える */
@@ -1318,7 +1319,7 @@ function carvePath(x1, y1, x2, y2, w) {
 function genMap() {
   grid = new Array(MW * MH).fill(1);
   tileHp = new Float32Array(MW * MH);
-  facilityTiles = {}; facilities = []; torches = []; shrooms = []; plots = []; woodBlocks = []; woodTileMap = {};
+  facilityTiles = {}; facilities = []; torches = []; shrooms = []; plots = []; woodBlocks = []; woodTileMap = {}; wetPatches = []; // 濡れ跡は階ごとに消える
   offerChests = []; offerChestsOwner = ''; spiritOffer = null; // メダル献上の精霊フェーズは階ごとに消える（マップ再生成でリセット）
   if (typeof netHideRoulette === 'function') netHideRoulette(); // 階移動の瞬間にルーレット表示が残っていたら消す（保険）
   if (typeof netHidePouchPanel === 'function') netHidePouchPanel();
@@ -2421,10 +2422,17 @@ function doHandAction() {
   // 何も対象が無い時（最低優先）：選択中のアイテムを1個、足元に落とす（2026-12-02追加）
   if (ITEMS[selKey] && (inv[selKey] || 0) > 0) {
     addInv(selKey, -1);
-    if (isGuestMode()) netReq({ t: 'dropItem', key: selKey }); // ゲスト：ドロップ生成はホスト権威
-    else spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, selKey, 1);
-    SE.pickup();
-    addFloater(player.x, player.y - 30, ITEMS[selKey].icon + ' 落とした', '#cfd8dc');
+    if (selKey === 'water') { // 水は落とすと拾えなくなり、床が濡れるだけ（60秒で乾く）
+      if (isGuestMode()) netReq({ t: 'dropItem', key: selKey }); // ゲスト：濡れ跡の生成はホスト権威
+      else wetPatches.push({ x: player.x + player.face.x * 18, y: player.y + player.face.y * 18, t: 60 });
+      SE.pickup();
+      addFloater(player.x, player.y - 30, '💧 こぼした', '#a5d8ff');
+    } else {
+      if (isGuestMode()) netReq({ t: 'dropItem', key: selKey }); // ゲスト：ドロップ生成はホスト権威
+      else spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, selKey, 1);
+      SE.pickup();
+      addFloater(player.x, player.y - 30, ITEMS[selKey].icon + ' 落とした', '#cfd8dc');
+    }
     refreshHotbar(); updateHUD();
   }
 }
@@ -3745,6 +3753,8 @@ function update(dt) {
   woodBlocks.forEach(function (wb) {
     if (wb.taken) { wb.respawnT -= dt; if (wb.respawnT <= 0) respawnWoodBlock(wb); }
   });
+  // 濡れ跡は60秒で乾く（ゲストはスナップショットで追随するのでローカルでは減らさない）
+  if (!isGuestMode()) for (var wpi = wetPatches.length - 1; wpi >= 0; wpi--) { wetPatches[wpi].t -= dt; if (wetPatches[wpi].t <= 0) wetPatches.splice(wpi, 1); }
 
   /* --- 施設の作り直し進捗（近くにいる間だけ進む・約20秒） --- */
   facilities.forEach(function (f) {
@@ -6247,6 +6257,16 @@ function render() {
       drawPillLabel(px, py - 27, '🖐️ 宝箱', '#ffd94d');
     }
   });
+  // 床の濡れ跡（水を落とした場所。60秒で乾く）
+  wetPatches.forEach(function (wp) {
+    var wx = wp.x - ox, wy = wp.y - oy;
+    if (wx < -40 || wy < -40 || wx > W + 40 || wy > H + 40) return;
+    var wa = clamp(wp.t / 60, 0, 1) * 0.38 + 0.05;
+    ctx.fillStyle = 'rgba(38,78,140,' + wa.toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(wx, wy, 17, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(90,150,220,' + (wa * 0.8).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(wx - 5, wy - 2, 5, 3, 0, 0, 7); ctx.fill();
+  });
   // ドロップ
   drops.forEach(function (d) {
     var px = d.x - ox, py = d.y - oy + Math.sin(gameTime * 4 + d.x) * 2;
@@ -7336,6 +7356,7 @@ function netBuildWorld() {
     sh: shrooms.map(function (s) { return s.taken ? '1' : '0'; }).join(''),
     pl: plots.map(function (p) { return [p.stage, p.wet ? 1 : 0, p.planted ? 1 : 0]; }), // 畑：[成長段階, 水やり済み, 植え付け済み]
     tc: torches.map(function (t) { return [t.tx, t.ty, t.hp == null ? 3 : t.hp]; }),
+    wp: wetPatches.map(function (w2) { return [Math.round(w2.x), Math.round(w2.y), Math.round(w2.t)]; }),
     cq: cookQueue.map(function (j) { return [j.give, j.name, Math.round(j.t * 10) / 10]; }), // 料理キュー（ホスト権威）
     sq: smeltQueue.map(function (j) { return [j.from, j.to, Math.round(j.t * 10) / 10]; }), // 精錬キュー（ホスト権威）
     bq: craftQueue.map(function (j) { return [j.key, j.name, Math.round(j.t * 10) / 10, j.owner || '']; }), // クラフトキュー（ホスト権威。owner は作成中表示と二重注文防止用）
@@ -7443,6 +7464,7 @@ function applyWorld(w) {
   Object.keys(NET.pendingShroom).forEach(function (i) { if (shrooms[+i] && shrooms[+i].taken) delete NET.pendingShroom[i]; });
   if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; } });
   if (w.tc) torches = w.tc.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
+  if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2] }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
   smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
   craftQueue = (w.bq || []).map(function (a) { return { kind: 'craft', key: a[0], name: a[1], t: a[2], cost: {}, owner: a[3] || 'host' }; });
@@ -7845,8 +7867,11 @@ function netProcessReq(q) {
       break;
     }
     case 'dropItem': {
-      // ゲストの任意ドロップ（🖐️で周りに何も無い時）：ホスト権威で本人の足元に生成する
-      if (rq && !rq.down && ITEMS[q.key]) spawnDrop(rq.x, rq.y, q.key, 1);
+      // ゲストの任意ドロップ（🖐️で周りに何も無い時）：ホスト権威で本人の足元に生成する。水はアイテムにならず濡れ跡になる
+      if (rq && !rq.down && ITEMS[q.key]) {
+        if (q.key === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60 });
+        else spawnDrop(rq.x, rq.y, q.key, 1);
+      }
       break;
     }
     case 'dropAll': {
