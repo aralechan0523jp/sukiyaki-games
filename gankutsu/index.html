@@ -3046,6 +3046,7 @@ function planSlimeHop(s, target) {
   }
   return false;
 }
+var LAND_DELAY = { blue: 0.3, redL: 0.24, yellowL: 0.18, purpleL: 0.12 }; // 着地後の間（秒）：種類別（2026-12-06決定）
 function advanceJump(s, dt) {
   var j = s.jump; if (!j) return;
   j.t += dt;
@@ -3054,7 +3055,7 @@ function advanceJump(s, dt) {
   s.y = j.fy + (j.ty - j.fy) * pr;
   s.jumpH = Math.sin(pr * Math.PI) * (j.h || (j.water ? 46 : 26));
   if (pr >= 1) {
-    s.jump = null; s.jumpH = 0; s.squashT = 0.16; s.hopCd = 0.05;
+    s.jump = null; s.jumpH = 0; s.squashT = 0.16; s.hopCd = (LAND_DELAY[s.kind] != null ? LAND_DELAY[s.kind] : 0.3); // 着地後の間（種類別）
     if (j.waterLand) { s.onWater = true; burst(s.x, s.y + s.r * 0.6, '#7ab8ff', 8, 90); } // 湖渡り：水面に着地
     else if (s.onWater) s.onWater = false; // 陸に上がった
     burst(s.x, s.y + s.r * 0.6, j.water ? '#7ab8ff' : '#cbbffa', 6, 70);
