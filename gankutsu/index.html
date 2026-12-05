@@ -501,6 +501,40 @@ var SE = {
       for (var k = 0; k < 6; k++) { nz(t0 + dt2, 0.025, [1100, 1500, 2000, 2600][k % 4], 0.045, 0.008); dt2 += 0.03 + Math.random() * 0.03; }
     } catch (e) {}
   },
+  land: function (v) { // 青・大型の着地音「ズドン」（2026-12-06に landg_3s で決定：ゴジラの足音風。重低音サブ105→30Hz＋胴95Hz＋地響きノイズ。0.38秒で、最後は必ず無音までフェードアウト）
+    if (!AC || muted) return;
+    try {
+      var t0 = AC.currentTime;
+      v = (v == null ? 1 : v);
+      var mg = AC.createGain();
+      mg.gain.setValueAtTime(1, t0);
+      mg.gain.setValueAtTime(1, t0 + 0.17);
+      mg.gain.linearRampToValueAtTime(0, t0 + 0.38);
+      mg.connect(AC.destination);
+      function nzL(ts, dur, lp, vol, tau) {
+        var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        var s = AC.createBufferSource(); s.buffer = buf;
+        var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+        var g = AC.createGain();
+        g.gain.setValueAtTime(vol, ts);
+        g.gain.setTargetAtTime(0, ts, tau);
+        s.connect(f); f.connect(g); g.connect(mg); s.start(ts); s.stop(ts + dur + 0.05);
+      }
+      var o = AC.createOscillator(), og = AC.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(105, t0);
+      o.frequency.exponentialRampToValueAtTime(30, t0 + 0.12);
+      og.gain.setValueAtTime(0.5 * v, t0);
+      og.gain.setTargetAtTime(0, t0, 0.05);
+      o.connect(og); og.connect(mg); o.start(t0); o.stop(t0 + 0.4);
+      var o2 = AC.createOscillator(), og2 = AC.createGain();
+      o2.type = 'sine'; o2.frequency.setValueAtTime(95, t0);
+      og2.gain.setValueAtTime(0.26 * v, t0);
+      og2.gain.setTargetAtTime(0, t0, 0.028);
+      o2.connect(og2); og2.connect(mg); o2.start(t0); o2.stop(t0 + 0.4);
+      nzL(t0, 0.36, 110, 0.5 * v, 0.08);
+    } catch (e) {}
+  },
   pickup: function () { beep(500, 0.1, 'sine', 0.07, 1400); }, // 拾う音（2026-12-01に別案3「ポップな上昇スイープ1音」で決定）
   order: function () { beep(1046, 0.16, 'sine', 0.055); }, // 料理注文の音（2026-12-01に注文案5「明るい1音」で決定。以前は食べる音と共有していた）
   eat: function () { // 食べる音「ガブガブ案3」（2026-12-01に決定）：大きくガブッ（0.17秒）→ガブガブ2回→ゴクン。かじり＝LP1000Hzノイズ（山なり）＋歯のスナップ（HPノイズ）＋125Hzサインの沈み込み
@@ -2923,21 +2957,54 @@ function blueAdjacentBreakable(s) {
 function hopLandCheck(x, y, r, ignoreWater) {
   var minTx = Math.floor((x - r) / T), maxTx = Math.floor((x + r) / T);
   var minTy = Math.floor((y - r) / T), maxTy = Math.floor((y + r) / T);
-  var ctx2 = Math.floor(x / T), cty2 = Math.floor(y / T);
-  var brk = null, water = false;
+  var smash = false, water = false;
   for (var ty = minTy; ty <= maxTy; ty++) for (var tx = minTx; tx <= maxTx; tx++) {
     if (!isSolidTile(tx, ty)) continue;
     var cx = clamp(x, tx * T, tx * T + T), cy = clamp(y, ty * T, ty * T + T);
     if (dist2(x, y, cx, cy) >= r * r) continue;
     var t = tileAt(tx, ty);
     if (t === 6) { if (!ignoreWater) water = true; continue; }
-    var b = breakableAt(tx, ty);
-    if (b && tx === ctx2 && ty === cty2) { brk = b; continue; }
-    return { res: 'blocked' };
+    if (smashableAt(tx, ty)) { smash = true; continue; } // 足元に壊せるものがあっても着地できる（着地で全部壊す）
+    return { res: 'blocked' }; // 岩盤・宝箱・コアなど壊せない固体があると着地できない
   }
-  if (brk) return { res: 'break', brk: brk };
+  if (smash) return { res: 'break' };
   if (water) return { res: 'water' };
   return { res: 'free' };
+}
+/* そのマスが着地の衝撃で壊せるか：壁タイル（岩盤以外）・木ブロック・壊せる施設（コアは対象外）。宝箱は壊せない */
+function smashableAt(tx, ty) {
+  var wb = woodTileMap[tx + ',' + ty];
+  if (wb && !wb.taken) return true;
+  var t = tileAt(tx, ty);
+  if (isWallTile(t) && t !== 7) return true;
+  var f = facilityTiles[tx + ',' + ty];
+  if (f && !f.broken && REBUILD_COST[f.type]) return true;
+  return false;
+}
+/* 着地の衝撃で、足元（半径＝本体＋16px、約4〜5マス分）の壊せるものを全部壊す。宝箱・岩盤・コアは壊れない */
+function smashLanding(s) {
+  var R = s.r + 16, smashed = false;
+  var minTx = Math.floor((s.x - R) / T), maxTx = Math.floor((s.x + R) / T);
+  var minTy = Math.floor((s.y - R) / T), maxTy = Math.floor((s.y + R) / T);
+  for (var ty = minTy; ty <= maxTy; ty++) for (var tx = minTx; tx <= maxTx; tx++) {
+    var cx = clamp(s.x, tx * T, tx * T + T), cy = clamp(s.y, ty * T, ty * T + T);
+    if (dist2(s.x, s.y, cx, cy) >= R * R) continue;
+    var t = tileAt(tx, ty);
+    if (isWallTile(t) && t !== 7) { if (slimeBreakTile(tx, ty, 99999)) smashed = true; continue; }
+    var wb = woodTileMap[tx + ',' + ty];
+    if (wb && !wb.taken) { slimeBreakWood(wb, 9999); smashed = true; continue; }
+    var f = facilityTiles[tx + ',' + ty];
+    if (f && !f.broken && REBUILD_COST[f.type]) { damageFacility(f, 9999); continue; } // 施設は専用の破壊音・処理があるので smashed には数えない
+    for (var ti = torches.length - 1; ti >= 0; ti--) {
+      if (torches[ti].tx === tx && torches[ti].ty === ty) {
+        var tc = torches[ti]; torches.splice(ti, 1);
+        spawnDrop(tc.x, tc.y, 'jelly', 1); spawnDrop(tc.x, tc.y, 'stone', 5);
+        burst(tc.x, tc.y, '#ffb066', 8, 90); smashed = true;
+      }
+    }
+  }
+  if (smashed && typeof player !== 'undefined' && player && dist2(s.x, s.y, player.x, player.y) < 520 * 520) SE.brkBig();
+  return smashed;
 }
 function planSlimeHop(s, target) {
   var dx = target.x - s.x, dy = target.y - s.y;
@@ -2991,9 +3058,9 @@ function advanceJump(s, dt) {
     if (j.waterLand) { s.onWater = true; burst(s.x, s.y + s.r * 0.6, '#7ab8ff', 8, 90); } // 湖渡り：水面に着地
     else if (s.onWater) s.onWater = false; // 陸に上がった
     burst(s.x, s.y + s.r * 0.6, j.water ? '#7ab8ff' : '#cbbffa', 6, 70);
-    if (j.brk) {
-      if (j.brk.wb) slimeBreakWood(j.brk.wb, 9999); else slimeBreakTile(j.brk.tx, j.brk.ty, 99999);
-      if (typeof p !== 'undefined' && dist2(s.x, s.y, p.x, p.y) < 520 * 520) SE.hitRock();
+    if (s.kind === 'blue' || s.elite) { // 着地のズドン＋足元の壊せるものは全部破壊（宝箱・岩盤・コアは壊れない）
+      if (!j.waterLand) smashLanding(s);
+      if (typeof player !== 'undefined' && player) { var ld2 = dist2(s.x, s.y, player.x, player.y); if (ld2 < 620 * 620) SE.land((j.waterLand ? 0.6 : 1) * (1 - Math.sqrt(ld2) / 620 * 0.55)); }
     }
   }
 }
@@ -7756,6 +7823,7 @@ function applyWorld(w) {
       });
       if (!s) { s = makeSlime(a[0], a[1], a[2]); slimes.push(s); s.x = a[0]; s.y = a[1]; }
       s._snap = true; used.push(s);
+      if (a[9] && !s.sqSync && (a[2] === 'blue' || a[2] === 'redL' || a[2] === 'yellowL' || a[2] === 'purpleL') && typeof player !== 'undefined' && player) { var gl2 = dist2(a[0], a[1], player.x, player.y); if (gl2 < 620 * 620) SE.land(1 - Math.sqrt(gl2) / 620 * 0.55); } // ゲスト：着地の瞬間にズドン
       s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5]; s.jumpH = a[8] || 0; s.sqSync = a[9] ? 1 : 0;
       s._ib = netIbPush(s._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       s.predHp = undefined; // 楽観表示の予測HPは権威値でリセット（予測は表示専用・ここで必ず整合させる）
