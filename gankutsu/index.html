@@ -1995,6 +1995,7 @@ function makeSlime(x, y, kind) {
     hp: hp, maxhp: hp,
     speed: d.speed, atk: d.atk, aggroT: 0, lockT: null, // lockT：完全執念（青・ミミック・大型）の固定対象。それ以外は未使用
     hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, brkCd: 0, dead: false,
+    jump: null, jumpH: 0, hopCd: rnd(0, 0.2), squashT: 0, retargetT: rnd(2, 3), // 青・大型専用：ジャンプ移動と標的切り替え用
     whimsyT: rnd(2.5, 5), // 青スライム・ミミック・大型の気まぐれ破壊の次回判定までの秒数（それ以外は未使用）
     wanderX: -1, wanderY: -1, wanderT: 0, wanderRest: rnd(1, 3), // 青スライム・大型の気まぐれ移動（ワンダリング）用：行き先・制限時間・休止タイマー
     stuckX: x, stuckY: y, stuckT: 0, stuckCd: 0, // 挟まり最終保険用：足踏み検出のアンカー位置・経過時間・発動後クールダウン
@@ -2779,6 +2780,7 @@ function mineTile(tx, ty, tier, who) {
   return true;
 }
 function damageSlime(s, dmg, dir, volMul) {
+  if (s.jump) return; // ジャンプ中（青・大型）は攻撃も被弾もなし
   if (NET.mode === 'guest') { netHitSlime(s, dmg, dir); return; }
   s.hp -= dmg; s.hurtT = 0.18;
   if (s.fly) { s.x += dir.x * 16; s.y += dir.y * 16; } // 飛行モンスターは壁をすり抜けるのでノックバックも直接移動
@@ -2912,6 +2914,81 @@ function blueAdjacentBreakable(s) {
   }
   if (!list.length) return null;
   return list[irnd(0, list.length - 1)];
+}
+
+/* ---------------- 青スライム・大型のホップ（ジャンプ）移動（2026-12-06） ----------------
+   追跡中は通常移動ではなくホップで進む。水に来たら最大約3マス先の対岸まで長いジャンプ。
+   着地点の中心タイルが壁／木ブロックなら、着地の衝撃で壊す。空中は攻撃・被弾なし */
+/* 着地点チェック：'free' そのまま着地可 / 'break' 中心タイルの壊せるものを壊して着地 / 'water' 水に重なる / 'blocked' 不可 */
+function hopLandCheck(x, y, r, ignoreWater) {
+  var minTx = Math.floor((x - r) / T), maxTx = Math.floor((x + r) / T);
+  var minTy = Math.floor((y - r) / T), maxTy = Math.floor((y + r) / T);
+  var ctx2 = Math.floor(x / T), cty2 = Math.floor(y / T);
+  var brk = null, water = false;
+  for (var ty = minTy; ty <= maxTy; ty++) for (var tx = minTx; tx <= maxTx; tx++) {
+    if (!isSolidTile(tx, ty)) continue;
+    var cx = clamp(x, tx * T, tx * T + T), cy = clamp(y, ty * T, ty * T + T);
+    if (dist2(x, y, cx, cy) >= r * r) continue;
+    var t = tileAt(tx, ty);
+    if (t === 6) { if (!ignoreWater) water = true; continue; }
+    var b = breakableAt(tx, ty);
+    if (b && tx === ctx2 && ty === cty2) { brk = b; continue; }
+    return { res: 'blocked' };
+  }
+  if (brk) return { res: 'break', brk: brk };
+  if (water) return { res: 'water' };
+  return { res: 'free' };
+}
+function planSlimeHop(s, target) {
+  var dx = target.x - s.x, dy = target.y - s.y;
+  var dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 1) return false;
+  var ux = dx / dist, uy = dy / dist;
+  var hopLen = Math.min(s.speed * 0.30, dist - s.r * 0.4);
+  if (hopLen < 26) return false;
+  s.faceX = ux < 0 ? -1 : 1;
+  var scales = [1, 0.7, 0.45];
+  for (var i = 0; i < scales.length; i++) {
+    var lx = s.x + ux * hopLen * scales[i], ly = s.y + uy * hopLen * scales[i];
+    var chk = hopLandCheck(lx, ly, s.r, false);
+    if (chk.res === 'free' || chk.res === 'break') {
+      s.jump = { fx: s.x, fy: s.y, tx: lx, ty: ly, t: 0, dur: 0.26, brk: chk.brk || null, water: false };
+      return true;
+    }
+    if (chk.res === 'water' && scales[i] === 1) {
+      // 水を飛び越える：進行方向に最大120px先まで対岸（水でないタイル）を探す
+      var mx = lx, my = ly, found = false;
+      for (var step = 0; step < 12; step++) {
+        mx += ux * 10; my += uy * 10;
+        if (tileAt(Math.floor(mx / T), Math.floor(my / T)) !== 6) { found = true; break; }
+      }
+      if (found) {
+        var ex = mx + ux * s.r * 0.7, ey = my + uy * s.r * 0.7;
+        var chk2 = hopLandCheck(ex, ey, s.r, true);
+        if (chk2.res === 'free' || chk2.res === 'break') {
+          s.jump = { fx: s.x, fy: s.y, tx: ex, ty: ey, t: 0, dur: 0.45, brk: chk2.brk || null, water: true };
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+function advanceJump(s, dt) {
+  var j = s.jump; if (!j) return;
+  j.t += dt;
+  var pr = Math.min(1, j.t / j.dur);
+  s.x = j.fx + (j.tx - j.fx) * pr;
+  s.y = j.fy + (j.ty - j.fy) * pr;
+  s.jumpH = Math.sin(pr * Math.PI) * (j.water ? 46 : 26);
+  if (pr >= 1) {
+    s.jump = null; s.jumpH = 0; s.squashT = 0.16; s.hopCd = 0.05;
+    burst(s.x, s.y + s.r * 0.6, j.water ? '#7ab8ff' : '#cbbffa', 6, 70);
+    if (j.brk) {
+      if (j.brk.wb) slimeBreakWood(j.brk.wb, 9999); else slimeBreakTile(j.brk.tx, j.brk.ty, 99999);
+      if (typeof p !== 'undefined' && dist2(s.x, s.y, p.x, p.y) < 520 * 520) SE.hitRock();
+    }
+  }
 }
 
 /* ---------------- 青スライム・大型の気まぐれ移動（ワンダリング） ----------------
@@ -4156,6 +4233,8 @@ function update(dt) {
     if (s.atkCd > 0) s.atkCd -= dt;
     if (s.brkCd > 0) s.brkCd -= dt;
     if (s.aimT > 0) s.aimT -= dt;
+    if (s.squashT > 0) s.squashT -= dt;
+    if (s.jump) advanceJump(s, dt);
     s.hopT += dt;
     if (!s.fly) unstickEntity(s); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（飛行モンスターは壁の中が正常なので除外）
     if (s.kind === 'goblin') { updateGoblin(s, dt); continue; }
@@ -4166,6 +4245,7 @@ function update(dt) {
     companions.forEach(function (c) { if (c.down) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; } });
     facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; } });
     netRemoteEnts().forEach(function (e) { if (e.down) return; var rd2 = dist2(s.x, s.y, e.x, e.y); if (rd2 < td) { td = rd2; target = e; targetFac = null; } });
+    var nearT = target, nearTd = td, nearFac = targetFac; // 標的切り替え判定用：この時点の「一番近い対象」
     // 完全執念（青・ミミック・大型のみ）：一度目をつけた対象（lockT）は、距離がどれだけ離れても諦めず追い続ける。
     // 諦めるのは対象が気絶／脱落（施設は破壊）した時だけで、その場合は通常の索敵に戻る
     var persistent = (s.kind === 'blue' || s.kind === 'mimic' || s.elite);
@@ -4187,6 +4267,14 @@ function update(dt) {
           targetFac = ltFac ? s.lockT : null;
           td = dist2(s.x, s.y, target.x, target.y);
           s.aggroT = 6; // 執念中はタイマーを切らさない
+          // 標的切り替え（青・大型のみ、2026-12-06）：2.5秒に1回、距離が半分以下の一番近い相手がいたら乗り換える
+          if (s.kind === 'blue' || s.elite) {
+            s.retargetT -= dt;
+            if (s.retargetT <= 0) {
+              s.retargetT = 2.5;
+              if (nearT && nearT !== s.lockT && nearTd < td * 0.25) { s.lockT = nearT; target = nearT; targetFac = nearFac; td = nearTd; }
+            }
+          }
         }
       }
     }
@@ -4199,12 +4287,24 @@ function update(dt) {
       var stopR = targetFac ? 24 : 14;
       var hop = Math.sin(s.hopT * 5.2) > 0.25;
       var blueBlock = null; // 青スライムが進路を塞がれている障害物（このフレームで移動できなかった場合に記録）
+      // 青・大型は追跡中ホップ（ジャンプ）で移動する（2026-12-06）。空中は advanceJump が進めるので、ここでは通常移動を止めるだけ
+      var hopper = (s.kind === 'blue' || s.elite);
+      var skipMove = false;
+      if (hopper) {
+        if (s.jump) skipMove = true;
+        else if (td <= (s.r + stopR) * (s.r + stopR)) skipMove = true; // 攻撃範囲内では跳ばない
+        else {
+          s.hopCd -= dt;
+          if (s.hopCd <= 0) { if (planSlimeHop(s, target)) skipMove = true; } // 跳べなければ従来移動＋ブロック破壊にフォールバック
+          else skipMove = true; // しゃがみ（溜め）中
+        }
+      }
       if (s.fly && td > (s.r + stopR) * (s.r + stopR)) {
         // 飛行モンスター：壁・木ブロック・水の衝突を無視してターゲットへ直進する（ホップの合間も止まらない）
         var saF = Math.atan2(target.y - s.y, target.x - s.x);
         s.x = clamp(s.x + Math.cos(saF) * s.speed * dt, 8, MW * T - 8);
         s.y = clamp(s.y + Math.sin(saF) * s.speed * dt, 8, MH * T - 8);
-      } else if (hop && td > (s.r + stopR) * (s.r + stopR)) {
+      } else if (hop && !skipMove && td > (s.r + stopR) * (s.r + stopR)) {
         var sa = Math.atan2(target.y - s.y, target.x - s.x);
         if (s.kind === 'blue' || s.kind === 'mimic' || s.elite) {
           // 移動前後を比べて「進めていない」ことを検出する（滑って回り込めている間は壊さない）
@@ -4218,7 +4318,7 @@ function update(dt) {
           tryMove(s, Math.cos(sa) * s.speed * dt, Math.sin(sa) * s.speed * dt);
         }
       }
-      if (s.atkCd <= 0) {
+      if (s.atkCd <= 0 && !s.jump) {
         if (targetFac) {
           // 施設に接したら、人と同じ攻撃力で施設を攻撃する（壁タイル・木ブロック越しは当たらない）
           if (td < (s.r + 27) * (s.r + 27) && !losBlocked(s.x, s.y, targetFac.x, targetFac.y)) { s.atkCd = 1.0; damageFacility(targetFac, s.atk || 8); }
@@ -5912,6 +6012,8 @@ function drawSlime(s, ox, oy) {
   var x = s.x - ox, y = s.y - oy;
   var by = s.fly ? y + Math.sin(s.hopT * 2.4) * 3 - 7 : y; // 飛行モンスター（黒スライム）は少し浮かせて上下に揺らす（影は地面に残す）
   var sq = 1 + Math.sin(s.hopT * 5.2) * 0.1;
+  if (s.jumpH) { by -= s.jumpH; sq = 0.93; } // ジャンプ中は体を持ち上げて少し伸ばす（影は地面に残る）
+  else if ((s.squashT && s.squashT > 0) || s.sqSync) sq = 1.22; // 着地のつぶれ
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath(); ctx.ellipse(x, y + s.r * 0.85, s.r * 0.9, s.r * 0.28, 0, 0, 7); ctx.fill();
   var scol2 = SLIME_COLORS[s.kind || 'green'] || SLIME_COLORS.green;
@@ -7561,7 +7663,7 @@ function netBuildWorld() {
     fire: Math.round(fireFuel * 100) / 100,
     ce: coreEnergy, cl: coreLv, cleared: cleared ? 1 : 0,
     box: box,
-    sl: slimes.map(function (s) { return [Math.round(s.x), Math.round(s.y), s.kind, Math.round(s.hp), s.maxhp, Math.round(s.hopT * 10) / 10, s.faceX < 0 ? -1 : 1, s.aimT > 0 ? 1 : 0]; }),
+    sl: slimes.map(function (s) { return [Math.round(s.x), Math.round(s.y), s.kind, Math.round(s.hp), s.maxhp, Math.round(s.hopT * 10) / 10, s.faceX < 0 ? -1 : 1, s.aimT > 0 ? 1 : 0, Math.round(s.jumpH || 0), (s.squashT > 0 ? 1 : 0)]; }),
     ar: arrows.map(function (a) { return [Math.round(a.x), Math.round(a.y), Math.round(a.vx), Math.round(a.vy)]; }),
     dr: drops.map(function (d) { return [d.id || 0, Math.round(d.x), Math.round(d.y), d.key, Math.round((d.pickCd || 0) * 10) / 10, d.lit ? 1 : 0]; }), // 5番目：手ドロップ直後の拾得クールダウン残り秒／6番目：落ちたたいまつの明かり
     fc: facilities.map(function (f) { return [f.type, Math.round(f.hp), f.broken ? 1 : 0, f.rebuilding ? Math.round(f.rebuilding.t * 10) / 10 : -1, f.relight ? Math.round(f.relight.t * 10) / 10 : -1, f.repairing ? Math.round(f.repairing.t * 10) / 10 : -1]; }),
@@ -7617,7 +7719,7 @@ function applyWorld(w) {
       });
       if (!s) { s = makeSlime(a[0], a[1], a[2]); slimes.push(s); s.x = a[0]; s.y = a[1]; }
       s._snap = true; used.push(s);
-      s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5];
+      s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5]; s.jumpH = a[8] || 0; s.sqSync = a[9] ? 1 : 0;
       s._ib = netIbPush(s._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       s.predHp = undefined; // 楽観表示の予測HPは権威値でリセット（予測は表示専用・ここで必ず整合させる）
       s.dead = a[3] <= 0; // HP0以下は死亡扱い（ゴブリンの復活待ちをゲストでも非表示にする）
