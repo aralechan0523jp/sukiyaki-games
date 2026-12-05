@@ -3652,22 +3652,22 @@ function openPanel(type) {
       { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
       { key: 'lantern', icon: lanternIconHtml(), name: 'ランタン', desc: '自分のまわりが明るくなる', cost: { copperIngot: 10, blueJelly: 1 }, show: true, done: false },
       { key: 'compass', icon: itemIconHtml('compass'), name: '方位磁石', desc: 'アーティファクトのある方向を矢印で示す', cost: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3 }, show: true, done: false },
-      { key: 'pick1', icon: '⛏️', name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
-      { key: 'pick2', icon: '⛏️', name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
-      { key: 'pick3', icon: '⛏️', name: '鉄のピッケル', desc: '', cost: { ironIngot: 20, stone: 50 }, show: true, done: false },
-      { key: 'pick4', icon: '⛏️', name: 'クリスタルのピッケル', desc: '', cost: { crystal: 30, stone: 80 }, show: true, done: false },
-      { key: 'sword1', icon: '🗡️', name: '銅の剣', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
-      { key: 'sword2', icon: '🗡️', name: '鉄の剣', desc: '', cost: { ironIngot: 20, stone: 60 }, show: true, done: false },
-      { key: 'sword3', icon: '🗡️', name: 'クリスタルの剣', desc: '', cost: { crystal: 30, stone: 90 }, show: true, done: false },
-      { key: 'boots1', icon: '🥾', name: '銅の靴', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
-      { key: 'boots2', icon: '🥾', name: '鉄の靴', desc: '', cost: { ironIngot: 20, stone: 60 }, show: true, done: false },
-      { key: 'boots3', icon: '🥾', name: 'クリスタルの靴', desc: '', cost: { crystal: 30, stone: 90 }, show: true, done: false },
-      { key: 'gloves1', icon: '🧤', name: '銅のグローブ', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
-      { key: 'gloves2', icon: '🧤', name: '鉄のグローブ', desc: '', cost: { ironIngot: 20, stone: 60 }, show: true, done: false },
-      { key: 'gloves3', icon: '🧤', name: 'クリスタルのグローブ', desc: '', cost: { crystal: 30, stone: 90 }, show: true, done: false },
-      { key: 'enhSword' + (enhSword + 1), icon: '🗡️', name: 'クリスタルの剣+' + (enhSword + 1), desc: '', cost: enhCost('sword3', enhSword), show: swordTier >= 3 && enhSword < 7, done: false },
-      { key: 'enhBoots' + (enhBoots + 1), icon: '🥾', name: 'クリスタルの靴+' + (enhBoots + 1), desc: '', cost: enhCost('boots3', enhBoots), show: bootsTier >= 3 && enhBoots < 7, done: false },
-      { key: 'enhGloves' + (enhGloves + 1), icon: '🧤', name: 'クリスタルのグローブ+' + (enhGloves + 1), desc: '', cost: enhCost('gloves3', enhGloves), show: glovesTier >= 3 && enhGloves < 7, done: false },
+      { key: 'pick1', icon: itemIconHtml('pick1'), name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
+      { key: 'pick2', icon: itemIconHtml('pick2'), name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
+      { key: 'pick3', icon: itemIconHtml('pick3'), name: '鉄のピッケル', desc: '', cost: { ironIngot: 20, stone: 50 }, show: true, done: false },
+      { key: 'pick4', icon: itemIconHtml('pick4'), name: 'クリスタルのピッケル', desc: '', cost: { crystal: 30, stone: 80 }, show: true, done: false },
+      { key: 'sword1', icon: itemIconHtml('sword1'), name: '銅の剣', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
+      { key: 'sword2', icon: itemIconHtml('sword2'), name: '鉄の剣', desc: '', cost: { ironIngot: 20, stone: 60 }, show: true, done: false },
+      { key: 'sword3', icon: itemIconHtml('sword3'), name: 'クリスタルの剣', desc: '', cost: { crystal: 30, stone: 90 }, show: true, done: false },
+      { key: 'boots1', icon: itemIconHtml('boots1'), name: '銅の靴', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
+      { key: 'boots2', icon: itemIconHtml('boots2'), name: '鉄の靴', desc: '', cost: { ironIngot: 20, stone: 60 }, show: true, done: false },
+      { key: 'boots3', icon: itemIconHtml('boots3'), name: 'クリスタルの靴', desc: '', cost: { crystal: 30, stone: 90 }, show: true, done: false },
+      { key: 'gloves1', icon: itemIconHtml('gloves1'), name: '銅のグローブ', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
+      { key: 'gloves2', icon: itemIconHtml('gloves2'), name: '鉄のグローブ', desc: '', cost: { ironIngot: 20, stone: 60 }, show: true, done: false },
+      { key: 'gloves3', icon: itemIconHtml('gloves3'), name: 'クリスタルのグローブ', desc: '', cost: { crystal: 30, stone: 90 }, show: true, done: false },
+      { key: 'enhSword' + (enhSword + 1), icon: itemIconHtml('sword3_' + (enhSword + 1)), name: 'クリスタルの剣+' + (enhSword + 1), desc: '', cost: enhCost('sword3', enhSword), show: swordTier >= 3 && enhSword < 7, done: false },
+      { key: 'enhBoots' + (enhBoots + 1), icon: itemIconHtml('boots3_' + (enhBoots + 1)), name: 'クリスタルの靴+' + (enhBoots + 1), desc: '', cost: enhCost('boots3', enhBoots), show: bootsTier >= 3 && enhBoots < 7, done: false },
+      { key: 'enhGloves' + (enhGloves + 1), icon: itemIconHtml('gloves3_' + (enhGloves + 1)), name: 'クリスタルのグローブ+' + (enhGloves + 1), desc: '', cost: enhCost('gloves3', enhGloves), show: glovesTier >= 3 && enhGloves < 7, done: false },
       { key: 'medal', icon: itemIconHtml('gold'), name: '幸せのメダル', desc: '精霊ガチャを呼び出せるメダル', cost: { redJelly: 2, ironIngot: 2 }, show: true, done: false }
     ];
     recipes.forEach(function (rc) {
@@ -3690,7 +3690,7 @@ function openPanel(type) {
     [['copperOre', 'copperIngot'], ['ironOre', 'ironIngot']].forEach(function (pair) {
       var from = pair[0], to = pair[1];
       (function (from, to) {
-        var r = row(itemIconHtml(to), ITEMS[to].name + ' を精錬', itemIconHtml(from) + ITEMS[from].name + ' 2個 ＋ 🪵 木材 1個', '精錬', function () {
+        var r = row(itemIconHtml(to), ITEMS[to].name + ' を精錬', itemIconHtml(from) + ITEMS[from].name + ' 2個 ＋ ' + itemIconHtml('wood') + ITEMS.wood.name + ' 1個', '精錬', function () {
           startSmelt(from, to, 1);
         }, smeltQueue.length >= JOB_QUEUE_MAX || (!CHEAT && countPlus(from) < 2));
         var bAll = document.createElement('button');
