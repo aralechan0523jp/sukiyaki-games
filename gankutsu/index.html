@@ -1995,7 +1995,7 @@ function makeSlime(x, y, kind) {
     hp: hp, maxhp: hp,
     speed: d.speed, atk: d.atk, aggroT: 0, lockT: null, // lockT：完全執念（青・ミミック・大型）の固定対象。それ以外は未使用
     hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, brkCd: 0, dead: false,
-    jump: null, jumpH: 0, hopCd: rnd(0, 0.2), squashT: 0, retargetT: rnd(2, 3), // 青・大型専用：ジャンプ移動と標的切り替え用
+    jump: null, jumpH: 0, hopCd: rnd(0, 0.2), squashT: 0, retargetT: rnd(2, 3), onWater: false, waterFrom: null, // 青・大型専用：ジャンプ移動と標的切り替え用（onWater=湖渡りで水面に着地中、waterFrom=入ってきた岸）
     whimsyT: rnd(2.5, 5), // 青スライム・ミミック・大型の気まぐれ破壊の次回判定までの秒数（それ以外は未使用）
     wanderX: -1, wanderY: -1, wanderT: 0, wanderRest: rnd(1, 3), // 青スライム・大型の気まぐれ移動（ワンダリング）用：行き先・制限時間・休止タイマー
     stuckX: x, stuckY: y, stuckT: 0, stuckCd: 0, // 挟まり最終保険用：足踏み検出のアンカー位置・経過時間・発動後クールダウン
@@ -2944,33 +2944,38 @@ function planSlimeHop(s, target) {
   var dist = Math.sqrt(dx * dx + dy * dy);
   if (dist < 1) return false;
   var ux = dx / dist, uy = dy / dist;
-  var hopLen = Math.min(s.speed * 0.30, dist - s.r * 0.4);
+  var hopLen = Math.min(200, dist - s.r * 0.4); // 通常ホップは最大5マス（2026-12-06）
   if (hopLen < 26) return false;
   s.faceX = ux < 0 ? -1 : 1;
+  var mkJump = function (lx, ly, brk, water, waterLand) {
+    var dd = Math.sqrt((lx - s.x) * (lx - s.x) + (ly - s.y) * (ly - s.y));
+    if (waterLand && !s.onWater) s.waterFrom = { x: s.x, y: s.y }; // 湖に入った岸（対象を見失ったらここへ戻る）
+    s.jump = { fx: s.x, fy: s.y, tx: lx, ty: ly, t: 0, dur: clamp(dd / (s.speed * 1.15), 0.26, 2.4), brk: brk || null, water: !!water, waterLand: !!waterLand, h: clamp(24 + dd * 0.09, 26, 64) };
+    return true;
+  };
   var scales = [1, 0.7, 0.45];
+  var cands = [];
   for (var i = 0; i < scales.length; i++) {
     var lx = s.x + ux * hopLen * scales[i], ly = s.y + uy * hopLen * scales[i];
-    var chk = hopLandCheck(lx, ly, s.r, false);
-    if (chk.res === 'free' || chk.res === 'break') {
-      s.jump = { fx: s.x, fy: s.y, tx: lx, ty: ly, t: 0, dur: 0.26, brk: chk.brk || null, water: false };
-      return true;
+    cands.push({ lx: lx, ly: ly, chk: hopLandCheck(lx, ly, s.r, false) });
+  }
+  for (var j2 = 0; j2 < cands.length; j2++) {
+    if (cands[j2].chk.res === 'free' || cands[j2].chk.res === 'break') return mkJump(cands[j2].lx, cands[j2].ly, cands[j2].chk.brk, false, false);
+  }
+  if (cands[0].chk.res === 'water') {
+    // 対岸が最大5マス先までにあるか探す（あれば一気に飛び越える）
+    var mx = cands[0].lx, my = cands[0].ly, found = false;
+    for (var step = 0; step < 20; step++) {
+      mx += ux * 10; my += uy * 10;
+      if (tileAt(Math.floor(mx / T), Math.floor(my / T)) !== 6) { found = true; break; }
     }
-    if (chk.res === 'water' && scales[i] === 1) {
-      // 水を飛び越える：進行方向に最大120px先まで対岸（水でないタイル）を探す
-      var mx = lx, my = ly, found = false;
-      for (var step = 0; step < 12; step++) {
-        mx += ux * 10; my += uy * 10;
-        if (tileAt(Math.floor(mx / T), Math.floor(my / T)) !== 6) { found = true; break; }
-      }
-      if (found) {
-        var ex = mx + ux * s.r * 0.7, ey = my + uy * s.r * 0.7;
-        var chk2 = hopLandCheck(ex, ey, s.r, true);
-        if (chk2.res === 'free' || chk2.res === 'break') {
-          s.jump = { fx: s.x, fy: s.y, tx: ex, ty: ey, t: 0, dur: 0.45, brk: chk2.brk || null, water: true };
-          return true;
-        }
-      }
+    if (found) {
+      var ex = mx + ux * s.r * 0.7, ey = my + uy * s.r * 0.7;
+      var chk2 = hopLandCheck(ex, ey, s.r, true);
+      if (chk2.res === 'free' || chk2.res === 'break') return mkJump(ex, ey, chk2.brk, true, false);
     }
+    // 対岸が遠い湖：水面に着地して、跳びながら渡る（湖渡り）
+    return mkJump(cands[0].lx, cands[0].ly, null, true, true);
   }
   return false;
 }
@@ -2980,9 +2985,11 @@ function advanceJump(s, dt) {
   var pr = Math.min(1, j.t / j.dur);
   s.x = j.fx + (j.tx - j.fx) * pr;
   s.y = j.fy + (j.ty - j.fy) * pr;
-  s.jumpH = Math.sin(pr * Math.PI) * (j.water ? 46 : 26);
+  s.jumpH = Math.sin(pr * Math.PI) * (j.h || (j.water ? 46 : 26));
   if (pr >= 1) {
     s.jump = null; s.jumpH = 0; s.squashT = 0.16; s.hopCd = 0.05;
+    if (j.waterLand) { s.onWater = true; burst(s.x, s.y + s.r * 0.6, '#7ab8ff', 8, 90); } // 湖渡り：水面に着地
+    else if (s.onWater) s.onWater = false; // 陸に上がった
     burst(s.x, s.y + s.r * 0.6, j.water ? '#7ab8ff' : '#cbbffa', 6, 70);
     if (j.brk) {
       if (j.brk.wb) slimeBreakWood(j.brk.wb, 9999); else slimeBreakTile(j.brk.tx, j.brk.ty, 99999);
@@ -4235,8 +4242,17 @@ function update(dt) {
     if (s.aimT > 0) s.aimT -= dt;
     if (s.squashT > 0) s.squashT -= dt;
     if (s.jump) advanceJump(s, dt);
+    if ((s.kind === 'blue' || s.elite) && s.onWater && !s.jump && s.aggroT <= 0 && s.waterFrom) {
+      // 湖渡りの途中で対象を見失った：入ってきた岸へ跳んで戻る（跳べない時は水面を滑って戻る）
+      s.hopCd -= dt;
+      if (s.hopCd <= 0 && !planSlimeHop(s, s.waterFrom)) {
+        var wdx = s.waterFrom.x - s.x, wdy = s.waterFrom.y - s.y, wd = Math.sqrt(wdx * wdx + wdy * wdy);
+        if (wd < 20) s.onWater = false;
+        else { s.x += wdx / wd * s.speed * 0.6 * dt; s.y += wdy / wd * s.speed * 0.6 * dt; }
+      }
+    }
     s.hopT += dt;
-    if (!s.fly) unstickEntity(s); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（飛行モンスターは壁の中が正常なので除外）
+    if (!s.fly && !s.jump && !s.onWater) unstickEntity(s); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（飛行・空中・湖渡りで水面に立つ青は除外）
     if (s.kind === 'goblin') { updateGoblin(s, dt); continue; }
     // 狙いは「自分から一番近い対象」：プレイヤー・仲間・壊れていない4施設（製錬炉・作業台・焚き火・共有ボックス）。
     // 気絶中のキャラは狙われない（対象から外す）。催眠で眠っているキャラは通常通り狙われる
@@ -5500,14 +5516,31 @@ function buildTileImgs() {
       g.strokeStyle = '#17131f'; g.lineWidth = 2; g.strokeRect(1, 1, T - 2, T - 2);
     });
   });
-  tileImgs.water = [0, 1].map(function (v) {
+  tileImgs.water = [0, 1, 2, 3].map(function (v) {
     return makeTileCanvas(function (g) {
-      g.fillStyle = '#1d3a5f'; g.fillRect(0, 0, T, T);
-      g.strokeStyle = 'rgba(140,200,255,0.5)'; g.lineWidth = 2;
-      g.beginPath();
-      if (v === 0) { g.moveTo(5, 13); g.quadraticCurveTo(13, 9, 21, 13); g.moveTo(18, 28); g.quadraticCurveTo(26, 24, 34, 28); }
-      else { g.moveTo(14, 12); g.quadraticCurveTo(22, 8, 30, 12); g.moveTo(4, 29); g.quadraticCurveTo(12, 25, 20, 29); }
-      g.stroke();
+      g.fillStyle = '#143d9e'; g.fillRect(0, 0, T, T); // 2026-12-06：少し暗く（#1a4ec1→#143d9e）
+      // 波線は周期がタイル幅40の約数になる正弦波で描く：左右端のy座標が必ず一致するので、タイル同士のつなぎ目が消える
+      g.strokeStyle = 'rgba(170,205,255,0.55)'; g.lineWidth = 1.4;
+      [[6, 0, 1], [15, 13, 1], [24, 5, 1], [33, 18, 1]].forEach(function (rw) { // 全行1周期のなめらかな曲線に（2026-12-06）
+        g.beginPath();
+        for (var x = 0; x <= T; x += 2) {
+          var y = rw[0] + Math.sin((x / T) * Math.PI * 2 * rw[2] + rw[1] + v * 1.6) * 3.2;
+          if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+      });
+      // キラキラ：フレームの偶奇で2セットを切替。端に近い粒は反対側にも描いて、つなぎ目で切れないようにする
+      var seed = (v % 2) * 7 + 3;
+      var rndW = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      for (var i = 0; i < 3; i++) {
+        var sx = 3 + rndW() * (T - 6), sy = 3 + rndW() * (T - 6);
+        [[0, 0], [-T, 0], [T, 0], [0, -T], [0, T], [-T, -T], [T, T], [-T, T], [T, -T]].forEach(function (o) {
+          var cx = sx + o[0], cy = sy + o[1];
+          g.fillRect(cx - 0.6, cy - 0.6, 1.2, 1.2);
+          if (i === 0) { g.fillRect(cx - 1.5, cy - 0.4, 3, 0.8); g.fillRect(cx - 0.4, cy - 1.5, 0.8, 3); }
+        });
+      }
     });
   });
   loadGameSprites();
@@ -6014,6 +6047,10 @@ function drawSlime(s, ox, oy) {
   var sq = 1 + Math.sin(s.hopT * 5.2) * 0.1;
   if (s.jumpH) { by -= s.jumpH; sq = 0.93; } // ジャンプ中は体を持ち上げて少し伸ばす（影は地面に残る）
   else if ((s.squashT && s.squashT > 0) || s.sqSync) sq = 1.22; // 着地のつぶれ
+  if (s.onWater && !s.jump) { // 湖渡りで水面に立っている間は足元に波紋
+    ctx.strokeStyle = 'rgba(190,225,255,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, y + s.r * 0.55, s.r * (0.9 + 0.15 * Math.sin(gameTime * 5)), s.r * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath(); ctx.ellipse(x, y + s.r * 0.85, s.r * 0.9, s.r * 0.28, 0, 0, 7); ctx.fill();
   var scol2 = SLIME_COLORS[s.kind || 'green'] || SLIME_COLORS.green;
@@ -6286,7 +6323,7 @@ function render() {
   var ox = Math.round(camX + shX), oy = Math.round(camY + shY);
   var tx0 = Math.max(0, Math.floor(ox / T)), ty0 = Math.max(0, Math.floor(oy / T));
   var tx1 = Math.min(MW - 1, Math.ceil((ox + W) / T)), ty1 = Math.min(MH - 1, Math.ceil((oy + H) / T));
-  var wFrame = Math.floor(gameTime * 1.4) % 2;
+  var wFrame = Math.floor(gameTime * 2.8) % 4;
   for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
     var t = grid[tIdx(tx, ty)], px = tx * T - ox, py = ty * T - oy;
     if (t === 6) { ctx.drawImage(tileImgs.water[wFrame], px, py); continue; }
