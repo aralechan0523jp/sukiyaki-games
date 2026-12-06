@@ -1,0 +1,486 @@
+"use strict";
+/* ポモドーロ監視アプリ - フロントエンド
+   書き込みはすべて Supabase の RPC 経由（直接テーブルを触らない）。
+   時刻の判定はサーバー側で行われるため、ここでの表示は目安。 */
+
+const $ = (id) => document.getElementById(id);
+const CIRCUMFERENCE = 502.65; // r=80 の円周
+
+let sb = null;            // Supabase クライアント
+let currentUser = null;   // auth ユーザー
+let myProfile = null;     // profiles 行
+let currentSession = null; // 進行中セッション（本人用）
+let tickTimer = null;
+let heartbeatTimer = null;
+let wakeLock = null;
+let realtimeChannel = null;
+
+/* ---------- 共通 ---------- */
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function showOnly(id) {
+  for (const v of ["view-unconfigured", "view-auth", "view-profile", "view-performer", "view-supervisor"]) {
+    $(v).classList.toggle("hidden", v !== id);
+  }
+  $("account-bar").classList.toggle("hidden", !(currentUser && myProfile));
+}
+
+function fmtClock(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function fmtDateTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+const STATUS_LABEL = {
+  running: "集中中",
+  paused: "一時停止中",
+  pending_approval: "承認待ち",
+  approved: "承認済み",
+  rejected: "差し戻し",
+  abandoned: "中断",
+};
+
+function badgeFor(status) {
+  const cls = status === "approved" || status === "running" ? "good"
+    : status === "rejected" || status === "abandoned" ? "bad" : "warn";
+  return `<span class="badge ${cls}">${esc(STATUS_LABEL[status] || status)}</span>`;
+}
+
+/* ---------- 起動 ---------- */
+
+function isConfigured() {
+  const c = window.POMODORO_CONFIG;
+  return !!(c
+    && typeof c.SUPABASE_URL === "string"
+    && c.SUPABASE_URL.startsWith("https://")
+    && !c.SUPABASE_URL.includes("xxxxxxxx")
+    && typeof c.SUPABASE_ANON_KEY === "string"
+    && c.SUPABASE_ANON_KEY.length > 20
+    && !c.SUPABASE_ANON_KEY.includes("（"));
+}
+
+async function init() {
+  if (!isConfigured()) {
+    showOnly("view-unconfigured");
+    return;
+  }
+  sb = window.supabase.createClient(
+    window.POMODORO_CONFIG.SUPABASE_URL,
+    window.POMODORO_CONFIG.SUPABASE_ANON_KEY
+  );
+
+  const { data } = await sb.auth.getSession();
+  currentUser = data.session ? data.session.user : null;
+  sb.auth.onAuthStateChange((_event, session) => {
+    currentUser = session ? session.user : null;
+    refresh();
+  });
+  await refresh();
+}
+
+async function refresh() {
+  if (!sb) return;
+  if (!currentUser) {
+    myProfile = null;
+    showOnly("view-auth");
+    return;
+  }
+  const { data, error } = await sb.from("profiles")
+    .select("*").eq("id", currentUser.id).maybeSingle();
+  if (error) {
+    console.error(error);
+    showOnly("view-auth");
+    return;
+  }
+  myProfile = data;
+  if (!myProfile) {
+    showOnly("view-profile");
+    return;
+  }
+  $("account-label").textContent = `${myProfile.display_name}（${myProfile.role === "performer" ? "本人" : "管理者"}） `;
+  if (myProfile.role === "performer") {
+    showOnly("view-performer");
+    await loadPerformer();
+  } else {
+    showOnly("view-supervisor");
+    await loadSupervisor();
+    subscribeRealtime();
+  }
+}
+
+/* ---------- 認証 / プロフィール ---------- */
+
+$("btn-signin").addEventListener("click", async () => {
+  $("auth-error").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({
+    email: $("auth-email").value.trim(),
+    password: $("auth-password").value,
+  });
+  if (error) $("auth-error").textContent = `ログインできませんでした: ${error.message}`;
+});
+
+$("btn-signup").addEventListener("click", async () => {
+  $("auth-error").textContent = "";
+  const { error } = await sb.auth.signUp({
+    email: $("auth-email").value.trim(),
+    password: $("auth-password").value,
+  });
+  if (error) {
+    $("auth-error").textContent = `登録できませんでした: ${error.message}`;
+  } else {
+    $("auth-error").textContent = "登録しました。確認メールが届いた場合はリンクを開いてからログインしてください。";
+  }
+});
+
+$("btn-signout").addEventListener("click", async (e) => {
+  e.preventDefault();
+  stopTimers();
+  await releaseWakeLock();
+  if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+  await sb.auth.signOut();
+});
+
+$("btn-save-profile").addEventListener("click", async () => {
+  $("profile-error").textContent = "";
+  const name = $("profile-name").value.trim();
+  if (!name) { $("profile-error").textContent = "表示名を入力してください。"; return; }
+  const { error } = await sb.from("profiles").insert({
+    id: currentUser.id,
+    display_name: name,
+    role: $("profile-role").value,
+  });
+  if (error) { $("profile-error").textContent = error.message; return; }
+  await refresh();
+});
+
+/* ---------- 本人: ペア・履歴 ---------- */
+
+async function profileName(id) {
+  if (!id) return "（未接続）";
+  const { data } = await sb.from("profiles").select("display_name").eq("id", id).maybeSingle();
+  return data ? data.display_name : "（不明）";
+}
+
+async function loadPerformer() {
+  // ペア状態
+  const { data: pairs } = await sb.from("pairs")
+    .select("*").eq("performer_id", currentUser.id).order("created_at", { ascending: false });
+  const list = $("pair-list-performer");
+  list.innerHTML = "";
+  let watched = false;
+  for (const p of pairs || []) {
+    if (p.supervisor_id) {
+      watched = true;
+      const name = await profileName(p.supervisor_id);
+      list.innerHTML += `<div class="row"><span>管理者: ${esc(name)}</span>${'<span class="badge good">接続済み</span>'}</div>`;
+    } else {
+      list.innerHTML += `<div class="row"><span>招待コード ${esc(p.invite_code)}</span><span class="badge warn">管理者の参加待ち</span></div>`;
+    }
+  }
+  $("watch-dot").classList.toggle("on", watched);
+  $("watch-text").textContent = watched ? "管理者が見守り中" : "管理者の見守り: 未接続（ペア登録をすると有効になります）";
+
+  // 進行中セッションの復元（ページを開き直したとき）
+  if (!currentSession) {
+    const { data: active } = await sb.from("sessions")
+      .select("*").eq("performer_id", currentUser.id)
+      .in("status", ["running", "paused"])
+      .order("started_at", { ascending: false }).limit(1);
+    if (active && active.length > 0) setCurrentSession(active[0]);
+  }
+
+  // 履歴
+  const { data: hist } = await sb.from("sessions")
+    .select("*").eq("performer_id", currentUser.id)
+    .order("started_at", { ascending: false }).limit(20);
+  const box = $("history-performer");
+  if (hist && hist.length > 0) {
+    box.innerHTML = hist.map((s) => `
+      <div class="row">
+        <span>${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
+        ${badgeFor(s.status)}
+      </div>`).join("");
+  }
+}
+
+$("btn-invite").addEventListener("click", async () => {
+  const { data, error } = await sb.rpc("create_pair_invite");
+  if (error) { alert(`招待コードを発行できませんでした: ${error.message}`); return; }
+  $("invite-code").textContent = data;
+  await loadPerformer();
+});
+
+/* ---------- 本人: タイマー ---------- */
+
+function effectiveElapsedSec(s) {
+  const start = new Date(s.started_at).getTime();
+  if (s.status === "paused" && s.paused_at) {
+    return Math.max(0, (new Date(s.paused_at).getTime() - start) / 1000 - s.pause_total_sec);
+  }
+  return Math.max(0, (Date.now() - start) / 1000 - s.pause_total_sec);
+}
+
+function renderTimer() {
+  if (!currentSession) return;
+  const s = currentSession;
+  const elapsed = effectiveElapsedSec(s);
+  const total = s.target_minutes * 60;
+  const remaining = total - elapsed;
+  const progress = Math.min(1, elapsed / total);
+
+  $("timer-text").textContent = remaining > 0 ? fmtClock(remaining) : "00:00";
+  $("timer-task").textContent = `${s.task_name} / 目標 ${s.target_minutes}分`;
+  const ring = $("ring-prog");
+  ring.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
+  ring.classList.toggle("running", s.status === "running");
+
+  $("btn-pause").classList.toggle("hidden", s.status !== "running");
+  $("btn-resume").classList.toggle("hidden", s.status !== "paused");
+  $("btn-finish").disabled = remaining > 0;
+  $("timer-status").textContent =
+    s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
+    : remaining > 0 ? "集中中… 終了はサーバー時刻で判定されます"
+    : "目標時間に到達しました。完了を申請できます";
+}
+
+function setCurrentSession(s) {
+  currentSession = s;
+  $("timer-idle").classList.toggle("hidden", !!s);
+  $("timer-active").classList.toggle("hidden", !s);
+  if (!s) { stopTimers(); return; }
+  renderTimer();
+  stopTimers();
+  tickTimer = setInterval(renderTimer, 500);
+  heartbeatTimer = setInterval(sendHeartbeat, 30000);
+  if (s.status === "running") requestWakeLock();
+}
+
+function stopTimers() {
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+}
+
+async function refetchSession() {
+  if (!currentSession) return;
+  const { data } = await sb.from("sessions").select("*").eq("id", currentSession.id).maybeSingle();
+  if (data) { currentSession = data; renderTimer(); }
+}
+
+async function sendHeartbeat() {
+  if (!currentSession || currentSession.status !== "running") return;
+  const { error } = await sb.rpc("heartbeat", { p_session_id: currentSession.id });
+  if (error) console.warn("heartbeat failed:", error.message);
+}
+
+$("btn-start").addEventListener("click", async () => {
+  $("start-error").textContent = "";
+  const task = $("task-name").value.trim();
+  if (!task) { $("start-error").textContent = "タスク名を入力してください。"; return; }
+  const minutes = parseInt($("task-minutes").value, 10);
+  const { data, error } = await sb.rpc("start_session", {
+    p_task_name: task, p_target_minutes: minutes,
+  });
+  if (error) { $("start-error").textContent = error.message; return; }
+  const { data: row } = await sb.from("sessions").select("*").eq("id", data).maybeSingle();
+  if (row) {
+    setCurrentSession(row);
+    sendHeartbeat();
+  }
+});
+
+$("btn-pause").addEventListener("click", async () => {
+  const reason = window.prompt("一時停止の理由を入力してください（管理者に通知されます）");
+  if (!reason) return;
+  const { error } = await sb.rpc("pause_session", {
+    p_session_id: currentSession.id, p_reason: reason,
+  });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await releaseWakeLock();
+  await refetchSession();
+});
+
+$("btn-resume").addEventListener("click", async () => {
+  const { error } = await sb.rpc("resume_session", { p_session_id: currentSession.id });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await refetchSession();
+  await requestWakeLock();
+  sendHeartbeat();
+});
+
+$("btn-finish").addEventListener("click", async () => {
+  $("timer-error").textContent = "";
+  const { error } = await sb.rpc("finish_session", { p_session_id: currentSession.id });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await releaseWakeLock();
+  setCurrentSession(null);
+  $("timer-idle").classList.remove("hidden");
+  $("timer-active").classList.add("hidden");
+  alert("完了を申請しました。管理者の承認で実績になります。");
+  await loadPerformer();
+});
+
+$("btn-abandon").addEventListener("click", async () => {
+  if (!window.confirm("この回を中断しますか？記録は残りますが実績にはなりません。")) return;
+  const { error } = await sb.rpc("abandon_session", { p_session_id: currentSession.id });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await releaseWakeLock();
+  setCurrentSession(null);
+  $("timer-idle").classList.remove("hidden");
+  $("timer-active").classList.add("hidden");
+  await loadPerformer();
+});
+
+/* ---------- Wake Lock / 画面離脱の記録 ---------- */
+
+async function requestWakeLock() {
+  if (!("wakeLock" in navigator)) return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    if (currentSession) {
+      sb.rpc("log_event", {
+        p_session_id: currentSession.id, p_type: "wake_lock_acquired", p_detail: "",
+      }).then(() => {}, () => {});
+    }
+  } catch (e) {
+    console.warn("Wake Lock を取得できませんでした:", e);
+  }
+}
+
+async function releaseWakeLock() {
+  if (wakeLock) {
+    try { await wakeLock.release(); } catch (e) { /* すでに解除済みなら無視 */ }
+    wakeLock = null;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!currentSession || !sb) return;
+  const type = document.hidden ? "visibility_hidden" : "visibility_visible";
+  sb.rpc("log_event", {
+    p_session_id: currentSession.id, p_type: type, p_detail: "",
+  }).then(() => {}, () => {});
+  // 戻ってきたら Wake Lock とハートビートを立て直す
+  if (!document.hidden && currentSession.status === "running") {
+    requestWakeLock();
+    sendHeartbeat();
+  }
+});
+
+/* ---------- 管理者 ---------- */
+
+$("btn-join").addEventListener("click", async () => {
+  $("join-error").textContent = "";
+  $("join-ok").textContent = "";
+  const code = $("join-code").value.trim();
+  if (!code) { $("join-error").textContent = "招待コードを入力してください。"; return; }
+  const { error } = await sb.rpc("claim_pair_invite", { p_invite_code: code });
+  if (error) { $("join-error").textContent = error.message; return; }
+  $("join-ok").textContent = "ペア登録しました。";
+  $("join-code").value = "";
+  await loadSupervisor();
+});
+
+async function loadSupervisor() {
+  // ペア一覧
+  const { data: pairs } = await sb.from("pairs")
+    .select("*").eq("supervisor_id", currentUser.id);
+  const pairBox = $("pair-list-supervisor");
+  pairBox.innerHTML = "";
+  for (const p of pairs || []) {
+    const name = await profileName(p.performer_id);
+    pairBox.innerHTML += `<div class="row"><span>本人: ${esc(name)}</span><span class="badge good">接続済み</span></div>`;
+  }
+
+  // RLS により、見られるのはペア相手のセッションだけ
+  const { data: sessions } = await sb.from("sessions")
+    .select("*").order("started_at", { ascending: false }).limit(50);
+  const rows = sessions || [];
+
+  const names = {};
+  for (const s of rows) {
+    if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
+  }
+  const gapNote = (s) => {
+    // ハートビートの空白は events 側に gap_detected として残る。
+    // 一覧では最終ハートビートからの経過で簡易表示する。
+    if (s.status === "running" && s.last_heartbeat_at) {
+      const sec = (Date.now() - new Date(s.last_heartbeat_at).getTime()) / 1000;
+      if (sec > 90) return ' <span class="badge bad">離脱の可能性</span>';
+    }
+    return "";
+  };
+  const rowHtml = (s, withActions) => `
+    <div class="row">
+      <span>${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}</span>
+      <span>${badgeFor(s.status)}</span>
+    </div>
+    ${withActions ? `
+    <div class="row">
+      <span class="muted">ハートビート ${s.heartbeat_count}/${s.expected_heartbeats} 回 ・ 一時停止 ${s.pause_count} 回</span>
+      <span class="actions">
+        <button type="button" data-approve="${s.id}">承認</button>
+        <button type="button" class="secondary" data-reject="${s.id}">差し戻し</button>
+      </span>
+    </div>` : ""}`;
+
+  const live = rows.filter((s) => ["running", "paused"].includes(s.status));
+  $("live-list").innerHTML = live.length
+    ? live.map((s) => rowHtml(s, false)).join("")
+    : '<p class="muted">いま進行中のセッションはありません。</p>';
+
+  const pending = rows.filter((s) => s.status === "pending_approval");
+  $("pending-list").innerHTML = pending.length
+    ? pending.map((s) => rowHtml(s, true)).join("")
+    : '<p class="muted">承認待ちはありません。</p>';
+  for (const btn of document.querySelectorAll("[data-approve]")) {
+    btn.addEventListener("click", () => decide(btn.dataset.approve, true));
+  }
+  for (const btn of document.querySelectorAll("[data-reject]")) {
+    btn.addEventListener("click", () => decide(btn.dataset.reject, false));
+  }
+
+  const done = rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
+  $("history-supervisor").innerHTML = done.length
+    ? done.slice(0, 20).map((s) => rowHtml(s, false)).join("")
+    : '<p class="muted">まだ記録がありません。</p>';
+}
+
+async function decide(sessionId, approve) {
+  let reason = "";
+  if (!approve) {
+    reason = window.prompt("差し戻しの理由を入力してください") || "";
+    if (!reason.trim()) { alert("差し戻しには理由が必要です。"); return; }
+  }
+  const { error } = await sb.rpc("approve_session", {
+    p_session_id: sessionId, p_approve: approve, p_reason: reason,
+  });
+  if (error) { alert(error.message); return; }
+  await loadSupervisor();
+}
+
+function subscribeRealtime() {
+  if (realtimeChannel || !sb) return;
+  let timer = null;
+  const reload = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { loadSupervisor(); }, 500);
+  };
+  realtimeChannel = sb.channel("supervisor-dashboard")
+    .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, reload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "events" }, reload)
+    .subscribe();
+}
+
+init();

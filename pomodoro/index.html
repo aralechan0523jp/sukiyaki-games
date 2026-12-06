@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポモドーロ監視</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>ポモドーロ監視</h1>
+
+  <!-- Supabase 未設定の案内（config.js が無い / プレースホルダのまま） -->
+  <div id="view-unconfigured" class="notice hidden">
+    <strong>Supabase が未設定です。</strong>
+    <p>
+      このページと同じ場所に <code>config.js</code> を置き、
+      Supabase の URL と anon key を設定してください。
+      お手本は <code>config.example.js</code>、手順は README.md にあります。
+    </p>
+  </div>
+
+  <!-- ログイン / 新規登録 -->
+  <section id="view-auth" class="card hidden">
+    <h2>ログイン</h2>
+    <label for="auth-email">メールアドレス</label>
+    <input id="auth-email" type="email" autocomplete="email">
+    <label for="auth-password">パスワード</label>
+    <input id="auth-password" type="password" autocomplete="current-password">
+    <p id="auth-error" class="error"></p>
+    <button id="btn-signin" type="button">ログイン</button>
+    <button id="btn-signup" type="button" class="secondary">新規登録</button>
+    <p class="muted">新規登録すると確認メールが届く場合があります。メール内のリンクを開いてからログインしてください。</p>
+  </section>
+
+  <!-- プロフィール登録（初回のみ） -->
+  <section id="view-profile" class="card hidden">
+    <h2>はじめに登録してください</h2>
+    <label for="profile-name">表示名</label>
+    <input id="profile-name" type="text" placeholder="例: たろう">
+    <label for="profile-role">役割</label>
+    <select id="profile-role">
+      <option value="performer">本人（集中する人）</option>
+      <option value="supervisor">管理者（見守る人）</option>
+    </select>
+    <p id="profile-error" class="error"></p>
+    <button id="btn-save-profile" type="button">登録する</button>
+  </section>
+
+  <!-- 本人画面 -->
+  <section id="view-performer" class="hidden">
+    <div class="card">
+      <p><span id="watch-dot" class="dot"></span><span id="watch-text">管理者の見守り: 未接続</span></p>
+
+      <div id="timer-idle">
+        <label for="task-name">タスク名</label>
+        <input id="task-name" type="text" placeholder="例: 数学の勉強">
+        <label for="task-minutes">目標時間（分）</label>
+        <select id="task-minutes">
+          <option value="15">15分</option>
+          <option value="25" selected>25分</option>
+          <option value="50">50分</option>
+        </select>
+        <p id="start-error" class="error"></p>
+        <button id="btn-start" type="button">集中をはじめる</button>
+      </div>
+
+      <div id="timer-active" class="hidden">
+        <div class="timer-wrap">
+          <svg class="timer-ring" width="180" height="180" viewBox="0 0 180 180">
+            <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="10"></circle>
+            <circle id="ring-prog" class="prog" cx="90" cy="90" r="80" fill="none"
+              stroke-width="10" stroke-linecap="round"
+              stroke-dasharray="502.65" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="timer-time">
+            <span id="timer-text">25:00</span>
+            <small id="timer-task"></small>
+          </div>
+        </div>
+        <p id="timer-status" class="center muted"></p>
+        <p id="timer-error" class="error"></p>
+        <button id="btn-pause" type="button" class="secondary">一時停止</button>
+        <button id="btn-resume" type="button" class="hidden">再開する</button>
+        <button id="btn-finish" type="button" disabled>完了を申請する</button>
+        <button id="btn-abandon" type="button" class="secondary">中断する（実績になりません）</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ペア登録（管理者とつなぐ）</h2>
+      <p class="muted">管理者に招待コードを渡してください。管理者がそのコードを入力すると見守りが始まります。</p>
+      <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
+      <code id="invite-code" class="invite"></code>
+      <div id="pair-list-performer"></div>
+    </div>
+
+    <div class="card">
+      <h2>自分の履歴</h2>
+      <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
+    </div>
+  </section>
+
+  <!-- 管理者画面 -->
+  <section id="view-supervisor" class="hidden">
+    <div class="card">
+      <h2>ペア登録（本人とつなぐ）</h2>
+      <label for="join-code">本人から受け取った招待コード</label>
+      <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
+      <p id="join-error" class="error"></p>
+      <p id="join-ok" class="ok"></p>
+      <button id="btn-join" type="button">このコードでつなぐ</button>
+      <div id="pair-list-supervisor"></div>
+    </div>
+
+    <div class="card">
+      <h2>いまの状態</h2>
+      <div id="live-list"><p class="muted">読み込み中…</p></div>
+    </div>
+
+    <div class="card">
+      <h2>承認待ち</h2>
+      <div id="pending-list"><p class="muted">承認待ちはありません。</p></div>
+    </div>
+
+    <div class="card">
+      <h2>最近の実績</h2>
+      <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
+    </div>
+  </section>
+
+  <p id="account-bar" class="center muted hidden">
+    <span id="account-label"></span>
+    <a href="#" id="btn-signout">ログアウト</a>
+  </p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

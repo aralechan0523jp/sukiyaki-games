@@ -1,0 +1,131 @@
+/* ポモドーロ監視アプリ - シンプルデザイン
+   白背景・黒文字。緑 (#16a34a) は「集中中・正常」のときだけ使う。 */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  background: #fff;
+  color: #111;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
+h2 { font-size: 15px; margin: 24px 0 8px; }
+p, li { font-size: 14px; }
+
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+label { display: block; font-size: 13px; color: #444; margin: 10px 0 4px; }
+
+input, select {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 16px; /* iOS で入力時に拡大しないためのサイズ */
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  color: #111;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 15px;
+  border-radius: 999px;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+}
+button.secondary {
+  background: #fff;
+  color: #111;
+  border-color: #d1d5db;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+
+.notice {
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 14px;
+}
+.error { color: #b91c1c; font-size: 13px; min-height: 1.2em; }
+.ok { color: #16a34a; font-size: 13px; }
+.muted { color: #6b7280; font-size: 12px; }
+.center { text-align: center; }
+
+/* 円形タイマー */
+.timer-wrap { text-align: center; padding: 8px 0; }
+.timer-ring { transform: rotate(-90deg); }
+.timer-ring .track { stroke: #e5e7eb; }
+.timer-ring .prog { stroke: #111; transition: stroke-dashoffset 0.5s linear; }
+.timer-ring .prog.running { stroke: #16a34a; }
+.timer-time {
+  font-size: 44px;
+  font-weight: 700;
+  margin-top: -118px;
+  height: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.timer-time small { font-size: 12px; font-weight: 400; color: #6b7280; }
+
+.dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.dot.on { background: #16a34a; }
+
+/* 履歴・管理者リスト */
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 14px;
+}
+.row:last-child { border-bottom: none; }
+.badge {
+  font-size: 11px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+.badge.good { border-color: #16a34a; color: #16a34a; }
+.badge.warn { border-color: #f59e0b; color: #b45309; }
+.badge.bad { border-color: #b91c1c; color: #b91c1c; }
+.row .actions { display: flex; gap: 8px; }
+.row .actions button { width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
+
+.hidden { display: none !important; }
+code.invite {
+  display: block;
+  text-align: center;
+  font-size: 28px;
+  letter-spacing: 0.3em;
+  padding: 10px 0;
+}
