@@ -107,7 +107,7 @@
           </select>
         </div>
         <p id="start-error" class="error"></p>
-        <button id="btn-start" type="button">集中をはじめる</button>
+        <button id="btn-start" type="button">作業をはじめる</button>
       </div>
 
       <div id="timer-active" class="hidden">
@@ -152,31 +152,21 @@
     </div>
 
     <div class="card">
+      <h2>自分の履歴</h2>
+      <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
+    </div>
+
+    <div class="card">
       <h2>ペア登録（見守る人とつなぐ）</h2>
       <p class="muted">見守る人に招待コードを渡してください。見守る人がそのコードを入力すると見守りが始まります。</p>
       <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
       <code id="invite-code" class="invite"></code>
       <div id="pair-list-performer"></div>
     </div>
-
-    <div class="card">
-      <h2>自分の履歴</h2>
-      <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
-    </div>
   </section>
 
   <!-- 管理者画面 -->
   <section id="view-supervisor" class="hidden">
-    <div class="card">
-      <h2>ペア登録（作業する人とつなぐ）</h2>
-      <label for="join-code">作業する人から受け取った招待コード</label>
-      <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
-      <p id="join-error" class="error"></p>
-      <p id="join-ok" class="ok"></p>
-      <button id="btn-join" type="button">このコードでつなぐ</button>
-      <div id="pair-list-supervisor"></div>
-    </div>
-
     <div class="card">
       <h2>いまの状態</h2>
       <div id="live-list"><p class="muted">読み込み中…</p></div>
@@ -190,6 +180,16 @@
     <div class="card">
       <h2>最近の実績</h2>
       <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
+    </div>
+
+    <div class="card">
+      <h2>ペア登録（作業する人とつなぐ）</h2>
+      <label for="join-code">作業する人から受け取った招待コード</label>
+      <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
+      <p id="join-error" class="error"></p>
+      <p id="join-ok" class="ok"></p>
+      <button id="btn-join" type="button">このコードでつなぐ</button>
+      <div id="pair-list-supervisor"></div>
     </div>
   </section>
 

@@ -406,6 +406,7 @@ $("btn-start").addEventListener("click", async () => {
   }
   const { error } = await startFocusSession(task, minutes);
   if (error) { $("start-error").textContent = error.message; saveCycle(null); return; }
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 $("btn-pause").addEventListener("click", async () => {
