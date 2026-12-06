@@ -564,25 +564,46 @@ async function loadSupervisor() {
     if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
   }
 
-  // 離脱回数: events からセッションごとに集計する
+  // 離脱回数と時間: events からセッションごとに集計する
+  const fmtDur = (sec) => {
+    sec = Math.round(sec);
+    if (sec < 60) return `${sec}秒`;
+    const m = Math.floor(sec / 60);
+    const rest = sec % 60;
+    return rest > 0 ? `${m}分${rest}秒` : `${m}分`;
+  };
   const leaveCounts = {};
   if (rows.length > 0) {
     const { data: evs } = await sb.from("events")
-      .select("session_id, type")
+      .select("session_id, type, detail, created_at")
       .in("session_id", rows.map((s) => s.id))
-      .in("type", ["visibility_hidden", "gap_detected"]);
+      .in("type", ["visibility_hidden", "visibility_visible", "gap_detected"])
+      .order("created_at", { ascending: true });
+    const hiddenSince = {};
     for (const e of evs || []) {
-      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, gap: 0 };
-      if (e.type === "visibility_hidden") leaveCounts[e.session_id].hidden += 1;
-      if (e.type === "gap_detected") leaveCounts[e.session_id].gap += 1;
+      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0 };
+      const c = leaveCounts[e.session_id];
+      if (e.type === "visibility_hidden") {
+        c.hidden += 1;
+        hiddenSince[e.session_id] = new Date(e.created_at).getTime();
+      } else if (e.type === "visibility_visible") {
+        if (hiddenSince[e.session_id]) {
+          c.hiddenSec += (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+          delete hiddenSince[e.session_id];
+        }
+      } else if (e.type === "gap_detected") {
+        c.gap += 1;
+        const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
+        if (m) c.gapSec += parseInt(m[1], 10);
+      }
     }
   }
   const leaveNote = (s) => {
     const c = leaveCounts[s.id];
     if (!c) return "";
     let out = "";
-    if (c.hidden > 0) out += ` <span class="badge warn">画面離脱 ${c.hidden}回</span>`;
-    if (c.gap > 0) out += ` <span class="badge bad">離脱 ${c.gap}回</span>`;
+    if (c.hidden > 0) out += ` <span class="badge warn">画面離脱 ${c.hidden}回・${fmtDur(c.hiddenSec)}</span>`;
+    if (c.gap > 0) out += ` <span class="badge bad">離脱 ${c.gap}回・${fmtDur(c.gapSec)}</span>`;
     return out;
   };
   const gapNote = (s) => {
