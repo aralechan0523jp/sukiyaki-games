@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ポモドーロ監視</title>
-<link rel="stylesheet" href="style.css?v=20261207e">
+<link rel="stylesheet" href="style.css?v=20261207f">
 </head>
 <body>
 <main>
@@ -65,15 +65,11 @@
           <label for="task-focus-minutes">作業の時間（分）</label>
           <select id="task-focus-minutes">
             <option value="15">15分</option>
-            <option value="20">20分</option>
             <option value="25" selected>25分</option>
-            <option value="30">30分</option>
-            <option value="40">40分</option>
             <option value="50">50分</option>
           </select>
           <label for="task-break-minutes">休憩の時間（分）</label>
           <select id="task-break-minutes">
-            <option value="3">3分</option>
             <option value="5" selected>5分</option>
             <option value="10">10分</option>
             <option value="15">15分</option>
@@ -81,8 +77,6 @@
           <label for="task-longbreak">4セット後の長休憩（分）</label>
           <select id="task-longbreak">
             <option value="15" selected>15分</option>
-            <option value="20">20分</option>
-            <option value="25">25分</option>
             <option value="30">30分</option>
           </select>
         </div>
@@ -189,6 +183,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261207e"></script>
+<script src="app.js?v=20261207f"></script>
 </body>
 </html>
