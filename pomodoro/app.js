@@ -58,6 +58,11 @@ function badgeFor(status) {
   return `<span class="badge ${cls}">${esc(STATUS_LABEL[status] || status)}</span>`;
 }
 
+function cycleBadge(s) {
+  if (!s || s.mode !== "cycle") return "";
+  return `<span class="badge">🔁 ${s.set_index || "?"}/${s.total_sets || "?"}</span> `;
+}
+
 /* ---------- 起動 ---------- */
 
 function isConfigured() {
@@ -237,7 +242,7 @@ async function loadPerformer() {
     box.innerHTML = hist.map((s) => `
       <div class="row">
         <span>${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
-        ${badgeFor(s.status)}
+        <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
       </div>`).join("");
   }
 }
@@ -355,9 +360,20 @@ $("task-mode").addEventListener("change", () => {
 });
 
 async function startFocusSession(task, minutes) {
-  const { data, error } = await sb.rpc("start_session", {
+  const cyc = loadCycle();
+  let { data, error } = await sb.rpc("start_session", {
     p_task_name: task, p_target_minutes: minutes,
+    p_mode: cyc ? "cycle" : "single",
+    p_set_index: cyc ? cyc.setIndex : null,
+    p_total_sets: cyc ? (cyc.totalSets || 4) : null,
   });
+  if (error) {
+    // サーバー側の拡張（サイクル記録）が未適用の間は、従来の引数で再試行する
+    const retry = await sb.rpc("start_session", {
+      p_task_name: task, p_target_minutes: minutes,
+    });
+    if (!retry.error) { data = retry.data; error = null; }
+  }
   if (error) return { error };
   const { data: row } = await sb.from("sessions").select("*").eq("id", data).maybeSingle();
   if (row) {
@@ -680,7 +696,7 @@ async function loadSupervisor() {
   const rowHtml = (s, withActions) => `
     <div class="row">
       <span>${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
-      <span>${badgeFor(s.status)}</span>
+      <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
     </div>
     ${leaveDetail(s)}
     ${withActions ? `
