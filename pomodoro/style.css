@@ -142,7 +142,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   font-size: 14px;
 }
 .row:last-child { border-bottom: none; }
-#sup-history .row, #sup-pending .row, #my-history .row { font-size: 10px; }
+#history-supervisor .row, #pending-list .row, #history-performer .row { font-size: 10px; }
 .badge {
   font-size: 11px;
   border: 1px solid #d1d5db;
