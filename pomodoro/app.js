@@ -102,6 +102,7 @@ async function refresh() {
   if (error) {
     console.error(error);
     showOnly("view-auth");
+    $("auth-error").textContent = `プロフィールの取得に失敗しました: ${error.message}`;
     return;
   }
   myProfile = data;
