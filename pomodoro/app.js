@@ -110,7 +110,7 @@ async function refresh() {
     showOnly("view-profile");
     return;
   }
-  $("account-label").textContent = `${myProfile.display_name}（${myProfile.role === "performer" ? "本人" : "管理者"}） `;
+  $("account-label").textContent = `${myProfile.display_name}（${myProfile.role === "performer"  ? "作業する人" : "見守る人"}） `;
   if (myProfile.role === "performer") {
     showOnly("view-performer");
     await loadPerformer();
@@ -166,7 +166,7 @@ $("btn-save-profile").addEventListener("click", async () => {
   await refresh();
 });
 
-/* ---------- 本人: ペア・履歴 ---------- */
+/* ---------- 作業する人: ペア・履歴 ---------- */
 
 async function profileName(id) {
   if (!id) return "（未接続）";
@@ -185,13 +185,13 @@ async function loadPerformer() {
     if (p.supervisor_id) {
       watched = true;
       const name = await profileName(p.supervisor_id);
-      list.innerHTML += `<div class="row"><span>管理者: ${esc(name)}</span>${'<span class="badge good">接続済み</span>'}</div>`;
+      list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span>${'<span class="badge good">接続済み</span>'}</div>`;
     } else {
-      list.innerHTML += `<div class="row"><span>招待コード ${esc(p.invite_code)}</span><span class="badge warn">管理者の参加待ち</span></div>`;
+      list.innerHTML += `<div class="row"><span>招待コード ${esc(p.invite_code)}</span><span class="badge warn">見守る人の参加待ち</span></div>`;
     }
   }
   $("watch-dot").classList.toggle("on", watched);
-  $("watch-text").textContent = watched ? "管理者が見守り中" : "管理者の見守り: 未接続（ペア登録をすると有効になります）";
+  $("watch-text").textContent = watched ? "見守る人が見守り中" : "見守り: 未接続（ペア登録をすると有効になります）";
 
   // 進行中セッションの復元（ページを開き直したとき）
   if (!currentSession) {
@@ -229,7 +229,7 @@ $("btn-invite").addEventListener("click", async () => {
   await loadPerformer();
 });
 
-/* ---------- 本人: タイマー ---------- */
+/* ---------- 作業する人: タイマー ---------- */
 
 /* 時間到達時の全画面点滅 */
 function startFlash() { $("flash").classList.remove("hidden"); }
@@ -357,7 +357,7 @@ $("btn-start").addEventListener("click", async () => {
 });
 
 $("btn-pause").addEventListener("click", async () => {
-  const reason = window.prompt("一時停止の理由を入力してください（管理者に通知されます）");
+  const reason = window.prompt("一時停止の理由を入力してください（見守る人に通知されます）");
   if (!reason) return;
   const { error } = await sb.rpc("pause_session", {
     p_session_id: currentSession.id, p_reason: reason,
@@ -392,7 +392,7 @@ $("btn-finish").addEventListener("click", async () => {
   }
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
-  alert("完了を申請しました。管理者の承認で実績になります。");
+  alert("完了を申請しました。見守る人の承認で実績になります。");
   await loadPerformer();
 });
 
@@ -409,7 +409,7 @@ $("btn-abandon").addEventListener("click", async () => {
   await loadPerformer();
 });
 
-/* ---------- 本人: 休憩（サイクル用、端末側タイマー） ---------- */
+/* ---------- 作業する人: 休憩（サイクル用、端末側タイマー） ---------- */
 
 let breakTimer = null;
 
@@ -551,7 +551,7 @@ async function loadSupervisor() {
   pairBox.innerHTML = "";
   for (const p of pairs || []) {
     const name = await profileName(p.performer_id);
-    pairBox.innerHTML += `<div class="row"><span>本人: ${esc(name)}</span><span class="badge good">接続済み</span></div>`;
+    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span class="badge good">接続済み</span></div>`;
   }
 
   // RLS により、見られるのはペア相手のセッションだけ

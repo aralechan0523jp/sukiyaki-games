@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ポモドーロ監視</title>
-<link rel="stylesheet" href="style.css?v=20261207g">
+<link rel="stylesheet" href="style.css?v=20261207h">
 </head>
 <body>
 <main>
@@ -41,8 +41,8 @@
     <input id="profile-name" type="text" placeholder="例: たろう">
     <label for="profile-role">役割</label>
     <select id="profile-role">
-      <option value="performer">本人（集中する人）</option>
-      <option value="supervisor">管理者（見守る人）</option>
+      <option value="performer">作業する人</option>
+      <option value="supervisor">見守る人</option>
     </select>
     <p id="profile-error" class="error"></p>
     <button id="btn-save-profile" type="button">登録する</button>
@@ -51,7 +51,7 @@
   <!-- 本人画面 -->
   <section id="view-performer" class="hidden">
     <div class="card">
-      <p><span id="watch-dot" class="dot"></span><span id="watch-text">管理者の見守り: 未接続</span></p>
+      <p><span id="watch-dot" class="dot"></span><span id="watch-text">見守り: 未接続</span></p>
 
       <div id="timer-idle">
         <label for="task-name">タスク名</label>
@@ -138,8 +138,8 @@
     </div>
 
     <div class="card">
-      <h2>ペア登録（管理者とつなぐ）</h2>
-      <p class="muted">管理者に招待コードを渡してください。管理者がそのコードを入力すると見守りが始まります。</p>
+      <h2>ペア登録（見守る人とつなぐ）</h2>
+      <p class="muted">見守る人に招待コードを渡してください。見守る人がそのコードを入力すると見守りが始まります。</p>
       <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
       <code id="invite-code" class="invite"></code>
       <div id="pair-list-performer"></div>
@@ -154,8 +154,8 @@
   <!-- 管理者画面 -->
   <section id="view-supervisor" class="hidden">
     <div class="card">
-      <h2>ペア登録（本人とつなぐ）</h2>
-      <label for="join-code">本人から受け取った招待コード</label>
+      <h2>ペア登録（作業する人とつなぐ）</h2>
+      <label for="join-code">作業する人から受け取った招待コード</label>
       <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
       <p id="join-error" class="error"></p>
       <p id="join-ok" class="ok"></p>
@@ -189,6 +189,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261207g"></script>
+<script src="app.js?v=20261207h"></script>
 </body>
 </html>
