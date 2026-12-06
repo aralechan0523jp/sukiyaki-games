@@ -609,7 +609,7 @@ async function loadSupervisor() {
   const leaveDetail = (s) => {
     const c = leaveCounts[s.id];
     if (!c || !c.details || c.details.length === 0) return "";
-    return `<div class="row"><span class="muted">${c.details.map(esc).join(" ／ ")}</span></div>`;
+    return `<div class="row"><span class="muted">${c.details.map(esc).join("<br>")}</span></div>`;
   };
   const leaveNote = (s) => {
     const c = leaveCounts[s.id];
