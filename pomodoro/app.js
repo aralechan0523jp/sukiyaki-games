@@ -150,6 +150,17 @@ $("btn-signup").addEventListener("click", async () => {
   }
 });
 
+$("btn-role").addEventListener("click", async (e) => {
+  e.preventDefault();
+  if (!myProfile) return;
+  const next = myProfile.role === "performer" ? "supervisor" : "performer";
+  const nextLabel = next === "performer" ? "作業する人" : "見守る人";
+  if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペア登録はすべて解除されるので、招待コードでつなぎ直しが必要になります。`)) return;
+  const { error } = await sb.rpc("change_role", { p_new_role: next });
+  if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
+  location.reload();
+});
+
 $("btn-signout").addEventListener("click", async (e) => {
   e.preventDefault();
   stopTimers();
