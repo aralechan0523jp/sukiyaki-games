@@ -183,6 +183,15 @@ body.flashing { animation: flashbw 1s steps(1, end) infinite; }
 .timer-ring .prog.break { stroke: #6b7280; }
 body.dark .timer-ring .prog.break { stroke: #9ca3af; }
 
+/* 離脱の内訳（種類ごとに色分け） */
+.leave-details { font-size: 13px; line-height: 1.9; }
+.ld-screen { color: #b45309; }
+.ld-full { color: #b91c1c; font-weight: 700; }
+.ld-pause { color: #6b7280; }
+body.dark .ld-screen { color: #fbbf24; }
+body.dark .ld-full { color: #f87171; }
+body.dark .ld-pause { color: #9ca3af; }
+
 .hidden { display: none !important; }
 code.invite {
   display: block;

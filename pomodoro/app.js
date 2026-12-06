@@ -577,9 +577,10 @@ async function loadSupervisor() {
     const { data: evs } = await sb.from("events")
       .select("session_id, type, detail, created_at")
       .in("session_id", rows.map((s) => s.id))
-      .in("type", ["visibility_hidden", "visibility_visible", "gap_detected"])
+      .in("type", ["visibility_hidden", "visibility_visible", "gap_detected", "paused", "resumed"])
       .order("created_at", { ascending: true });
     const hiddenSince = {};
+    const pauseSince = {};
     const fmtHM = (t) => {
       const d = new Date(t);
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -594,7 +595,7 @@ async function loadSupervisor() {
         if (hiddenSince[e.session_id]) {
           const sec = (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
           c.hiddenSec += sec;
-          c.details.push(`画面離脱 ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）`);
+          c.details.push({ kind: "screen", text: `画面離脱 ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）` });
           delete hiddenSince[e.session_id];
         }
       } else if (e.type === "gap_detected") {
@@ -602,21 +603,32 @@ async function loadSupervisor() {
         const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
         const sec = m ? parseInt(m[1], 10) : 0;
         if (m) c.gapSec += sec;
-        c.details.push(`離脱 ${fmtHM(e.created_at)}（約${fmtDur(sec)}）`);
+        c.details.push({ kind: "full", text: `完全離脱 ${fmtHM(e.created_at)}（約${fmtDur(sec)}）` });
+      } else if (e.type === "paused") {
+        pauseSince[e.session_id] = { at: e.created_at, reason: e.detail || "" };
+      } else if (e.type === "resumed") {
+        const p = pauseSince[e.session_id];
+        if (p) {
+          c.details.push({ kind: "pause", text: `一時停止 ${fmtHM(p.at)}〜${fmtHM(e.created_at)}（理由：${p.reason}）` });
+          delete pauseSince[e.session_id];
+        }
       }
     }
   }
   const leaveDetail = (s) => {
     const c = leaveCounts[s.id];
     if (!c || !c.details || c.details.length === 0) return "";
-    return `<div class="row"><span class="muted">${c.details.map(esc).join("<br>")}</span></div>`;
+    const html = c.details
+      .map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`)
+      .join("<br>");
+    return `<div class="row"><span class="leave-details">${html}</span></div>`;
   };
   const leaveNote = (s) => {
     const c = leaveCounts[s.id];
     if (!c) return "";
     let out = "";
     if (c.hidden > 0) out += ` <span class="badge warn">画面離脱 ${c.hidden}回・${fmtDur(c.hiddenSec)}</span>`;
-    if (c.gap > 0) out += ` <span class="badge bad">離脱 ${c.gap}回・${fmtDur(c.gapSec)}</span>`;
+    if (c.gap > 0) out += ` <span class="badge bad">完全離脱 ${c.gap}回・${fmtDur(c.gapSec)}</span>`;
     return out;
   };
   const gapNote = (s) => {
