@@ -12,8 +12,8 @@
 </head>
 <body>
 <main>
-  <h1>みまもるポモドーロタイマー</h1>
-  <div class="theme-row"><button id="btn-theme" type="button" class="theme-toggle">🌙 ダーク</button></div>
+  <h1 class="logo"><img class="logo-light" src="logo-light.png" alt="みまもるポモドーロタイマー"><img class="logo-dark" src="logo-dark.png" alt="" aria-hidden="true"></h1>
+  <div class="theme-row"><a href="#" id="btn-role" class="pill-link purple hidden">役割切替</a><button id="btn-theme" type="button" class="theme-toggle">🌙 ダーク</button></div>
 
   <!-- Supabase 未設定の案内（config.js が無い / プレースホルダのまま） -->
   <div id="view-unconfigured" class="notice hidden">
@@ -195,7 +195,6 @@
 
   <p id="account-bar" class="center muted hidden">
     <span id="account-label"></span>
-    <a href="#" id="btn-role" class="pill-link purple">役割を変更する</a>
     <a href="#" id="btn-signout" class="pill-link blue">ログアウト</a>
   </p>
 </main>

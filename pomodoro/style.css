@@ -18,6 +18,11 @@ main {
 }
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
+h1.logo { text-align: center; margin: 4px 0 14px; }
+h1.logo img { width: min(190px, 55%); height: auto; }
+h1.logo .logo-dark { display: none; }
+body.dark h1.logo .logo-dark { display: inline; }
+body.dark h1.logo .logo-light { display: none; }
 h2 { font-size: 15px; margin: 24px 0 8px; }
 .card h2::before {
   content: "";
@@ -164,7 +169,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .row .actions button { width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
 
 /* テーマ切り替えボタン */
-.theme-row { text-align: right; margin: -8px 0 4px; }
+.theme-row { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 4px; }
+.theme-row .pill-link { padding: 5px 14px; margin: 0; }
 button.theme-toggle {
   width: auto;
   margin: 0;

@@ -28,6 +28,7 @@ function showOnly(id) {
     $(v).classList.toggle("hidden", v !== id);
   }
   $("account-bar").classList.toggle("hidden", !(currentUser && myProfile));
+  $("btn-role").classList.toggle("hidden", !(currentUser && myProfile));
 }
 
 function fmtClock(sec) {
