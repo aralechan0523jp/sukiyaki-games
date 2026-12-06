@@ -202,6 +202,12 @@ async function loadPerformer() {
     if (active && active.length > 0) setCurrentSession(active[0]);
   }
 
+  // 休憩中の復元（ページを開き直したとき）
+  if (!currentSession) {
+    const cyc = loadCycle();
+    if (cyc && cyc.phase === "break") showBreak();
+  }
+
   // 履歴
   const { data: hist } = await sb.from("sessions")
     .select("*").eq("performer_id", currentUser.id)
@@ -224,6 +230,20 @@ $("btn-invite").addEventListener("click", async () => {
 });
 
 /* ---------- 本人: タイマー ---------- */
+
+/* 時間到達時の全画面点滅 */
+function startFlash() { $("flash").classList.remove("hidden"); }
+function stopFlash() { $("flash").classList.add("hidden"); }
+
+/* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
+function loadCycle() {
+  try { return JSON.parse(localStorage.getItem("pomodoro-cycle") || "null"); }
+  catch (e) { return null; }
+}
+function saveCycle(c) {
+  if (c) localStorage.setItem("pomodoro-cycle", JSON.stringify(c));
+  else localStorage.removeItem("pomodoro-cycle");
+}
 
 function effectiveElapsedSec(s) {
   const start = new Date(s.started_at).getTime();
@@ -254,6 +274,14 @@ function renderTimer() {
     s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
     : remaining > 0 ? "集中中… 終了はサーバー時刻で判定されます"
     : "目標時間に到達しました。完了を申請できます";
+
+  const cyc = loadCycle();
+  $("cycle-info").textContent = cyc
+    ? `サイクル: セット ${cyc.setIndex} / 4`
+    : "";
+  // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
+  if (remaining <= 0 && s.status === "running") startFlash();
+  else stopFlash();
 }
 
 function setCurrentSession(s) {
@@ -285,20 +313,43 @@ async function sendHeartbeat() {
   if (error) console.warn("heartbeat failed:", error.message);
 }
 
-$("btn-start").addEventListener("click", async () => {
-  $("start-error").textContent = "";
-  const task = $("task-name").value.trim();
-  if (!task) { $("start-error").textContent = "タスク名を入力してください。"; return; }
-  const minutes = parseInt($("task-minutes").value, 10);
+$("task-mode").addEventListener("change", () => {
+  const cycle = $("task-mode").value === "cycle";
+  $("longbreak-row").classList.toggle("hidden", !cycle);
+  $("task-minutes").disabled = cycle;
+});
+
+async function startFocusSession(task, minutes) {
   const { data, error } = await sb.rpc("start_session", {
     p_task_name: task, p_target_minutes: minutes,
   });
-  if (error) { $("start-error").textContent = error.message; return; }
+  if (error) return { error };
   const { data: row } = await sb.from("sessions").select("*").eq("id", data).maybeSingle();
   if (row) {
     setCurrentSession(row);
     sendHeartbeat();
   }
+  return { row };
+}
+
+$("btn-start").addEventListener("click", async () => {
+  $("start-error").textContent = "";
+  const task = $("task-name").value.trim();
+  if (!task) { $("start-error").textContent = "タスク名を入力してください。"; return; }
+  const cycle = $("task-mode").value === "cycle";
+  const minutes = cycle ? 25 : parseInt($("task-minutes").value, 10);
+  if (cycle) {
+    saveCycle({
+      task,
+      setIndex: 1,
+      longBreak: parseInt($("task-longbreak").value, 10),
+      phase: "focus",
+    });
+  } else {
+    saveCycle(null);
+  }
+  const { error } = await startFocusSession(task, minutes);
+  if (error) { $("start-error").textContent = error.message; saveCycle(null); return; }
 });
 
 $("btn-pause").addEventListener("click", async () => {
@@ -325,7 +376,16 @@ $("btn-finish").addEventListener("click", async () => {
   const { error } = await sb.rpc("finish_session", { p_session_id: currentSession.id });
   if (error) { $("timer-error").textContent = error.message; return; }
   await releaseWakeLock();
+  stopFlash();
   setCurrentSession(null);
+  const cyc = loadCycle();
+  if (cyc) {
+    // サイクル: セット4の後は長休憩、それ以外は5分休憩へ
+    const isLong = cyc.setIndex >= 4;
+    startBreak(isLong ? cyc.longBreak : 5, isLong, cyc);
+    await loadPerformer();
+    return;
+  }
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
   alert("完了を申請しました。管理者の承認で実績になります。");
@@ -337,9 +397,95 @@ $("btn-abandon").addEventListener("click", async () => {
   const { error } = await sb.rpc("abandon_session", { p_session_id: currentSession.id });
   if (error) { $("timer-error").textContent = error.message; return; }
   await releaseWakeLock();
+  stopFlash();
+  saveCycle(null);
   setCurrentSession(null);
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
+  await loadPerformer();
+});
+
+/* ---------- 本人: 休憩（サイクル用、端末側タイマー） ---------- */
+
+let breakTimer = null;
+
+function startBreak(minutes, isLong, cyc) {
+  cyc.phase = "break";
+  cyc.breakEndsAt = Date.now() + minutes * 60000;
+  cyc.breakTotal = minutes * 60;
+  cyc.breakIsLong = isLong;
+  saveCycle(cyc);
+  showBreak();
+}
+
+function showBreak() {
+  const cyc = loadCycle();
+  if (!cyc || cyc.phase !== "break") return;
+  $("timer-idle").classList.add("hidden");
+  $("timer-active").classList.add("hidden");
+  $("timer-break").classList.remove("hidden");
+  $("break-label").textContent = cyc.breakIsLong ? "長休憩中" : "休憩中";
+  $("btn-break-next").textContent = cyc.breakIsLong
+    ? "サイクル完了（最初に戻る）"
+    : `セット ${cyc.setIndex + 1} の集中をはじめる`;
+  requestWakeLock();
+  if (breakTimer) clearInterval(breakTimer);
+  renderBreak();
+  breakTimer = setInterval(renderBreak, 500);
+}
+
+function renderBreak() {
+  const cyc = loadCycle();
+  if (!cyc || cyc.phase !== "break") return;
+  const remaining = Math.max(0, Math.round((cyc.breakEndsAt - Date.now()) / 1000));
+  $("break-text").textContent = fmtClock(remaining);
+  const progress = cyc.breakTotal > 0 ? Math.min(1, 1 - remaining / cyc.breakTotal) : 1;
+  $("ring-prog-break").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
+  if (remaining <= 0) {
+    $("break-status").textContent = "休憩が終わりました。ボタンを押して次へ進んでください。";
+    startFlash();
+  } else {
+    $("break-status").textContent = cyc.breakIsLong
+      ? "長休憩中… 終わったら画面が点滅します"
+      : "休憩中… 終わったら画面が点滅します";
+  }
+}
+
+function endBreakView() {
+  if (breakTimer) { clearInterval(breakTimer); breakTimer = null; }
+  stopFlash();
+  $("timer-break").classList.add("hidden");
+}
+
+$("btn-break-next").addEventListener("click", async () => {
+  const cyc = loadCycle();
+  endBreakView();
+  if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
+  if (cyc.breakIsLong) {
+    saveCycle(null);
+    $("timer-idle").classList.remove("hidden");
+    alert("サイクル完了です。おつかれさまでした。");
+    await loadPerformer();
+    return;
+  }
+  cyc.setIndex += 1;
+  cyc.phase = "focus";
+  delete cyc.breakEndsAt;
+  saveCycle(cyc);
+  const { error } = await startFocusSession(cyc.task, 25);
+  if (error) {
+    alert(`次の集中を開始できませんでした: ${error.message}`);
+    saveCycle(null);
+    $("timer-idle").classList.remove("hidden");
+  }
+});
+
+$("btn-break-end").addEventListener("click", async () => {
+  if (!window.confirm("サイクルをやめますか？（完了したセットの申請はそのまま残ります）")) return;
+  endBreakView();
+  await releaseWakeLock();
+  saveCycle(null);
+  $("timer-idle").classList.remove("hidden");
   await loadPerformer();
 });
 
@@ -413,6 +559,28 @@ async function loadSupervisor() {
   for (const s of rows) {
     if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
   }
+
+  // 離脱回数: events からセッションごとに集計する
+  const leaveCounts = {};
+  if (rows.length > 0) {
+    const { data: evs } = await sb.from("events")
+      .select("session_id, type")
+      .in("session_id", rows.map((s) => s.id))
+      .in("type", ["visibility_hidden", "gap_detected"]);
+    for (const e of evs || []) {
+      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, gap: 0 };
+      if (e.type === "visibility_hidden") leaveCounts[e.session_id].hidden += 1;
+      if (e.type === "gap_detected") leaveCounts[e.session_id].gap += 1;
+    }
+  }
+  const leaveNote = (s) => {
+    const c = leaveCounts[s.id];
+    if (!c) return "";
+    let out = "";
+    if (c.hidden > 0) out += ` <span class="badge warn">画面離脱 ${c.hidden}回</span>`;
+    if (c.gap > 0) out += ` <span class="badge bad">離脱 ${c.gap}回</span>`;
+    return out;
+  };
   const gapNote = (s) => {
     // ハートビートの空白は events 側に gap_detected として残る。
     // 一覧では最終ハートビートからの経過で簡易表示する。
@@ -424,7 +592,7 @@ async function loadSupervisor() {
   };
   const rowHtml = (s, withActions) => `
     <div class="row">
-      <span>${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}</span>
+      <span>${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
       <span>${badgeFor(s.status)}</span>
     </div>
     ${withActions ? `

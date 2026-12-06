@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ポモドーロ監視</title>
-<link rel="stylesheet" href="style.css?v=20261207c">
+<link rel="stylesheet" href="style.css?v=20261207d">
 </head>
 <body>
 <main>
@@ -56,6 +56,20 @@
       <div id="timer-idle">
         <label for="task-name">タスク名</label>
         <input id="task-name" type="text" placeholder="例: 数学の勉強">
+        <label for="task-mode">進め方</label>
+        <select id="task-mode">
+          <option value="single">単発</option>
+          <option value="cycle">サイクル（25分集中＋5分休憩 ×4セット）</option>
+        </select>
+        <div id="longbreak-row" class="hidden">
+          <label for="task-longbreak">4セット後の長休憩（分）</label>
+          <select id="task-longbreak">
+            <option value="15" selected>15分</option>
+            <option value="20">20分</option>
+            <option value="25">25分</option>
+            <option value="30">30分</option>
+          </select>
+        </div>
         <label for="task-minutes">目標時間（分）</label>
         <select id="task-minutes">
           <option value="15">15分</option>
@@ -79,12 +93,31 @@
             <small id="timer-task"></small>
           </div>
         </div>
+        <p id="cycle-info" class="center muted"></p>
         <p id="timer-status" class="center muted"></p>
         <p id="timer-error" class="error"></p>
         <button id="btn-pause" type="button" class="secondary">一時停止</button>
         <button id="btn-resume" type="button" class="hidden">再開する</button>
         <button id="btn-finish" type="button" disabled>完了を申請する</button>
         <button id="btn-abandon" type="button" class="secondary">中断する（実績になりません）</button>
+      </div>
+
+      <div id="timer-break" class="hidden">
+        <div class="timer-wrap">
+          <svg class="timer-ring" width="180" height="180" viewBox="0 0 180 180">
+            <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="10"></circle>
+            <circle id="ring-prog-break" class="prog break" cx="90" cy="90" r="80" fill="none"
+              stroke-width="10" stroke-linecap="round"
+              stroke-dasharray="502.65" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="timer-time">
+            <span id="break-text">05:00</span>
+            <small id="break-label">休憩中</small>
+          </div>
+        </div>
+        <p id="break-status" class="center muted"></p>
+        <button id="btn-break-next" type="button">次の集中をはじめる</button>
+        <button id="btn-break-end" type="button" class="secondary">サイクルをやめる</button>
       </div>
     </div>
 
@@ -135,10 +168,11 @@
     <a href="#" id="btn-signout">ログアウト</a>
   </p>
 </main>
+<div id="flash" class="flash hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261207c"></script>
+<script src="app.js?v=20261207d"></script>
 </body>
 </html>
