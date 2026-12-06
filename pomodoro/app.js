@@ -181,17 +181,19 @@ async function loadPerformer() {
   const list = $("pair-list-performer");
   list.innerHTML = "";
   let watched = false;
+  const watcherNames = [];
   for (const p of pairs || []) {
     if (p.supervisor_id) {
       watched = true;
       const name = await profileName(p.supervisor_id);
+      watcherNames.push(name);
       list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span>${'<span class="badge good">接続済み</span>'}</div>`;
     } else {
       list.innerHTML += `<div class="row"><span>招待コード ${esc(p.invite_code)}</span><span class="badge warn">見守る人の参加待ち</span></div>`;
     }
   }
   $("watch-dot").classList.toggle("on", watched);
-  $("watch-text").textContent = watched ? "見守る人が見守り中" : "見守り: 未接続（ペア登録をすると有効になります）";
+  $("watch-text").textContent = watched ? `${watcherNames.join("・")}見守り中` : "見守り: 未接続（ペア登録をすると有効になります）";
 
   // 進行中セッションの復元（ページを開き直したとき）
   if (!currentSession) {
@@ -279,6 +281,7 @@ function renderTimer() {
   $("cycle-info").textContent = cyc
     ? `サイクル: セット ${cyc.setIndex} / 4`
     : "";
+  $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了を申請する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
   if (remaining <= 0 && s.status === "running") startFlash();
   else stopFlash();
@@ -431,7 +434,7 @@ function showBreak() {
   $("break-label").textContent = cyc.breakIsLong ? "長休憩中" : "休憩中";
   $("btn-break-next").textContent = cyc.breakIsLong
     ? "サイクル完了（最初に戻る）"
-    : `セット ${cyc.setIndex + 1} の集中をはじめる`;
+    : `${cyc.setIndex + 1}セット目を開始する`;
   requestWakeLock();
   if (breakTimer) clearInterval(breakTimer);
   renderBreak();

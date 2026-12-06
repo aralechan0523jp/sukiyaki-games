@@ -56,6 +56,10 @@ button.secondary {
   color: #111;
   border-color: #d1d5db;
 }
+button.big {
+  padding: 24px 12px;
+  font-size: 17px;
+}
 button:disabled { opacity: 0.4; cursor: default; }
 
 .notice {
