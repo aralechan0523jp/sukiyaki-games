@@ -1490,8 +1490,23 @@ var CHAR_DESIGNS = {
 };
 var CX = 72, CY = 54; // 拠点中心タイル
 
-function resetInv() { inv = {}; box = {}; ITEM_ORDER.forEach(function (k) { inv[k] = 0; box[k] = 0; }); syncEquip(); }
-function addInv(k, n) { inv[k] = (inv[k] || 0) + n; if (inv[k] < 0) inv[k] = 0; syncEquip(); refreshHotbar(); }
+function resetInv() { inv = {}; box = {}; ITEM_ORDER.forEach(function (k) { inv[k] = 0; box[k] = 0; }); equipAge = { lantern: 0, compass: 0 }; syncEquip(); }
+/* 装備の寿命（2026-12-06 ユーザー指定）：ランタン10日・方位磁石1日。所持している間だけゲーム時間で減り、切れたら1個壊れる（複数あれば次の1個の寿命が始まる）。ボックス内・地面では減らない */
+var EQUIP_LIFE = { lantern: 2400, compass: 240 }; // 秒（1日=240秒）
+var equipAge = { lantern: 0, compass: 0 }; // 残り寿命（秒）
+function addInv(k, n) { var before = inv[k] || 0; inv[k] = before + n; if (inv[k] < 0) inv[k] = 0; if (EQUIP_LIFE[k] && before <= 0 && inv[k] > 0 && equipAge[k] <= 0) equipAge[k] = EQUIP_LIFE[k]; syncEquip(); refreshHotbar(); }
+function tickEquipAge(dt) {
+  for (var k in EQUIP_LIFE) {
+    if ((inv[k] || 0) <= 0) { equipAge[k] = 0; continue; }
+    if (equipAge[k] <= 0) equipAge[k] = EQUIP_LIFE[k];
+    equipAge[k] -= dt;
+    if (equipAge[k] <= 0) {
+      addInv(k, -1);
+      toast(ITEMS[k].name + 'が壊れた', 2600);
+      equipAge[k] = (inv[k] || 0) > 0 ? EQUIP_LIFE[k] : 0;
+    }
+  }
+}
 function addBox(k, n) { box[k] = (box[k] || 0) + n; if (box[k] < 0) box[k] = 0; }
 
 /* ---------------- マップ生成 ---------------- */
@@ -1933,7 +1948,7 @@ function genMap() {
   // 中身は固定配分をシャッフル：空っぽ×2、アーティファクト×1、ミミック×1、催眠ガス×2、青いゼリー×1
   chests = [];
   var candTiles = chestCandidateTiles();
-  var chestContents = ['empty', 'empty', 'artifact', 'mimic', 'gas', 'gas', 'blueJelly'];
+  var chestContents = ['empty', 'empty', 'artifact', 'mimic', 'gas', 'gas', 'jellyRandom']; // 2026-12-06：青いゼリー固定→ゼリー4種からランダム1個に変更
   for (i = chestContents.length - 1; i > 0; i--) { var cj = irnd(0, i); var ctmp = chestContents[i]; chestContents[i] = chestContents[cj]; chestContents[cj] = ctmp; }
   for (i = 0; i < chestContents.length && candTiles.length; i++) {
     var pickI = irnd(0, candTiles.length - 1);
@@ -3414,12 +3429,12 @@ function startDownPlayer(msg) {
   document.getElementById('fadeBlack').style.opacity = 0.45;
   toast(msg, 3200);
 }
-/* 仲間による復活が完了（HPは最大値の半分で起き上がる。2026-12-06：固定50→半分に変更） */
+/* 仲間による復活が完了（HP50固定で起き上がる。2026-12-06：半分案は撤回され固定50に確定） */
 function revivePlayer() {
-  player.down = false; player.hp = Math.floor(pMaxHp() / 2); player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0;
+  player.down = false; player.hp = 50; player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
   burst(player.x, player.y, '#7ee787', 16, 120); SE.reviveDone();
-  toast('🖐️ 復活した！（HP半分）', 2800);
+  toast('🖐️ 復活した！（HP50）', 2800);
 }
 /* 60秒以内に助けてもらえなかった：所持アイテムをその場に全部ドロップし、その階では復活しない（脱落）。
    体は倒れた場所に横たわったまま残り（player.down は true のまま）、本人の画面は観戦モード（netchunk 側）になる。
@@ -3488,16 +3503,17 @@ function openChest(ch, openerUid) {
       SE.artifact(); artifactSparkle(player.x, player.y); // 件5/5b：入手SE＋金色のキラキラ（入手した本人の画面）
       toast('🏺 GET！コアに献上しよう', 3200);
     }
-  } else if (ch.content === 'blueJelly') {
-    // 青いゼリー：開けた本人が1個もらえる（アーティファクトと同じ付与の流儀）
+  } else if (ch.content === 'jellyRandom') {
+    // ゼリー4種（緑・赤・青・黄）からランダムで1個：開けた本人がもらえる（アーティファクトと同じ付与の流儀。種類は開封時に決まる）
+    var jk = ['jelly', 'redJelly', 'blueJelly', 'yellowJelly'][irnd(0, 3)];
     if (openerUid && typeof netGive === 'function') {
-      netGive(openerUid, 'blueJelly', 1);
-      netSendEvent(openerUid, { type: 'toast', msg: '🔵 青いゼリーGET！' });
-      toast('🔵 誰かが青いゼリーGET！', 2600);
+      netGive(openerUid, jk, 1);
+      netSendEvent(openerUid, { type: 'toast', msg: ITEMS[jk].name + 'GET！' });
+      toast('誰かが' + ITEMS[jk].name + 'GET！', 2600);
     } else {
-      addInv('blueJelly', 1);
+      addInv(jk, 1);
       SE.pickup();
-      toast('🔵 青いゼリーGET！', 2600);
+      toast(ITEMS[jk].name + 'GET！', 2600);
     }
   } else if (ch.content === 'mimic') {
     ch.gone = true; // 宝箱自体がミミックに変身したので、宝箱の描画は消える（ミミックだけが残る）
@@ -4048,6 +4064,7 @@ function update(dt) {
     }
     // 空腹・体力
     p.hu = clamp(p.hu - dt * (100 / 330), 0, pMaxHu());
+    tickEquipAge(dt); // 装備の寿命（ランタン10日・方位磁石1日）
     if (p.hu <= 0) { p.hp -= dt * 1.6; if (p.hp <= 0) startDownPlayer('🍖 空腹で気絶！助けを待とう'); }
     else {
       var cf = facilities.filter(function (f) { return f.type === 'core'; })[0];
@@ -5094,10 +5111,10 @@ function updateCompanions(dt) {
       // 作業者の誰かが気絶したり途中で離れたりすると進捗は0にリセットされる（netTickMateRevive 内で処理）
       var cReviving = netTickMateRevive(c, dt);
       if (cReviving && c.revive && c.revive.t >= REVIVE_TIME) {
-        c.down = false; c.hp = Math.floor(c.maxhp / 2); c.revive = null; c.state = 'idle'; c.target = null;
+        c.down = false; c.hp = 50; c.revive = null; c.state = 'idle'; c.target = null;
         burst(c.x, c.y, '#7ee787', 14, 110); SE.reviveDone();
         sayBubble(c, 'ありがとう！助かった…');
-        toast('🖐️ ' + c.name + ' を復活させた！（HP半分）', 2600);
+        toast('🖐️ ' + c.name + ' を復活させた！（HP50）', 2600);
         updateHUD();
         return;
       }
@@ -8645,6 +8662,7 @@ function guestUpdate(dt) {
       p.bobT += dt * 11;
     }
     p.hu = clamp(p.hu - dt * (100 / 330), 0, pMaxHu());
+    tickEquipAge(dt); // 装備の寿命（ランタン10日・方位磁石1日）
     if (p.hu <= 0) { p.hp -= dt * 1.6; if (p.hp <= 0) startDownPlayer('🍖 空腹で気絶！助けを待とう'); }
     else {
       var cf2 = facByType('core'), ff2 = facByType('fire');
