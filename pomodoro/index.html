@@ -63,9 +63,17 @@
         <label for="task-mode">進め方</label>
         <select id="task-mode">
           <option value="single">単発</option>
-          <option value="cycle">サイクル（作業＋休憩 ×4セット）</option>
+          <option value="cycle">サイクル（作業＋休憩の繰り返し）</option>
         </select>
         <div id="cycle-settings" class="hidden">
+          <label for="task-sets">セット数</label>
+          <select id="task-sets">
+            <option value="2">2セット</option>
+            <option value="3">3セット</option>
+            <option value="4" selected>4セット</option>
+            <option value="5">5セット</option>
+            <option value="6">6セット</option>
+          </select>
           <label for="task-focus-minutes">作業の時間（分）</label>
           <select id="task-focus-minutes">
             <option value="15">15分</option>
@@ -82,7 +90,7 @@
             <option value="10">10分</option>
             <option value="15">15分</option>
           </select>
-          <label for="task-longbreak">4セット後の長休憩（分）</label>
+          <label for="task-longbreak">最終セット後の長休憩（分）</label>
           <select id="task-longbreak">
             <option value="15" selected>15分</option>
             <option value="20">20分</option>
@@ -121,7 +129,7 @@
         <button id="btn-pause" type="button" class="secondary">一時停止</button>
         <button id="btn-resume" type="button" class="hidden">再開する</button>
         <button id="btn-finish" type="button" class="big" disabled>完了を申請する</button>
-        <button id="btn-abandon" type="button" class="secondary">中断する（実績になりません）</button>
+        <button id="btn-abandon" type="button" class="secondary">中断する</button>
       </div>
 
       <div id="timer-break" class="hidden">

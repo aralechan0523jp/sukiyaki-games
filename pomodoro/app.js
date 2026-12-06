@@ -44,7 +44,7 @@ function fmtDateTime(iso) {
 }
 
 const STATUS_LABEL = {
-  running: "集中中",
+  running: "作業中",
   paused: "一時停止中",
   pending_approval: "承認待ち",
   approved: "承認済み",
@@ -168,6 +168,19 @@ $("btn-save-profile").addEventListener("click", async () => {
 
 /* ---------- 作業する人: ペア・履歴 ---------- */
 
+function attachRemovePairButtons(box) {
+  box.querySelectorAll("[data-remove-pair]").forEach((b) => {
+    b.addEventListener("click", () => removePair(b.dataset.removePair, b.dataset.name));
+  });
+}
+
+async function removePair(pairId, name) {
+  if (!window.confirm(`${name}さんとのペアを解除しますか？\n解除すると、その招待コードも無効になります。`)) return;
+  const { error } = await sb.rpc("remove_pair", { p_pair_id: pairId });
+  if (error) { alert(`解除できませんでした: ${error.message}`); return; }
+  await refresh();
+}
+
 async function profileName(id) {
   if (!id) return "（未接続）";
   const { data } = await sb.from("profiles").select("display_name").eq("id", id).maybeSingle();
@@ -182,16 +195,21 @@ async function loadPerformer() {
   list.innerHTML = "";
   let watched = false;
   const watcherNames = [];
+  let pendingCode = "";
   for (const p of pairs || []) {
     if (p.supervisor_id) {
       watched = true;
       const name = await profileName(p.supervisor_id);
       watcherNames.push(name);
-      list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span>${'<span class="badge good">接続済み</span>'}</div>`;
+      list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
     } else {
-      list.innerHTML += `<div class="row"><span>招待コード ${esc(p.invite_code)}</span><span class="badge warn">見守る人の参加待ち</span></div>`;
+      if (!pendingCode) pendingCode = p.invite_code;
+      list.innerHTML += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
     }
   }
+  inviteCode = pendingCode;
+  renderInvite();
+  attachRemovePairButtons(list);
   $("watch-dot").classList.toggle("on", watched);
   $("watch-text").textContent = watched ? `${watcherNames.join("・")}見守り中` : "見守り: 未接続（ペア登録をすると有効になります）";
 
@@ -224,10 +242,24 @@ async function loadPerformer() {
   }
 }
 
+let inviteCode = "";
+let inviteShown = false;
+
+function renderInvite() {
+  if (!inviteCode) inviteShown = false;
+  $("invite-code").textContent = inviteShown ? inviteCode : "";
+  $("btn-invite").textContent = inviteShown ? "招待コードを隠す" : "招待コードを表示";
+}
+
 $("btn-invite").addEventListener("click", async () => {
-  const { data, error } = await sb.rpc("create_pair_invite");
-  if (error) { alert(`招待コードを発行できませんでした: ${error.message}`); return; }
-  $("invite-code").textContent = data;
+  if (inviteShown) { inviteShown = false; renderInvite(); return; }
+  if (!inviteCode) {
+    const { data, error } = await sb.rpc("create_pair_invite");
+    if (error) { alert(`招待コードを発行できませんでした: ${error.message}`); return; }
+    inviteCode = data;
+  }
+  inviteShown = true;
+  renderInvite();
   await loadPerformer();
 });
 
@@ -274,12 +306,12 @@ function renderTimer() {
   $("btn-finish").disabled = remaining > 0;
   $("timer-status").textContent =
     s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
-    : remaining > 0 ? "集中中… 終了はサーバー時刻で判定されます"
+    : remaining > 0 ? "作業中… 終了はサーバー時刻で判定されます"
     : "目標時間に到達しました。完了を申請できます";
 
   const cyc = loadCycle();
   $("cycle-info").textContent = cyc
-    ? `サイクル: セット ${cyc.setIndex} / 4`
+    ? `サイクル: セット ${cyc.setIndex} / ${cyc.totalSets || 4}`
     : "";
   $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了を申請する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
@@ -347,6 +379,7 @@ $("btn-start").addEventListener("click", async () => {
     saveCycle({
       task,
       setIndex: 1,
+      totalSets: parseInt($("task-sets").value, 10),
       focusMin: minutes,
       breakMin: parseInt($("task-break-minutes").value, 10),
       longBreak: parseInt($("task-longbreak").value, 10),
@@ -387,8 +420,8 @@ $("btn-finish").addEventListener("click", async () => {
   setCurrentSession(null);
   const cyc = loadCycle();
   if (cyc) {
-    // サイクル: セット4の後は長休憩、それ以外は通常休憩へ
-    const isLong = cyc.setIndex >= 4;
+    // サイクル: 最終セットの後は長休憩、それ以外は通常休憩へ
+    const isLong = cyc.setIndex >= (cyc.totalSets || 4);
     startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc);
     await loadPerformer();
     return;
@@ -554,8 +587,9 @@ async function loadSupervisor() {
   pairBox.innerHTML = "";
   for (const p of pairs || []) {
     const name = await profileName(p.performer_id);
-    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span class="badge good">接続済み</span></div>`;
+    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
   }
+  attachRemovePairButtons(pairBox);
 
   // RLS により、見られるのはペア相手のセッションだけ
   const { data: sessions } = await sb.from("sessions")
