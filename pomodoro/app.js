@@ -315,7 +315,7 @@ async function sendHeartbeat() {
 
 $("task-mode").addEventListener("change", () => {
   const cycle = $("task-mode").value === "cycle";
-  $("longbreak-row").classList.toggle("hidden", !cycle);
+  $("cycle-settings").classList.toggle("hidden", !cycle);
   $("task-minutes").disabled = cycle;
 });
 
@@ -337,11 +337,15 @@ $("btn-start").addEventListener("click", async () => {
   const task = $("task-name").value.trim();
   if (!task) { $("start-error").textContent = "タスク名を入力してください。"; return; }
   const cycle = $("task-mode").value === "cycle";
-  const minutes = cycle ? 25 : parseInt($("task-minutes").value, 10);
+  const minutes = cycle
+    ? parseInt($("task-focus-minutes").value, 10)
+    : parseInt($("task-minutes").value, 10);
   if (cycle) {
     saveCycle({
       task,
       setIndex: 1,
+      focusMin: minutes,
+      breakMin: parseInt($("task-break-minutes").value, 10),
       longBreak: parseInt($("task-longbreak").value, 10),
       phase: "focus",
     });
@@ -380,9 +384,9 @@ $("btn-finish").addEventListener("click", async () => {
   setCurrentSession(null);
   const cyc = loadCycle();
   if (cyc) {
-    // サイクル: セット4の後は長休憩、それ以外は5分休憩へ
+    // サイクル: セット4の後は長休憩、それ以外は通常休憩へ
     const isLong = cyc.setIndex >= 4;
-    startBreak(isLong ? cyc.longBreak : 5, isLong, cyc);
+    startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc);
     await loadPerformer();
     return;
   }
@@ -472,7 +476,7 @@ $("btn-break-next").addEventListener("click", async () => {
   cyc.phase = "focus";
   delete cyc.breakEndsAt;
   saveCycle(cyc);
-  const { error } = await startFocusSession(cyc.task, 25);
+  const { error } = await startFocusSession(cyc.task, cyc.focusMin || 25);
   if (error) {
     alert(`次の集中を開始できませんでした: ${error.message}`);
     saveCycle(null);
