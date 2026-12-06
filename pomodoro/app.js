@@ -231,9 +231,9 @@ $("btn-invite").addEventListener("click", async () => {
 
 /* ---------- 作業する人: タイマー ---------- */
 
-/* 時間到達時の全画面点滅 */
-function startFlash() { $("flash").classList.remove("hidden"); }
-function stopFlash() { $("flash").classList.add("hidden"); }
+/* 時間到達時の背景点滅（中身はそのまま見える） */
+function startFlash() { document.body.classList.add("flashing"); }
+function stopFlash() { document.body.classList.remove("flashing"); }
 
 /* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
 function loadCycle() {
@@ -580,24 +580,37 @@ async function loadSupervisor() {
       .in("type", ["visibility_hidden", "visibility_visible", "gap_detected"])
       .order("created_at", { ascending: true });
     const hiddenSince = {};
+    const fmtHM = (t) => {
+      const d = new Date(t);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
     for (const e of evs || []) {
-      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0 };
+      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, details: [] };
       const c = leaveCounts[e.session_id];
       if (e.type === "visibility_hidden") {
         c.hidden += 1;
         hiddenSince[e.session_id] = new Date(e.created_at).getTime();
       } else if (e.type === "visibility_visible") {
         if (hiddenSince[e.session_id]) {
-          c.hiddenSec += (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+          const sec = (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+          c.hiddenSec += sec;
+          c.details.push(`画面離脱 ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）`);
           delete hiddenSince[e.session_id];
         }
       } else if (e.type === "gap_detected") {
         c.gap += 1;
         const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
-        if (m) c.gapSec += parseInt(m[1], 10);
+        const sec = m ? parseInt(m[1], 10) : 0;
+        if (m) c.gapSec += sec;
+        c.details.push(`離脱 ${fmtHM(e.created_at)}（約${fmtDur(sec)}）`);
       }
     }
   }
+  const leaveDetail = (s) => {
+    const c = leaveCounts[s.id];
+    if (!c || !c.details || c.details.length === 0) return "";
+    return `<div class="row"><span class="muted">${c.details.map(esc).join(" ／ ")}</span></div>`;
+  };
   const leaveNote = (s) => {
     const c = leaveCounts[s.id];
     if (!c) return "";
@@ -620,6 +633,7 @@ async function loadSupervisor() {
       <span>${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
       <span>${badgeFor(s.status)}</span>
     </div>
+    ${leaveDetail(s)}
     ${withActions ? `
     <div class="row">
       <span class="muted">ハートビート ${s.heartbeat_count}/${s.expected_heartbeats} 回 ・ 一時停止 ${s.pause_count} 回</span>
