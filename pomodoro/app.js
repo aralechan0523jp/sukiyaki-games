@@ -484,4 +484,17 @@ function subscribeRealtime() {
     .subscribe();
 }
 
+/* ---------- テーマ切り替え（白⇔黒、端末に記憶） ---------- */
+function applyTheme(theme) {
+  const dark = theme === "dark";
+  document.body.classList.toggle("dark", dark);
+  $("btn-theme").textContent = dark ? "☀️ ライト" : "🌙 ダーク";
+}
+applyTheme(localStorage.getItem("pomodoro-theme") || "light");
+$("btn-theme").addEventListener("click", () => {
+  const next = document.body.classList.contains("dark") ? "light" : "dark";
+  localStorage.setItem("pomodoro-theme", next);
+  applyTheme(next);
+});
+
 init();
