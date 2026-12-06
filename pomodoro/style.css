@@ -27,12 +27,11 @@ h2 { font-size: 15px; margin: 24px 0 8px; }
 .card h2::before {
   content: "";
   display: inline-block;
-  width: 20px;
-  height: 20px;
-  background: url("icons/icon-192.png") center / cover no-repeat;
-  border-radius: 5px;
+  width: 22px;
+  height: 22px;
+  background: url("icons/tomato.png") center / contain no-repeat;
   margin-right: 7px;
-  vertical-align: -4px;
+  vertical-align: -5px;
 }
 p, li { font-size: 14px; }
 
@@ -170,12 +169,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* テーマ切り替えボタン */
 .theme-row { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 4px; }
-.theme-row .pill-link { padding: 5px 14px; margin: 0; }
+.theme-row .pill-link { padding: 3px 12px; margin: 0; line-height: 1.5; }
+.theme-left { display: inline-flex; align-items: center; gap: 8px; }
+#account-label { font-size: 13px; }
 button.theme-toggle {
   width: auto;
   margin: 0;
-  padding: 5px 14px;
+  padding: 3px 12px;
   font-size: 12px;
+  line-height: 1.5;
   background: #fff;
   color: #111;
   border-color: #d1d5db;
