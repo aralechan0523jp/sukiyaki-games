@@ -316,7 +316,7 @@ async function sendHeartbeat() {
 $("task-mode").addEventListener("change", () => {
   const cycle = $("task-mode").value === "cycle";
   $("cycle-settings").classList.toggle("hidden", !cycle);
-  $("task-minutes").disabled = cycle;
+  $("single-minutes-row").classList.toggle("hidden", cycle);
 });
 
 async function startFocusSession(task, minutes) {
