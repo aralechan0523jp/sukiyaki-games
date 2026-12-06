@@ -19,6 +19,16 @@ main {
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
 h2 { font-size: 15px; margin: 24px 0 8px; }
+.card h2::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background: url("icons/icon-192.png") center / cover no-repeat;
+  border-radius: 5px;
+  margin-right: 7px;
+  vertical-align: -4px;
+}
 p, li { font-size: 14px; }
 
 .card {
@@ -138,6 +148,18 @@ button:disabled { opacity: 0.4; cursor: default; }
 .badge.good { border-color: #16a34a; color: #16a34a; }
 .badge.warn { border-color: #f59e0b; color: #b45309; }
 .badge.bad { border-color: #b91c1c; color: #b91c1c; }
+.pill-link {
+  display: inline-block;
+  font-size: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 3px 12px;
+  white-space: nowrap;
+  text-decoration: none;
+  margin: 0 2px;
+}
+.pill-link.purple { border-color: #9333ea; color: #9333ea; }
+.pill-link.blue { border-color: #2563eb; color: #2563eb; }
 .row .actions { display: flex; gap: 8px; }
 .row .actions button { width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
 
@@ -177,6 +199,8 @@ body.dark .badge { border-color: #555; }
 body.dark .badge.good { border-color: #16a34a; color: #16a34a; }
 body.dark .badge.warn { border-color: #f59e0b; color: #fbbf24; }
 body.dark .badge.bad { border-color: #f87171; color: #f87171; }
+body.dark .pill-link.purple { border-color: #c084fc; color: #c084fc; }
+body.dark .pill-link.blue { border-color: #60a5fa; color: #60a5fa; }
 
 /* 時間到達時の背景点滅（白⇔黒、背景だけ） */
 body.flashing { animation: flashbw 1s steps(1, end) infinite; }
