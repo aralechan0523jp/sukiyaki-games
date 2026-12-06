@@ -623,7 +623,7 @@ async function loadSupervisor() {
 
   // RLS により、見られるのはペア相手のセッションだけ
   const { data: sessions } = await sb.from("sessions")
-    .select("*").order("started_at", { ascending: false }).limit(50);
+    .select("*").order("started_at", { ascending: false }).limit(100);
   const rows = sessions || [];
 
   const names = {};
@@ -739,9 +739,75 @@ async function loadSupervisor() {
   }
 
   const done = rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
-  $("history-supervisor").innerHTML = done.length
-    ? done.slice(0, 20).map((s) => rowHtml(s, false)).join("")
-    : '<p class="muted">まだ記録がありません。</p>';
+  renderSupHistory(done, rowHtml);
+}
+
+/* 見守る人の実績: 10件ごとのページ送り＋長押し削除（見守る人だけ） */
+let supHistPage = 0;
+
+function renderSupHistory(done, rowHtml) {
+  const box = $("history-supervisor");
+  if (!done.length) {
+    box.innerHTML = '<p class="muted">まだ記録がありません。</p>';
+    return;
+  }
+  const per = 10;
+  const pages = Math.ceil(done.length / per);
+  if (supHistPage >= pages) supHistPage = pages - 1;
+  if (supHistPage < 0) supHistPage = 0;
+  const items = done.slice(supHistPage * per, supHistPage * per + per);
+  let html = items.map((s) => `<div class="hist-item" data-hist="${s.id}">${rowHtml(s, false)}</div>`).join("");
+  if (pages > 1) {
+    html += `<div class="pager"><button type="button" class="mini" data-page="-1"${supHistPage === 0 ? " disabled" : ""}>前へ</button><span class="muted">${supHistPage + 1} / ${pages}</span><button type="button" class="mini" data-page="1"${supHistPage >= pages - 1 ? " disabled" : ""}>次へ</button></div>`;
+  }
+  const abandonedCount = done.filter((s) => s.status === "abandoned").length;
+  if (abandonedCount > 0) {
+    html += `<div class="pager"><span class="muted">中断の記録 ${abandonedCount}件</span><button type="button" class="mini" id="btn-del-abandoned">中断を全部消す</button></div>`;
+  }
+  box.innerHTML = html;
+  for (const b of box.querySelectorAll("[data-page]")) {
+    b.addEventListener("click", () => {
+      supHistPage += Number(b.dataset.page);
+      renderSupHistory(done, rowHtml);
+    });
+  }
+  const bulk = $("btn-del-abandoned");
+  if (bulk) {
+    bulk.addEventListener("click", async () => {
+      if (!window.confirm("中断の記録を全部消しますか？（元に戻せません）")) return;
+      const { error } = await sb.rpc("delete_abandoned_sessions");
+      if (error) { alert(`削除できませんでした: ${error.message}`); return; }
+      supHistPage = 0;
+      await loadSupervisor();
+    });
+  }
+  attachLongPressDelete(box);
+}
+
+function attachLongPressDelete(box) {
+  for (const el of box.querySelectorAll("[data-hist]")) {
+    let timer = null;
+    let sx = 0, sy = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    el.addEventListener("pointerdown", (e) => {
+      sx = e.clientX; sy = e.clientY;
+      cancel();
+      timer = setTimeout(async () => {
+        timer = null;
+        if (!window.confirm("この記録を削除しますか？（元に戻せません）")) return;
+        const { error } = await sb.rpc("delete_session_as_supervisor", { p_session_id: el.dataset.hist });
+        if (error) { alert(`削除できませんでした: ${error.message}`); return; }
+        await loadSupervisor();
+      }, 600);
+    });
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("pointermove", (e) => {
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel();
+    });
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
 }
 
 async function decide(sessionId, approve) {

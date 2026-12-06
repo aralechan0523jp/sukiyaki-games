@@ -143,6 +143,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .row:last-child { border-bottom: none; }
 #history-supervisor .row, #pending-list .row, #history-performer .row { font-size: 10px; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .badge {
   font-size: 11px;
   border: 1px solid #d1d5db;
