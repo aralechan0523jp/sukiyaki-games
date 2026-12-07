@@ -117,7 +117,7 @@ async function refresh() {
     showOnly("view-profile");
     return;
   }
-  $("account-label").textContent = `${myProfile.display_name}（${myProfile.role === "performer"  ? "作業する人" : "見守る人"}） `;
+  $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "作業" : "見守り"}`;
   if (myProfile.role === "performer") {
     showOnly("view-performer");
     await loadPerformer();
@@ -161,6 +161,18 @@ $("btn-role").addEventListener("click", async (e) => {
   const { error } = await sb.rpc("change_role", { p_new_role: next });
   if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
   location.reload();
+});
+
+$("account-label").addEventListener("click", async () => {
+  if (!currentUser || !myProfile) return;
+  const name = window.prompt("新しい表示名を入力してください", myProfile.display_name);
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (!trimmed) { alert("表示名を入力してください。"); return; }
+  if (trimmed === myProfile.display_name) return;
+  const { error } = await sb.from("profiles").update({ display_name: trimmed }).eq("id", currentUser.id);
+  if (error) { alert(`名前を変更できませんでした: ${error.message}`); return; }
+  await refresh();
 });
 
 $("btn-signout").addEventListener("click", async (e) => {

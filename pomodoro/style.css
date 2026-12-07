@@ -175,6 +175,20 @@ button:disabled { opacity: 0.4; cursor: default; }
 .theme-row .pill-link { padding: 3px 12px; margin: 0; line-height: 1.5; }
 .theme-left { display: inline-flex; align-items: center; gap: 8px; }
 #account-label { font-size: 13px; }
+button.name-pill {
+  width: auto;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 3px 12px;
+  background: #ea580c;
+  border: 1px solid #ea580c;
+  border-radius: 999px;
+  color: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.dark button.name-pill { background: #ea580c; border-color: #ea580c; color: #fff; }
 button.theme-toggle {
   width: auto;
   margin: 0;
