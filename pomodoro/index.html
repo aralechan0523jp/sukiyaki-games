@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#16a34a">
-<link rel="stylesheet" href="style.css?v=20261208ak">
+<link rel="stylesheet" href="style.css?v=20261208am">
 </head>
 <body>
 <main>
@@ -182,7 +182,7 @@
     <div class="card">
       <h2>履歴</h2>
       <div class="hist-filter">
-        <input type="date" id="hist-date-perf" aria-label="日付でしぼり込む">
+        <label class="date-wrap"><input type="date" id="hist-date-perf" required aria-label="日付でしぼり込む"><span class="date-ph">日付を選ぶ</span></label>
         <button type="button" id="hist-all-perf" class="secondary hidden">すべて表示</button>
       </div>
       <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
@@ -212,7 +212,7 @@
     <div class="card">
       <h2>履歴</h2>
       <div class="hist-filter">
-        <input type="date" id="hist-date-sup" aria-label="日付でしぼり込む">
+        <label class="date-wrap"><input type="date" id="hist-date-sup" required aria-label="日付でしぼり込む"><span class="date-ph">日付を選ぶ</span></label>
         <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
       </div>
       <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
