@@ -26,15 +26,8 @@ main {
 }
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
-h1.logo { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 4px 0 14px; }
-h1.logo .logo-char { width: 58px; height: 58px; }
-h1.logo .logo-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-h1.logo .logo-sub { font-family: "Klee One", cursive; font-weight: 600; font-size: 13.5px; color: #a855f7; letter-spacing: -0.06em; white-space: nowrap; transform: translateY(3px); }
-h1.logo .logo-main { font-family: "Klee One", cursive; font-weight: 600; font-size: clamp(20px, 6.2vw, 24px); color: #581c87; line-height: 1.2; letter-spacing: -0.06em; white-space: nowrap; }
-h1.logo .logo-main .accent { color: #dc2626; }
-body.dark h1.logo .logo-sub { color: #c084fc; }
-body.dark h1.logo .logo-main { color: #e9d5ff; }
-body.dark h1.logo .logo-main .accent { color: #f87171; }
+h1.logo { margin: 4px 0 14px; }
+h1.logo .logo-banner { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 1px 6px rgba(0,0,0,.10); }
 h2 { font-size: 15px; margin: 24px 0 8px; }
 .card h2 { margin-top: 2px; }
 .timer-card > p:first-of-type { margin-top: 0; }
@@ -366,10 +359,8 @@ body.working #account-label { pointer-events: none; opacity: .45; }
 @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
   main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; padding-top: 10px; padding-bottom: 16px; }
   main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; }
-  h1.logo { margin: 0; justify-content: flex-start; }
-  h1.logo .logo-char { width: 44px; height: 44px; }
-  h1.logo .logo-sub { font-size: 11.5px; }
-  h1.logo .logo-main { font-size: 17.5px; }
+  h1.logo { margin: 0; }
+  h1.logo .logo-banner { width: auto; height: 52px; }
   .theme-row { flex: 1; margin: 0 0 0 14px; }
 
   /* 作業中: カード全体を2段組みに。円は左に大きく、見守り状態・ボタン類は右カラムへ */
