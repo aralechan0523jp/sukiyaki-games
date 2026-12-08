@@ -335,14 +335,15 @@ button.name-pill {
   font-size: 12px;
   line-height: 1.5;
   padding: 3px 12px;
-  background: #ea580c;
-  border: 1px solid #ea580c;
+  background: #f9a8d4;
+  border: 1px solid #f472b6;
   border-radius: 999px;
   color: #fff;
   white-space: nowrap;
   cursor: pointer;
 }
-body.dark button.name-pill { background: #ea580c; border-color: #ea580c; color: #fff; }
+/* 名前ピルの色は役割で変える: 作業=薄いピンク、見守り=少し濃い水色（どちらも白文字） */
+button.name-pill.role-sup { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
 
 /* 作業中（集中モード）: タイマー以外のカードとログアウトを隠し、役割切替・名前ピルを押せなくする（テーマ切替は使える） */
 body.working #view-performer .card:not(.timer-card) { display: none; }

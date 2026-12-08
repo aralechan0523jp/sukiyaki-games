@@ -346,6 +346,8 @@ async function refresh() {
     return;
   }
   $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "作業" : "見守り"}`;
+  $("account-label").classList.toggle("role-perf", myProfile.role === "performer");
+  $("account-label").classList.toggle("role-sup", myProfile.role !== "performer");
   if (myProfile.role === "performer") {
     showOnly("view-performer");
     await loadPerformer();
