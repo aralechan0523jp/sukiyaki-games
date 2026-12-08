@@ -553,7 +553,10 @@ async function playEndSound() {
 
 /* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
 let flashSoundTimer = null;
+let flashDismissed = false;
 function startFlash() {
+  // タップで止めた後は、同じ到達・終了の間は再開しない（タイマーの定期描画で呼ばれ続けても鳴らさない）
+  if (flashDismissed) return;
   if (!document.body.classList.contains("flashing")) {
     playEndSound();
     // アラートはボタンが押されるまで繰り返し鳴らす
@@ -574,7 +577,10 @@ function stopFlash() {
 }
 /* チカチカ中は、画面のどこかをタップしても音とチカチカを止められる */
 document.addEventListener("pointerdown", () => {
-  if (document.body.classList.contains("flashing")) stopFlash();
+  if (document.body.classList.contains("flashing")) {
+    flashDismissed = true;
+    stopFlash();
+  }
 });
 
 /* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
@@ -623,6 +629,7 @@ function renderTimer() {
     : "";
   $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了を申請する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
+  if (remaining > 0) flashDismissed = false;
   if (remaining <= 0 && s.status === "running") startFlash();
   else stopFlash();
 }
@@ -851,6 +858,7 @@ function renderBreak() {
     markBreakEnded();
     startFlash();
   } else {
+    flashDismissed = false;
     $("break-status").textContent = cyc.breakIsLong
       ? "長休憩中… 終わったら画面が点滅します"
       : "休憩中… 終わったら画面が点滅します";
