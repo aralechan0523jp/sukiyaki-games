@@ -351,9 +351,12 @@ async function loadPerformer() {
     const rankStats = await fetchLeaveStats(hist.map((s) => s.id));
     box.innerHTML = hist.map((s) => `
       <div class="hist-item tinted" data-hist-perf="${s.id}"${colorTint(s)}>
-        <div class="row">
-          <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
-          <span>${cycleBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}${badgeFor(s.status)}</span>
+        <div class="row stack">
+          <div class="row-line">
+            <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))}</span>
+            <span>${cycleBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}${badgeFor(s.status)}</span>
+          </div>
+          <div class="row-task">${esc(s.task_name)} ${progressText(s)}</div>
         </div>
       </div>`).join("");
     const abandonedCount = hist.filter((s) => s.status === "abandoned").length;
@@ -591,6 +594,17 @@ function loadCycle() {
 function saveCycle(c) {
   if (c) localStorage.setItem("pomodoro-cycle", JSON.stringify(c));
   else localStorage.removeItem("pomodoro-cycle");
+}
+
+/* 経過/目標の表示（例: 10/15分）。一時停止の時間は除いて数える */
+function progressText(s) {
+  const start = new Date(s.started_at).getTime();
+  let end;
+  if (s.status === "paused" && s.paused_at) end = new Date(s.paused_at).getTime();
+  else if (s.ended_at) end = new Date(s.ended_at).getTime();
+  else end = Date.now();
+  const sec = Math.max(0, (end - start) / 1000 - (s.pause_total_sec || 0));
+  return `${Math.floor(sec / 60)}/${s.target_minutes}分`;
 }
 
 function effectiveElapsedSec(s) {
@@ -1061,9 +1075,12 @@ async function loadSupervisor() {
     return "";
   };
   const rowHtml = (s, withActions) => `
-    <div class="row tinted"${colorTint(s)}>
-      <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
-      <span>${cycleBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}${badgeFor(s.status)}</span>
+    <div class="row tinted stack"${colorTint(s)}>
+      <div class="row-line">
+        <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])}</span>
+        <span>${cycleBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}${badgeFor(s.status)}</span>
+      </div>
+      <div class="row-task">${esc(s.task_name)} ${progressText(s)}${gapNote(s)}${leaveNote(s)}</div>
     </div>
     ${leaveDetail(s)}
     ${withActions ? `

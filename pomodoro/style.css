@@ -257,6 +257,9 @@ body.dark .tinted {
 }
 .pill-link.purple { border-color: #9333ea; color: #9333ea; }
 .pill-link.blue { border-color: #2563eb; color: #2563eb; }
+.row.stack { display: block; }
+.row-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row-task { margin-top: 2px; }
 .row .actions { display: flex; gap: 8px; }
 .row .actions button { width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
 .row .actions button.decide-btn {
