@@ -228,15 +228,18 @@ body.working #account-label { pointer-events: none; opacity: .45; }
     column-gap: 20px;
     row-gap: 8px;
     align-items: center;
+    align-content: center;
   }
   body.working #timer-active, body.working #timer-break { display: contents; }
   body.working .timer-card .timer-wrap {
     grid-column: 1;
     grid-row: 1 / span 9;
-    width: min(320px, 64vh);
-    height: min(320px, 64vh);
+    width: min(320px, 60vh);
+    height: min(320px, 60vh);
     margin: 0;
   }
+  body.working #timer-status:empty, body.working #timer-error:empty,
+  body.working #cycle-info:empty { display: none; }
   body.working .timer-card > p,
   body.working #timer-active > *:not(.timer-wrap),
   body.working #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
