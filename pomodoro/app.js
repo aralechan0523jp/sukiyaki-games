@@ -339,13 +339,17 @@ $("btn-invite").addEventListener("click", async () => {
 
 /* 終了時の音（Web Audioで合成、音源ファイルなし。種類は端末に保存） */
 let audioCtx = null;
+function createAudio() {
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  catch (e) { audioCtx = null; }
+}
 function ensureAudio() {
-  if (!audioCtx) {
-    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* 音が出ない環境では無音で続行 */ }
-  }
+  if (!audioCtx) createAudio();
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
 }
 document.addEventListener("pointerdown", ensureAudio);
+document.addEventListener("touchend", ensureAudio);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ensureAudio(); });
 
 function tone(freq, start, dur, type, vol) {
   const t0 = audioCtx.currentTime + start;
@@ -378,11 +382,21 @@ function sweep(f1, f2, start, dur, vol) {
   osc.stop(t0 + dur + 0.05);
 }
 
-function playEndSound() {
+async function playEndSound() {
   const kind = localStorage.getItem("pomodoro-sound") || "chime";
   if (kind === "off") return;
-  ensureAudio();
+  if (!audioCtx) createAudio();
   if (!audioCtx) return;
+  try { await audioCtx.resume(); } catch (e) { /* 復帰できない場合は下で作り直す */ }
+  if (audioCtx.state !== "running") {
+    // ホーム画面から戻った後など、iPhoneが音の仕組みを止めたまま復帰させない時は作り直す
+    try { await audioCtx.close(); } catch (e) { /* noop */ }
+    audioCtx = null;
+    createAudio();
+    if (!audioCtx) return;
+    try { await audioCtx.resume(); } catch (e) { /* noop */ }
+    if (audioCtx.state !== "running") return;
+  }
   if (kind === "chime") {
     for (const base of [0, 0.6]) {
       tone(880, base, 0.35, "sine", 0.22);
