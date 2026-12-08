@@ -367,9 +367,12 @@ body.working #account-label { pointer-events: none; opacity: .45; }
   body.working .timer-card button { margin-top: 0; width: 55%; justify-self: center; }
   body.working .timer-card button.big { padding-top: 14px; padding-bottom: 14px; }
 }
-/* タブレットの横向き: リングをもう少し大きく */
+/* タブレットの横向き・作業中: カードを画面幅いっぱいに広げ、リングも画面の高さに合わせて最大化する */
 @media (orientation: landscape) and (min-width: 900px) {
-  body.working .timer-card .timer-wrap { width: min(420px, 58vh); height: min(420px, 58vh); }
+  body.working main { max-width: none; }
+  body.working .timer-card .timer-wrap { width: min(640px, 78vh); height: min(640px, 78vh); }
+  body.working .timer-time { font-size: 92px; }
+  body.working .timer-time small { font-size: 17px; }
 }
 button.theme-toggle {
   width: auto;
