@@ -335,8 +335,8 @@ button.name-pill {
   font-size: 12px;
   line-height: 1.5;
   padding: 3px 12px;
-  background: #f9a8d4;
-  border: 1px solid #f472b6;
+  background: #f693bf;
+  border: 1px solid #f693bf;
   border-radius: 999px;
   color: #fff;
   white-space: nowrap;
@@ -345,7 +345,7 @@ button.name-pill {
 /* 名前ピルの色は役割で変える: 作業=薄いピンク、見守り=少し濃い水色（どちらも白文字） */
 button.name-pill.role-sup { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
 /* ダーク時は body.dark button の白背景ルールより優先させる */
-body.dark button.name-pill { background: #f9a8d4; border-color: #f472b6; color: #fff; }
+body.dark button.name-pill { background: #f693bf; border-color: #f693bf; color: #fff; }
 body.dark button.name-pill.role-sup { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
 
 /* 作業中（集中モード）: タイマー以外のカードとログアウトを隠し、役割切替・名前ピルを押せなくする（テーマ切替は使える） */
