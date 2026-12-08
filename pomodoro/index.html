@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#16a34a">
-<link rel="stylesheet" href="style.css?v=20261208l">
+<link rel="stylesheet" href="style.css?v=20261208m">
 </head>
 <body>
 <main>
@@ -105,6 +105,18 @@
             <option value="25" selected>25分</option>
             <option value="50">50分</option>
           </select>
+        </div>
+        <div id="sound-row">
+          <label for="sound-select">終了時の音</label>
+          <div class="sound-flex">
+            <select id="sound-select">
+              <option value="off">無音</option>
+              <option value="chime" selected>チャイム（ピンポーン）</option>
+              <option value="bell">ベル</option>
+              <option value="alert">アラート（強め）</option>
+            </select>
+            <button type="button" id="btn-sound-test" class="mini" aria-label="音を試す" title="音を試す">♪</button>
+          </div>
         </div>
         <p id="start-error" class="error"></p>
         <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
@@ -214,6 +226,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208k"></script>
+<script src="app.js?v=20261208m"></script>
 </body>
 </html>

@@ -54,6 +54,20 @@ const STATUS_LABEL = {
   abandoned: "中断",
 };
 
+/* タイマーの色（パレット）: セッションに記録され、履歴・実績にも色ドットとうっすら背景で表示する */
+const ACCENT_PALETTE = ["#ef4444", "#f97316", "#eab308", "#ec4899", "#38bdf8", "#a855f7", "#16a34a", "#84cc16", "#2dd4bf", "#262626", "#f8fafc"];
+function sessionAccent(s) {
+  return s && ACCENT_PALETTE.includes(s.accent_color) ? s.accent_color : null;
+}
+function colorDot(s) {
+  const c = sessionAccent(s);
+  return c ? `<span class="cdot" style="background:${c}"></span>` : "";
+}
+function colorTint(s) {
+  const c = sessionAccent(s);
+  return c ? ` style="background:color-mix(in srgb, ${c} 8%, transparent);border-radius:8px"` : "";
+}
+
 function badgeFor(status) {
   const cls = status === "approved" || status === "running" ? "good"
     : status === "rejected" || status === "abandoned" ? "bad" : "warn";
@@ -267,9 +281,9 @@ async function loadPerformer() {
   const box = $("history-performer");
   if (hist && hist.length > 0) {
     box.innerHTML = hist.map((s) => `
-      <div class="hist-item" data-hist-perf="${s.id}">
+      <div class="hist-item" data-hist-perf="${s.id}"${colorTint(s)}>
         <div class="row">
-          <span>${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
+          <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
           <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
         </div>
       </div>`).join("");
@@ -312,8 +326,60 @@ $("btn-invite").addEventListener("click", async () => {
 
 /* ---------- 作業する人: タイマー ---------- */
 
-/* 時間到達時の背景点滅（中身はそのまま見える） */
-function startFlash() { document.body.classList.add("flashing"); }
+/* 終了時の音（Web Audioで合成、音源ファイルなし。種類は端末に保存） */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* 音が出ない環境では無音で続行 */ }
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+document.addEventListener("pointerdown", ensureAudio);
+
+function tone(freq, start, dur, type, vol) {
+  const t0 = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
+function playEndSound() {
+  const kind = localStorage.getItem("pomodoro-sound") || "chime";
+  if (kind === "off") return;
+  ensureAudio();
+  if (!audioCtx) return;
+  if (kind === "chime") {
+    for (const base of [0, 0.6]) {
+      tone(880, base, 0.35, "sine", 0.22);
+      tone(659.25, base + 0.22, 0.4, "sine", 0.22);
+    }
+  } else if (kind === "bell") {
+    for (const base of [0, 0.35, 0.7]) {
+      tone(1567.98, base, 0.5, "triangle", 0.2);
+      tone(2093, base, 0.3, "sine", 0.06);
+    }
+  } else if (kind === "alert") {
+    for (const base of [0, 0.55, 1.1]) {
+      tone(1046.5, base, 0.12, "square", 0.12);
+      tone(1046.5, base + 0.18, 0.12, "square", 0.12);
+      tone(1046.5, base + 0.36, 0.12, "square", 0.12);
+    }
+  }
+}
+
+/* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
+function startFlash() {
+  if (!document.body.classList.contains("flashing")) playEndSound();
+  document.body.classList.add("flashing");
+}
 function stopFlash() { document.body.classList.remove("flashing"); }
 
 /* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
@@ -422,12 +488,21 @@ $("task-mode").addEventListener("change", () => {
 
 async function startFocusSession(task, minutes) {
   const cyc = loadCycle();
-  let { data, error } = await sb.rpc("start_session", {
+  const baseArgs = {
     p_task_name: task, p_target_minutes: minutes,
     p_mode: cyc ? "cycle" : "single",
     p_set_index: cyc ? cyc.setIndex : null,
     p_total_sets: cyc ? (cyc.totalSets || 4) : null,
+  };
+  let { data, error } = await sb.rpc("start_session", {
+    ...baseArgs,
+    p_accent_color: localStorage.getItem("pomodoro-accent") || "#16a34a",
   });
+  if (error) {
+    // サーバー側の拡張（色の記録）が未適用の間は、色なしで再試行する
+    const retry = await sb.rpc("start_session", baseArgs);
+    if (!retry.error) { data = retry.data; error = null; }
+  }
   if (error) {
     // サーバー側の拡張（サイクル記録）が未適用の間は、従来の引数で再試行する
     const retry = await sb.rpc("start_session", {
@@ -757,8 +832,8 @@ async function loadSupervisor() {
     return "";
   };
   const rowHtml = (s, withActions) => `
-    <div class="row">
-      <span>${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
+    <div class="row"${colorTint(s)}>
+      <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
       <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
     </div>
     ${leaveDetail(s)}
@@ -953,5 +1028,16 @@ document.querySelectorAll(".accent-dot").forEach((d) =>
     localStorage.setItem("pomodoro-accent", d.dataset.accent);
     applyAccent(d.dataset.accent);
   }));
+
+/* 終了時の音の設定（選んだらその場で試し鳴らし） */
+const soundSelect = $("sound-select");
+if (soundSelect) {
+  soundSelect.value = localStorage.getItem("pomodoro-sound") || "chime";
+  soundSelect.addEventListener("change", () => {
+    localStorage.setItem("pomodoro-sound", soundSelect.value);
+    playEndSound();
+  });
+  $("btn-sound-test").addEventListener("click", playEndSound);
+}
 
 init();
