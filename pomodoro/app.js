@@ -968,6 +968,8 @@ function showBreak() {
   $("btn-break-next").textContent = cyc.breakIsLong
     ? "サイクル完了（最初に戻る）"
     : `${cyc.setIndex + 1}セット目を開始する`;
+  // 長休憩のときだけ「もう一度同じ内容ではじめる」を出す
+  $("btn-break-repeat").classList.toggle("hidden", !cyc.breakIsLong);
   updateWorkingMode();
   requestWakeLock();
   if (breakTimer) clearInterval(breakTimer);
@@ -1023,6 +1025,33 @@ $("btn-break-next").addEventListener("click", async () => {
     saveCycle(null);
     $("timer-idle").classList.remove("hidden");
   }
+});
+
+$("btn-break-repeat").addEventListener("click", async () => {
+  primeAudio();
+  markBreakEnded();
+  const cyc = loadCycle();
+  endBreakView();
+  if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
+  // 同じタスク・同じ設定のまま、1セット目からもう一周する
+  const again = {
+    task: cyc.task,
+    setIndex: 1,
+    totalSets: cyc.totalSets || 4,
+    focusMin: cyc.focusMin || 25,
+    breakMin: cyc.breakMin || 5,
+    longBreak: cyc.longBreak || 15,
+    phase: "focus",
+  };
+  saveCycle(again);
+  const { error } = await startFocusSession(again.task, again.focusMin);
+  if (error) {
+    alert(`開始できませんでした: ${error.message}`);
+    saveCycle(null);
+    $("timer-idle").classList.remove("hidden");
+    return;
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 $("btn-break-end").addEventListener("click", async () => {
