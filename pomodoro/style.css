@@ -195,6 +195,29 @@ body.working #view-performer .card:not(.timer-card) { display: none; }
 body.working #account-bar { display: none; }
 body.working #btn-role,
 body.working #account-label { pointer-events: none; opacity: .45; }
+
+/* 横画面（高さの低い画面）: タイマーを左・操作ボタンを右に並べ、リングは画面の高さに合わせて縮める */
+@media (orientation: landscape) and (max-height: 560px) {
+  main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; }
+  main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; }
+  h1.logo { margin: 0; text-align: left; }
+  h1.logo img { width: 118px; }
+  .theme-row { flex: 1; margin: 0 0 0 14px; }
+  #timer-active, #timer-break {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 20px;
+    align-items: center;
+  }
+  #timer-active .timer-wrap, #timer-break .timer-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    width: min(240px, 54vh);
+    height: min(240px, 54vh);
+    margin: 0;
+  }
+  #timer-active > *:not(.timer-wrap), #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
+}
 button.theme-toggle {
   width: auto;
   margin: 0;
