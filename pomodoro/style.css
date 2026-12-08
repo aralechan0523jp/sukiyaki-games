@@ -143,13 +143,13 @@ body.dark button.accent-dot.selected {
   border: 2px solid;
   font-size: 12px;
   font-weight: 700;
-  margin-right: 6px;
+  margin-left: 6px;
   vertical-align: middle;
   background: transparent;
 }
 .rank-badge-svg {
   display: inline-flex;
-  margin-right: 6px;
+  margin-left: 6px;
   vertical-align: middle;
 }
 .rank-badge-svg svg { animation: rank-hue 2.5s linear infinite; }

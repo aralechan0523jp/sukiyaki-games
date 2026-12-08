@@ -49,7 +49,7 @@ const STATUS_LABEL = {
   running: "作業中",
   paused: "一時停止中",
   pending_approval: "承認待ち",
-  approved: "承認済み",
+  approved: "承認",
   rejected: "差し戻し",
   abandoned: "中断",
 };
@@ -354,7 +354,7 @@ async function loadPerformer() {
         <div class="row stack">
           <div class="row-line">
             <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))}</span>
-            <span>${cycleBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}${badgeFor(s.status)}</span>
+            <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, rankStats[s.id])}</span>
           </div>
           <div class="row-task">${esc(s.task_name)} ${progressText(s)}</div>
         </div>
@@ -557,17 +557,26 @@ async function playEndSound() {
 /* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
 let flashSoundTimer = null;
 let flashDismissed = false;
+/* 終了音1回分の長さ（秒） */
+function soundDurationSec(kind) {
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return 0;
+  let end = 0;
+  for (const t of seq.tones) end = Math.max(end, t[1] + t[2]);
+  for (const s of seq.sweeps) end = Math.max(end, s[2] + s[3]);
+  return end;
+}
+
 function startFlash() {
   // タップで止めた後は、同じ到達・終了の間は再開しない（タイマーの定期描画で呼ばれ続けても鳴らさない）
   if (flashDismissed) return;
   if (!document.body.classList.contains("flashing")) {
     playEndSound();
-    // アラートはボタンが押されるまで繰り返し鳴らす
-    if ((localStorage.getItem("pomodoro-sound") || "chime") === "alert") {
+    // 終了音は、どの音でも止めるまで繰り返し鳴らす（音の長さ＋0.7秒の間隔）
+    const kind = localStorage.getItem("pomodoro-sound") || "chime";
+    if (kind !== "off" && SOUND_SEQS[kind]) {
       clearInterval(flashSoundTimer);
-      flashSoundTimer = setInterval(() => {
-        if ((localStorage.getItem("pomodoro-sound") || "chime") === "alert") playEndSound();
-      }, 2600);
+      flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 0.7) * 1000);
     }
   }
   document.body.classList.add("flashing");
@@ -1078,7 +1087,7 @@ async function loadSupervisor() {
     <div class="row tinted stack"${colorTint(s)}>
       <div class="row-line">
         <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])}</span>
-        <span>${cycleBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}${badgeFor(s.status)}</span>
+        <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
       </div>
       <div class="row-task">${esc(s.task_name)} ${progressText(s)}${gapNote(s)}${leaveNote(s)}</div>
     </div>
