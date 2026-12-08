@@ -989,12 +989,14 @@ async function loadSupervisor() {
       </span>
     </div>` : ""}`;
 
-  const live = rows.filter((s) => ["running", "paused"].includes(s.status));
+  // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
+  const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
+  const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
   $("live-list").innerHTML = live.length
     ? live.map((s) => rowHtml(s, false)).join("")
     : '<p class="muted">いま進行中のセッションはありません。</p>';
 
-  const pending = rows.filter((s) => s.status === "pending_approval");
+  const pending = partnerRows.filter((s) => s.status === "pending_approval");
   $("pending-list").innerHTML = pending.length
     ? pending.map((s) => rowHtml(s, true)).join("")
     : '<p class="muted">承認待ちはありません。</p>';
