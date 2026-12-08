@@ -258,8 +258,8 @@ body.dark .tinted {
 .pill-link.purple { border-color: #9333ea; color: #9333ea; }
 .pill-link.blue { border-color: #2563eb; color: #2563eb; }
 .hist-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.hist-filter input[type="date"] { width: 100%; min-width: 0; }
-.hist-filter button { flex: none; width: auto; margin-top: 0; padding: 9px 14px; font-size: 13px; }
+.hist-filter input[type="date"] { width: 100%; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
+.hist-filter button { flex: none; width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
 .date-wrap { position: relative; flex: 1; min-width: 0; display: block; }
 .date-ph { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 15px; pointer-events: none; }
 .date-wrap input:valid + .date-ph { display: none; }
