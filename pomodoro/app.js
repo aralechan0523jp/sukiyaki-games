@@ -930,6 +930,13 @@ function applyAccent(color) {
   document.querySelectorAll(".accent-dot").forEach((d) =>
     d.classList.toggle("selected", d.dataset.accent === color));
 }
+/* ピンチ拡大・ダブルタップ拡大の防止（iOS Safari 向け） */
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
 applyAccent(localStorage.getItem("pomodoro-accent") || "#16a34a");
 document.querySelectorAll(".accent-dot").forEach((d) =>
   d.addEventListener("click", () => {
