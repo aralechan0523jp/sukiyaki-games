@@ -80,7 +80,7 @@ function cycleBadge(s) {
 }
 
 /* 集中度ランク: 100点から減点（画面離脱 −5/回、完全離脱 −15/回、3分超えの一時停止 −5/回）
-   S=100, A=90〜99, B=75〜89, C=60〜74, D=59以下。Sはレインボー */
+   S=100, A=95〜99, B=90〜94, C=85〜89, D=84以下。Sはレインボー */
 const RANK_COLORS = { A: "#ef4444", B: "#f97316", C: "#16a34a", D: "#3b82f6" };
 function rankColorOf(rank) {
   return RANK_COLORS[rank];
@@ -95,7 +95,7 @@ function sessionScore(c) {
   return Math.max(0, score);
 }
 function scoreToRank(score) {
-  return score >= 100 ? "S" : score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : "D";
+  return score >= 100 ? "S" : score >= 95 ? "A" : score >= 90 ? "B" : score >= 85 ? "C" : "D";
 }
 function rankBadgeHtml(s, c) {
   if (!s || !["pending_approval", "approved", "rejected"].includes(s.status)) return "";
