@@ -231,6 +231,7 @@ async function fetchMonthTotals(kind) {
     accumulate(td);
   }
   st.totals = totals;
+  st.all = Object.assign({}, st.all, totals);
 }
 function renderCalendar(kind) {
   const st = calState[kind];
@@ -247,7 +248,10 @@ function renderCalendar(kind) {
     html += `<button type="button" class="cal-cell${key === todayKey ? " today" : ""}${key === selected ? " selected" : ""}" data-calday-${kind}="${key}"><span class="cal-num${dow === 0 ? " sun" : dow === 6 ? " sat" : ""}">${d}</span><span class="cal-sum">${fmtTotal(st.totals[key] || 0)}</span></button>`;
   }
   $("cal-days-" + kind).innerHTML = html;
-  $("cal-today-" + kind).textContent = `今日の合計: ${fmtTotal(st.totals[todayKey] || 0) || "0分"}`;
+  // 合計ラベル: 日を選んでいればその日の合計、選んでいなければ今日の合計
+  const labelKey = selected || todayKey;
+  const labelName = selected ? `${parseInt(selected.slice(8), 10)}日の合計` : "今日の合計";
+  $("cal-today-" + kind).textContent = `${labelName}: ${fmtTotal((st.all || {})[labelKey] || 0) || "0分"}`;
   document.querySelectorAll(`[data-calday-${kind}]`).forEach((el) => {
     el.addEventListener("click", async () => {
       const key = el.getAttribute(`data-calday-${kind}`);
