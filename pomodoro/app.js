@@ -508,6 +508,50 @@ function soundWavUrl(kind) {
   return url;
 }
 
+const loopWavCache = {};
+/* チカチカ中ループ再生用: 約30秒の音声に、終了音を（長さ＋0.7秒）間隔で繰り返し入れたもの */
+function soundLoopWavUrl(kind) {
+  if (loopWavCache[kind]) return loopWavCache[kind];
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return null;
+  const SR = 22050;
+  const dur = soundDurationSec(kind);
+  const step = dur + 0.7;
+  const total = 30;
+  const n = Math.floor(SR * total);
+  const data = new Float32Array(n);
+  const env = (lt, d, vol) => lt < 0.02 ? vol * (lt / 0.02) : vol * Math.pow(0.0001 / vol, (lt - 0.02) / Math.max(d - 0.02, 0.01));
+  const waveVal = (type, f, lt) => {
+    const ph = (f * lt) % 1;
+    if (type === "square") return ph < 0.5 ? 1 : -1;
+    if (type === "triangle") return 2 * Math.abs(2 * (ph - Math.floor(ph + 0.5))) - 1;
+    return Math.sin(2 * Math.PI * f * lt);
+  };
+  for (let off = 0; off + dur <= total; off += step) {
+    for (const [f, st, d, type, vol] of seq.tones) {
+      const from = Math.max(0, Math.floor((off + st) * SR));
+      const to = Math.min(n, Math.floor((off + st + d) * SR));
+      for (let i = from; i < to; i++) { const lt = i / SR - off - st; data[i] += waveVal(type, f, lt) * env(lt, d, vol); }
+    }
+    for (const [f1, f2, st, d, vol] of seq.sweeps) {
+      const from = Math.max(0, Math.floor((off + st) * SR));
+      const to = Math.min(n, Math.floor((off + st + d) * SR));
+      for (let i = from; i < to; i++) { const lt = i / SR - off - st; data[i] += Math.sin(2 * Math.PI * (f1 * lt + (f2 - f1) * lt * lt / (2 * d))) * env(lt, d, vol); }
+    }
+  }
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const wstr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVE"); wstr(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32767, true);
+  const url = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  loopWavCache[kind] = url;
+  return url;
+}
+
 /* iOS対策: タップのタイミングで無音を一瞬再生し、<audio> の再生ロックを解除しておく。
    解除済みの要素なら、タイマー終了のような「タップなし」のタイミングでも鳴らせる。 */
 let endAudioEl = null;
@@ -615,21 +659,37 @@ function startFlash() {
   // タップで止めた後は、同じ到達・終了の間は再開しない（タイマーの定期描画で呼ばれ続けても鳴らさない）
   if (flashDismissed) return;
   if (!document.body.classList.contains("flashing")) {
-    playEndSound();
-    // 終了音は、どの音でも止めるまで繰り返し鳴らす（音の長さ＋0.7秒の間隔）
-    const kind = localStorage.getItem("pomodoro-sound") || "chime";
-    if (kind !== "off" && SOUND_SEQS[kind]) {
-      clearInterval(flashSoundTimer);
-      flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 0.7) * 1000);
-    }
+    playFlashSound();
   }
   document.body.classList.add("flashing");
+}
+
+/* 終了音を止めるまで鳴らし続ける: 繰り返し入りの音声をループ再生する（再生し直しがiOSで不安定なための対策） */
+async function playFlashSound() {
+  const kind = localStorage.getItem("pomodoro-sound") || "chime";
+  if (kind === "off" || !SOUND_SEQS[kind]) return;
+  try {
+    if (!endAudioEl) endAudioEl = new Audio();
+    const url = soundLoopWavUrl(kind);
+    if (url) {
+      if (endAudioEl.src !== url) endAudioEl.src = url;
+      endAudioEl.loop = true;
+      endAudioEl.currentTime = 0;
+      await endAudioEl.play();
+      audioPrimed = true;
+      return;
+    }
+  } catch (e) { /* フォールバックへ */ }
+  if (endAudioEl) endAudioEl.loop = false;
+  playEndSound();
+  clearInterval(flashSoundTimer);
+  flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 0.7) * 1000);
 }
 function stopFlash() {
   document.body.classList.remove("flashing");
   clearInterval(flashSoundTimer);
   flashSoundTimer = null;
-  if (endAudioEl) { try { endAudioEl.pause(); } catch (e) { /* noop */ } }
+  if (endAudioEl) { endAudioEl.loop = false; try { endAudioEl.pause(); } catch (e) { /* noop */ } }
 }
 /* チカチカ中は、画面のどこかをタップしても音とチカチカを止められる */
 document.addEventListener("pointerdown", () => {
@@ -882,7 +942,8 @@ function startBreak(minutes, isLong, cyc, sessionId) {
   saveCycle(cyc);
   // 見守り画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
   if (sessionId) {
-    sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
+    const send = () => sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
+    send().then(({ error }) => { if (error) setTimeout(send, 2000); });
   }
   showBreak();
 }
@@ -893,7 +954,8 @@ function markBreakEnded() {
   if (!cyc || cyc.phase !== "break" || !cyc.lastSessionId || cyc.breakEndLogged) return;
   cyc.breakEndLogged = true;
   saveCycle(cyc);
-  sb.rpc("log_event", { p_session_id: cyc.lastSessionId, p_type: "break_ended", p_detail: "" });
+  const send = () => sb.rpc("log_event", { p_session_id: cyc.lastSessionId, p_type: "break_ended", p_detail: "" });
+  send().then(({ error }) => { if (error) setTimeout(send, 2000); });
 }
 
 function showBreak() {
@@ -1345,6 +1407,12 @@ function subscribeRealtime() {
     .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, reload)
     .on("postgres_changes", { event: "*", schema: "public", table: "events" }, reload)
     .subscribe();
+  // 休憩中など、サーバー側に変化が起きない時間帯でも表示が古くならないよう30秒ごとに更新する
+  setInterval(() => {
+    if (document.hidden || !currentUser) return;
+    const sup = $("view-supervisor");
+    if (sup && !sup.classList.contains("hidden")) loadSupervisor();
+  }, 30000);
 }
 
 /* ---------- テーマ切り替え（白⇔黒、端末に記憶） ---------- */
@@ -1403,6 +1471,16 @@ function toggleSoundMute() {
   const sel = $("sound-select");
   if (sel) sel.value = next;
   renderSoundChip();
+  // チカチカ中に切り替えたら、再生中のループ音にもすぐ反映する
+  if (document.body.classList.contains("flashing")) {
+    if (next === "off") {
+      clearInterval(flashSoundTimer);
+      flashSoundTimer = null;
+      if (endAudioEl) { endAudioEl.loop = false; try { endAudioEl.pause(); } catch (e) { /* noop */ } }
+    } else {
+      playFlashSound();
+    }
+  }
 }
 document.querySelectorAll(".sound-chip").forEach((el) =>
   el.addEventListener("click", toggleSoundMute));
