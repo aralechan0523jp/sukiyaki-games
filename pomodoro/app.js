@@ -924,4 +924,17 @@ $("btn-theme").addEventListener("click", () => {
   applyTheme(next);
 });
 
+/* ---------- タイマーの色（トップの丸で選択、端末に記憶。作業中は行ごと隠れる） ---------- */
+function applyAccent(color) {
+  document.body.style.setProperty("--accent", color);
+  document.querySelectorAll(".accent-dot").forEach((d) =>
+    d.classList.toggle("selected", d.dataset.accent === color));
+}
+applyAccent(localStorage.getItem("pomodoro-accent") || "#16a34a");
+document.querySelectorAll(".accent-dot").forEach((d) =>
+  d.addEventListener("click", () => {
+    localStorage.setItem("pomodoro-accent", d.dataset.accent);
+    applyAccent(d.dataset.accent);
+  }));
+
 init();

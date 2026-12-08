@@ -99,6 +99,23 @@ button:disabled { opacity: 0.4; cursor: default; }
 .timer-ring .track { stroke: #e5e7eb; }
 .timer-ring .prog { stroke: #111; transition: stroke-dashoffset 0.5s linear; }
 .timer-ring .prog.running { stroke: #16a34a; }
+
+/* タイマーの色（アクセント）: 作業リングは「色＝残り時間、グレーが経過」の逆向き。色はトップの丸で選択 */
+body { --accent: #16a34a; }
+#timer-active .timer-ring .track { stroke: var(--accent); }
+#timer-active .timer-ring .prog,
+#timer-active .timer-ring .prog.running { stroke: #e5e7eb; }
+body.dark #timer-active .timer-ring .prog,
+body.dark #timer-active .timer-ring .prog.running { stroke: #333; }
+.accent-row { display: flex; gap: 10px; justify-content: center; margin: 10px 0 2px; }
+button.accent-dot {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--dot); border: 2px solid transparent;
+  padding: 0; margin: 0;
+}
+button.accent-dot.selected { border-color: #111; }
+body.dark button.accent-dot.selected { border-color: #fff; }
+body.working .accent-row { display: none; }
 .timer-time {
   position: absolute;
   inset: 0;
