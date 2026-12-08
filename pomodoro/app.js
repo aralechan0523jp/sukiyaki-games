@@ -107,25 +107,50 @@ function rankBadgeHtml(s, c) {
   const col = rankColorOf(rank);
   return `<span class="rank-badge" style="border-color:${col};color:${col}">${rank}</span> `;
 }
-/* ランク計算用に events を集計する（作業側の履歴用） */
+/* 秒→「1分20秒」表記（離脱時間用） */
+function fmtDurSec(sec) {
+  sec = Math.round(sec || 0);
+  if (sec < 60) return `${sec}秒`;
+  const m = Math.floor(sec / 60);
+  const rest = sec % 60;
+  if (m < 60) return rest > 0 ? `${m}分${rest}秒` : `${m}分`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return rm > 0 ? `${h}時間${rm}分` : `${h}時間`;
+}
+/* 作業側の履歴行に出す離脱サマリー（例: 画面離脱 3回・1分20秒　完全離脱 1回・2分） */
+function leaveSummaryHtml(c) {
+  if (!c) return "";
+  const parts = [];
+  if (c.hidden > 0) parts.push(`画面離脱 ${c.hidden}回・${fmtDurSec(c.hiddenSec || 0)}`);
+  if (c.gap > 0) parts.push(`完全離脱 ${c.gap}回・${fmtDurSec(c.gapSec || 0)}`);
+  if (parts.length === 0) return "";
+  return `<div class="row-leave">${parts.join("　")}</div>`;
+}
+/* ランク計算用に events を集計する（作業側の履歴用）。離脱の合計秒数も数える */
 async function fetchLeaveStats(sessionIds) {
   const stats = {};
   if (!sessionIds || sessionIds.length === 0) return stats;
   const { data: evs } = await sb.from("events")
-    .select("session_id, type, created_at")
+    .select("session_id, type, detail, created_at")
     .in("session_id", sessionIds)
     .in("type", ["visibility_hidden", "visibility_visible", "gap_detected", "paused", "resumed"])
     .order("created_at", { ascending: true });
   const hiddenSince = {};
   const pauseSince = {};
   for (const e of evs || []) {
-    const c = stats[e.session_id] || (stats[e.session_id] = { hidden: 0, gap: 0, pauses: 0, longPauses: 0 });
+    const c = stats[e.session_id] || (stats[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, pauses: 0, longPauses: 0 });
     if (e.type === "visibility_hidden") {
-      if (!hiddenSince[e.session_id]) { c.hidden += 1; hiddenSince[e.session_id] = true; }
+      if (!hiddenSince[e.session_id]) { c.hidden += 1; hiddenSince[e.session_id] = new Date(e.created_at).getTime(); }
     } else if (e.type === "visibility_visible") {
-      delete hiddenSince[e.session_id];
+      if (hiddenSince[e.session_id]) {
+        c.hiddenSec += (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+        delete hiddenSince[e.session_id];
+      }
     } else if (e.type === "gap_detected") {
       c.gap += 1;
+      const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
+      if (m) c.gapSec += parseInt(m[1], 10);
     } else if (e.type === "paused") {
       c.pauses += 1;
       pauseSince[e.session_id] = new Date(e.created_at).getTime();
@@ -148,27 +173,122 @@ function dayRange(dateStr) {
   const d1 = new Date(d0.getTime() + 24 * 60 * 60 * 1000);
   return { d0: d0.toISOString(), d1: d1.toISOString() };
 }
-$("hist-date-perf").addEventListener("change", async (e) => {
-  perfHistDate = e.target.value || "";
-  $("hist-all-perf").classList.toggle("hidden", !perfHistDate);
-  await loadPerformer();
-});
+/* ---------- 履歴カレンダー（月表示・日ごとの作業時間の合計つき） ----------
+   数えるのは終わった記録（完了申請・承認・差し戻し・中断）で、実際に作業した時間。
+   中断した記録も、作業した分は合計に入る。進行中の分は終わってから加算される。 */
+const COUNTED_STATUSES = ["pending_approval", "approved", "rejected", "abandoned"];
+function workedSec(s) {
+  const start = new Date(s.started_at).getTime();
+  let end;
+  if (s.status === "paused" && s.paused_at) end = new Date(s.paused_at).getTime();
+  else if (s.ended_at) end = new Date(s.ended_at).getTime();
+  else end = Date.now();
+  return Math.max(0, (end - start) / 1000 - (s.pause_total_sec || 0));
+}
+function fmtTotal(sec) {
+  const m = Math.floor((sec || 0) / 60);
+  if (m <= 0) return "";
+  if (m < 60) return `${m}分`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest ? `${h}時間${rest}分` : `${h}時間`;
+}
+function dayKeyLocal(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const calToday = new Date();
+const calState = {
+  perf: { y: calToday.getFullYear(), m: calToday.getMonth(), totals: {} },
+  sup: { y: calToday.getFullYear(), m: calToday.getMonth(), totals: {} },
+};
+async function fetchMonthTotals(kind) {
+  const st = calState[kind];
+  const totals = {};
+  const accumulate = (rows) => {
+    for (const s of rows || []) {
+      if (kind === "sup" && s.performer_id === currentUser.id && s.performer_hidden_at) continue;
+      const k = dayKeyLocal(s.started_at);
+      totals[k] = (totals[k] || 0) + workedSec(s);
+    }
+  };
+  const base = () => {
+    let q = sb.from("sessions")
+      .select("performer_id, started_at, ended_at, paused_at, status, pause_total_sec, performer_hidden_at")
+      .in("status", COUNTED_STATUSES);
+    if (kind === "perf") q = q.eq("performer_id", currentUser.id).is("performer_hidden_at", null);
+    return q;
+  };
+  const from = new Date(st.y, st.m, 1);
+  const to = new Date(st.y, st.m + 1, 1);
+  const { data } = await base().gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).limit(500);
+  accumulate(data);
+  // 表示中の月が今月でない場合も「今日の合計」は正しく出すため、今日の分だけ別に取る
+  if (!(calToday.getFullYear() === st.y && calToday.getMonth() === st.m)) {
+    const t0 = new Date(calToday.getFullYear(), calToday.getMonth(), calToday.getDate());
+    const t1 = new Date(t0.getTime() + 24 * 60 * 60 * 1000);
+    const { data: td } = await base().gte("started_at", t0.toISOString()).lt("started_at", t1.toISOString()).limit(100);
+    accumulate(td);
+  }
+  st.totals = totals;
+}
+function renderCalendar(kind) {
+  const st = calState[kind];
+  const selected = kind === "perf" ? perfHistDate : supHistDate;
+  $("cal-title-" + kind).textContent = `${st.y}年${st.m + 1}月`;
+  const firstDow = new Date(st.y, st.m, 1).getDay();
+  const daysInMonth = new Date(st.y, st.m + 1, 0).getDate();
+  const todayKey = dayKeyLocal(new Date().toISOString());
+  let html = "";
+  for (let i = 0; i < firstDow; i++) html += '<div class="cal-cell empty"></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${st.y}-${String(st.m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const dow = new Date(st.y, st.m, d).getDay();
+    html += `<button type="button" class="cal-cell${key === todayKey ? " today" : ""}${key === selected ? " selected" : ""}" data-calday-${kind}="${key}"><span class="cal-num${dow === 0 ? " sun" : dow === 6 ? " sat" : ""}">${d}</span><span class="cal-sum">${fmtTotal(st.totals[key] || 0)}</span></button>`;
+  }
+  $("cal-days-" + kind).innerHTML = html;
+  $("cal-today-" + kind).textContent = `今日の合計: ${fmtTotal(st.totals[todayKey] || 0) || "0分"}`;
+  document.querySelectorAll(`[data-calday-${kind}]`).forEach((el) => {
+    el.addEventListener("click", async () => {
+      const key = el.getAttribute(`data-calday-${kind}`);
+      if (kind === "perf") {
+        perfHistDate = perfHistDate === key ? "" : key;
+        $("hist-all-perf").classList.toggle("hidden", !perfHistDate);
+        await loadPerformer();
+      } else {
+        supHistDate = supHistDate === key ? "" : key;
+        supHistPage = 0;
+        $("hist-all-sup").classList.toggle("hidden", !supHistDate);
+        await loadSupervisor();
+      }
+    });
+  });
+}
+async function refreshCalendar(kind) {
+  try {
+    await fetchMonthTotals(kind);
+    renderCalendar(kind);
+  } catch (e) { console.warn("calendar failed:", e); }
+}
+for (const kind of ["perf", "sup"]) {
+  document.querySelectorAll(`[data-calnav-${kind}]`).forEach((el) => {
+    el.addEventListener("click", async () => {
+      const st = calState[kind];
+      const d = new Date(st.y, st.m + parseInt(el.getAttribute(`data-calnav-${kind}`), 10), 1);
+      st.y = d.getFullYear();
+      st.m = d.getMonth();
+      await refreshCalendar(kind);
+    });
+  });
+}
 $("hist-all-perf").addEventListener("click", async () => {
   perfHistDate = "";
-  $("hist-date-perf").value = "";
   $("hist-all-perf").classList.add("hidden");
   await loadPerformer();
-});
-$("hist-date-sup").addEventListener("change", async (e) => {
-  supHistDate = e.target.value || "";
-  supHistPage = 0;
-  $("hist-all-sup").classList.toggle("hidden", !supHistDate);
-  await loadSupervisor();
 });
 $("hist-all-sup").addEventListener("click", async () => {
   supHistDate = "";
   supHistPage = 0;
-  $("hist-date-sup").value = "";
   $("hist-all-sup").classList.add("hidden");
   await loadSupervisor();
 });
@@ -401,6 +521,7 @@ async function loadPerformer() {
             <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, rankStats[s.id])}</span>
           </div>
           <div class="row-task">${esc(s.task_name)} ${progressText(s)}</div>
+          ${leaveSummaryHtml(rankStats[s.id])}
         </div>
       </div>`).join("");
     const abandonedCount = hist.filter((s) => s.status === "abandoned").length;
@@ -419,6 +540,7 @@ async function loadPerformer() {
       ? '<p class="muted">この日の記録はありません。</p>'
       : '<p class="muted">まだ記録がありません。</p>';
   }
+  await refreshCalendar("perf");
 }
 
 let inviteCode = "";
@@ -1383,6 +1505,7 @@ async function loadSupervisor() {
 
   const done = histDone || rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
   renderSupHistory(done, rowHtml);
+  await refreshCalendar("sup");
 }
 
 /* 見守る人の実績: 10件ごとのページ送り＋長押し削除（見守る人だけ） */

@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#16a34a">
-<link rel="stylesheet" href="style.css?v=20261208as">
+<link rel="stylesheet" href="style.css?v=20261208at">
 </head>
 <body>
 <main>
@@ -189,9 +189,18 @@
 
     <div class="card">
       <h2>履歴</h2>
-      <div class="hist-filter">
-        <label class="date-wrap"><input type="date" id="hist-date-perf" required aria-label="日付でしぼり込む"><span class="date-ph">日付を選ぶ</span></label>
-        <button type="button" id="hist-all-perf" class="secondary hidden">すべて表示</button>
+      <div class="cal">
+        <div class="cal-head">
+          <button type="button" class="mini" data-calnav-perf="-1">＜</button>
+          <span class="cal-title" id="cal-title-perf"></span>
+          <button type="button" class="mini" data-calnav-perf="1">＞</button>
+        </div>
+        <div class="cal-grid cal-week"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+        <div class="cal-grid" id="cal-days-perf"></div>
+        <div class="cal-foot">
+          <span class="cal-today" id="cal-today-perf"></span>
+          <button type="button" id="hist-all-perf" class="secondary hidden">すべて表示</button>
+        </div>
       </div>
       <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
     </div>
@@ -219,9 +228,18 @@
 
     <div class="card">
       <h2>履歴</h2>
-      <div class="hist-filter">
-        <label class="date-wrap"><input type="date" id="hist-date-sup" required aria-label="日付でしぼり込む"><span class="date-ph">日付を選ぶ</span></label>
-        <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
+      <div class="cal">
+        <div class="cal-head">
+          <button type="button" class="mini" data-calnav-sup="-1">＜</button>
+          <span class="cal-title" id="cal-title-sup"></span>
+          <button type="button" class="mini" data-calnav-sup="1">＞</button>
+        </div>
+        <div class="cal-grid cal-week"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+        <div class="cal-grid" id="cal-days-sup"></div>
+        <div class="cal-foot">
+          <span class="cal-today" id="cal-today-sup"></span>
+          <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
+        </div>
       </div>
       <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
     </div>
@@ -245,6 +263,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208ax"></script>
+<script src="app.js?v=20261208ay"></script>
 </body>
 </html>
