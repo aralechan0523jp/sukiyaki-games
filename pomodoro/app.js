@@ -815,11 +815,62 @@ async function sendHeartbeat() {
   if (error) console.warn("heartbeat failed:", error.message);
 }
 
-$("task-mode").addEventListener("change", () => {
+function syncModeRows() {
   const cycle = $("task-mode").value === "cycle";
   $("cycle-settings").classList.toggle("hidden", !cycle);
   $("single-minutes-row").classList.toggle("hidden", cycle);
-});
+}
+$("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(); });
+
+/* 時間の読み取り: 選択式 or カスタム入力（1〜600分） */
+const CUSTOM_PAIRS = [
+  ["task-focus-minutes", "task-focus-custom"],
+  ["task-break-minutes", "task-break-custom"],
+  ["task-longbreak", "task-longbreak-custom"],
+  ["task-minutes", "task-minutes-custom"],
+];
+function syncCustomInputs() {
+  for (const [s, c] of CUSTOM_PAIRS) $(c).classList.toggle("hidden", $(s).value !== "custom");
+}
+function readMinutes(selectId, customId) {
+  if ($(selectId).value === "custom") return parseInt($(customId).value, 10);
+  return parseInt($(selectId).value, 10);
+}
+function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 600; }
+for (const [s, c] of CUSTOM_PAIRS) {
+  $(s).addEventListener("change", () => { syncCustomInputs(); saveFormState(); });
+  $(c).addEventListener("input", saveFormState);
+}
+
+/* フォームの前回入力を端末に記憶する（タスク名・進め方・セット数・各時間） */
+function saveFormState() {
+  const data = {
+    task: $("task-name").value,
+    mode: $("task-mode").value,
+    sets: $("task-sets").value,
+    minutes: $("task-minutes").value, minutesCustom: $("task-minutes-custom").value,
+    focus: $("task-focus-minutes").value, focusCustom: $("task-focus-custom").value,
+    brk: $("task-break-minutes").value, brkCustom: $("task-break-custom").value,
+    longbrk: $("task-longbreak").value, longbrkCustom: $("task-longbreak-custom").value,
+  };
+  try { localStorage.setItem("pomodoro-form", JSON.stringify(data)); } catch (e) { /* 保存できなくても続行 */ }
+}
+function restoreFormState() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem("pomodoro-form") || "null"); } catch (e) { /* 壊れていたら初期値のまま */ }
+  if (!d) return;
+  const set = (id, v) => { if (v != null && v !== "") $(id).value = v; };
+  set("task-name", d.task); set("task-mode", d.mode); set("task-sets", d.sets);
+  set("task-minutes", d.minutes); set("task-minutes-custom", d.minutesCustom);
+  set("task-focus-minutes", d.focus); set("task-focus-custom", d.focusCustom);
+  set("task-break-minutes", d.brk); set("task-break-custom", d.brkCustom);
+  set("task-longbreak", d.longbrk); set("task-longbreak-custom", d.longbrkCustom);
+  syncModeRows();
+  syncCustomInputs();
+}
+$("task-name").addEventListener("input", saveFormState);
+$("task-sets").addEventListener("change", saveFormState);
+restoreFormState();
 
 async function startFocusSession(task, minutes) {
   const cyc = loadCycle();
@@ -860,16 +911,23 @@ $("btn-start").addEventListener("click", async () => {
   const task = $("task-name").value.trim() || "勉強";
   const cycle = $("task-mode").value === "cycle";
   const minutes = cycle
-    ? parseInt($("task-focus-minutes").value, 10)
-    : parseInt($("task-minutes").value, 10);
+    ? readMinutes("task-focus-minutes", "task-focus-custom")
+    : readMinutes("task-minutes", "task-minutes-custom");
+  const breakMin = readMinutes("task-break-minutes", "task-break-custom");
+  const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
+  if (!validMinutes(minutes) || (cycle && (!validMinutes(breakMin) || !validMinutes(longBreakMin)))) {
+    $("start-error").textContent = "時間は1〜600分の数字で入力してください。";
+    return;
+  }
+  saveFormState();
   if (cycle) {
     saveCycle({
       task,
       setIndex: 1,
       totalSets: parseInt($("task-sets").value, 10),
       focusMin: minutes,
-      breakMin: parseInt($("task-break-minutes").value, 10),
-      longBreak: parseInt($("task-longbreak").value, 10),
+      breakMin,
+      longBreak: longBreakMin,
       phase: "focus",
     });
   } else {

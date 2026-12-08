@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#16a34a">
-<link rel="stylesheet" href="style.css?v=20261208ap">
+<link rel="stylesheet" href="style.css?v=20261208aq">
 </head>
 <body>
 <main>
@@ -82,21 +82,27 @@
             <option value="30">30分</option>
             <option value="40">40分</option>
             <option value="50">50分</option>
+            <option value="custom">カスタム（自分で入力）</option>
           </select>
+          <input id="task-focus-custom" type="number" class="custom-min hidden" min="1" max="600" inputmode="numeric" placeholder="分数を入力（1〜600）">
           <label for="task-break-minutes">休憩の時間（分）</label>
           <select id="task-break-minutes">
             <option value="3">3分</option>
             <option value="5" selected>5分</option>
             <option value="10">10分</option>
             <option value="15">15分</option>
+            <option value="custom">カスタム（自分で入力）</option>
           </select>
+          <input id="task-break-custom" type="number" class="custom-min hidden" min="1" max="600" inputmode="numeric" placeholder="分数を入力（1〜600）">
           <label for="task-longbreak">最終セット後の長休憩（分）</label>
           <select id="task-longbreak">
             <option value="15" selected>15分</option>
             <option value="20">20分</option>
             <option value="25">25分</option>
             <option value="30">30分</option>
+            <option value="custom">カスタム（自分で入力）</option>
           </select>
+          <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="600" inputmode="numeric" placeholder="分数を入力（1〜600）">
         </div>
         <div id="single-minutes-row">
           <label for="task-minutes">目標時間（分）</label>
@@ -104,7 +110,9 @@
             <option value="15">15分</option>
             <option value="25" selected>25分</option>
             <option value="50">50分</option>
+            <option value="custom">カスタム（自分で入力）</option>
           </select>
+          <input id="task-minutes-custom" type="number" class="custom-min hidden" min="1" max="600" inputmode="numeric" placeholder="分数を入力（1〜600）">
         </div>
         <div id="sound-row">
           <label for="sound-select">終了時の音</label>
@@ -237,6 +245,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208at"></script>
+<script src="app.js?v=20261208au"></script>
 </body>
 </html>

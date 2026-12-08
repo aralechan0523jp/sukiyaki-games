@@ -33,6 +33,7 @@ body.dark h1.logo .logo-dark { display: inline; }
 body.dark h1.logo .logo-light { display: none; }
 h2 { font-size: 15px; margin: 24px 0 8px; }
 .card h2 { margin-top: 2px; }
+.timer-card > p:first-of-type { margin-top: 0; }
 .card h2::before {
   content: "";
   display: inline-block;
@@ -258,6 +259,7 @@ body.dark .tinted {
 }
 .pill-link.purple { border-color: #9333ea; color: #9333ea; }
 .pill-link.blue { border-color: #2563eb; color: #2563eb; }
+.custom-min { margin-top: 6px; }
 .hist-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .hist-filter input[type="date"] { width: 100%; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
 .hist-filter button { flex: none; width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
@@ -292,7 +294,7 @@ body.dark .row .actions button.decide-btn.ok { border-color: #4ade80; color: #4a
 body.dark .row .actions button.decide-btn.ng { border-color: #f87171; color: #f87171; }
 
 /* テーマ切り替えボタン */
-.theme-row { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 4px; }
+.theme-row { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 10px; }
 .theme-row .pill-link { padding: 3px 12px; margin: 0; line-height: 1.5; }
 .theme-left { display: inline-flex; align-items: center; gap: 8px; }
 #account-label { font-size: 12px; }
