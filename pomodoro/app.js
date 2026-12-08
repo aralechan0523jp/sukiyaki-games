@@ -785,6 +785,8 @@ window.addEventListener("orientationchange", () => setTimeout(updateScrollLock, 
 
 function setCurrentSession(s) {
   currentSession = s;
+  // 前の回の警告文（ハートビート不足など）が新しい回に残らないように消す
+  $("timer-error").textContent = "";
   $("timer-idle").classList.toggle("hidden", !!s);
   $("timer-active").classList.toggle("hidden", !s);
   updateWorkingMode();
