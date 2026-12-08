@@ -761,6 +761,7 @@ $("btn-resume").addEventListener("click", async () => {
 
 $("btn-finish").addEventListener("click", async () => {
   $("timer-error").textContent = "";
+  const finishedSessionId = currentSession.id;
   const { error } = await sb.rpc("finish_session", { p_session_id: currentSession.id });
   if (error) { $("timer-error").textContent = error.message; return; }
   await releaseWakeLock();
@@ -770,7 +771,7 @@ $("btn-finish").addEventListener("click", async () => {
   if (cyc) {
     // サイクル: 最終セットの後は長休憩、それ以外は通常休憩へ
     const isLong = cyc.setIndex >= (cyc.totalSets || 4);
-    startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc);
+    startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc, finishedSessionId);
     await loadPerformer();
     return;
   }
@@ -797,13 +798,28 @@ $("btn-abandon").addEventListener("click", async () => {
 
 let breakTimer = null;
 
-function startBreak(minutes, isLong, cyc) {
+function startBreak(minutes, isLong, cyc, sessionId) {
   cyc.phase = "break";
   cyc.breakEndsAt = Date.now() + minutes * 60000;
   cyc.breakTotal = minutes * 60;
   cyc.breakIsLong = isLong;
+  cyc.lastSessionId = sessionId || null;
+  cyc.breakEndLogged = false;
   saveCycle(cyc);
+  // 見守り画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
+  if (sessionId) {
+    sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
+  }
   showBreak();
+}
+
+/* 休憩の終了をサーバーへ知らせる（1回だけ） */
+function markBreakEnded() {
+  const cyc = loadCycle();
+  if (!cyc || cyc.phase !== "break" || !cyc.lastSessionId || cyc.breakEndLogged) return;
+  cyc.breakEndLogged = true;
+  saveCycle(cyc);
+  sb.rpc("log_event", { p_session_id: cyc.lastSessionId, p_type: "break_ended", p_detail: "" });
 }
 
 function showBreak() {
@@ -832,6 +848,7 @@ function renderBreak() {
   $("ring-prog-break").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
   if (remaining <= 0) {
     $("break-status").textContent = "休憩が終わりました。ボタンを押して次へ進んでください。";
+    markBreakEnded();
     startFlash();
   } else {
     $("break-status").textContent = cyc.breakIsLong
@@ -848,6 +865,7 @@ function endBreakView() {
 
 $("btn-break-next").addEventListener("click", async () => {
   primeAudio();
+  markBreakEnded();
   const cyc = loadCycle();
   endBreakView();
   if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
@@ -872,6 +890,7 @@ $("btn-break-next").addEventListener("click", async () => {
 
 $("btn-break-end").addEventListener("click", async () => {
   if (!window.confirm("サイクルをやめますか？（完了したセットの申請はそのまま残ります）")) return;
+  markBreakEnded();
   endBreakView();
   await releaseWakeLock();
   saveCycle(null);
@@ -1050,10 +1069,41 @@ async function loadSupervisor() {
 
   // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
+  // 休憩中の表示: 直近のサイクル記録に break_started があり、まだ終わっていなければ休憩中
+  let breakRowsHtml = "";
+  const cycPending = partnerRows.filter((s) => s.mode === "cycle" && s.status === "pending_approval");
+  if (cycPending.length > 0) {
+    const { data: bev } = await sb.from("events")
+      .select("session_id, type, detail, created_at")
+      .in("session_id", cycPending.map((s) => s.id))
+      .in("type", ["break_started", "break_ended"])
+      .order("created_at", { ascending: true });
+    const lastBreak = {};
+    for (const e of bev || []) lastBreak[e.session_id] = e;
+    const nowMs = Date.now();
+    const shownBreak = new Set();
+    for (const s of cycPending) {
+      if (shownBreak.has(s.performer_id)) continue;
+      const e = lastBreak[s.id];
+      if (!e || e.type !== "break_started") continue;
+      // その人の最新のセッションがこの記録でなければ、もう休憩ではない
+      const newest = partnerRows.find((r) => r.performer_id === s.performer_id);
+      if (!newest || newest.id !== s.id) continue;
+      const mins = parseInt(e.detail || "", 10);
+      const startAt = new Date(e.created_at).getTime();
+      const endAt = Number.isFinite(mins) ? startAt + mins * 60000 : startAt;
+      if (nowMs > endAt + 5 * 60000) continue; // 終了予定＋5分を過ぎたら古い情報として消す
+      shownBreak.add(s.performer_id);
+      const remainMin = Math.max(0, Math.ceil((endAt - nowMs) / 60000));
+      const note = remainMin > 0 ? `（あと約${remainMin}分）` : "";
+      breakRowsHtml += `<div class="row tinted"${colorTint(s)}><span>${colorDot(s)}${esc(names[s.performer_id])} / 休憩中</span><span><span class="badge">休憩中${note}</span></span></div>`;
+    }
+  }
+
   const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
-  $("live-list").innerHTML = live.length
-    ? live.map((s) => rowHtml(s, false)).join("")
-    : '<p class="muted">いま進行中のセッションはありません。</p>';
+  const liveHtml = live.map((s) => rowHtml(s, false)).join("") + breakRowsHtml;
+  $("live-list").innerHTML = liveHtml
+    || '<p class="muted">いま進行中のセッションはありません。</p>';
 
   const pending = partnerRows.filter((s) => s.status === "pending_approval");
   $("pending-list").innerHTML = pending.length
