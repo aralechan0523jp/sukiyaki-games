@@ -123,13 +123,14 @@ button.accent-dot {
 }
 button.accent-dot.selected {
   border-color: #111;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 5px #111;
-  transform: scale(1.15);
+  border-width: 1px;
+  box-shadow: 0 0 0 1px #fff, 0 0 0 2px #111;
 }
 body.dark button.accent-dot { background: var(--dot); border-color: transparent; }
 body.dark button.accent-dot.selected {
   border-color: #fff;
-  box-shadow: 0 0 0 2px #111, 0 0 0 5px #fff;
+  border-width: 1px;
+  box-shadow: 0 0 0 1px #111, 0 0 0 2px #fff;
 }
 #start-error:empty { display: none; }
 body.working .accent-row { display: none; }
@@ -179,6 +180,13 @@ body.working .accent-row { display: none; }
 #history-supervisor .row, #pending-list .row, #history-performer .row { font-size: 10px; }
 .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 .hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.cdot {
+  display: inline-block;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, .55);
+  margin-right: 6px;
+}
 .badge {
   font-size: 11px;
   border: 1px solid #d1d5db;
@@ -241,7 +249,7 @@ body.working #account-label { pointer-events: none; opacity: .45; }
   /* 作業中: カード全体を2段組みに。円は左に大きく、見守り状態・ボタン類は右カラムへ */
   body.working .timer-card {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 1.25fr 1fr;
     column-gap: 20px;
     row-gap: 8px;
     align-items: center;
@@ -254,13 +262,14 @@ body.working #account-label { pointer-events: none; opacity: .45; }
     width: min(320px, 60vh);
     height: min(320px, 60vh);
     margin: 0;
+    justify-self: center;
   }
   body.working #timer-status:empty, body.working #timer-error:empty,
   body.working #cycle-info:empty { display: none; }
   body.working .timer-card > p,
   body.working #timer-active > *:not(.timer-wrap),
   body.working #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
-  body.working .timer-card button { margin-top: 0; }
+  body.working .timer-card button { margin-top: 0; width: 55%; justify-self: center; }
   body.working .timer-card button.big { padding-top: 14px; padding-bottom: 14px; }
 }
 button.theme-toggle {
