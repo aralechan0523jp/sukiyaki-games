@@ -196,7 +196,11 @@ body.dark button.sound-chip { background: transparent; color: #9ca3af; border: n
 .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 .hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tinted {
-  border-radius: 8px;
+  /* カードの枠いっぱいまで横に伸ばす（角は四角） */
+  margin-left: -16px;
+  margin-right: -16px;
+  padding-left: 16px;
+  padding-right: 16px;
   background: color-mix(in srgb, var(--tint, transparent) 10%, transparent);
 }
 body.dark .tinted {
