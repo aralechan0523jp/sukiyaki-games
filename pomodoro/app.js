@@ -79,6 +79,63 @@ function cycleBadge(s) {
   return `<span class="badge">🔁 ${s.set_index || "?"}/${s.total_sets || "?"}</span> `;
 }
 
+/* 集中度ランク: 100点から減点（画面離脱 −5/回、完全離脱 −15/回、3分超えの一時停止 −5/回）
+   S=100, A=90〜99, B=75〜89, C=60〜74, D=59以下。Sはレインボー */
+const RANK_COLORS = { A: "#ef4444", B: "#f97316", C: "#16a34a", D: "#3b82f6" };
+function rankColorOf(rank) {
+  return RANK_COLORS[rank];
+}
+function sessionScore(c) {
+  let score = 100;
+  if (c) {
+    score -= 5 * (c.hidden || 0);
+    score -= 15 * (c.gap || 0);
+    score -= 5 * (c.longPauses || 0);
+  }
+  return Math.max(0, score);
+}
+function scoreToRank(score) {
+  return score >= 100 ? "S" : score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : "D";
+}
+function rankBadgeHtml(s, c) {
+  if (!s || !["pending_approval", "approved", "rejected"].includes(s.status)) return "";
+  const rank = scoreToRank(sessionScore(c));
+  if (rank === "S") return `<span class="rank-badge-svg"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="rank-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="0.2" stop-color="#f97316"/><stop offset="0.4" stop-color="#eab308"/><stop offset="0.55" stop-color="#16a34a"/><stop offset="0.7" stop-color="#38bdf8"/><stop offset="0.85" stop-color="#a855f7"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="none" stroke="url(#rank-rainbow)" stroke-width="2"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="700" fill="url(#rank-rainbow)">S</text></svg></span> `;
+  const col = rankColorOf(rank);
+  return `<span class="rank-badge" style="border-color:${col};color:${col}">${rank}</span> `;
+}
+/* ランク計算用に events を集計する（作業側の履歴用） */
+async function fetchLeaveStats(sessionIds) {
+  const stats = {};
+  if (!sessionIds || sessionIds.length === 0) return stats;
+  const { data: evs } = await sb.from("events")
+    .select("session_id, type, created_at")
+    .in("session_id", sessionIds)
+    .in("type", ["visibility_hidden", "visibility_visible", "gap_detected", "paused", "resumed"])
+    .order("created_at", { ascending: true });
+  const hiddenSince = {};
+  const pauseSince = {};
+  for (const e of evs || []) {
+    const c = stats[e.session_id] || (stats[e.session_id] = { hidden: 0, gap: 0, longPauses: 0 });
+    if (e.type === "visibility_hidden") {
+      if (!hiddenSince[e.session_id]) { c.hidden += 1; hiddenSince[e.session_id] = true; }
+    } else if (e.type === "visibility_visible") {
+      delete hiddenSince[e.session_id];
+    } else if (e.type === "gap_detected") {
+      c.gap += 1;
+    } else if (e.type === "paused") {
+      pauseSince[e.session_id] = new Date(e.created_at).getTime();
+    } else if (e.type === "resumed") {
+      const p = pauseSince[e.session_id];
+      if (p) {
+        if ((new Date(e.created_at).getTime() - p) / 1000 > 180) c.longPauses += 1;
+        delete pauseSince[e.session_id];
+      }
+    }
+  }
+  return stats;
+}
+
 /* ---------- 起動 ---------- */
 
 function isConfigured() {
@@ -291,11 +348,12 @@ async function loadPerformer() {
     .order("started_at", { ascending: false }).limit(20);
   const box = $("history-performer");
   if (hist && hist.length > 0) {
+    const rankStats = await fetchLeaveStats(hist.map((s) => s.id));
     box.innerHTML = hist.map((s) => `
       <div class="hist-item tinted" data-hist-perf="${s.id}"${colorTint(s)}>
         <div class="row">
           <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
-          <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
+          <span>${cycleBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}${badgeFor(s.status)}</span>
         </div>
       </div>`).join("");
     const abandonedCount = hist.filter((s) => s.status === "abandoned").length;
@@ -920,7 +978,7 @@ async function loadSupervisor() {
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
     for (const e of evs || []) {
-      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, details: [] };
+      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, longPauses: 0, details: [] };
       const c = leaveCounts[e.session_id];
       if (e.type === "visibility_hidden") {
         c.hidden += 1;
@@ -943,6 +1001,7 @@ async function loadSupervisor() {
       } else if (e.type === "resumed") {
         const p = pauseSince[e.session_id];
         if (p) {
+          if ((new Date(e.created_at).getTime() - new Date(p.at).getTime()) / 1000 > 180) c.longPauses += 1;
           c.details.push({ kind: "pause", text: `一時停止 ${fmtHM(p.at)}〜${fmtHM(e.created_at)}（理由：${p.reason}）` });
           delete pauseSince[e.session_id];
         }
@@ -977,7 +1036,7 @@ async function loadSupervisor() {
   const rowHtml = (s, withActions) => `
     <div class="row tinted"${colorTint(s)}>
       <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
-      <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
+      <span>${cycleBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}${badgeFor(s.status)}</span>
     </div>
     ${leaveDetail(s)}
     ${withActions ? `
@@ -1173,6 +1232,7 @@ document.querySelectorAll(".accent-dot").forEach((d) =>
     localStorage.setItem("pomodoro-accent", d.dataset.accent);
     applyAccent(d.dataset.accent);
   }));
+
 
 /* 終了時の音の設定（選んだらその場で試し鳴らし） */
 const SOUND_LABELS = { off: "無音", chime: "チャイム", bell: "ベル", alert: "アラート", bird: "鳥のさえずり", micro: "電子音", melody: "メロディ" };

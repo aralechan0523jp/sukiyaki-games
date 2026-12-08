@@ -133,6 +133,28 @@ body.dark button.accent-dot.selected {
   box-shadow: 0 0 0 1px #111, 0 0 0 2px #fff;
 }
 #start-error:empty { display: none; }
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid;
+  font-size: 12px;
+  font-weight: 700;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: transparent;
+}
+.rank-badge-svg {
+  display: inline-flex;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.rank-badge-svg svg { animation: rank-hue 2.5s linear infinite; }
+@keyframes rank-hue { to { filter: hue-rotate(360deg); } }
+
 body.working .accent-row { display: none; }
 .timer-time {
   position: absolute;
