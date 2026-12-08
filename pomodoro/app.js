@@ -351,6 +351,83 @@ document.addEventListener("pointerdown", ensureAudio);
 document.addEventListener("touchend", ensureAudio);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) ensureAudio(); });
 
+/* 音のパターン定義（freq, 開始秒, 長さ, 波形, 音量） */
+const SOUND_SEQS = {
+  chime: { tones: [[880, 0, 0.35, "sine", 0.22], [659.25, 0.22, 0.4, "sine", 0.22], [880, 0.6, 0.35, "sine", 0.22], [659.25, 0.82, 0.4, "sine", 0.22]], sweeps: [] },
+  bell: { tones: [[1567.98, 0, 0.5, "triangle", 0.2], [2093, 0, 0.3, "sine", 0.06], [1567.98, 0.35, 0.5, "triangle", 0.2], [2093, 0.35, 0.3, "sine", 0.06], [1567.98, 0.7, 0.5, "triangle", 0.2], [2093, 0.7, 0.3, "sine", 0.06]], sweeps: [] },
+  alert: { tones: [[1046.5, 0, 0.12, "square", 0.12], [1046.5, 0.18, 0.12, "square", 0.12], [1046.5, 0.36, 0.12, "square", 0.12], [1046.5, 0.55, 0.12, "square", 0.12], [1046.5, 0.73, 0.12, "square", 0.12], [1046.5, 0.91, 0.12, "square", 0.12], [1046.5, 1.1, 0.12, "square", 0.12], [1046.5, 1.28, 0.12, "square", 0.12], [1046.5, 1.46, 0.12, "square", 0.12]], sweeps: [] },
+  bird: { tones: [], sweeps: [[2800, 3400, 0, 0.09, 0.15], [2800, 3400, 0.16, 0.09, 0.15], [2600, 3300, 0.36, 0.1, 0.15], [2900, 3500, 0.55, 0.12, 0.15]] },
+  micro: { tones: [[1900, 0, 0.09, "sine", 0.2], [1900, 0.25, 0.09, "sine", 0.2], [1900, 0.5, 0.09, "sine", 0.2], [1900, 0.8, 0.5, "sine", 0.2]], sweeps: [] },
+  melody: { tones: [[523.25, 0, 0.22, "sine", 0.22], [659.26, 0.16, 0.22, "sine", 0.22], [783.99, 0.32, 0.22, "sine", 0.22], [659.26, 0.48, 0.22, "sine", 0.22], [880, 0.64, 0.22, "sine", 0.22], [783.99, 0.8, 0.5, "sine", 0.22]], sweeps: [] },
+};
+
+/* パターンを WAV 化する（<audio> で鳴らす用） */
+const wavUrlCache = {};
+function soundWavUrl(kind) {
+  if (wavUrlCache[kind]) return wavUrlCache[kind];
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return null;
+  const SR = 22050;
+  let total = 0.1;
+  for (const t of seq.tones) total = Math.max(total, t[1] + t[2] + 0.05);
+  for (const s of seq.sweeps) total = Math.max(total, s[2] + s[3] + 0.05);
+  const n = Math.floor(SR * total);
+  const data = new Float32Array(n);
+  const env = (lt, dur, vol) => lt < 0.02 ? vol * (lt / 0.02) : vol * Math.pow(0.0001 / vol, (lt - 0.02) / Math.max(dur - 0.02, 0.01));
+  const waveVal = (type, f, lt) => {
+    const ph = (f * lt) % 1;
+    if (type === "square") return ph < 0.5 ? 1 : -1;
+    if (type === "triangle") return 2 * Math.abs(2 * (ph - Math.floor(ph + 0.5))) - 1;
+    return Math.sin(2 * Math.PI * f * lt);
+  };
+  for (const [f, st, dur, type, vol] of seq.tones) {
+    const from = Math.max(0, Math.floor(st * SR));
+    const to = Math.min(n, Math.floor((st + dur) * SR));
+    for (let i = from; i < to; i++) { const lt = i / SR - st; data[i] += waveVal(type, f, lt) * env(lt, dur, vol); }
+  }
+  for (const [f1, f2, st, dur, vol] of seq.sweeps) {
+    const from = Math.max(0, Math.floor(st * SR));
+    const to = Math.min(n, Math.floor((st + dur) * SR));
+    for (let i = from; i < to; i++) { const lt = i / SR - st; data[i] += Math.sin(2 * Math.PI * (f1 * lt + (f2 - f1) * lt * lt / (2 * dur))) * env(lt, dur, vol); }
+  }
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVE"); wstr(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32767, true);
+  const url = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  wavUrlCache[kind] = url;
+  return url;
+}
+
+/* iOS対策: タップのタイミングで無音を一瞬再生し、<audio> の再生ロックを解除しておく。
+   解除済みの要素なら、タイマー終了のような「タップなし」のタイミングでも鳴らせる。 */
+let endAudioEl = null;
+let audioPrimed = false;
+function silentWavUrl() {
+  const SR = 22050, n = Math.floor(SR * 0.05);
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVE"); wstr(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+function primeAudio() {
+  ensureAudio();
+  if (audioPrimed) return;
+  if (!endAudioEl) endAudioEl = new Audio();
+  endAudioEl.src = silentWavUrl();
+  endAudioEl.play().then(() => { audioPrimed = true; endAudioEl.pause(); }).catch(() => {});
+}
+document.addEventListener("pointerdown", primeAudio);
+document.addEventListener("touchend", primeAudio);
+
 function tone(freq, start, dur, type, vol) {
   const t0 = audioCtx.currentTime + start;
   const osc = audioCtx.createOscillator();
@@ -385,6 +462,19 @@ function sweep(f1, f2, start, dur, vol) {
 async function playEndSound() {
   const kind = localStorage.getItem("pomodoro-sound") || "chime";
   if (kind === "off") return;
+  // まず <audio> 再生（タイマー終了のようなタップなしのタイミングでも鳴りやすい）
+  try {
+    if (!endAudioEl) endAudioEl = new Audio();
+    const url = soundWavUrl(kind);
+    if (url) {
+      if (endAudioEl.src !== url) endAudioEl.src = url;
+      endAudioEl.currentTime = 0;
+      await endAudioEl.play();
+      audioPrimed = true;
+      return;
+    }
+  } catch (e) { /* Web Audioへフォールバック */ }
+  // フォールバック: Web Audio
   if (!audioCtx) createAudio();
   if (!audioCtx) return;
   try { await audioCtx.resume(); } catch (e) { /* 復帰できない場合は下で作り直す */ }
@@ -397,48 +487,33 @@ async function playEndSound() {
     try { await audioCtx.resume(); } catch (e) { /* noop */ }
     if (audioCtx.state !== "running") return;
   }
-  if (kind === "chime") {
-    for (const base of [0, 0.6]) {
-      tone(880, base, 0.35, "sine", 0.22);
-      tone(659.25, base + 0.22, 0.4, "sine", 0.22);
-    }
-  } else if (kind === "bell") {
-    for (const base of [0, 0.35, 0.7]) {
-      tone(1567.98, base, 0.5, "triangle", 0.2);
-      tone(2093, base, 0.3, "sine", 0.06);
-    }
-  } else if (kind === "alert") {
-    for (const base of [0, 0.55, 1.1]) {
-      tone(1046.5, base, 0.12, "square", 0.12);
-      tone(1046.5, base + 0.18, 0.12, "square", 0.12);
-      tone(1046.5, base + 0.36, 0.12, "square", 0.12);
-    }
-  } else if (kind === "bird") {
-    sweep(2800, 3400, 0, 0.09, 0.15);
-    sweep(2800, 3400, 0.16, 0.09, 0.15);
-    sweep(2600, 3300, 0.36, 0.1, 0.15);
-    sweep(2900, 3500, 0.55, 0.12, 0.15);
-  } else if (kind === "micro") {
-    tone(1900, 0, 0.09, "sine", 0.2);
-    tone(1900, 0.25, 0.09, "sine", 0.2);
-    tone(1900, 0.5, 0.09, "sine", 0.2);
-    tone(1900, 0.8, 0.5, "sine", 0.2);
-  } else if (kind === "melody") {
-    tone(523.25, 0, 0.22, "sine", 0.22);
-    tone(659.26, 0.16, 0.22, "sine", 0.22);
-    tone(783.99, 0.32, 0.22, "sine", 0.22);
-    tone(659.26, 0.48, 0.22, "sine", 0.22);
-    tone(880, 0.64, 0.22, "sine", 0.22);
-    tone(783.99, 0.8, 0.5, "sine", 0.22);
-  }
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return;
+  for (const [f, st, dur, type, vol] of seq.tones) tone(f, st, dur, type, vol);
+  for (const [f1, f2, st, dur, vol] of seq.sweeps) sweep(f1, f2, st, dur, vol);
 }
 
 /* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
+let flashSoundTimer = null;
 function startFlash() {
-  if (!document.body.classList.contains("flashing")) playEndSound();
+  if (!document.body.classList.contains("flashing")) {
+    playEndSound();
+    // アラートはボタンが押されるまで繰り返し鳴らす
+    if ((localStorage.getItem("pomodoro-sound") || "chime") === "alert") {
+      clearInterval(flashSoundTimer);
+      flashSoundTimer = setInterval(() => {
+        if ((localStorage.getItem("pomodoro-sound") || "chime") === "alert") playEndSound();
+      }, 2600);
+    }
+  }
   document.body.classList.add("flashing");
 }
-function stopFlash() { document.body.classList.remove("flashing"); }
+function stopFlash() {
+  document.body.classList.remove("flashing");
+  clearInterval(flashSoundTimer);
+  flashSoundTimer = null;
+  if (endAudioEl) { try { endAudioEl.pause(); } catch (e) { /* noop */ } }
+}
 
 /* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
 function loadCycle() {
@@ -578,6 +653,7 @@ async function startFocusSession(task, minutes) {
 }
 
 $("btn-start").addEventListener("click", async () => {
+  primeAudio();
   $("start-error").textContent = "";
   const task = $("task-name").value.trim() || "勉強";
   const cycle = $("task-mode").value === "cycle";
@@ -709,6 +785,7 @@ function endBreakView() {
 }
 
 $("btn-break-next").addEventListener("click", async () => {
+  primeAudio();
   const cyc = loadCycle();
   endBreakView();
   if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
