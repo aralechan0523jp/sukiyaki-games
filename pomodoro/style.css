@@ -115,10 +115,6 @@ body { --accent: #16a34a; }
 #timer-active .timer-ring .prog.running { stroke: #e5e7eb; }
 body.dark #timer-active .timer-ring .prog,
 body.dark #timer-active .timer-ring .prog.running { stroke: #333; }
-.sound-flex { display: flex; gap: 8px; align-items: stretch; }
-.sound-flex select { flex: 1; min-width: 0; width: auto; }
-.sound-flex button { white-space: nowrap; }
-#btn-sound-test { font-size: 16px; line-height: 1; padding: 5px 14px; }
 .accent-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 2px; }
 button.accent-dot {
   width: 15px; height: 15px; border-radius: 50%;

@@ -1037,7 +1037,6 @@ if (soundSelect) {
     localStorage.setItem("pomodoro-sound", soundSelect.value);
     playEndSound();
   });
-  $("btn-sound-test").addEventListener("click", playEndSound);
 }
 
 init();
