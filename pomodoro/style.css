@@ -328,8 +328,13 @@ body.working #account-bar { display: none; }
 body.working #btn-role,
 body.working #account-label { pointer-events: none; opacity: .45; }
 
-/* 横画面（高さの低い画面）: タイマーを左・操作ボタンを右に並べ、リングは画面の高さに合わせて縮める */
-@media (orientation: landscape) and (max-height: 560px) {
+/* タブレット等の広い画面: スマホ用の細い列のままにせず、少し広く使う */
+@media (min-width: 700px) {
+  main { max-width: 720px; }
+}
+
+/* 横画面（高さの低い画面／タブレットの横向き）: タイマーを左・操作ボタンを右に並べ、リングは画面の高さに合わせて縮める */
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
   main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; padding-top: 10px; padding-bottom: 16px; }
   main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; }
   h1.logo { margin: 0; text-align: left; }
@@ -361,6 +366,10 @@ body.working #account-label { pointer-events: none; opacity: .45; }
   body.working #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
   body.working .timer-card button { margin-top: 0; width: 55%; justify-self: center; }
   body.working .timer-card button.big { padding-top: 14px; padding-bottom: 14px; }
+}
+/* タブレットの横向き: リングをもう少し大きく */
+@media (orientation: landscape) and (min-width: 900px) {
+  body.working .timer-card .timer-wrap { width: min(420px, 58vh); height: min(420px, 58vh); }
 }
 button.theme-toggle {
   width: auto;
