@@ -984,8 +984,8 @@ async function loadSupervisor() {
     <div class="row">
       <span class="muted">ハートビート ${s.heartbeat_count}/${s.expected_heartbeats} 回 ・ 一時停止 ${s.pause_count} 回</span>
       <span class="actions">
-        <button type="button" data-approve="${s.id}">承認</button>
-        <button type="button" class="secondary" data-reject="${s.id}">差し戻し</button>
+        <button type="button" class="decide-btn ok" data-approve="${s.id}" title="承認">○</button>
+        <button type="button" class="decide-btn ng" data-reject="${s.id}" title="差し戻し">✕</button>
       </span>
     </div>` : ""}`;
 
