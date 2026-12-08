@@ -1092,13 +1092,40 @@ document.querySelectorAll(".accent-dot").forEach((d) =>
   }));
 
 /* 終了時の音の設定（選んだらその場で試し鳴らし） */
+const SOUND_LABELS = { off: "無音", chime: "チャイム", bell: "ベル", alert: "アラート", bird: "鳥のさえずり", micro: "電子音", melody: "メロディ" };
+function renderSoundChip() {
+  const kind = localStorage.getItem("pomodoro-sound") || "chime";
+  document.querySelectorAll(".sound-chip").forEach((el) => {
+    el.textContent = `♪ ${SOUND_LABELS[kind] || kind}`;
+  });
+}
+function toggleSoundMute() {
+  const cur = localStorage.getItem("pomodoro-sound") || "chime";
+  let next;
+  if (cur === "off") {
+    // 無音から戻すときは、前に使っていた音（なければチャイム）
+    next = localStorage.getItem("pomodoro-sound-last") || "chime";
+  } else {
+    localStorage.setItem("pomodoro-sound-last", cur);
+    next = "off";
+  }
+  localStorage.setItem("pomodoro-sound", next);
+  const sel = $("sound-select");
+  if (sel) sel.value = next;
+  renderSoundChip();
+}
+document.querySelectorAll(".sound-chip").forEach((el) =>
+  el.addEventListener("click", toggleSoundMute));
+
 const soundSelect = $("sound-select");
 if (soundSelect) {
   soundSelect.value = localStorage.getItem("pomodoro-sound") || "chime";
   soundSelect.addEventListener("change", () => {
     localStorage.setItem("pomodoro-sound", soundSelect.value);
+    renderSoundChip();
     playEndSound();
   });
 }
+renderSoundChip();
 
 init();
