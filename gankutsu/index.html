@@ -330,8 +330,11 @@ function hash2(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; ret
 
 /* ---------------- 音（WebAudio簡易シンセ） ---------------- */
 var AC = null, muted = false, ambientNodes = null;
+/* スリープやアプリ切り替えから戻ったら音声を再開させる（iOSは復帰だけでは running に戻らないことがある） */
+document.addEventListener('visibilitychange', function () { if (!document.hidden) initAudio(); });
+window.addEventListener('focus', function () { initAudio(); });
 function initAudio() {
-  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  if (AC) { if (AC.state !== 'running') AC.resume(); return; } // 'suspended' だけでなく iOS の 'interrupted'（スリープ/アプリ切替後）でも再開する
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     // 地下の風のような環境音：ノイズ→ローパス→ゆっくりうねるゲイン
@@ -1054,7 +1057,7 @@ var ITEMS = {
 var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','mushroom','jelly','redJelly','blueJelly','yellowJelly','water','meat','grilledMush','stew','grilledMeat','artifact','htorch','torch','revive'];
 /* 共有ボックスパネル専用の表示順（ITEM_ORDER＝持ち物欄/ホットバーの順は変えない）。
    指定リストにないアイテムはアーティファクトの直前へ差し込み、表示から漏れないようにする */
-var BOX_PANEL_ORDER = ['grilledMush','stew','grilledMeat','meat','mushroom','jelly','redJelly','blueJelly','yellowJelly','water','wood','stone','copperOre','ironOre','crystal','copperIngot','ironIngot','htorch','torch','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','revive','gold','artifact'];
+var BOX_PANEL_ORDER = ['grilledMush','stew','grilledMeat','htorch','torch','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','revive','gold','artifact','meat','mushroom','jelly','redJelly','blueJelly','yellowJelly','water','wood','stone','copperOre','ironOre','crystal','copperIngot','ironIngot'];
 function boxPanelOrder() {
   var order = BOX_PANEL_ORDER.filter(function (k) { return !!ITEMS[k]; });
   var extras = ITEM_ORDER.filter(function (k) { return order.indexOf(k) < 0; });
@@ -2254,10 +2257,10 @@ var HOTBAR_ORDER = (function () {
   var enh = function (base) { var r = []; for (var i = 7; i >= 1; i--) r.push(base + '_' + i); r.push(base); return r; };
   var o = ['pick4', 'pick3', 'pick2', 'pick1']
     .concat(enh('sword3'), ['sword2', 'sword1'])
-    .concat(['mushroom', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly', 'meat', 'grilledMush', 'stew', 'grilledMeat'])
-    .concat(enh('gloves3'), ['gloves2', 'gloves1'], enh('boots3'), ['boots2', 'boots1'], ['lantern', 'compass', 'htorch', 'torch'])
+    .concat(['meat', 'grilledMush', 'stew', 'grilledMeat'])
+    .concat(['htorch', 'torch', 'lantern', 'compass'], enh('gloves3'), ['gloves2', 'gloves1'], enh('boots3'), ['boots2', 'boots1'])
     .concat(['artifact', 'gold', 'revive'])
-    .concat(['wood', 'stone', 'copperOre', 'ironOre', 'crystal', 'copperIngot', 'ironIngot', 'water']);
+    .concat(['wood', 'stone', 'copperOre', 'ironOre', 'crystal', 'copperIngot', 'ironIngot', 'water', 'mushroom', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly']);
   ITEM_ORDER.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); });
   return o;
 })();
