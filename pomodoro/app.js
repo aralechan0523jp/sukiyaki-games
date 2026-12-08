@@ -207,7 +207,7 @@ async function fetchMonthTotals(kind) {
   const totals = {};
   const accumulate = (rows) => {
     for (const s of rows || []) {
-      if (kind === "sup" && s.performer_id === currentUser.id && s.performer_hidden_at) continue;
+      if (kind === "sup" && s.performer_id === currentUser.id) continue;
       const k = dayKeyLocal(s.started_at);
       totals[k] = (totals[k] || 0) + workedSec(s);
     }
@@ -1359,7 +1359,7 @@ async function loadSupervisor() {
       .in("status", ["approved", "rejected", "abandoned"])
       .gte("started_at", d0).lt("started_at", d1)
       .order("started_at", { ascending: false }).limit(100);
-    histDone = (daySessions || []).filter((s) => !(s.performer_id === currentUser.id && s.performer_hidden_at));
+    histDone = (daySessions || []).filter((s) => s.performer_id !== currentUser.id);
     for (const s of histDone) {
       if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
     }
@@ -1494,7 +1494,8 @@ async function loadSupervisor() {
 
 
 
-  const done = histDone || rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
+  // 見守る側の履歴はペア相手の分だけ（自分の作業記録は作業する人側の履歴に出る）
+  const done = histDone || rows.filter((s) => s.performer_id !== currentUser.id && ["approved", "rejected", "abandoned"].includes(s.status));
   renderSupHistory(done, rowHtml);
   await refreshCalendar("sup");
 }
