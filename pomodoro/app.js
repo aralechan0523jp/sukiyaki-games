@@ -514,6 +514,10 @@ function stopFlash() {
   flashSoundTimer = null;
   if (endAudioEl) { try { endAudioEl.pause(); } catch (e) { /* noop */ } }
 }
+/* チカチカ中は、画面のどこかをタップしても音とチカチカを止められる */
+document.addEventListener("pointerdown", () => {
+  if (document.body.classList.contains("flashing")) stopFlash();
+});
 
 /* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
 function loadCycle() {
