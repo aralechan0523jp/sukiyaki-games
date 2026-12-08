@@ -51,7 +51,7 @@ const STATUS_LABEL = {
   running: "作業中",
   paused: "一時停止中",
   pending_approval: "承認待ち",
-  approved: "承認",
+  approved: "完了",
   rejected: "差し戻し",
   abandoned: "中断",
 };
@@ -174,7 +174,7 @@ function dayRange(dateStr) {
   return { d0: d0.toISOString(), d1: d1.toISOString() };
 }
 /* ---------- 履歴カレンダー（月表示・日ごとの作業時間の合計つき） ----------
-   数えるのは終わった記録（完了申請・承認・差し戻し・中断）で、実際に作業した時間。
+   数えるのは終わった記録（完了・中断）で、実際に作業した時間。
    中断した記録も、作業した分は合計に入る。進行中の分は終わってから加算される。 */
 const COUNTED_STATUSES = ["pending_approval", "approved", "rejected", "abandoned"];
 function workedSec(s) {
@@ -871,18 +871,20 @@ function renderTimer() {
   ring.classList.toggle("running", s.status === "running");
 
   $("btn-pause").classList.toggle("hidden", s.status !== "running");
+  // 時間到達後に一時停止は意味がないので押せなくする（中断は、完了が通らない時の逃げ道として残す）
+  $("btn-pause").disabled = remaining <= 0;
   $("btn-resume").classList.toggle("hidden", s.status !== "paused");
   $("btn-finish").disabled = remaining > 0;
   $("timer-status").textContent =
     s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
     : remaining > 0 ? ""
-    : "目標時間に到達しました。完了を申請できます";
+    : "目標時間に到達しました。完了できます";
 
   const cyc = loadCycle();
   $("cycle-info").textContent = cyc
     ? `サイクル: セット ${cyc.setIndex} / ${cyc.totalSets || 4}`
     : "";
-  $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了を申請する";
+  $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
   if (remaining > 0) flashDismissed = false;
   if (remaining <= 0 && s.status === "running") startFlash();
@@ -1066,7 +1068,7 @@ $("btn-start").addEventListener("click", async () => {
 });
 
 $("btn-pause").addEventListener("click", async () => {
-  const reason = window.prompt("一時停止の理由を入力してください（見守る人に通知されます）", "電話");
+  const reason = window.prompt("一時停止の理由を入力してください", "電話");
   if (!reason) return;
   const { error } = await sb.rpc("pause_session", {
     p_session_id: currentSession.id, p_reason: reason,
@@ -1102,7 +1104,7 @@ $("btn-finish").addEventListener("click", async () => {
   }
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
-  alert("完了を申請しました。見守る人の承認で実績になります。");
+  alert("完了しました。実績になりました。");
   await loadPerformer();
 });
 
@@ -1157,10 +1159,12 @@ function showBreak() {
   $("timer-break").classList.remove("hidden");
   $("break-label").textContent = cyc.breakIsLong ? "長休憩中" : "休憩中";
   $("btn-break-next").textContent = cyc.breakIsLong
-    ? "サイクル完了（最初に戻る）"
+    ? "サイクル終了"
     : `${cyc.setIndex + 1}セット目を開始する`;
   // 長休憩のときだけ「もう一度同じ内容ではじめる」を出す
   $("btn-break-repeat").classList.toggle("hidden", !cyc.breakIsLong);
+  // 長休憩（最終）では「サイクルをやめる」は「サイクル完了（最初に戻る）」と同じ役割なので出さない
+  $("btn-break-end").classList.toggle("hidden", !!cyc.breakIsLong);
   updateWorkingMode();
   requestWakeLock();
   if (breakTimer) clearInterval(breakTimer);
@@ -1247,7 +1251,7 @@ $("btn-break-repeat").addEventListener("click", async () => {
 });
 
 $("btn-break-end").addEventListener("click", async () => {
-  if (!window.confirm("サイクルをやめますか？（完了したセットの申請はそのまま残ります）")) return;
+  if (!window.confirm("サイクルをやめますか？（完了したセットの実績はそのまま残ります）")) return;
   markBreakEnded();
   endBreakView();
   await releaseWakeLock();
@@ -1448,15 +1452,7 @@ async function loadSupervisor() {
       </div>
       <div class="row-task">${esc(s.task_name)} ${progressText(s)}${gapNote(s)}${leaveNote(s)}</div>
     </div>
-    ${leaveDetail(s)}
-    ${withActions ? `
-    <div class="row">
-      <span class="muted">ハートビート ${s.heartbeat_count}/${s.expected_heartbeats} 回 ・ 一時停止 ${s.pause_count} 回</span>
-      <span class="actions">
-        <button type="button" class="decide-btn ok" data-approve="${s.id}" title="承認">○</button>
-        <button type="button" class="decide-btn ng" data-reject="${s.id}" title="差し戻し">✕</button>
-      </span>
-    </div>` : ""}`;
+    ${leaveDetail(s)}`;
 
   // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
@@ -1496,16 +1492,7 @@ async function loadSupervisor() {
   $("live-list").innerHTML = liveHtml
     || '<p class="muted">いま進行中のセッションはありません。</p>';
 
-  const pending = partnerRows.filter((s) => s.status === "pending_approval");
-  $("pending-list").innerHTML = pending.length
-    ? pending.map((s) => rowHtml(s, true)).join("")
-    : '<p class="muted">承認待ちはありません。</p>';
-  for (const btn of document.querySelectorAll("[data-approve]")) {
-    btn.addEventListener("click", () => decide(btn.dataset.approve, true));
-  }
-  for (const btn of document.querySelectorAll("[data-reject]")) {
-    btn.addEventListener("click", () => decide(btn.dataset.reject, false));
-  }
+
 
   const done = histDone || rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
   renderSupHistory(done, rowHtml);
@@ -1616,19 +1603,6 @@ function attachLongPressHide(box) {
     });
     el.addEventListener("contextmenu", (e) => e.preventDefault());
   }
-}
-
-async function decide(sessionId, approve) {
-  let reason = "";
-  if (!approve) {
-    reason = window.prompt("差し戻しの理由を入力してください") || "";
-    if (!reason.trim()) { alert("差し戻しには理由が必要です。"); return; }
-  }
-  const { error } = await sb.rpc("approve_session", {
-    p_session_id: sessionId, p_approve: approve, p_reason: reason,
-  });
-  if (error) { alert(error.message); return; }
-  await loadSupervisor();
 }
 
 function subscribeRealtime() {

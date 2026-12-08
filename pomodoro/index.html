@@ -63,11 +63,12 @@
         <label for="task-mode">進め方</label>
         <select id="task-mode">
           <option value="single">単発</option>
-          <option value="cycle">サイクル（作業＋休憩の繰り返し）</option>
+          <option value="cycle">サイクル</option>
         </select>
         <div id="cycle-settings" class="hidden">
           <label for="task-sets">セット数</label>
           <select id="task-sets">
+            <option value="1">1セット</option>
             <option value="2">2セット</option>
             <option value="3">3セット</option>
             <option value="4" selected>4セット</option>
@@ -82,7 +83,7 @@
             <option value="30">30分</option>
             <option value="40">40分</option>
             <option value="50">50分</option>
-            <option value="custom">カスタム（自分で入力）</option>
+            <option value="custom">カスタム</option>
           </select>
           <input id="task-focus-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
           <label for="task-break-minutes">休憩の時間（分）</label>
@@ -91,7 +92,7 @@
             <option value="5" selected>5分</option>
             <option value="10">10分</option>
             <option value="15">15分</option>
-            <option value="custom">カスタム（自分で入力）</option>
+            <option value="custom">カスタム</option>
           </select>
           <input id="task-break-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
           <label for="task-longbreak">最終セット後の長休憩（分）</label>
@@ -100,7 +101,7 @@
             <option value="20">20分</option>
             <option value="25">25分</option>
             <option value="30">30分</option>
-            <option value="custom">カスタム（自分で入力）</option>
+            <option value="custom">カスタム</option>
           </select>
           <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
         </div>
@@ -110,7 +111,7 @@
             <option value="15">15分</option>
             <option value="25" selected>25分</option>
             <option value="50">50分</option>
-            <option value="custom">カスタム（自分で入力）</option>
+            <option value="custom">カスタム</option>
           </select>
           <input id="task-minutes-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
         </div>
@@ -162,7 +163,7 @@
         <p id="timer-error" class="error"></p>
         <button id="btn-pause" type="button" class="secondary">一時停止</button>
         <button id="btn-resume" type="button" class="hidden">再開する</button>
-        <button id="btn-finish" type="button" class="big" disabled>完了を申請する</button>
+        <button id="btn-finish" type="button" class="big" disabled>完了する</button>
         <button id="btn-abandon" type="button" class="secondary">中断する</button>
       </div>
 
@@ -206,8 +207,7 @@
     </div>
 
     <div class="card">
-      <h2>ペア登録（見守る人とつなぐ）</h2>
-      <p class="muted">見守る人に招待コードを渡してください。見守る人がそのコードを入力すると見守りが始まります。</p>
+      <h2>ペア登録</h2>
       <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
       <code id="invite-code" class="invite"></code>
       <div id="pair-list-performer"></div>
@@ -219,11 +219,6 @@
     <div class="card">
       <h2>いまの状態</h2>
       <div id="live-list"><p class="muted">読み込み中…</p></div>
-    </div>
-
-    <div class="card">
-      <h2>承認待ち</h2>
-      <div id="pending-list"><p class="muted">承認待ちはありません。</p></div>
     </div>
 
     <div class="card">
@@ -245,7 +240,7 @@
     </div>
 
     <div class="card">
-      <h2>ペア登録（作業する人とつなぐ）</h2>
+      <h2>ペア登録</h2>
       <label for="join-code">作業する人から受け取った招待コード</label>
       <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
       <p id="join-error" class="error"></p>
@@ -263,6 +258,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208az"></script>
+<script src="app.js?v=20261208ba"></script>
 </body>
 </html>
