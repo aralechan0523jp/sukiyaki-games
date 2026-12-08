@@ -1104,7 +1104,6 @@ $("btn-finish").addEventListener("click", async () => {
   }
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
-  alert("完了しました。実績になりました。");
   await loadPerformer();
 });
 
@@ -1186,9 +1185,7 @@ function renderBreak() {
     startFlash();
   } else {
     flashDismissed = false;
-    $("break-status").textContent = cyc.breakIsLong
-      ? "長休憩中… 終わったら画面が点滅します"
-      : "休憩中… 終わったら画面が点滅します";
+    $("break-status").textContent = "";
   }
 }
 
