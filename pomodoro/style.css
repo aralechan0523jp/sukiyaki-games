@@ -32,6 +32,7 @@ h1.logo .logo-dark { display: none; }
 body.dark h1.logo .logo-dark { display: inline; }
 body.dark h1.logo .logo-light { display: none; }
 h2 { font-size: 15px; margin: 24px 0 8px; }
+.card h2 { margin-top: 2px; }
 .card h2::before {
   content: "";
   display: inline-block;
@@ -260,7 +261,9 @@ body.dark .tinted {
 .hist-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .hist-filter input[type="date"] { width: 100%; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
 .hist-filter button { flex: none; width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
-.date-wrap { position: relative; flex: 1; min-width: 0; display: block; }
+.date-wrap { position: relative; flex: 1; min-width: 0; display: block; overflow: hidden; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; }
+body.dark .date-wrap { border-color: #444; background: #1a1a1a; }
+.date-wrap input[type="date"] { border: none; background: transparent; border-radius: 0; }
 .date-ph { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 15px; pointer-events: none; }
 .date-wrap input:valid + .date-ph { display: none; }
 input[type="date"] { color-scheme: light; }
