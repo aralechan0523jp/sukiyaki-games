@@ -218,6 +218,7 @@ async function profileName(id) {
 }
 
 async function loadPerformer() {
+  updateWorkingMode();
   // ペア状態
   const { data: pairs } = await sb.from("pairs")
     .select("*").eq("performer_id", currentUser.id).order("created_at", { ascending: false });
@@ -241,7 +242,7 @@ async function loadPerformer() {
   renderInvite();
   attachRemovePairButtons(list);
   $("watch-dot").classList.toggle("on", watched);
-  $("watch-text").textContent = watched ? `${watcherNames.join("・")}見守り中` : "見守り: 未接続（ペア登録をすると有効になります）";
+  $("watch-text").textContent = watched ? `${watcherNames.join("・")}見守り中` : "見守り: 未接続";
 
   // 進行中セッションの復元（ページを開き直したとき）
   if (!currentSession) {
@@ -352,7 +353,7 @@ function renderTimer() {
   $("btn-finish").disabled = remaining > 0;
   $("timer-status").textContent =
     s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
-    : remaining > 0 ? "作業中… 終了はサーバー時刻で判定されます"
+    : remaining > 0 ? ""
     : "目標時間に到達しました。完了を申請できます";
 
   const cyc = loadCycle();
@@ -365,10 +366,19 @@ function renderTimer() {
   else stopFlash();
 }
 
+/* 作業中（セッション進行中・休憩中）は集中モード: 下のカードとログアウトを隠し、役割切替・名前変更を無効化する */
+function updateWorkingMode() {
+  const cyc = loadCycle();
+  const working = !!currentSession || !!(cyc && cyc.phase === "break");
+  document.body.classList.toggle("working", working);
+  $("account-label").disabled = working;
+}
+
 function setCurrentSession(s) {
   currentSession = s;
   $("timer-idle").classList.toggle("hidden", !!s);
   $("timer-active").classList.toggle("hidden", !s);
+  updateWorkingMode();
   if (!s) { stopTimers(); return; }
   renderTimer();
   stopTimers();
@@ -526,6 +536,7 @@ function showBreak() {
   $("btn-break-next").textContent = cyc.breakIsLong
     ? "サイクル完了（最初に戻る）"
     : `${cyc.setIndex + 1}セット目を開始する`;
+  updateWorkingMode();
   requestWakeLock();
   if (breakTimer) clearInterval(breakTimer);
   renderBreak();

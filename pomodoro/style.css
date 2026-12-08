@@ -189,6 +189,12 @@ button.name-pill {
   cursor: pointer;
 }
 body.dark button.name-pill { background: #ea580c; border-color: #ea580c; color: #fff; }
+
+/* 作業中（集中モード）: タイマー以外のカードとログアウトを隠し、役割切替・名前ピルを押せなくする（テーマ切替は使える） */
+body.working #view-performer .card:not(.timer-card) { display: none; }
+body.working #account-bar { display: none; }
+body.working #btn-role,
+body.working #account-label { pointer-events: none; opacity: .45; }
 button.theme-toggle {
   width: auto;
   margin: 0;
