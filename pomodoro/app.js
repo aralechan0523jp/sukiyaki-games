@@ -90,7 +90,8 @@ function sessionScore(c) {
   if (c) {
     score -= 5 * (c.hidden || 0);
     score -= 15 * (c.gap || 0);
-    score -= 5 * (c.longPauses || 0);
+    score -= 3 * (c.pauses || 0);
+    score -= 2 * (c.longPauses || 0);
   }
   return Math.max(0, score);
 }
@@ -116,7 +117,7 @@ async function fetchLeaveStats(sessionIds) {
   const hiddenSince = {};
   const pauseSince = {};
   for (const e of evs || []) {
-    const c = stats[e.session_id] || (stats[e.session_id] = { hidden: 0, gap: 0, longPauses: 0 });
+    const c = stats[e.session_id] || (stats[e.session_id] = { hidden: 0, gap: 0, pauses: 0, longPauses: 0 });
     if (e.type === "visibility_hidden") {
       if (!hiddenSince[e.session_id]) { c.hidden += 1; hiddenSince[e.session_id] = true; }
     } else if (e.type === "visibility_visible") {
@@ -124,6 +125,7 @@ async function fetchLeaveStats(sessionIds) {
     } else if (e.type === "gap_detected") {
       c.gap += 1;
     } else if (e.type === "paused") {
+      c.pauses += 1;
       pauseSince[e.session_id] = new Date(e.created_at).getTime();
     } else if (e.type === "resumed") {
       const p = pauseSince[e.session_id];
@@ -1028,7 +1030,7 @@ async function loadSupervisor() {
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
     for (const e of evs || []) {
-      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, longPauses: 0, details: [] };
+      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, pauses: 0, longPauses: 0, details: [] };
       const c = leaveCounts[e.session_id];
       if (e.type === "visibility_hidden") {
         c.hidden += 1;
@@ -1047,6 +1049,7 @@ async function loadSupervisor() {
         if (m) c.gapSec += sec;
         c.details.push({ kind: "full", text: `完全離脱 ${fmtHM(e.created_at)}（約${fmtDur(sec)}）` });
       } else if (e.type === "paused") {
+        c.pauses += 1;
         pauseSince[e.session_id] = { at: e.created_at, reason: e.detail || "" };
       } else if (e.type === "resumed") {
         const p = pauseSince[e.session_id];
