@@ -436,8 +436,7 @@ async function startFocusSession(task, minutes) {
 
 $("btn-start").addEventListener("click", async () => {
   $("start-error").textContent = "";
-  const task = $("task-name").value.trim();
-  if (!task) { $("start-error").textContent = "タスク名を入力してください。"; return; }
+  const task = $("task-name").value.trim() || "勉強";
   const cycle = $("task-mode").value === "cycle";
   const minutes = cycle
     ? parseInt($("task-focus-minutes").value, 10)
