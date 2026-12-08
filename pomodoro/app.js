@@ -760,9 +760,10 @@ function renderTimer() {
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
   if (remaining > 0) flashDismissed = false;
   if (remaining <= 0 && s.status === "running") startFlash();
+  else if (s.status !== "running") stopFlash();
   // 画面を暗くしない仕組み（Wake Lock）が外れていたら取り直す
+  // ※ここの else で stopFlash() を呼ぶと、開始したばかりの点滅・音が即止まってしまう
   if (s.status === "running" && (!wakeLock || wakeLock.released)) requestWakeLock();
-  else stopFlash();
 }
 
 /* 作業中（セッション進行中・休憩中）は集中モード: 下のカードとログアウトを隠し、役割切替・名前変更を無効化する */
@@ -836,7 +837,7 @@ function readMinutes(selectId, customId) {
   if ($(selectId).value === "custom") return parseInt($(customId).value, 10);
   return parseInt($(selectId).value, 10);
 }
-function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 600; }
+function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 120; }
 for (const [s, c] of CUSTOM_PAIRS) {
   $(s).addEventListener("change", () => { syncCustomInputs(); saveFormState(); });
   $(c).addEventListener("input", saveFormState);
@@ -916,7 +917,7 @@ $("btn-start").addEventListener("click", async () => {
   const breakMin = readMinutes("task-break-minutes", "task-break-custom");
   const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
   if (!validMinutes(minutes) || (cycle && (!validMinutes(breakMin) || !validMinutes(longBreakMin)))) {
-    $("start-error").textContent = "時間は1〜600分の数字で入力してください。";
+    $("start-error").textContent = "時間は1〜120分の数字で入力してください。";
     return;
   }
   saveFormState();
