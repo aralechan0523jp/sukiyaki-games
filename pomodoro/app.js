@@ -65,7 +65,7 @@ function colorDot(s) {
 }
 function colorTint(s) {
   const c = sessionAccent(s);
-  return c ? ` style="background:color-mix(in srgb, ${c} 8%, transparent);border-radius:8px"` : "";
+  return c ? ` style="--tint:${c}"` : "";
 }
 
 function badgeFor(status) {
@@ -292,7 +292,7 @@ async function loadPerformer() {
   const box = $("history-performer");
   if (hist && hist.length > 0) {
     box.innerHTML = hist.map((s) => `
-      <div class="hist-item" data-hist-perf="${s.id}"${colorTint(s)}>
+      <div class="hist-item tinted" data-hist-perf="${s.id}"${colorTint(s)}>
         <div class="row">
           <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(s.task_name)}（${s.target_minutes}分）</span>
           <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
@@ -880,7 +880,7 @@ async function loadSupervisor() {
     return "";
   };
   const rowHtml = (s, withActions) => `
-    <div class="row"${colorTint(s)}>
+    <div class="row tinted"${colorTint(s)}>
       <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])} / ${esc(s.task_name)}（${s.target_minutes}分）${gapNote(s)}${leaveNote(s)}</span>
       <span>${cycleBadge(s)}${badgeFor(s.status)}</span>
     </div>

@@ -180,6 +180,13 @@ body.working .accent-row { display: none; }
 #history-supervisor .row, #pending-list .row, #history-performer .row { font-size: 10px; }
 .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 .hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tinted {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tint, transparent) 10%, transparent);
+}
+body.dark .tinted {
+  background: color-mix(in srgb, var(--tint, transparent) 30%, transparent);
+}
 .cdot {
   display: inline-block;
   width: 9px; height: 9px;
