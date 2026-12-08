@@ -881,7 +881,7 @@ $("btn-start").addEventListener("click", async () => {
 });
 
 $("btn-pause").addEventListener("click", async () => {
-  const reason = window.prompt("一時停止の理由を入力してください（見守る人に通知されます）");
+  const reason = window.prompt("一時停止の理由を入力してください（見守る人に通知されます）", "電話");
   if (!reason) return;
   const { error } = await sb.rpc("pause_session", {
     p_session_id: currentSession.id, p_reason: reason,
@@ -1277,7 +1277,7 @@ async function loadSupervisor() {
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
   // 休憩中の表示: 直近のサイクル記録に break_started があり、まだ終わっていなければ休憩中
   let breakRowsHtml = "";
-  const cycPending = partnerRows.filter((s) => s.mode === "cycle" && s.status === "pending_approval");
+  const cycPending = partnerRows.filter((s) => s.mode === "cycle" && ["pending_approval", "approved"].includes(s.status));
   if (cycPending.length > 0) {
     const { data: bev } = await sb.from("events")
       .select("session_id, type, detail, created_at")
