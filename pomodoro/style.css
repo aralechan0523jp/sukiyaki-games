@@ -198,25 +198,33 @@ body.working #account-label { pointer-events: none; opacity: .45; }
 
 /* 横画面（高さの低い画面）: タイマーを左・操作ボタンを右に並べ、リングは画面の高さに合わせて縮める */
 @media (orientation: landscape) and (max-height: 560px) {
-  main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; }
+  main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; padding-top: 10px; padding-bottom: 16px; }
   main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; }
   h1.logo { margin: 0; text-align: left; }
   h1.logo img { width: 118px; }
   .theme-row { flex: 1; margin: 0 0 0 14px; }
-  #timer-active, #timer-break {
+
+  /* 作業中: カード全体を2段組みに。円は左に大きく、見守り状態・ボタン類は右カラムへ */
+  body.working .timer-card {
     display: grid;
     grid-template-columns: auto 1fr;
     column-gap: 20px;
+    row-gap: 8px;
     align-items: center;
   }
-  #timer-active .timer-wrap, #timer-break .timer-wrap {
+  body.working #timer-active, body.working #timer-break { display: contents; }
+  body.working .timer-card .timer-wrap {
     grid-column: 1;
-    grid-row: 1 / span 8;
-    width: min(240px, 54vh);
-    height: min(240px, 54vh);
+    grid-row: 1 / span 9;
+    width: min(320px, 64vh);
+    height: min(320px, 64vh);
     margin: 0;
   }
-  #timer-active > *:not(.timer-wrap), #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
+  body.working .timer-card > p,
+  body.working #timer-active > *:not(.timer-wrap),
+  body.working #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
+  body.working .timer-card button { margin-top: 0; }
+  body.working .timer-card button.big { padding-top: 14px; padding-bottom: 14px; }
 }
 button.theme-toggle {
   width: auto;
