@@ -138,6 +138,39 @@ async function fetchLeaveStats(sessionIds) {
   return stats;
 }
 
+/* ---------- 履歴の日付しぼり込み ---------- */
+let perfHistDate = "";
+let supHistDate = "";
+function dayRange(dateStr) {
+  const d0 = new Date(`${dateStr}T00:00:00`);
+  const d1 = new Date(d0.getTime() + 24 * 60 * 60 * 1000);
+  return { d0: d0.toISOString(), d1: d1.toISOString() };
+}
+$("hist-date-perf").addEventListener("change", async (e) => {
+  perfHistDate = e.target.value || "";
+  $("hist-all-perf").classList.toggle("hidden", !perfHistDate);
+  await loadPerformer();
+});
+$("hist-all-perf").addEventListener("click", async () => {
+  perfHistDate = "";
+  $("hist-date-perf").value = "";
+  $("hist-all-perf").classList.add("hidden");
+  await loadPerformer();
+});
+$("hist-date-sup").addEventListener("change", async (e) => {
+  supHistDate = e.target.value || "";
+  supHistPage = 0;
+  $("hist-all-sup").classList.toggle("hidden", !supHistDate);
+  await loadSupervisor();
+});
+$("hist-all-sup").addEventListener("click", async () => {
+  supHistDate = "";
+  supHistPage = 0;
+  $("hist-date-sup").value = "";
+  $("hist-all-sup").classList.add("hidden");
+  await loadSupervisor();
+});
+
 /* ---------- 起動 ---------- */
 
 function isConfigured() {
@@ -344,10 +377,17 @@ async function loadPerformer() {
   }
 
   // 履歴（「隠す」にした記録は出さない。記録自体はサーバーに残り、見守る人には見える）
-  const { data: hist } = await sb.from("sessions")
+  let hq = sb.from("sessions")
     .select("*").eq("performer_id", currentUser.id)
     .is("performer_hidden_at", null)
-    .order("started_at", { ascending: false }).limit(20);
+    .order("started_at", { ascending: false });
+  if (perfHistDate) {
+    const { d0, d1 } = dayRange(perfHistDate);
+    hq = hq.gte("started_at", d0).lt("started_at", d1).limit(100);
+  } else {
+    hq = hq.limit(20);
+  }
+  const { data: hist } = await hq;
   const box = $("history-performer");
   if (hist && hist.length > 0) {
     const rankStats = await fetchLeaveStats(hist.map((s) => s.id));
@@ -373,7 +413,9 @@ async function loadPerformer() {
     }
     attachLongPressHide(box);
   } else {
-    box.innerHTML = '<p class="muted">まだ記録がありません。</p>';
+    box.innerHTML = perfHistDate
+      ? '<p class="muted">この日の記録はありません。</p>'
+      : '<p class="muted">まだ記録がありません。</p>';
   }
 }
 
@@ -1008,6 +1050,21 @@ async function loadSupervisor() {
     if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
   }
 
+  // 履歴の日付しぼり込み: 選んだ日は、その日の終わった記録を取り直す（いまの状態・承認待ちは通常どおり）
+  let histDone = null;
+  if (supHistDate) {
+    const { d0, d1 } = dayRange(supHistDate);
+    const { data: daySessions } = await sb.from("sessions")
+      .select("*")
+      .in("status", ["approved", "rejected", "abandoned"])
+      .gte("started_at", d0).lt("started_at", d1)
+      .order("started_at", { ascending: false }).limit(100);
+    histDone = (daySessions || []).filter((s) => !(s.performer_id === currentUser.id && s.performer_hidden_at));
+    for (const s of histDone) {
+      if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
+    }
+  }
+
   // 離脱回数と時間: events からセッションごとに集計する
   const fmtDur = (sec) => {
     sec = Math.round(sec);
@@ -1017,10 +1074,11 @@ async function loadSupervisor() {
     return rest > 0 ? `${m}分${rest}秒` : `${m}分`;
   };
   const leaveCounts = {};
-  if (rows.length > 0) {
+  const evIds = [...new Set([...rows.map((s) => s.id), ...(histDone || []).map((s) => s.id)])];
+  if (evIds.length > 0) {
     const { data: evs } = await sb.from("events")
       .select("session_id, type, detail, created_at")
-      .in("session_id", rows.map((s) => s.id))
+      .in("session_id", evIds)
       .in("type", ["visibility_hidden", "visibility_visible", "gap_detected", "paused", "resumed"])
       .order("created_at", { ascending: true });
     const hiddenSince = {};
@@ -1153,7 +1211,7 @@ async function loadSupervisor() {
     btn.addEventListener("click", () => decide(btn.dataset.reject, false));
   }
 
-  const done = rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
+  const done = histDone || rows.filter((s) => ["approved", "rejected", "abandoned"].includes(s.status));
   renderSupHistory(done, rowHtml);
 }
 
@@ -1163,7 +1221,9 @@ let supHistPage = 0;
 function renderSupHistory(done, rowHtml) {
   const box = $("history-supervisor");
   if (!done.length) {
-    box.innerHTML = '<p class="muted">まだ記録がありません。</p>';
+    box.innerHTML = supHistDate
+      ? '<p class="muted">この日の記録はありません。</p>'
+      : '<p class="muted">まだ記録がありません。</p>';
     return;
   }
   const per = 10;

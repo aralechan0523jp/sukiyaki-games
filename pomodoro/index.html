@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#16a34a">
-<link rel="stylesheet" href="style.css?v=20261208af">
+<link rel="stylesheet" href="style.css?v=20261208ai">
 </head>
 <body>
 <main>
@@ -179,7 +179,11 @@
     </div>
 
     <div class="card">
-      <h2>自分の履歴</h2>
+      <h2>履歴</h2>
+      <div class="hist-filter">
+        <input type="date" id="hist-date-perf" aria-label="日付でしぼり込む">
+        <button type="button" id="hist-all-perf" class="secondary hidden">すべて表示</button>
+      </div>
       <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
     </div>
 
@@ -205,7 +209,11 @@
     </div>
 
     <div class="card">
-      <h2>最近の実績</h2>
+      <h2>履歴</h2>
+      <div class="hist-filter">
+        <input type="date" id="hist-date-sup" aria-label="日付でしぼり込む">
+        <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
+      </div>
       <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
     </div>
 
@@ -228,6 +236,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208ah"></script>
+<script src="app.js?v=20261208ai"></script>
 </body>
 </html>

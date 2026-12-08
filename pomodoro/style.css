@@ -257,6 +257,11 @@ body.dark .tinted {
 }
 .pill-link.purple { border-color: #9333ea; color: #9333ea; }
 .pill-link.blue { border-color: #2563eb; color: #2563eb; }
+.hist-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.hist-filter input[type="date"] { flex: 1; width: auto; }
+.hist-filter button { flex: none; }
+input[type="date"] { color-scheme: light; }
+body.dark input[type="date"] { color-scheme: dark; }
 .row.stack { display: block; }
 .row-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .row-task { margin-top: 2px; }
