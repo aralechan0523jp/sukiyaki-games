@@ -171,7 +171,7 @@ $("btn-role").addEventListener("click", async (e) => {
   if (!myProfile) return;
   const next = myProfile.role === "performer" ? "supervisor" : "performer";
   const nextLabel = next === "performer" ? "作業する人" : "見守る人";
-  if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペア登録はすべて解除されるので、招待コードでつなぎ直しが必要になります。`)) return;
+  if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペアは解除されず休止状態になります。役割を戻すと自動で復活します。`)) return;
   const { error } = await sb.rpc("change_role", { p_new_role: next });
   if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
   location.reload();
@@ -231,6 +231,12 @@ async function profileName(id) {
   return data ? data.display_name : "（不明）";
 }
 
+async function profileRole(id) {
+  if (!id) return null;
+  const { data } = await sb.from("profiles").select("role").eq("id", id).maybeSingle();
+  return data ? data.role : null;
+}
+
 async function loadPerformer() {
   updateWorkingMode();
   // ペア状態
@@ -243,10 +249,15 @@ async function loadPerformer() {
   let pendingCode = "";
   for (const p of pairs || []) {
     if (p.supervisor_id) {
-      watched = true;
       const name = await profileName(p.supervisor_id);
-      watcherNames.push(name);
-      list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+      const role = await profileRole(p.supervisor_id);
+      if (role === "supervisor") {
+        watched = true;
+        watcherNames.push(name);
+        list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+      } else {
+        list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止中</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+      }
     } else {
       if (!pendingCode) pendingCode = p.invite_code;
       list.innerHTML += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
@@ -351,6 +362,22 @@ function tone(freq, start, dur, type, vol) {
   osc.stop(t0 + dur + 0.05);
 }
 
+function sweep(f1, f2, start, dur, vol) {
+  const t0 = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(f1, t0);
+  osc.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
 function playEndSound() {
   const kind = localStorage.getItem("pomodoro-sound") || "chime";
   if (kind === "off") return;
@@ -372,6 +399,23 @@ function playEndSound() {
       tone(1046.5, base + 0.18, 0.12, "square", 0.12);
       tone(1046.5, base + 0.36, 0.12, "square", 0.12);
     }
+  } else if (kind === "bird") {
+    sweep(2800, 3400, 0, 0.09, 0.15);
+    sweep(2800, 3400, 0.16, 0.09, 0.15);
+    sweep(2600, 3300, 0.36, 0.1, 0.15);
+    sweep(2900, 3500, 0.55, 0.12, 0.15);
+  } else if (kind === "micro") {
+    tone(1900, 0, 0.09, "sine", 0.2);
+    tone(1900, 0.25, 0.09, "sine", 0.2);
+    tone(1900, 0.5, 0.09, "sine", 0.2);
+    tone(1900, 0.8, 0.5, "sine", 0.2);
+  } else if (kind === "melody") {
+    tone(523.25, 0, 0.22, "sine", 0.22);
+    tone(659.26, 0.16, 0.22, "sine", 0.22);
+    tone(783.99, 0.32, 0.22, "sine", 0.22);
+    tone(659.26, 0.48, 0.22, "sine", 0.22);
+    tone(880, 0.64, 0.22, "sine", 0.22);
+    tone(783.99, 0.8, 0.5, "sine", 0.22);
   }
 }
 
@@ -740,7 +784,11 @@ async function loadSupervisor() {
   pairBox.innerHTML = "";
   for (const p of pairs || []) {
     const name = await profileName(p.performer_id);
-    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+    const role = await profileRole(p.performer_id);
+    const badge = role === "performer"
+      ? '<span class="badge good">接続済み</span>'
+      : '<span class="badge warn">休止中</span>';
+    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
   }
   attachRemovePairButtons(pairBox);
 

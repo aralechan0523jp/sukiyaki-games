@@ -110,9 +110,12 @@
           <label for="sound-select">終了時の音</label>
           <select id="sound-select">
             <option value="off">無音</option>
-            <option value="chime" selected>チャイム（ピンポーン）</option>
+            <option value="chime" selected>チャイム</option>
             <option value="bell">ベル</option>
-            <option value="alert">アラート（強め）</option>
+            <option value="alert">アラート</option>
+            <option value="bird">鳥のさえずり</option>
+            <option value="micro">電子音</option>
+            <option value="melody">メロディ</option>
           </select>
         </div>
         <p id="start-error" class="error"></p>
@@ -223,6 +226,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208n"></script>
+<script src="app.js?v=20261208o"></script>
 </body>
 </html>
