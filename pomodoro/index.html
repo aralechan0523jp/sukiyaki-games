@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#16a34a">
-<link rel="stylesheet" href="style.css?v=20261208h">
+<link rel="stylesheet" href="style.css?v=20261208i">
 </head>
 <body>
 <main>
@@ -108,13 +108,17 @@
         </div>
         <p id="start-error" class="error"></p>
         <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
+          <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
           <button type="button" class="accent-dot" data-accent="#f97316" style="--dot:#f97316" aria-label="オレンジ"></button>
           <button type="button" class="accent-dot" data-accent="#eab308" style="--dot:#eab308" aria-label="黄色"></button>
-          <button type="button" class="accent-dot" data-accent="#16a34a" style="--dot:#16a34a" aria-label="緑"></button>
           <button type="button" class="accent-dot" data-accent="#ec4899" style="--dot:#ec4899" aria-label="ピンク"></button>
           <button type="button" class="accent-dot" data-accent="#38bdf8" style="--dot:#38bdf8" aria-label="水色"></button>
           <button type="button" class="accent-dot" data-accent="#a855f7" style="--dot:#a855f7" aria-label="紫"></button>
-          <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
+          <button type="button" class="accent-dot" data-accent="#16a34a" style="--dot:#16a34a" aria-label="緑"></button>
+          <button type="button" class="accent-dot" data-accent="#84cc16" style="--dot:#84cc16" aria-label="ライムグリーン"></button>
+          <button type="button" class="accent-dot" data-accent="#2dd4bf" style="--dot:#2dd4bf" aria-label="ミント"></button>
+          <button type="button" class="accent-dot" data-accent="#262626" style="--dot:#262626; border-color:#9ca3af" aria-label="黒"></button>
+          <button type="button" class="accent-dot" data-accent="#f8fafc" style="--dot:#f8fafc; border-color:#9ca3af" aria-label="白"></button>
         </div>
         <button id="btn-start" type="button">作業をはじめる</button>
       </div>
@@ -124,7 +128,7 @@
           <svg class="timer-ring" width="180" height="180" viewBox="0 0 180 180">
             <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3"></circle>
             <circle id="ring-prog" class="prog" cx="90" cy="90" r="80" fill="none"
-              stroke-width="3" stroke-linecap="round"
+              stroke-width="3" stroke-linecap="butt"
               stroke-dasharray="502.65" stroke-dashoffset="0"></circle>
           </svg>
           <div class="timer-time">
@@ -146,7 +150,7 @@
           <svg class="timer-ring" width="180" height="180" viewBox="0 0 180 180">
             <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3"></circle>
             <circle id="ring-prog-break" class="prog break" cx="90" cy="90" r="80" fill="none"
-              stroke-width="3" stroke-linecap="round"
+              stroke-width="3" stroke-linecap="butt"
               stroke-dasharray="502.65" stroke-dashoffset="0"></circle>
           </svg>
           <div class="timer-time">
@@ -210,6 +214,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261208h"></script>
+<script src="app.js?v=20261208i"></script>
 </body>
 </html>

@@ -372,7 +372,17 @@ function updateWorkingMode() {
   const working = !!currentSession || !!(cyc && cyc.phase === "break");
   document.body.classList.toggle("working", working);
   $("account-label").disabled = working;
+  requestAnimationFrame(updateScrollLock);
 }
+
+/* 作業中で画面に収まっているときはスクロールを固定する（収まらないときは通常通りスクロール可） */
+function updateScrollLock() {
+  const working = document.body.classList.contains("working");
+  const fits = document.documentElement.scrollHeight <= window.innerHeight + 1;
+  document.body.classList.toggle("locked", working && fits);
+}
+window.addEventListener("resize", updateScrollLock);
+window.addEventListener("orientationchange", () => setTimeout(updateScrollLock, 300));
 
 function setCurrentSession(s) {
   currentSession = s;
@@ -934,7 +944,7 @@ function applyAccent(color) {
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => {
-  if (e.touches.length > 1) e.preventDefault();
+  if (e.touches.length > 1 || document.body.classList.contains("locked")) e.preventDefault();
 }, { passive: false });
 
 applyAccent(localStorage.getItem("pomodoro-accent") || "#16a34a");
