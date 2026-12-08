@@ -223,13 +223,6 @@ async function fetchMonthTotals(kind) {
   const to = new Date(st.y, st.m + 1, 1);
   const { data } = await base().gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).limit(500);
   accumulate(data);
-  // 表示中の月が今月でない場合も「今日の合計」は正しく出すため、今日の分だけ別に取る
-  if (!(calToday.getFullYear() === st.y && calToday.getMonth() === st.m)) {
-    const t0 = new Date(calToday.getFullYear(), calToday.getMonth(), calToday.getDate());
-    const t1 = new Date(t0.getTime() + 24 * 60 * 60 * 1000);
-    const { data: td } = await base().gte("started_at", t0.toISOString()).lt("started_at", t1.toISOString()).limit(100);
-    accumulate(td);
-  }
   st.totals = totals;
   st.all = Object.assign({}, st.all, totals);
 }
@@ -248,10 +241,13 @@ function renderCalendar(kind) {
     html += `<button type="button" class="cal-cell${key === todayKey ? " today" : ""}${key === selected ? " selected" : ""}" data-calday-${kind}="${key}"><span class="cal-num${dow === 0 ? " sun" : dow === 6 ? " sat" : ""}">${d}</span><span class="cal-sum">${fmtTotal(st.totals[key] || 0)}</span></button>`;
   }
   $("cal-days-" + kind).innerHTML = html;
-  // 合計ラベル: 日を選んでいればその日の合計、選んでいなければ今日の合計
-  const labelKey = selected || todayKey;
-  const labelName = selected ? `${parseInt(selected.slice(8), 10)}日の合計` : "今日の合計";
-  $("cal-today-" + kind).textContent = `${labelName}: ${fmtTotal((st.all || {})[labelKey] || 0) || "0分"}`;
+  // 合計ラベル: 日を選んでいればその日の合計、選んでいなければ表示中の月の合計
+  if (selected) {
+    $("cal-today-" + kind).textContent = `${parseInt(selected.slice(8), 10)}日の合計: ${fmtTotal((st.all || {})[selected] || 0) || "0分"}`;
+  } else {
+    const monthSec = Object.values(st.totals || {}).reduce((sum, v) => sum + v, 0);
+    $("cal-today-" + kind).textContent = `${st.m + 1}月の合計: ${fmtTotal(monthSec) || "0分"}`;
+  }
   document.querySelectorAll(`[data-calday-${kind}]`).forEach((el) => {
     el.addEventListener("click", async () => {
       const key = el.getAttribute(`data-calday-${kind}`);
