@@ -27,7 +27,7 @@ main {
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
 h1.logo { margin: 4px 0 14px; }
-h1.logo .logo-banner { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 1px 6px rgba(0,0,0,.10); }
+h1.logo .logo-banner { display: block; width: 100%; height: auto; }
 h2 { font-size: 15px; margin: 24px 0 8px; }
 .card h2 { margin-top: 2px; }
 .timer-card > p:first-of-type { margin-top: 0; }
