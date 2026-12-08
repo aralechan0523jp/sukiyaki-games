@@ -114,7 +114,9 @@ button.accent-dot {
   padding: 0; margin: 0;
 }
 button.accent-dot.selected { border-color: #111; }
+body.dark button.accent-dot { background: var(--dot); }
 body.dark button.accent-dot.selected { border-color: #fff; }
+#start-error:empty { display: none; }
 body.working .accent-row { display: none; }
 .timer-time {
   position: absolute;
