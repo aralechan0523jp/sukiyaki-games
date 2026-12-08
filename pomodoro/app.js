@@ -511,14 +511,14 @@ function soundWavUrl(kind) {
 }
 
 const loopWavCache = {};
-/* チカチカ中ループ再生用: 約30秒の音声に、終了音を（長さ＋0.7秒）間隔で繰り返し入れたもの */
+/* チカチカ中ループ再生用: 約30秒の音声に、終了音を（長さ＋2.5秒）間隔で繰り返し入れたもの */
 function soundLoopWavUrl(kind) {
   if (loopWavCache[kind]) return loopWavCache[kind];
   const seq = SOUND_SEQS[kind];
   if (!seq) return null;
   const SR = 22050;
   const dur = soundDurationSec(kind);
-  const step = dur + 0.7;
+  const step = dur + 2.5;
   const total = 30;
   const n = Math.floor(SR * total);
   const data = new Float32Array(n);
@@ -685,7 +685,7 @@ async function playFlashSound() {
   if (endAudioEl) endAudioEl.loop = false;
   playEndSound();
   clearInterval(flashSoundTimer);
-  flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 0.7) * 1000);
+  flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 2.5) * 1000);
 }
 function stopFlash() {
   document.body.classList.remove("flashing");
