@@ -13,6 +13,8 @@ let currentSession = null; // 進行中セッション（本人用）
 let tickTimer = null;
 let heartbeatTimer = null;
 let wakeLock = null;
+let wakeLockWanted = false;
+let lastWakeLockTry = 0;
 let realtimeChannel = null;
 
 /* ---------- 共通 ---------- */
@@ -758,6 +760,8 @@ function renderTimer() {
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
   if (remaining > 0) flashDismissed = false;
   if (remaining <= 0 && s.status === "running") startFlash();
+  // 画面を暗くしない仕組み（Wake Lock）が外れていたら取り直す
+  if (s.status === "running" && (!wakeLock || wakeLock.released)) requestWakeLock();
   else stopFlash();
 }
 
@@ -980,6 +984,7 @@ function showBreak() {
 function renderBreak() {
   const cyc = loadCycle();
   if (!cyc || cyc.phase !== "break") return;
+  if (!wakeLock || wakeLock.released) requestWakeLock();
   const remaining = Math.max(0, Math.round((cyc.breakEndsAt - Date.now()) / 1000));
   $("break-text").textContent = fmtClock(remaining);
   const progress = cyc.breakTotal > 0 ? Math.min(1, 1 - remaining / cyc.breakTotal) : 1;
@@ -1068,8 +1073,20 @@ $("btn-break-end").addEventListener("click", async () => {
 
 async function requestWakeLock() {
   if (!("wakeLock" in navigator)) return;
+  wakeLockWanted = true;
+  if (wakeLock && !wakeLock.released) return;
+  // 失敗や解除が続いても、短時間に何度も取り直さない
+  const now = Date.now();
+  if (now - lastWakeLockTry < 3000) return;
+  lastWakeLockTry = now;
   try {
-    wakeLock = await navigator.wakeLock.request("screen");
+    const sentinel = await navigator.wakeLock.request("screen");
+    wakeLock = sentinel;
+    // システム側で解除されたら、必要な間は自動で取り直す（アプリ開き直し後のスリープ対策）
+    sentinel.addEventListener("release", () => {
+      if (wakeLock === sentinel) wakeLock = null;
+      if (wakeLockWanted && !document.hidden) setTimeout(requestWakeLock, 1000);
+    });
     if (currentSession) {
       sb.rpc("log_event", {
         p_session_id: currentSession.id, p_type: "wake_lock_acquired", p_detail: "",
@@ -1081,6 +1098,7 @@ async function requestWakeLock() {
 }
 
 async function releaseWakeLock() {
+  wakeLockWanted = false;
   if (wakeLock) {
     try { await wakeLock.release(); } catch (e) { /* すでに解除済みなら無視 */ }
     wakeLock = null;
