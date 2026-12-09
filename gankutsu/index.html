@@ -892,25 +892,25 @@ var SE = {
     noiseBurst(0.02, 0.008, 4200);
   },
   hurt: function () { beep(95, 0.12, 'sine', 0.15, 45); noiseBurst(0.08, 0.1, 500); }, // ダメージ音（2026-12-01に案1「重いドスッ」の短め版で決定）
-  slime: function (volMul) { // モンスターを殴った音「バシッ3・重低音」（2026-12-02決定。バシッ7から差し替え）：HP300Hzノイズのスナップ（減衰率44・0.12秒）＋サイン120→50Hzの重い本体（減衰率8.8）。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（CPU仲間は0.5）
+  slime: function (volMul) { // モンスターを殴った音「ドスッ」（2026-12-10決定。試聴サンプル hit_dosu と同じ作り）：サイン115→42Hzの鈍い本体（0.22秒）＋低く抑えたノイズの衝撃。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（CPU仲間は0.5）
     if (!AC || muted) return;
     var t0 = AC.currentTime;
-    try { // スナップ
-      var len = Math.floor(AC.sampleRate * 0.12), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-44 * i / AC.sampleRate);
+    try { // 低いノイズの衝撃
+      var len = Math.floor(AC.sampleRate * 0.24), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / AC.sampleRate / 0.06);
       var s = AC.createBufferSource(); s.buffer = buf;
-      var f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 300;
-      var g = AC.createGain(); g.gain.value = 0.15 * (volMul || 1);
+      var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 280;
+      var g = AC.createGain(); g.gain.value = 0.14 * (volMul || 1);
       s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
     } catch (e) {}
     try { // 本体
       var o = AC.createOscillator(), og = AC.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(120, t0);
-      o.frequency.setTargetAtTime(50, t0, 0.0909);
-      og.gain.setValueAtTime(0.16 * (volMul || 1), t0);
-      og.gain.setTargetAtTime(0, t0, 0.1136);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.35);
+      o.frequency.setValueAtTime(115, t0);
+      o.frequency.exponentialRampToValueAtTime(42, t0 + 0.22);
+      og.gain.setValueAtTime(0.19 * (volMul || 1), t0);
+      og.gain.setTargetAtTime(0, t0, 0.075);
+      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.4);
     } catch (e) {}
   },
   bow: function () { noiseBurst(0.05, 0.035, 2400); beep(840, 0.07, 'sine', 0.028, 300); },
@@ -2664,7 +2664,7 @@ function doHandAction() {
   if (sleepMate) {
     sleepMate.wake = { t: 0, by: NET.mode === 'guest' ? NET.uid : 'host' };
     if (NET.mode === 'guest') netReq({ t: 'wakeMate', i: companions.indexOf(sleepMate) });
-    SE.craft();
+    SE.reviveStart(); // 2026-12-10：起こす開始音は蘇生開始音「プクプク」に変更（ユーザー指定）
     toast('🖐️ ' + sleepMate.name + ' を起こし中（5秒）', 2400);
     return;
   }
@@ -3524,7 +3524,7 @@ function bombTileHit(tx, ty) {
   var t = tileAt(tx, ty);
   if (!isWallTile(t) || t === 7) return;
   var idx = tIdx(tx, ty);
-  tileHp[idx] -= 2;
+  tileHp[idx] -= 3;
   burst(tx * T + T / 2, ty * T + T / 2, '#9a8fb8', 4, 70);
   if (typeof NET !== 'undefined' && NET.mode === 'host' && tileHp[idx] > 0) NET.tileHpDirty[idx] = tileHp[idx]; // 部分ダメージをゲストへ同期（採掘と同じ）
   if (tileHp[idx] > 0) return;
@@ -3557,13 +3557,13 @@ function doBlast(x, y, idx) {
   burst(x, y, '#8a7a6a', 8, 80);
   boomSmoke(x, y);
   var R = BOMB_BLAST_R;
-  // モンスター：15ダメージ＋ノックバック（damageSlime の既存経路。ホップ中は既存ルールで被弾しない）
+  // モンスター：18ダメージ＋ノックバック（damageSlime の既存経路。ホップ中は既存ルールで被弾しない）
   slimes.forEach(function (s) {
     if (s.dead || dist2(x, y, s.x, s.y) >= R * R) return;
     var dx = s.x - x, dy = s.y - y, dl = Math.sqrt(dx * dx + dy * dy);
-    damageSlime(s, 15, dl > 1 ? { x: dx / dl, y: dy / dl } : { x: 1, y: 0 });
+    damageSlime(s, 18, dl > 1 ? { x: dx / dl, y: dy / dl } : { x: 1, y: 0 });
   });
-  // 壁タイル：中心が半径内にあるタイルへ2ダメージ（土は一撃、岩・鉱石は連鎖で削る）
+  // 壁タイル：中心が半径内にあるタイルへ3ダメージ（岩・土は一撃、鉱石は連鎖で削る）
   var minTx = Math.floor((x - R) / T), maxTx = Math.floor((x + R) / T);
   var minTy = Math.floor((y - R) / T), maxTy = Math.floor((y + R) / T);
   for (var ty = minTy; ty <= maxTy; ty++) for (var tx = minTx; tx <= maxTx; tx++) {
@@ -3576,17 +3576,17 @@ function doBlast(x, y, idx) {
     spawnDrop(wb.x, wb.y, 'wood', irnd(1, 5));
     burst(wb.x, wb.y, '#b08954', 8, 100);
   });
-  // 施設：50ダメージ（damageFacility 側でコアは対象外。宝箱は施設ではないので壊れない）
-  facilities.forEach(function (f) { if (dist2(x, y, f.x, f.y) < R * R) damageFacility(f, 50); });
+  // 施設：70ダメージ（damageFacility 側でコアは対象外。宝箱は施設ではないので壊れない）
+  facilities.forEach(function (f) { if (dist2(x, y, f.x, f.y) < R * R) damageFacility(f, 70); });
   // 置いた篝火も破壊対象（叩いて壊した時と同じドロップ）
   for (var ti = torches.length - 1; ti >= 0; ti--) {
     var tc = torches[ti];
     if (dist2(x, y, tc.x, tc.y) < R * R) { torches.splice(ti, 1); spawnDrop(tc.x, tc.y, 'jelly', 1); spawnDrop(tc.x, tc.y, 'stone', 5); burst(tc.x, tc.y, '#ffb066', 8, 90); }
   }
-  // プレイヤー・仲間・リモートプレイヤー：50ダメージ
-  if (player && !player.down && dist2(x, y, player.x, player.y) < R * R) bombHurtPlayer(50);
-  companions.forEach(function (c) { if (!c.down && dist2(x, y, c.x, c.y) < R * R) hurtCompanion(c, 50); });
-  if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (!e.down && dist2(x, y, e.x, e.y) < R * R) netSendEvent(e.uid, { type: 'hurt', dmg: 50 }); });
+  // プレイヤー・仲間・リモートプレイヤー：70ダメージ
+  if (player && !player.down && dist2(x, y, player.x, player.y) < R * R) bombHurtPlayer(70);
+  companions.forEach(function (c) { if (!c.down && dist2(x, y, c.x, c.y) < R * R) hurtCompanion(c, 70); });
+  if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (!e.down && dist2(x, y, e.x, e.y) < R * R) netSendEvent(e.uid, { type: 'hurt', dmg: 70 }); });
   // 誘爆：範囲内に落ちている爆弾アイテムは取り除き、その位置から新しい連鎖を開始する（0.1秒遅延）
   for (var di = drops.length - 1; di >= 0; di--) {
     var d = drops[di];
@@ -4539,7 +4539,7 @@ function update(dt) {
         f.rebuilding.t += dt;
         if (f.rebuilding.t >= REBUILD_TIME) {
           f.rebuilding = null; f.broken = false; f.hp = f.maxhp; f.warned50 = false;
-          burst(f.x, f.y, '#ffd94d', 18, 120); SE.levelup();
+          burst(f.x, f.y, '#ffd94d', 18, 120); SE.repairDone(); // 2026-12-10：作り直し完了音はレベルアップ完了と同じ「ドン」に変更（ユーザー指定）
           toast('🔨 ' + f.label + ' を作り直した！');
           // 作り直した施設の上にいたキャラは、当たり判定で埋まらないよう外へずらす
           [p].concat(companions, slimes).forEach(function (e) {
@@ -5538,7 +5538,7 @@ function updateCompanions(dt) {
         cWaking = true;
         if (c.wake.t >= WAKE_TIME) {
           c.sleepT = 0; c.wake = null;
-          burst(c.x, c.y, '#d9c8ff', 10, 90); SE.levelup();
+          burst(c.x, c.y, '#d9c8ff', 10, 90); SE.reviveDone(); // 2026-12-10：起こす完了音は蘇生完了音「ふぁー」に変更（ユーザー指定）
           sayBubble(c, 'ん…おはよう');
           toast('💤 ' + c.name + ' を起こした！', 2400);
           return;
