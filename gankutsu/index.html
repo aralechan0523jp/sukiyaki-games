@@ -1637,7 +1637,7 @@ function genMap() {
   }
   grid = new Array(MW * MH).fill(1);
   tileHp = new Float32Array(MW * MH);
-  facilityTiles = {}; facilities = []; torches = []; shrooms = []; plots = []; woodBlocks = []; woodTileMap = {}; wetPatches = []; bombs = []; bombChains = []; booms = []; // 濡れ跡と爆弾の飛行・連鎖・爆発は階ごとに消える
+  facilityTiles = {}; facilities = []; torches = []; shrooms = []; plots = []; woodBlocks = []; woodTileMap = {}; wetPatches = []; bombs = []; bombChains = []; booms = []; fusedBombs = []; // 濡れ跡と爆弾の飛行・連鎖・爆発は階ごとに消える
   offerChests = []; offerChestsOwner = ''; spiritOffer = null; // メダル献上の精霊フェーズは階ごとに消える（マップ再生成でリセット）
   if (typeof netHideRoulette === 'function') netHideRoulette(); // 階移動の瞬間にルーレット表示が残っていたら消す（保険）
   if (typeof netHidePouchPanel === 'function') netHidePouchPanel();
@@ -1992,7 +1992,7 @@ function genMap() {
   }
   while (shroomTiles.length && shrooms.length < 30) {
     var st2 = shroomTiles.splice(irnd(0, shroomTiles.length - 1), 1)[0];
-    shrooms.push({ x: st2.tx * T + T / 2, y: st2.ty * T + T / 2, taken: false });
+    shrooms.push({ x: st2.tx * T + T / 2, y: st2.ty * T + T / 2, taken: false, key: rollMushroom() }); // 色は生えた時点で決まる（見た目で分かる）
   }
   // 施設配置（拠点）
   function addFac(type, tx, ty, icon, label) {
@@ -2005,7 +2005,7 @@ function genMap() {
   addFac('furnace', CX + 2, CY + 3, '🔥', '製錬炉');
   addFac('box', CX - 2, CY + 3, '📦', '共有ボックス');
   if (keepUp) facilities.forEach(function (f) { var k = keepUp[f.type]; if (k) { f.upC = k.c; f.upI = k.i; f.up = k.u; f.maxhp = 100 + f.upC * 10 + f.upI * 20; f.hp = f.maxhp; } }); // 引き継いだ強化を反映し、新フロアでは maxhp 全快で開始
-  // 木材ブロック（倒木）：HP3（ピッケル威力で減り方が変わる）で壊れて木材1〜3個、4分で別の場所に復活。
+  // 木材ブロック（倒木）：HP3（ピッケル威力で減り方が変わる）で壊れて木材1〜5個、4分で別の場所に復活。
   // 拠点周辺バンド（中心から11〜24マス）に重点配置し、残りは全域に点在させる（全体の上限30個）。
   // 未収穫のブロックは当たり判定を持つため、細い通路を塞がないよう
   // 「上下左右のうち床タイルが3つ以上あるタイル」にだけ置く（1マス幅の通路や袋小路には置かない）
@@ -2293,6 +2293,14 @@ function burst(x, y, color, n, spd) {
 }
 /* 催眠ガスの煙：灰色〜薄紫の煙がブワッと広がり、1.5〜2.5秒かけて薄れて消える。
    smoke フラグ付きパーティクルは更新側でゆっくり減速しながら大きくなり、描画側で円く柔らかく描かれる */
+/* 爆発の煙：爆発のたびに灰色の煙がモクモク広がって約1秒残る（催眠ガスと同じ smoke パーティクルの仕組み） */
+function boomSmoke(x, y) {
+  var cols = ['#8a8496', '#7a7488', '#9a93a8', '#6e687c'];
+  for (var i = 0; i < 6; i++) {
+    var a = rnd(0, Math.PI * 2), d0 = rnd(0, 26), sp = rnd(22, 62);
+    particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 12, t: 0, life: rnd(0.9, 1.5), color: cols[i % cols.length], size: rnd(8, 13), smoke: 1, puff: 1, pseed: rnd(0, 6.28), grow: rnd(16, 26) });
+  }
+}
 function smokePuff(x, y) {
   var cols = ['#b9b3c9', '#a79ec4', '#c3b8dd', '#9d94b8'];
   for (var i = 0; i < 44; i++) {
@@ -2490,6 +2498,7 @@ document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
 /* ---------------- アクション ---------------- */
 var panelType = null;
+var upSecOpen = false, coreUpSecOpen = false; // レベルアップ欄の開閉（既定は閉。パネルを閉じるとリセット）
 function nearFacility(maxD) {
   var best = null, bd = maxD * maxD;
   facilities.forEach(function (f) {
@@ -2676,7 +2685,7 @@ function doHandAction() {
     if (hp3.planted && hp3.stage >= 3 && dist2(player.x, player.y, hp3.x, hp3.y) < 52 * 52) {
       hp3.stage = 0; hp3.timer = 0; hp3.wet = false;
       if (isGuestMode()) { netReq({ t: 'plot', i: hi }); SE.pickup(); } // ゲスト：収穫物の付与はホスト権威（'plot' リクエスト）
-      else { addInv(rollMushroom(), irnd(1, 2)); SE.pickup(); } // 畑の収穫色は抽選で決まる（植えた色とは無関係）
+      else { addInv(hp3.key || 'mushroom', irnd(1, 2)); SE.pickup(); } // 畑は植えた色がそのまま収穫できる
       addFloater(hp3.x, hp3.y - 18, '🍄 収穫！', '#ffd94d'); refreshHotbar(); return;
     }
   }
@@ -2710,11 +2719,11 @@ function doHandAction() {
         // ゲスト：手持ち分だけ先に払い、ボックス分はホストが検証してから引く（planted 化は楽観表示し、ホスト権威で確定）
         var pbp = boxPortionOf(pcost);
         payHandPortion(pcost);
-        pp2.planted = true; pp2.stage = 0; pp2.timer = 0; pp2.wet = false;
+        pp2.planted = true; pp2.key = pmk; pp2.stage = 0; pp2.timer = 0; pp2.wet = false;
         netReq({ t: 'plantPlot', i: pi, boxCost: pbp, key: pmk });
       } else {
         payCostPlus(pcost);
-        pp2.planted = true; pp2.stage = 0; pp2.timer = 0; pp2.wet = false;
+        pp2.planted = true; pp2.key = pmk; pp2.stage = 0; pp2.timer = 0; pp2.wet = false;
       }
       SE.pickup();
       addFloater(pp2.x, pp2.y - 18, '🍄 植えた！', '#b8e986'); refreshHotbar(); return;
@@ -2910,7 +2919,7 @@ function doAction() {
     burst(wblk.x, wblk.y, '#b08954', 5, 80);
     if (wblk.hp <= 0) {
       wblk.taken = true; wblk.respawnT = 240; wblk.hp = 3;
-      spawnDrop(wblk.x, wblk.y, 'wood', irnd(2, 7));
+      spawnDrop(wblk.x, wblk.y, 'wood', irnd(1, 5));
       SE.brk(); toast('🪵 木材ブロックを壊した！');
     }
     return;
@@ -3244,7 +3253,7 @@ function advanceJump(s, dt) {
     burst(s.x, s.y + s.r * 0.6, j.water ? '#7ab8ff' : '#cbbffa', 6, 70);
     if (s.kind === 'blue' || s.elite) { // 着地のズドン＋足元の壊せるものは全部破壊（宝箱・岩盤・コアは壊れない）
       if (!j.waterLand) smashLanding(s);
-      if (typeof player !== 'undefined' && player) { var ld2 = dist2(s.x, s.y, player.x, player.y); if (ld2 < 620 * 620) SE.land((j.waterLand ? 0.6 : 1) * (1 - Math.sqrt(ld2) / 620 * 0.55)); }
+      if (typeof player !== 'undefined' && player) { var ld2 = dist2(s.x, s.y, player.x, player.y); if (ld2 < 620 * 620) { SE.land((j.waterLand ? 0.6 : 1) * (1 - Math.sqrt(ld2) / 620 * 0.55)); shake = Math.max(shake, (j.waterLand ? 2.5 : 5) * (1 - Math.sqrt(ld2) / 620 * 0.6)); } } // 着地で画面も揺らす（近いほど強い。水面は弱め）
     }
   }
 }
@@ -3444,6 +3453,8 @@ function updateArrows(dt) {
    着弾点が水タイルなら不発（しぶきだけ）。範囲内に落ちている爆弾アイテムは誘爆する。
    飛行・爆発はホスト権威で、スナップショット（bm/bx）でゲストへ共有される */
 var bombs = [], bombChains = [], booms = []; // bombs: 飛行中 {id,x0,y0,x1,y1,t,dur,x,y}／bombChains: 連鎖 {x,y,step,total,t}／booms: 爆発の見た目 {id,x,y,t,seed}
+var fusedBombs = []; // 着弾した爆弾 {x,y,t}：導火線が燃える3秒間その場で待ってから連鎖開始
+var BOMB_FUSE_TIME = 3; // 着弾から爆発までの導火線（秒）
 var bombSeq = 0, boomSeq = 0;
 var BOMB_FLY_TIME = 0.45, BOMB_RANGE = 160, BOMB_BLAST_R = 80, BOMB_CHAIN_GAP = 0.15;
 var BOMB_FLAME_R = 60; // 飛行中の爆弾の明かり半径（落としたたいまつ＝60と同等。導火線の火で照らす）
@@ -3484,14 +3495,14 @@ function landBomb(b) {
     burst(b.x1, b.y1, '#cfeaff', 6, 50);
     return;
   }
-  startBombChain(b.x1, b.y1, 0);
+  fusedBombs.push({ x: b.x1, y: b.y1, t: 0 }); // 着弾してすぐは爆発しない：導火線の3秒間その場に残る
 }
 /* 爆弾で壁タイルを叩く（壊れたら採掘と同じドロップ。ただし人間の採掘だけのボーナスゼリーは出ない） */
 function bombTileHit(tx, ty) {
   var t = tileAt(tx, ty);
   if (!isWallTile(t) || t === 7) return;
   var idx = tIdx(tx, ty);
-  tileHp[idx] -= 7;
+  tileHp[idx] -= 2;
   burst(tx * T + T / 2, ty * T + T / 2, '#9a8fb8', 4, 70);
   if (typeof NET !== 'undefined' && NET.mode === 'host' && tileHp[idx] > 0) NET.tileHpDirty[idx] = tileHp[idx]; // 部分ダメージをゲストへ同期（採掘と同じ）
   if (tileHp[idx] > 0) return;
@@ -3522,37 +3533,38 @@ function doBlast(x, y, idx) {
   burst(x, y, '#ffb066', 14, 170);
   burst(x, y, '#ff7847', 10, 130);
   burst(x, y, '#8a7a6a', 8, 80);
+  boomSmoke(x, y);
   var R = BOMB_BLAST_R;
-  // モンスター：40ダメージ＋ノックバック（damageSlime の既存経路。ホップ中は既存ルールで被弾しない）
+  // モンスター：15ダメージ＋ノックバック（damageSlime の既存経路。ホップ中は既存ルールで被弾しない）
   slimes.forEach(function (s) {
     if (s.dead || dist2(x, y, s.x, s.y) >= R * R) return;
     var dx = s.x - x, dy = s.y - y, dl = Math.sqrt(dx * dx + dy * dy);
-    damageSlime(s, 40, dl > 1 ? { x: dx / dl, y: dy / dl } : { x: 1, y: 0 });
+    damageSlime(s, 15, dl > 1 ? { x: dx / dl, y: dy / dl } : { x: 1, y: 0 });
   });
-  // 壁タイル：中心が半径内にあるタイルへ7ダメージ（クリスタルHP9は残り2になる）
+  // 壁タイル：中心が半径内にあるタイルへ2ダメージ（土は一撃、岩・鉱石は連鎖で削る）
   var minTx = Math.floor((x - R) / T), maxTx = Math.floor((x + R) / T);
   var minTy = Math.floor((y - R) / T), maxTy = Math.floor((y + R) / T);
   for (var ty = minTy; ty <= maxTy; ty++) for (var tx = minTx; tx <= maxTx; tx++) {
     if (dist2(x, y, tx * T + T / 2, ty * T + T / 2) < R * R) bombTileHit(tx, ty);
   }
-  // 木ブロック：破壊して木材2〜7個ドロップ
+  // 木ブロック：破壊して木材1〜5個ドロップ
   woodBlocks.forEach(function (wb) {
     if (wb.taken || dist2(x, y, wb.x, wb.y) >= R * R) return;
     wb.taken = true; wb.respawnT = 240; wb.hp = 3;
-    spawnDrop(wb.x, wb.y, 'wood', irnd(2, 7));
+    spawnDrop(wb.x, wb.y, 'wood', irnd(1, 5));
     burst(wb.x, wb.y, '#b08954', 8, 100);
   });
-  // 施設：100ダメージ（damageFacility 側でコアは対象外。宝箱は施設ではないので壊れない）
-  facilities.forEach(function (f) { if (dist2(x, y, f.x, f.y) < R * R) damageFacility(f, 100); });
+  // 施設：50ダメージ（damageFacility 側でコアは対象外。宝箱は施設ではないので壊れない）
+  facilities.forEach(function (f) { if (dist2(x, y, f.x, f.y) < R * R) damageFacility(f, 50); });
   // 置いた篝火も破壊対象（叩いて壊した時と同じドロップ）
   for (var ti = torches.length - 1; ti >= 0; ti--) {
     var tc = torches[ti];
     if (dist2(x, y, tc.x, tc.y) < R * R) { torches.splice(ti, 1); spawnDrop(tc.x, tc.y, 'jelly', 1); spawnDrop(tc.x, tc.y, 'stone', 5); burst(tc.x, tc.y, '#ffb066', 8, 90); }
   }
-  // プレイヤー・仲間・リモートプレイヤー：100ダメージ
-  if (player && !player.down && dist2(x, y, player.x, player.y) < R * R) bombHurtPlayer(100);
-  companions.forEach(function (c) { if (!c.down && dist2(x, y, c.x, c.y) < R * R) hurtCompanion(c, 100); });
-  if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (!e.down && dist2(x, y, e.x, e.y) < R * R) netSendEvent(e.uid, { type: 'hurt', dmg: 100 }); });
+  // プレイヤー・仲間・リモートプレイヤー：50ダメージ
+  if (player && !player.down && dist2(x, y, player.x, player.y) < R * R) bombHurtPlayer(50);
+  companions.forEach(function (c) { if (!c.down && dist2(x, y, c.x, c.y) < R * R) hurtCompanion(c, 50); });
+  if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (!e.down && dist2(x, y, e.x, e.y) < R * R) netSendEvent(e.uid, { type: 'hurt', dmg: 50 }); });
   // 誘爆：範囲内に落ちている爆弾アイテムは取り除き、その位置から新しい連鎖を開始する（0.1秒遅延）
   for (var di = drops.length - 1; di >= 0; di--) {
     var d = drops[di];
@@ -3579,6 +3591,7 @@ function updateBombs(dt) {
     if (ch.step >= ch.total) bombChains.splice(ci, 1);
   }
   for (var bi = booms.length - 1; bi >= 0; bi--) { booms[bi].t += dt; if (booms[bi].t > BOOM_TIME) booms.splice(bi, 1); }
+  for (var fi2 = fusedBombs.length - 1; fi2 >= 0; fi2--) { var fb = fusedBombs[fi2]; fb.t += dt; if (Math.random() < dt * 7) burst(fb.x + 6, fb.y - 12, Math.random() < 0.5 ? '#ffd94d' : '#ff8a3c', 1, 40); if (fb.t >= BOMB_FUSE_TIME) { fusedBombs.splice(fi2, 1); startBombChain(fb.x, fb.y, 0); } } // 導火線：火花を散らしながら3秒待って爆発
 }
 /* 施設（製錬炉・作業台・焚き火・共有ボックス）はスライムに壊される。施設HPは100、攻撃力は人への攻撃と同じ */
 function damageFacility(f, dmg) {
@@ -4152,11 +4165,14 @@ function openPanel(type) {
     }
   }
 
-  // レベルアップ欄（壊れていない施設のみ。何回でも可）
+  // レベルアップ欄（壊れていない施設のみ。何回でも可。既定は閉じていて、見出しタップで開く）
   if (facObj && FAC_UP_COST[type] && !facObj.broken) {
-    body.appendChild(el('<div class="psec">▼ レベルアップ</div>'));
+    var upHead = el('<div class="psec" style="cursor:pointer;">' + (upSecOpen ? '▼' : '▶') + ' レベルアップ</div>');
+    upHead.addEventListener('click', function () { upSecOpen = !upSecOpen; openPanel(type); });
+    body.appendChild(upHead);
+    if (upSecOpen) {
     var upHpNow = facObj.upC * 10 + facObj.upI * 20;
-    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：HP +' + upHpNow + (type !== 'box' ? '／作業スピード +' + Math.round(facSpdBonus(facObj) * 100) + '%' + (facSpdBonus(facObj) >= 2 ? '（最大）' : '') : '') + '（銅×' + facObj.upC + '・鉄×' + facObj.upI + '）</div>'));
+    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：HP +' + upHpNow + (type !== 'box' ? '／作業スピード +' + Math.round(facSpdBonus(facObj) * 100) + '%' + (facSpdBonus(facObj) >= 2 ? '（最大）' : '') : '') + '</div>'));
     if (facObj.upgrading) {
       var upct2 = Math.floor(facObj.upgrading.t / UPGRADE_TIME * 100);
       body.appendChild(el('<div style="font-size:14px;line-height:1.7;">⬆️ <b>' + facObj.label + ' を強化中…</b></div>'));
@@ -4165,9 +4181,10 @@ function openPanel(type) {
     } else {
       (function () {
         var cC = facUpCost(type, 'copper'), cI = facUpCost(type, 'iron');
-        row(itemIconHtml('copperIngot'), '銅で強化', costText(cC) + '<br>HP+10' + (type !== 'box' ? '／作業スピード+5%' : '') + '（' + UPGRADE_TIME + '秒の作業）', '強化', function () { orderFacUpgrade(facObj, 'copper'); }, !canAffordPlus(cC));
-        row(itemIconHtml('ironIngot'), '鉄で強化', costText(cI) + '<br>HP+20' + (type !== 'box' ? '／作業スピード+10%' : '') + '（' + UPGRADE_TIME + '秒の作業）', '強化', function () { orderFacUpgrade(facObj, 'iron'); }, !canAffordPlus(cI));
+        row(itemIconHtml('copperIngot'), '銅で強化', costText(cC) + '<br>HP+10' + (type !== 'box' ? '／作業スピード+5%' : ''), '強化', function () { orderFacUpgrade(facObj, 'copper'); }, !canAffordPlus(cC));
+        row(itemIconHtml('ironIngot'), '鉄で強化', costText(cI) + '<br>HP+20' + (type !== 'box' ? '／作業スピード+10%' : ''), '強化', function () { orderFacUpgrade(facObj, 'iron'); }, !canAffordPlus(cI));
       })();
+    }
     }
   }
 
@@ -4176,8 +4193,8 @@ function openPanel(type) {
     var recipes = [
       { key: 'htorch', icon: itemIconHtml('htorch'), name: 'たいまつ', desc: '一定時間自分のまわりが明るくなる', cost: { wood: 1, stone: 4 }, show: true, done: false },
       { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
-      { key: 'lantern', icon: lanternIconHtml(), name: 'ランタン', desc: '自分のまわりが明るくなる', cost: { copperIngot: 10, blueJelly: 1, mushroomB: 10 }, show: true, done: false },
-      { key: 'compass', icon: itemIconHtml('compass'), name: '方位磁石', desc: 'アーティファクトのある方向を矢印で示す', cost: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3 }, show: true, done: false },
+      { key: 'lantern', icon: lanternIconHtml(), name: 'ランタン', desc: '自分のまわりが明るくなる', cost: { copperIngot: 10, blueJelly: 1, mushroomB: 3 }, show: true, done: false },
+      { key: 'compass', icon: itemIconHtml('compass'), name: '方位磁石', desc: 'アーティファクトのある方向を矢印で示す', cost: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3, mushroomB: 3, mushroomP: 3 }, show: true, done: false },
       { key: 'pick1', icon: itemIconHtml('pick1'), name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
       { key: 'pick2', icon: itemIconHtml('pick2'), name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
       { key: 'pick3', icon: itemIconHtml('pick3'), name: '鉄のピッケル', desc: '', cost: { ironIngot: 20, stone: 50 }, show: true, done: false },
@@ -4195,7 +4212,7 @@ function openPanel(type) {
       { key: 'enhBoots' + (enhBoots + 1), icon: itemIconHtml('boots3_' + (enhBoots + 1)), name: 'クリスタルの靴+' + (enhBoots + 1), desc: '', cost: enhCost('boots3', enhBoots), show: bootsTier >= 3 && enhBoots < 7, done: false },
       { key: 'enhGloves' + (enhGloves + 1), icon: itemIconHtml('gloves3_' + (enhGloves + 1)), name: 'クリスタルのグローブ+' + (enhGloves + 1), desc: '', cost: enhCost('gloves3', enhGloves), show: glovesTier >= 3 && enhGloves < 7, done: false },
       { key: 'medal', icon: itemIconHtml('gold'), name: '幸せのメダル', desc: '精霊ガチャを呼び出せるメダル', cost: { redJelly: 1, ironIngot: 2 }, show: true, done: false },
-      { key: 'bomb', icon: itemIconHtml('bomb'), name: '爆弾', desc: '投げると連鎖爆発（壁・施設も壊れる）', cost: { wood: 5, jelly: 60, copperIngot: 12, mushroomP: 10 }, show: true, done: false }
+      { key: 'bomb', icon: itemIconHtml('bomb'), name: '爆弾', desc: '投げると連鎖爆発（壁・施設も壊れる）', cost: { wood: 5, jelly: 30, copperIngot: 12, mushroomP: 1 }, show: true, done: false }
     ];
     recipes.forEach(function (rc) {
       if (!rc.show && !rc.done) return;
@@ -4286,7 +4303,7 @@ function openPanel(type) {
     boxPanelOrder().forEach(function (k) {
       if ((inv[k] || 0) < 1 && (box[k] || 0) < 1) return;
       boxShown++;
-      var r = el('<div class="prow"><span class="ic">' + itemIconHtml(k) + '</span><div class="tx"><b>' + ITEMS[k].name + '</b><span>手持ち ' + (inv[k] || 0) + '　／　ボックス ' + (box[k] || 0) + '</span></div></div>');
+      var r = el('<div class="prow"><span class="ic">' + itemIconHtml(k) + '</span><div class="tx"><b>' + ITEMS[k].name + '</b><span>ボックス ' + (box[k] || 0) + '　／　手持ち ' + (inv[k] || 0) + '</span></div></div>');
       // 「入れる」ボタン：手持ちがあればオレンジ（.pbtn）、無ければ disabled でグレー（「全部入れる」と同じ色分け）
       var bIn = document.createElement('button'); bIn.className = 'pbtn'; bIn.textContent = '入れる'; bIn.disabled = (inv[k] || 0) < 1;
       bIn.addEventListener('click', function () { var n = inv[k] || 0; addInv(k, -n); if (NET.mode === 'guest') netReq({ t: 'boxIn', key: k, n: n }); else addBox(k, n); SE.pickup(); refreshHotbar(); openPanel('box'); });
@@ -4314,7 +4331,10 @@ function openPanel(type) {
     row('🏅', '幸せのメダルを捧げる', 'メダル1個で精霊が2匹出る（種類を見て選べる）　手持ち＋ボックスのメダル ' + medalN + '個', '捧げる', function () {
       offerMedal();
     }, medalN < 1 || !!spiritOffer || (typeof rouletteState !== 'undefined' && !!rouletteState));
-    body.appendChild(el('<div class="psec">▼ コアのレベルアップ</div>'));
+    var coreUpHead = el('<div class="psec" style="cursor:pointer;">' + (coreUpSecOpen ? '▼' : '▶') + ' コアのレベルアップ</div>');
+    coreUpHead.addEventListener('click', function () { coreUpSecOpen = !coreUpSecOpen; openPanel(type); });
+    body.appendChild(coreUpHead);
+    if (coreUpSecOpen) {
     body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回（光の範囲 +' + (facObj ? (facObj.up || 0) * 15 : 0) + 'px／そばの回復 +' + (facObj ? ((facObj.up || 0) * 0.3).toFixed(1) : '0.0') + '/秒）</div>'));
     if (facObj && facObj.upgrading) {
       var cuct = Math.floor(facObj.upgrading.t / UPGRADE_TIME * 100);
@@ -4322,12 +4342,13 @@ function openPanel(type) {
       body.appendChild(el('<div id="coreProgOuter"><div id="coreProgFill" style="width:' + cuct + '%;background:linear-gradient(90deg,#e8a33d,#ffd94d);"></div></div>'));
       body.appendChild(el('<div style="font-size:13px;color:#bdb2dd;">進みぐあい ' + cuct + '%（あと約 ' + Math.ceil(UPGRADE_TIME - facObj.upgrading.t) + ' 秒）</div>'));
     } else if (facObj) {
-      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }) + '<br>光の範囲+15px／そばの回復+0.3/秒（' + UPGRADE_TIME + '秒の作業）', '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }));
+      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }) + '<br>光の範囲+15px／そばの回復+0.3/秒', '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }));
+    }
     }
   }
   wrap.classList.add('open');
 }
-function closePanel() { panelType = null; document.getElementById('panelWrap').classList.remove('open'); }
+function closePanel() { panelType = null; upSecOpen = false; coreUpSecOpen = false; document.getElementById('panelWrap').classList.remove('open'); }
 document.getElementById('panelClose').addEventListener('click', closePanel);
 /* 「資材を入れる」対象：石・ゼリー（赤含む）・木材・鉱石・クリスタルのみ（2026-12-02に「全部入れる」から変更） */
 var BOX_MATERIALS = ['wood', 'stone', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly', 'copperOre', 'ironOre', 'crystal', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'meat', 'copperIngot', 'ironIngot'];
@@ -4433,10 +4454,10 @@ function update(dt) {
   shrooms.forEach(function (s) {
     if (s.taken) return;
     if (!p.down && dist2(p.x, p.y, s.x, s.y) < 24 * 24) {
-      var wmk = rollMushroom(); // 野生キノコの色は収穫時の抽選で決まる（抽選した色が上限なら拾わず残る）
+      var wmk = s.key || 'mushroom'; // 色は生えた時点で決まっている（その色が上限なら拾わず残る）
       if (invFull(wmk)) return;
       s.taken = true; addInv(wmk, 1); SE.pickup();
-      addFloater(s.x, s.y - 16, '🍄 +1', '#ffd94d'); refreshHotbar();
+      addFloater(s.x, s.y - 16, '+1', '#ffd94d', itemSpriteImg(wmk)); refreshHotbar();
     }
   });
   /* --- キノコ畑（植えてあって水やり済みの畑だけ育つ。乾いている・未植えの畑は育たない） --- */
@@ -5338,7 +5359,7 @@ function findCompanionWoodTarget(c) {
   return best;
 }
 /* 仲間共通の木材ブロック作業フロー（goWood→chopWood→collect）。処理したら true を返す。
-   壊し方はプレイヤーと同じ：0.75秒間隔で叩き、ダメージは段階1ピッケルの威力ぶん（仲間は段階1固定）。木材2〜7個がドロップ（4分で復活）。回収→納品は採掘フローと共通 */
+   壊し方はプレイヤーと同じ：0.75秒間隔で叩き、ダメージは段階1ピッケルの威力ぶん（仲間は段階1固定）。木材1〜5個がドロップ（4分で復活）。回収→納品は採掘フローと共通 */
 function updateCompanionWood(c, dt, boxF) {
   if (c.state === 'goWood') {
     if (!c.wtarget || c.wtarget.taken) { c.state = 'idle'; c.wtarget = null; }
@@ -5362,7 +5383,7 @@ function updateCompanionWood(c, dt, boxF) {
       wb.hp -= (PICK_POWER[partyPickTier()] || 1); burst(wb.x, wb.y, '#b08954', 5, 80); // 項目13：仲間も実効ピッケル威力ぶんのダメージ
       if (wb.hp <= 0) {
         wb.taken = true; wb.respawnT = 240; wb.hp = 3;
-        spawnDrop(wb.x, wb.y, 'wood', irnd(2, 7));
+        spawnDrop(wb.x, wb.y, 'wood', irnd(1, 5));
         c.wtarget = null; c.state = 'collect'; c.stateT = 1.2;
       }
     }
@@ -5640,7 +5661,7 @@ function updateCompanions(dt) {
       } else if (c.state === 'harvest') {
         if (!ripe) { c.state = 'idle'; }
         else if (moveToward(c, ripe.x, ripe.y, dt, 14)) {
-          ripe.stage = 0; ripe.timer = 0; ripe.wet = false; addBox(rollMushroom(), irnd(1, 2)); // 収穫色は抽選（植えた色とは無関係）
+          ripe.stage = 0; ripe.timer = 0; ripe.wet = false; addBox(ripe.key || 'mushroom', irnd(1, 2)); // 畑は植えた色がそのまま収穫できる
           c.swingT = 0.2; sayBubble(c, 'キノコ収穫したよ🍄');
           c.state = 'idle';
         }
@@ -5655,7 +5676,7 @@ function updateCompanions(dt) {
       } else if (c.state === 'plantPlot') {
         if (!emptyPlot) { c.state = 'idle'; }
         else if (moveToward(c, emptyPlot.x, emptyPlot.y, dt, 14)) {
-          var bk = boxMushKey(); if (bk) { addBox(bk, -1); emptyPlot.planted = true; emptyPlot.stage = 0; emptyPlot.timer = 0; emptyPlot.wet = false; c.swingT = 0.2; sayBubble(c, 'キノコ植えたよ🍄'); }
+          var bk = boxMushKey(); if (bk) { addBox(bk, -1); emptyPlot.planted = true; emptyPlot.key = bk; emptyPlot.stage = 0; emptyPlot.timer = 0; emptyPlot.wet = false; c.swingT = 0.2; sayBubble(c, 'キノコ植えたよ🍄'); }
           c.state = 'idle';
         }
         if (c.stuckT > 2.2) { c.stuckT = 0; c.state = 'idle'; }
@@ -6861,8 +6882,8 @@ function render() {
     ctx.fillStyle = (pl.planted && !pl.wet) ? '#7a6248' : '#4e3823'; ctx.fillRect(px - 17, py - 13, 34, 26);
     ctx.strokeStyle = '#6b4e33'; ctx.lineWidth = 3; ctx.strokeRect(px - 17, py - 13, 34, 26);
     if (!pl.planted) return; // 未植えは空の土だけ（芽もキノコも出ない）
-    ctx.font = (pl.stage >= 3 ? 21 : 13 + pl.stage * 3) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(pl.stage >= 3 ? '🍄' : '🌱', px, py);
+    if (pl.stage >= 3) { var plIm = itemSpriteImg(pl.key || 'mushroom'); if (plIm) ctx.drawImage(plIm, px - 11, py - 11, 22, 22); else { ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', px, py); } }
+    else { ctx.font = (13 + pl.stage * 3) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌱', px, py); }
     if (pl.stage >= 3) { ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#ffd94d'; ctx.fillText('収穫できる！', px, py - 22); }
     else if (!pl.wet) { ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.fillText('💧 水が必要（🖐️）', px, py - 22); }
   });
@@ -6889,11 +6910,15 @@ function render() {
       ctx.fillText('🪔', px, py - 8 + Math.sin(gameTime * 9 + tc.x) * 1.2);
     }
   });
-  // 野生キノコ
+  // 野生キノコ（新しいイラストで描く。色は生えた時点で決まっていて見た目で分かる）
   shrooms.forEach(function (s) {
     if (s.taken) return;
-    ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🍄', s.x - ox, s.y - oy);
+    var smX = s.x - ox, smY = s.y - oy;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(smX, smY + 8, 8, 3, 0, 0, 7); ctx.fill();
+    var smIm = itemSpriteImg(s.key || 'mushroom');
+    if (smIm) ctx.drawImage(smIm, smX - 11, smY - 11, 22, 22);
+    else { ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', smX, smY); }
   });
   // 木材ブロック（倒木：茶色い丸太の塊）
   woodBlocks.forEach(function (wb) {
@@ -7291,6 +7316,18 @@ function render() {
     if (bim) ctx.drawImage(bim, bp.x - ox - 15, bp.y - oy - 15, 30, 30);
     else { ctx.font = '24px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💣', bp.x - ox, bp.y - oy); }
   });
+  // 着弾した爆弾（導火線で待機中）：残り時間のリング付きでその場に置かれる
+  fusedBombs.forEach(function (f2) {
+    var fx = f2.x - ox, fy = f2.y - oy;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(fx, fy + 9, 9, 3.5, 0, 0, 7); ctx.fill();
+    var fim = itemSpriteImg('bomb');
+    if (fim) ctx.drawImage(fim, fx - 13, fy - 13, 26, 26);
+    else { ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💣', fx, fy); }
+    var fr2 = Math.max(0, 1 - f2.t / BOMB_FUSE_TIME);
+    ctx.strokeStyle = fr2 < 0.34 ? '#ff5040' : '#ffd94d'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(fx, fy, 17, -Math.PI / 2, -Math.PI / 2 + fr2 * Math.PI * 2); ctx.stroke();
+  });
   // 爆発の見た目：広がる炎の輪（フラッシュ光は明かり処理側で出す）
   booms.forEach(function (b) {
     var bk = clamp(b.t / BOOM_TIME, 0, 1);
@@ -7314,7 +7351,14 @@ function render() {
     } else if (q.smoke) {
       ctx.globalAlpha = clamp(Math.min(q.t / 0.3, 1) * (1 - q.t / q.life), 0, 1) * 0.5;
       ctx.fillStyle = q.color;
-      ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, q.size, 0, 7); ctx.fill();
+      if (q.puff) { // 💭っぽい雲型：丸を重ねてモクモクに（爆発の煙専用）
+        var pcx = q.x - ox, pcy = q.y - oy, pr = q.size, pjr = (q.pseed || 0) % 0.5;
+        [[0, 0, 1], [-0.62, 0.16, 0.72], [0.62, 0.16, 0.72], [-0.3, -0.34, 0.78], [0.34, -0.3, 0.74]].forEach(function (pb) {
+          ctx.beginPath(); ctx.arc(pcx + pb[0] * pr, pcy + pb[1] * pr + pjr, pr * pb[2], 0, 7); ctx.fill();
+        });
+        ctx.globalAlpha *= 0.35; ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(pcx - pr * 0.28, pcy - pr * 0.38, pr * 0.5, 0, 7); ctx.fill();
+      } else { ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, q.size, 0, 7); ctx.fill(); }
     } else {
       ctx.globalAlpha = clamp(1 - q.t / q.life, 0, 1);
       ctx.fillStyle = q.color;
@@ -7366,6 +7410,7 @@ function render() {
   drops.forEach(function (d) { if (d.lit) punch(d.x - ox, d.y - oy, 60 + Math.sin(gameTime * 9 + d.x) * 3, 0.92); }); // 落としたたいまつの明かり：半径60（2026-12-02変更）
   drops.forEach(function (d) { if (d.key === 'lantern') punch(d.x - ox, d.y - oy, 180, 0.95); }); // 落としたランタンは消えず、まわりを照らし続ける（半径180）
   bombs.forEach(function (b) { var bp2 = bombPos(b); punch(bp2.x - ox, bp2.y - oy, BOMB_FLAME_R + Math.sin(gameTime * 9 + b.x0) * 3, 0.92); }); // 飛行中の爆弾：導火線の火が落としたたいまつ（半径60）程度に照らす
+  fusedBombs.forEach(function (f3) { punch(f3.x - ox, f3.y - oy, BOMB_FLAME_R, 0.92); }); // 待機中も導火線の火で照らす
   booms.forEach(function (b) { var bfl = boomFlash(b.t); if (bfl.k > 0) punch(b.x - ox, b.y - oy, bfl.r, bfl.s); }); // 爆発フラッシュ：連鎖の各爆発ごとに瞬間的に明るくなり、広がりながら消える
   // クリスタル壁・キノコのほのかな光（開始・献上の演出中は出さない：暗転した画面にこの光だけが浮いて見えてしまうため）
   var cutActive = (typeof startCut !== 'undefined' && !!startCut) || (typeof offerCut !== 'undefined' && !!offerCut);
@@ -8246,11 +8291,13 @@ function netBuildWorld() {
     ar: arrows.map(function (a) { return [Math.round(a.x), Math.round(a.y), Math.round(a.vx), Math.round(a.vy)]; }),
     bm: bombs.map(function (b) { return [b.id, Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), Math.round(b.t * 100) / 100, Math.round(b.dur * 100) / 100]; }), // 爆弾（飛行中）：[id, 始点x, 始点y, 着弾x, 着弾y, 経過, 飛行時間]
     bx: booms.map(function (b) { return [b.id, Math.round(b.x), Math.round(b.y), b.seed || 0]; }), // 爆発（見た目＋ゲスト側SE用）：[id, x, y, 連鎖の何発目か]
+    bf: fusedBombs.map(function (f) { return [Math.round(f.x), Math.round(f.y), Math.round(f.t * 10) / 10]; }), // 着弾して導火線で待つ爆弾：[x, y, 経過秒]
     dr: drops.map(function (d) { return [d.id || 0, Math.round(d.x), Math.round(d.y), d.key, Math.round((d.pickCd || 0) * 10) / 10, d.lit ? 1 : 0]; }), // 5番目：手ドロップ直後の拾得クールダウン残り秒／6番目：落ちたたいまつの明かり
     fc: facilities.map(function (f) { return [f.type, Math.round(f.hp), f.broken ? 1 : 0, f.rebuilding ? Math.round(f.rebuilding.t * 10) / 10 : -1, f.relight ? Math.round(f.relight.t * 10) / 10 : -1, f.repairing ? Math.round(f.repairing.t * 10) / 10 : -1, f.maxhp, f.upC || 0, f.upI || 0, f.up || 0, f.upgrading ? Math.round(f.upgrading.t * 10) / 10 : -1, f.upgrading ? f.upgrading.mat : '']; }),
     wb: woodBlocks.map(function (w) { return [w.taken ? 1 : 0, w.hp, w.tx, w.ty]; }), // 項目12：復活位置（ランダム化）も同期する
     sh: shrooms.map(function (s) { return s.taken ? '1' : '0'; }).join(''),
-    pl: plots.map(function (p) { return [p.stage, p.wet ? 1 : 0, p.planted ? 1 : 0]; }), // 畑：[成長段階, 水やり済み, 植え付け済み]
+    shk: shrooms.map(function (s) { return '' + ((typeof MUSH_KEYS !== 'undefined' ? MUSH_KEYS.indexOf(s.key || 'mushroom') : 0)); }).join(''), // 野生キノコの色（MUSH_KEYS の番号）
+    pl: plots.map(function (p) { return [p.stage, p.wet ? 1 : 0, p.planted ? 1 : 0, p.key ? MUSH_KEYS.indexOf(p.key) : -1]; }), // 畑：[成長段階, 水やり済み, 植え付け済み, 植えた色の番号]
     tc: torches.map(function (t) { return [t.tx, t.ty, t.hp == null ? 3 : t.hp]; }),
     wp: wetPatches.map(function (w2) { return [Math.round(w2.x), Math.round(w2.y), Math.round(w2.t), w2.seed || 1]; }),
     cq: cookQueue.map(function (j) { return [j.give, j.name, Math.round(j.t * 10) / 10]; }), // 料理キュー（ホスト権威）
@@ -8300,7 +8347,7 @@ function applyWorld(w) {
       });
       if (!s) { s = makeSlime(a[0], a[1], a[2]); slimes.push(s); s.x = a[0]; s.y = a[1]; }
       s._snap = true; used.push(s);
-      if (a[9] && !s.sqSync && (a[2] === 'blue' || a[2] === 'redL' || a[2] === 'yellowL' || a[2] === 'purpleL') && typeof player !== 'undefined' && player) { var gl2 = dist2(a[0], a[1], player.x, player.y); if (gl2 < 620 * 620) SE.land(1 - Math.sqrt(gl2) / 620 * 0.55); } // ゲスト：着地の瞬間にズドン
+      if (a[9] && !s.sqSync && (a[2] === 'blue' || a[2] === 'redL' || a[2] === 'yellowL' || a[2] === 'purpleL') && typeof player !== 'undefined' && player) { var gl2 = dist2(a[0], a[1], player.x, player.y); if (gl2 < 620 * 620) { SE.land(1 - Math.sqrt(gl2) / 620 * 0.55); shake = Math.max(shake, 5 * (1 - Math.sqrt(gl2) / 620 * 0.6)); } } // ゲスト：着地の瞬間にズドン＋画面シェイク
       s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5]; s.jumpH = a[8] || 0; s.sqSync = a[9] ? 1 : 0;
       s._ib = netIbPush(s._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       s.predHp = undefined; // 楽観表示の予測HPは権威値でリセット（予測は表示専用・ここで必ず整合させる）
@@ -8361,9 +8408,11 @@ function applyWorld(w) {
       if (a[0] <= NET.boomHwm) return;
       NET.boomHwm = a[0];
       booms.push({ id: a[0], x: a[1], y: a[2], t: 0, seed: a[3] || 0 });
+      if (player && dist2(player.x, player.y, a[1], a[2]) < 900 * 900) { burst(a[1], a[2], '#ffb066', 14, 170); burst(a[1], a[2], '#ff7847', 10, 130); burst(a[1], a[2], '#8a7a6a', 8, 80); boomSmoke(a[1], a[2]); } // ゲスト側も破片と煙を出す（ホストと同じ見た目に）
       if (player && dist2(player.x, player.y, a[1], a[2]) < 620 * 620) { var bd2 = Math.sqrt(dist2(player.x, player.y, a[1], a[2])); SE.boom((1 - bd2 / 620 * 0.45) * Math.max(0.55, 1 - (a[3] || 0) * 0.07)); shake = Math.max(shake, 5); }
     });
   }
+  if (w.bf) fusedBombs = w.bf.map(function (a) { return { x: a[0], y: a[1], t: a[2] }; }); // 待機中の爆弾（見た目のみ。爆発はホスト権威で bx が来る）
   if (w.dr) {
     drops = w.dr.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100, pickCd: a[4] || 0, lit: a[5] || 0 }; });
     Object.keys(NET.pendingPick).forEach(function (id) { if (!w.dr.some(function (a) { return a[0] === +id; })) delete NET.pendingPick[id]; });
@@ -8380,8 +8429,9 @@ function applyWorld(w) {
   });
   if (w.wb) w.wb.forEach(function (a, i) { var wb2 = woodBlocks[i]; if (wb2) { wb2.taken = !!a[0]; wb2.hp = a[1]; if (typeof a[2] === 'number' && (a[2] !== wb2.tx || a[3] !== wb2.ty)) { delete woodTileMap[wb2.tx + ',' + wb2.ty]; wb2.tx = a[2]; wb2.ty = a[3]; wb2.x = a[2] * T + T / 2; wb2.y = a[3] * T + T / 2; woodTileMap[wb2.tx + ',' + wb2.ty] = wb2; } } }); // 項目12：復活位置のランダム化を同期（旧スナップショットには a[2]/a[3] が無いので undefined を許容）
   if (typeof w.sh === 'string') for (var si = 0; si < shrooms.length && si < w.sh.length; si++) shrooms[si].taken = w.sh[si] === '1';
+  if (typeof w.shk === 'string' && typeof MUSH_KEYS !== 'undefined') for (var sk2 = 0; sk2 < shrooms.length && sk2 < w.shk.length; sk2++) { var mk2 = MUSH_KEYS[+w.shk[sk2]]; if (mk2) shrooms[sk2].key = mk2; }
   Object.keys(NET.pendingShroom).forEach(function (i) { if (shrooms[+i] && shrooms[+i].taken) delete NET.pendingShroom[i]; });
-  if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; } });
+  if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; if (a[3] != null && a[3] >= 0 && typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS[a[3]]) pl3.key = MUSH_KEYS[a[3]]; } });
   if (w.tc) torches = w.tc.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
   if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
@@ -8447,7 +8497,7 @@ function netProcessReq(q) {
       var w = woodBlocks[q.i];
       if (w && !w.taken) {
         w.hp -= (typeof q.dmg === 'number' && q.dmg > 0) ? q.dmg : (CHEAT ? 99 : 1); burst(w.x, w.y, '#b08954', 5, 80); SE.hitRock(); // 項目13：ゲストのピッケル威力ぶんのダメージを受ける（神モードは1撃）
-        if (w.hp <= 0) { w.taken = true; w.respawnT = 240; w.hp = 3; spawnDrop(w.x, w.y, 'wood', irnd(2, 7)); SE.brk(); }
+        if (w.hp <= 0) { w.taken = true; w.respawnT = 240; w.hp = 3; spawnDrop(w.x, w.y, 'wood', irnd(1, 5)); SE.brk(); }
       }
       break;
     }
@@ -8470,10 +8520,10 @@ function netProcessReq(q) {
     }
     case 'shroom': {
       var sm = shrooms[q.i];
-      if (sm && !sm.taken) { sm.taken = true; netGive(q.u, rollMushroom(), 1); } // 野生キノコの色は収穫時の抽選
+      if (sm && !sm.taken) { sm.taken = true; netGive(q.u, sm.key || 'mushroom', 1); } // 野生キノコの色は生えた時点で決まっている
       break;
     }
-    case 'plot': { var pl = plots[q.i]; if (pl && pl.planted && pl.stage >= 3) { pl.stage = 0; pl.timer = 0; pl.wet = false; netGive(q.u, rollMushroom(), irnd(1, 2)); } break; } // 畑の収穫色は抽選（植えた色とは無関係）
+    case 'plot': { var pl = plots[q.i]; if (pl && pl.planted && pl.stage >= 3) { pl.stage = 0; pl.timer = 0; pl.wet = false; netGive(q.u, pl.key || 'mushroom', irnd(1, 2)); } break; } // 畑は植えた色がそのまま収穫できる
     case 'waterPlot': {
       // ゲストの水やり：手持ち分はゲスト側で支払い済み。ボックス分（boxCost）があればホストが検証・差し引いてから wet 化する
       var wp = plots[q.i];
@@ -8497,7 +8547,7 @@ function netProcessReq(q) {
         var pcost = {}; pcost[pk] = 1;
         if (netVerifyBoxPay(q, pcost)) {
           netDeductBox(q.boxCost);
-          pp.planted = true; pp.stage = 0; pp.timer = 0; pp.wet = false;
+          pp.planted = true; pp.key = pk; pp.stage = 0; pp.timer = 0; pp.wet = false;
         } else {
           netRefundHand(q.u, pcost, q.boxCost);
           netSendEvent(q.u, { type: 'toast', msg: '🍄 植え付け失敗…材料は戻した' });
@@ -8898,7 +8948,7 @@ function netTickFetchJobs(dt) {
    ゲストは手持ち分だけ先に払い、ボックス分（boxCost）をリクエストに含めて送ってくる。
    ホストは実コストとボックス残量を検証してから差し引く（ゲストのスナップショットだけで先行消費しない）。
    共有ボックスが壊れている間はボックス払い不可。 */
-var CRAFT_COSTS = { pick1: { wood: 1, stone: 5 }, pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, boots1: { copperIngot: 10, stone: 30 }, boots2: { ironIngot: 20, stone: 60 }, boots3: { crystal: 30, stone: 90 }, gloves1: { copperIngot: 10, stone: 30 }, gloves2: { ironIngot: 20, stone: 60 }, gloves3: { crystal: 30, stone: 90 }, lantern: { copperIngot: 10, blueJelly: 1, mushroomB: 10 }, compass: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3 }, medal: { redJelly: 1, ironIngot: 2 }, bomb: { wood: 5, jelly: 60, copperIngot: 12, mushroomP: 10 }, enhSword1: { sword3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword2: { sword3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword3: { sword3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword4: { sword3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword5: { sword3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword6: { sword3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword7: { sword3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots1: { boots3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots2: { boots3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots3: { boots3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots4: { boots3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots5: { boots3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots6: { boots3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots7: { boots3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves1: { gloves3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves2: { gloves3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves3: { gloves3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves4: { gloves3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves5: { gloves3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves6: { gloves3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves7: { gloves3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } };
+var CRAFT_COSTS = { pick1: { wood: 1, stone: 5 }, pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, boots1: { copperIngot: 10, stone: 30 }, boots2: { ironIngot: 20, stone: 60 }, boots3: { crystal: 30, stone: 90 }, gloves1: { copperIngot: 10, stone: 30 }, gloves2: { ironIngot: 20, stone: 60 }, gloves3: { crystal: 30, stone: 90 }, lantern: { copperIngot: 10, blueJelly: 1, mushroomB: 3 }, compass: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3, mushroomB: 3, mushroomP: 3 }, medal: { redJelly: 1, ironIngot: 2 }, bomb: { wood: 5, jelly: 30, copperIngot: 12, mushroomP: 1 }, enhSword1: { sword3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword2: { sword3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword3: { sword3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword4: { sword3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword5: { sword3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword6: { sword3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword7: { sword3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots1: { boots3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots2: { boots3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots3: { boots3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots4: { boots3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots5: { boots3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots6: { boots3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots7: { boots3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves1: { gloves3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves2: { gloves3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves3: { gloves3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves4: { gloves3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves5: { gloves3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves6: { gloves3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves7: { gloves3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } };
 function netVerifyBoxPay(q, realCost) {
   var bp = q.boxCost || {};
   var bf = facByType('box');
@@ -9057,6 +9107,7 @@ function guestUpdate(dt) {
   // 爆弾・爆発は見た目だけローカルで進める（実体とダメージはホスト権威。生成・消滅はスナップショット追随が主）
   for (var bmi = bombs.length - 1; bmi >= 0; bmi--) { var bb2 = bombs[bmi]; bb2.t += dt; var bbp = bombPos(bb2); bb2.x = bbp.x; bb2.y = bbp.y; if (bb2.t >= bb2.dur) bombs.splice(bmi, 1); }
   for (var bxi = booms.length - 1; bxi >= 0; bxi--) { booms[bxi].t += dt; if (booms[bxi].t > BOOM_TIME) booms.splice(bxi, 1); }
+  for (var fbi = 0; fbi < fusedBombs.length; fbi++) fusedBombs[fbi].t += dt; // 待機中の爆弾のリング表示を滑らかに（実時刻はスナップショットで補正）
   companions.forEach(function (c) { if (c.bubbleT > 0) c.bubbleT -= dt; if (c.hurtT > 0) c.hurtT -= dt; });
   if (p.down) {
     // 誰かが復活作業を進めている間は、60秒の気絶タイマーが止まる（進捗は作業人数倍の速さ。
@@ -9110,7 +9161,7 @@ function guestUpdate(dt) {
     }
     shrooms.forEach(function (s, si) {
       if (s.taken || NET.pendingShroom[si]) return;
-      if (!(invFull('mushroom') && invFull('mushroomB') && invFull('mushroomP')) && dist2(p.x, p.y, s.x, s.y) < 24 * 24) { NET.pendingShroom[si] = 1; netReq({ t: 'shroom', i: si }); } // 色はホストが抽選するので、3色すべて上限の時だけ送らない
+      if (!invFull(s.key || 'mushroom') && dist2(p.x, p.y, s.x, s.y) < 24 * 24) { NET.pendingShroom[si] = 1; netReq({ t: 'shroom', i: si }); } // 色は生えた時点で決まっている（その色が上限なら送らない）
     });
   }
   tickWorkFx(dt); // 作業演出（トンカチ）：スナップショットの進捗状態からローカルに駆動する
