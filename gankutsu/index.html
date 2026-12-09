@@ -2058,7 +2058,7 @@ function genMap() {
   // 中身は固定配分をシャッフル：空っぽ×2、アーティファクト×1、ミミック×1、催眠ガス×2、青いゼリー×1
   chests = [];
   var candTiles = chestCandidateTiles();
-  var chestContents = ['empty', 'empty', 'artifact', 'mimic', 'gas', 'gas', 'jellyRandom']; // 2026-12-06：青いゼリー固定→ゼリー4種からランダム1個に変更
+  var chestContents = ['empty', 'artifact', 'mimic', 'gas', 'gas', 'jellyRandom', 'bombs']; // 1階に7個：アーティファクト・ミミック・ガス×2・ゼリー・爆弾・空っぽ
   for (i = chestContents.length - 1; i > 0; i--) { var cj = irnd(0, i); var ctmp = chestContents[i]; chestContents[i] = chestContents[cj]; chestContents[cj] = ctmp; }
   for (i = 0; i < chestContents.length && candTiles.length; i++) {
     var pickI = irnd(0, candTiles.length - 1);
@@ -2678,6 +2678,28 @@ function doHandAction() {
     var ch0 = chests[ci];
     if (!ch0.opened && dist2(player.x, player.y, ch0.x, ch0.y) < 52 * 52) { openChest(ch0); return; }
   }
+  // キノコの植え替え（キノコを選択中は、植えてある畑でも別の色に植え替えられる。
+  // 実っていれば先に収穫（1〜2個）してから選択中の色を植える。育ち中の株は戻らない。水やり済みでも可（新しい株は乾いた状態から））
+  if (MUSH_KEYS.indexOf(selKey) >= 0 && (inv[selKey] || 0) > 0) {
+    for (var ri = 0; ri < plots.length; ri++) {
+      var rp = plots[ri];
+      if (rp.planted && rp.key !== selKey && dist2(player.x, player.y, rp.x, rp.y) < 52 * 52) {
+        var rcost = {}; rcost[selKey] = 1;
+        if (isGuestMode()) {
+          var rbp = boxPortionOf(rcost);
+          payHandPortion(rcost);
+          rp.planted = true; rp.key = selKey; rp.stage = 0; rp.timer = 0; rp.wet = false; // 楽観表示（収穫分はホストから届く）
+          netReq({ t: 'replantPlot', i: ri, boxCost: rbp, key: selKey });
+        } else {
+          if (rp.stage >= 3) addInv(rp.key || 'mushroom', irnd(1, 2)); // 実っていたら収穫。育ち中の株は戻らない（消える）
+          payCostPlus(rcost);
+          rp.planted = true; rp.key = selKey; rp.stage = 0; rp.timer = 0; rp.wet = false;
+        }
+        SE.pickup();
+        addFloater(rp.x, rp.y - 18, '🍄 植え替えた！', '#b8e986'); refreshHotbar(); return;
+      }
+    }
+  }
   // キノコ畑の収穫（植えてあって育ち切った畑の近くで🖐️。収穫すると乾くので、また水やりが必要。
   // 植える・水やりと同じ菜園枠：施設パネル・水汲み・宝箱より後、食べ物受け渡しより前に判定する）
   for (var hi = 0; hi < plots.length; hi++) {
@@ -2712,7 +2734,7 @@ function doHandAction() {
   // 水やりと同じ優先位置：施設パネル・水汲み・宝箱・水やりより後、食べ物受け渡しより前。キノコが手持ちにもボックスにも無ければ発動せず後続へ進む）
   for (var pi = 0; pi < plots.length; pi++) {
     var pp2 = plots[pi];
-    var pmk = plantMushKey(); // 植え付けは3色どれでも可（手持ち＋ボックスにある色を使う）
+    var pmk = (MUSH_KEYS.indexOf(selKey) >= 0 && (inv[selKey] || 0) > 0) ? selKey : plantMushKey(); // 植え付けは3色どれでも可。アイテムスロットでキノコを選んでいればその色を優先（手持ちにある時だけ）、無ければ優先順（ピンク→水色→紫）で手持ち＋ボックスにある色を使う
     if (!pp2.planted && pmk && dist2(player.x, player.y, pp2.x, pp2.y) < 52 * 52) {
       var pcost = {}; pcost[pmk] = 1;
       if (isGuestMode()) {
@@ -3823,6 +3845,18 @@ function openChest(ch, openerUid) {
       addInv(jk, 1);
       SE.pickup();
       toast(ITEMS[jk].name + 'GET！', 2600);
+    }
+  } else if (ch.content === 'bombs') {
+    // 爆弾3個：開けた本人がもらえる（所持上限を超えた分は足元に落ちる）
+    if (openerUid && typeof netGive === 'function') {
+      netGive(openerUid, 'bomb', 3);
+      netSendEvent(openerUid, { type: 'toast', msg: '爆弾×3 GET！' });
+      toast('誰かが爆弾×3 GET！', 2600);
+    } else {
+      var bAdded = addInv('bomb', 3);
+      if (bAdded < 3) spawnDrop(ch.x, ch.y, 'bomb', 3 - bAdded);
+      SE.pickup();
+      toast('爆弾×3 GET！', 2600);
     }
   } else if (ch.content === 'mimic') {
     ch.gone = true; // 宝箱自体がミミックに変身したので、宝箱の描画は消える（ミミックだけが残る）
@@ -8534,6 +8568,23 @@ function netProcessReq(q) {
         } else {
           netRefundHand(q.u, { water: 1 }, q.boxCost);
           netSendEvent(q.u, { type: 'toast', msg: '💧 水やり失敗…材料は戻した' });
+        }
+      }
+      break;
+    }
+    case 'replantPlot': {
+      // ゲストの植え替え：植えてある畑を別の色に。実っていれば収穫分を渡してから植え替える（育ち中の株は戻らない）
+      var rp2 = plots[q.i];
+      if (rp2 && rp2.planted) {
+        var rk = (typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS.indexOf(q.key) >= 0) ? q.key : 'mushroom';
+        var rcost2 = {}; rcost2[rk] = 1;
+        if (rk !== rp2.key && netVerifyBoxPay(q, rcost2)) {
+          netDeductBox(q.boxCost);
+          if (rp2.stage >= 3) netGive(q.u, rp2.key || 'mushroom', irnd(1, 2)); // 実っていたら収穫分。育ち中の株は戻らない
+          rp2.planted = true; rp2.key = rk; rp2.stage = 0; rp2.timer = 0; rp2.wet = false;
+        } else {
+          netRefundHand(q.u, rcost2, q.boxCost);
+          netSendEvent(q.u, { type: 'toast', msg: '🍄 植え替え失敗…材料は戻した' });
         }
       }
       break;
