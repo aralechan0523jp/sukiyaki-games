@@ -8195,7 +8195,7 @@ function netStartSaveGuard() { // コアパネルの「セーブして中断」�
       hideSaveCountdown();
       if (settingsSaveEls) { settingsSaveEls.wrap.remove(); settingsSaveEls = null; }
       settingsSaveEls = buildGiveUpCard(
-        'セーブして中断する？', '10秒間、ダメージを受けなかった。このまま保存してタイトルに戻ります（全員の手持ちは共有ボックスに入ります）',
+        'セーブして中断する？', '保存してタイトルに戻ります（全員の手持ちは共有ボックスに入ります）',
         'セーブする', function () { netExecuteSave(); },
         'やめる', function () { hideSettingsSave(); netCancelSaveHold(); });
       if (settingsSaveEls) settingsSaveEls.wrap.style.display = 'flex';
@@ -9633,9 +9633,9 @@ var giveUpEls = null, giveUpOpen = false, giveUpLatch = false;
 var giveUpConfirmEls = null, giveUpConfirmOpen = false;
 var gameOverEls = null, gameOverActive = false;
 /* 2ボタン式の小ウィンドウを組み立てる共通部品（赤ボタン＝bMain、枠ボタン＝bSub） */
-function buildGiveUpCard(msgText, subText, bMainText, bMainFn, bSubText, bSubFn) {
+function buildGiveUpCard(msgText, subText, bMainText, bMainFn, bSubText, bSubFn) { // zIndex 48：設定メニュー(47)と階表示(46)より手前
   var wrap = document.createElement('div');
-  wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '29';
+  wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '48';
   wrap.style.display = 'none'; wrap.style.alignItems = 'flex-end'; wrap.style.justifyContent = 'center';
   wrap.style.background = 'rgba(5,3,13,0.35)'; wrap.style.padding = '0 14px 110px';
   var card = document.createElement('div');
@@ -9861,7 +9861,7 @@ var settingsEls = null, settingsConfirmEls = null;
 function buildSettingsMenu() {
   if (settingsEls || typeof document === 'undefined' || !document.body) return;
   var wrap = document.createElement('div');
-  wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '29';
+  wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '47';
   wrap.style.display = 'none'; wrap.style.alignItems = 'flex-start'; wrap.style.justifyContent = 'flex-end';
   wrap.style.background = 'rgba(5,3,13,0.35)'; wrap.style.padding = '76px 12px 0';
   var card = document.createElement('div');
@@ -11280,8 +11280,27 @@ document.getElementById('btnJoin').addEventListener('click', function () {
       return;
     }
     if (m.phase && m.phase !== 'lobby') { titleError('そのルームはもう始まっています'); return; }
+    // ロビー状態の部屋：ホストが本当にいるかを確認する（ホストがロビーから抜けた部屋は phase が 'lobby' のまま残り、セーブがあっても復元に入れず、入った人が「ホスト不在のロビー」で待ちぼうけになる事故があった）
     netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
+      var pv = ps.val() || {};
       var n = ps.numChildren();
+      var hostAbsent = !(m.host && pv[m.host]) || m.hostBeat === 0;
+      if (hostAbsent) {
+        if (sv) { // セーブがある部屋なら、自分がホストになって続きから復元する
+          NET.seed = sv.seed || 1;
+          NET.cheatRoom = !!sv.cheat;
+          NET.restoreSave = sv;
+          NET.restoredRoom = true;
+          if (sv.matesSel && sv.matesSel.length === 3) NET.matesSel = sv.matesSel.slice();
+          enterRoom(code, true);
+          return;
+        }
+        // セーブが無い部屋でも、ホスト不在のロビーは引き継いでホストになる（シードと神モードは部屋のものを引き継ぐ）
+        NET.seed = m.seed || NET.seed;
+        NET.cheatRoom = !!m.cheat;
+        enterRoom(code, true);
+        return;
+      }
       if (n >= 8) { titleError('そのルームは満員です（8人まで）'); return; }
       enterRoom(code, false);
     });
