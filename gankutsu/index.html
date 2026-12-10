@@ -1047,7 +1047,7 @@ var ITEMS = {
   copperIngot:  { name: '銅インゴット', icon: '🟧' },
   ironIngot:    { name: '鉄インゴット', icon: '⬜' },
   mushroom:     { name: 'きのこ',       icon: '🍄' },
-  mushroomB:    { name: '水色キノコ',   icon: '🍄' },
+  mushroomB:    { name: '青キノコ',     icon: '🍄' },
   mushroomP:    { name: '紫キノコ',     icon: '🍄' },
   jelly:        { name: 'ゼリー',       icon: '🟢' },
   redJelly:     { name: '赤いゼリー',   icon: '🔴' },
@@ -1101,7 +1101,7 @@ var ITEMS = {
   bombBig:      { name: '大樽爆弾',     icon: '💣' },
   bombCry:      { name: 'クリスタル爆弾', icon: '💣' }
 };
-var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','mushroom','mushroomB','mushroomP','jelly','redJelly','blueJelly','yellowJelly','water','meat','grilledMush','stew','grilledMeat','artifact','htorch','torch','bomb','revive'];
+var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','mushroom','mushroomB','mushroomP','jelly','redJelly','blueJelly','yellowJelly','water','meat','grilledMush','stew','grilledMeat','artifact','htorch','torch','bomb','bombBig','bombCry','revive']; // bombBig/bombCry を追加（階移動の持ち越し・死亡ドロップ・ボックス破壊散乱の対象にする。2026-12-10 不具合修正）
 /* 共有ボックスパネル専用の表示順（ITEM_ORDER＝持ち物欄/ホットバーの順は変えない）。
    指定リストにないアイテムはアーティファクトの直前へ差し込み、表示から漏れないようにする */
 var BOX_PANEL_ORDER = ['grilledMush','stew','grilledMeat','water','wood','meat','mushroom','mushroomB','mushroomP','jelly','redJelly','blueJelly','yellowJelly','stone','copperOre','ironOre','copperIngot','ironIngot','crystal','htorch','torch','bomb','bombBig','bombCry','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','revive','gold','artifact']; // 2026-12-10 ユーザー指定の並び
@@ -1596,14 +1596,14 @@ var INV_CAP = {
 };
 function invCap(k) { var c = INV_CAP[k]; return c != null ? c : 99; }
 function invFull(k) { return (inv[k] || 0) >= invCap(k); }
-/* キノコ3色（2026-12-10）：通常キノコ（ピンク）は料理用、水色キノコはランタンの材料、紫キノコは爆弾の材料。
+/* キノコ3色（2026-12-10）：通常キノコ（ピンク）は料理用、青キノコはランタンの材料、紫キノコは爆弾の材料。
    色は自然発生の時だけ抽選で決まり（ピンク90%／紫7%／水色3%）、手持ち・ボックス間の移動では変わらない */
 var MUSH_KEYS = ['mushroom', 'mushroomB', 'mushroomP'];
-function rollMushroom() { var r = Math.random(); return r < 0.90 ? 'mushroom' : (r < 0.97 ? 'mushroomP' : 'mushroomB'); }
+function rollMushroom() { var r = Math.random(); return r < 0.90 ? 'mushroom' : (r < 0.99 ? 'mushroomP' : 'mushroomB'); } // 色抽選：ピンク90%／紫9%／青1%（2026-12-10 ユーザー指定）
 /* 植え付けに使える色（手持ち＋ボックスに1個以上ある最初の色。なければ null） */
-function plantMushKey() { for (var i = 0; i < MUSH_KEYS.length; i++) { if (countPlus(MUSH_KEYS[i]) >= 1) return MUSH_KEYS[i]; } return null; }
+function plantMushKey() { return countPlus('mushroom') >= 1 ? 'mushroom' : null; } // 畑で育てるのはピンクのみ（2026-12-10 ユーザー指定）
 /* ボックス内の植え付け用キノコ（クク用：ボックスに1個以上ある最初の色。なければ null） */
-function boxMushKey() { for (var i = 0; i < MUSH_KEYS.length; i++) { if ((box[MUSH_KEYS[i]] || 0) >= 1) return MUSH_KEYS[i]; } return null; }
+function boxMushKey() { return (box.mushroom || 0) >= 1 ? 'mushroom' : null; } // ククの植え付けもピンクのみ
 /* 戻り値：実際に増えた数（n>0 の時は上限でクランプされる。n<0 の時はそのまま n） */
 function addInv(k, n) { var before = inv[k] || 0; if (n > 0) { var room = invCap(k) - before; if (room < 0) room = 0; if (n > room) n = room; } inv[k] = before + n; if (inv[k] < 0) inv[k] = 0; if (EQUIP_LIFE[k] && before <= 0 && inv[k] > 0 && equipAge[k] <= 0) equipAge[k] = EQUIP_LIFE[k]; syncEquip(); refreshHotbar(); return n; }
 function tickEquipAge(dt) {
@@ -2307,8 +2307,8 @@ function burst(x, y, color, n, spd) {
 /* 催眠ガスの煙：灰色〜薄紫の煙がブワッと広がり、1.5〜2.5秒かけて薄れて消える。
    smoke フラグ付きパーティクルは更新側でゆっくり減速しながら大きくなり、描画側で円く柔らかく描かれる */
 /* 爆発の煙：爆発のたびに灰色の煙がモクモク広がって約1秒残る（催眠ガスと同じ smoke パーティクルの仕組み） */
-function boomSmoke(x, y) {
-  var cols = ['#8a8496', '#7a7488', '#9a93a8', '#6e687c'];
+function boomSmoke(x, y, cry) {
+  var cols = cry ? ['#7fb2e8', '#6496d8', '#9cc8f5', '#527fc0'] : ['#8a8496', '#7a7488', '#9a93a8', '#6e687c']; // クリスタル爆弾の煙は青（2026-12-10）
   for (var i = 0; i < 6; i++) {
     var a = rnd(0, Math.PI * 2), d0 = rnd(0, 26), sp = rnd(22, 62);
     particles.push({ x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 12, t: 0, life: rnd(0.9, 1.5), color: cols[i % cols.length], size: rnd(8, 13), smoke: 1, puff: 1, pseed: rnd(0, 6.28), grow: rnd(16, 26) });
@@ -2694,20 +2694,20 @@ function doHandAction() {
   }
   // キノコの植え替え（キノコを選択中は、植えてある畑でも別の色に植え替えられる。
   // 実っていれば先に収穫（1〜2個）してから選択中の色を植える。育ち中の株は戻らない。水やり済みでも可（新しい株は乾いた状態から））
-  if (MUSH_KEYS.indexOf(selKey) >= 0 && (inv[selKey] || 0) > 0) {
+  if (selKey === 'mushroom' && (inv.mushroom || 0) > 0) { // 植え替えはピンクへの植え替えだけ（畑はピンクのみ）
     for (var ri = 0; ri < plots.length; ri++) {
       var rp = plots[ri];
-      if (rp.planted && rp.key !== selKey && dist2(player.x, player.y, rp.x, rp.y) < 52 * 52) {
-        var rcost = {}; rcost[selKey] = 1;
+      if (rp.planted && rp.key !== 'mushroom' && dist2(player.x, player.y, rp.x, rp.y) < 52 * 52) {
+        var rcost = { mushroom: 1 };
         if (isGuestMode()) {
           var rbp = boxPortionOf(rcost);
           payHandPortion(rcost);
-          rp.planted = true; rp.key = selKey; rp.stage = 0; rp.timer = 0; rp.wet = false; // 楽観表示（収穫分はホストから届く）
-          netReq({ t: 'replantPlot', i: ri, boxCost: rbp, key: selKey });
+          rp.planted = true; rp.key = 'mushroom'; rp.stage = 0; rp.timer = 0; rp.wet = false; // 楽観表示（収穫分はホストから届く）
+          netReq({ t: 'replantPlot', i: ri, boxCost: rbp, key: 'mushroom' });
         } else {
           if (rp.stage >= 3) addInv(rp.key || 'mushroom', irnd(1, 2)); // 実っていたら収穫。育ち中の株は戻らない（消える）
           payCostPlus(rcost);
-          rp.planted = true; rp.key = selKey; rp.stage = 0; rp.timer = 0; rp.wet = false;
+          rp.planted = true; rp.key = 'mushroom'; rp.stage = 0; rp.timer = 0; rp.wet = false;
         }
         SE.pickup();
         addFloater(rp.x, rp.y - 18, '🍄 植え替えた！', '#b8e986'); refreshHotbar(); return;
@@ -2748,7 +2748,7 @@ function doHandAction() {
   // 水やりと同じ優先位置：施設パネル・水汲み・宝箱・水やりより後、食べ物受け渡しより前。キノコが手持ちにもボックスにも無ければ発動せず後続へ進む）
   for (var pi = 0; pi < plots.length; pi++) {
     var pp2 = plots[pi];
-    var pmk = (MUSH_KEYS.indexOf(selKey) >= 0 && (inv[selKey] || 0) > 0) ? selKey : plantMushKey(); // 植え付けは3色どれでも可。アイテムスロットでキノコを選んでいればその色を優先（手持ちにある時だけ）、無ければ優先順（ピンク→水色→紫）で手持ち＋ボックスにある色を使う
+    var pmk = plantMushKey(); // 畑で育てるのはピンクのみ（手持ち→ボックスの順に消費）
     if (!pp2.planted && pmk && dist2(player.x, player.y, pp2.x, pp2.y) < 52 * 52) {
       var pcost = {}; pcost[pmk] = 1;
       if (isGuestMode()) {
@@ -3569,10 +3569,9 @@ function doBlast(x, y, idx, big, cry) {
   booms.push({ id: ++boomSeq, x: x, y: y, t: 0, seed: idx || 0, big: big ? 1 : 0, cry: cry ? 1 : 0 });
   SE.boom(Math.max(0.55, 1 - (idx || 0) * 0.07));
   shake = Math.max(shake, 6);
-  burst(x, y, '#ffb066', 14, 170);
-  burst(x, y, '#ff7847', 10, 130);
-  burst(x, y, '#8a7a6a', 8, 80);
-  boomSmoke(x, y);
+  if (cry) { burst(x, y, '#aee6ff', 14, 170); burst(x, y, '#3fa9ff', 10, 130); burst(x, y, '#5a7ac8', 8, 80); }
+  else { burst(x, y, '#ffb066', 14, 170); burst(x, y, '#ff7847', 10, 130); burst(x, y, '#8a7a6a', 8, 80); }
+  boomSmoke(x, y, cry);
   var R = big ? BOMB_BIG_BLAST_R : BOMB_BLAST_R;
   // モンスター：14〜18ダメージ＋ノックバック（対象ごとに抽選。damageSlime の既存経路。ホップ中は既存ルールで被弾しない）
   slimes.forEach(function (s) {
@@ -5680,7 +5679,7 @@ function updateCompanions(dt) {
         if (ripe) c.state = 'harvest';
         else if ((((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4) || ((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < 4)) && fireFuel > 0) c.state = 'cook';
         else if (dryPlot && (box.water || 0) >= 1) c.state = 'waterPlot';
-        else if (emptyPlot && boxMushKey()) c.state = 'plantPlot'; // 植え付けは3色どれでも可
+        else if (emptyPlot && boxMushKey()) c.state = 'plantPlot'; // 植え付けはピンクのみ
         else if ((box.water || 0) + (c.bag.water || 0) < 3 && findWaterShore()) c.state = 'goFetch'; // ボックスの水が3個未満なら湖へ汲みに行く
         else if (c.bagN >= 4 && !(boxF && boxF.broken)) c.state = 'deposit'; // ボックス破壊中は納品しない
         else {
@@ -7387,9 +7386,9 @@ function render() {
     var bk = clamp(b.t / BOOM_TIME, 0, 1);
     ctx.globalAlpha = (1 - bk) * 0.85;
     var bsc = 1; // 爆発の輪は半径2マスに合わせた大きさ（大樽も同じ半径）
-    ctx.fillStyle = '#ffdf8a';
+    ctx.fillStyle = b.cry ? '#dff4ff' : '#ffdf8a';
     ctx.beginPath(); ctx.arc(b.x - ox, b.y - oy, (20 + 62 * bk) * bsc, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ff8a3c';
+    ctx.fillStyle = b.cry ? '#57b6ff' : '#ff8a3c';
     ctx.beginPath(); ctx.arc(b.x - ox, b.y - oy, (12 + 40 * bk) * bsc, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
   });
@@ -8463,7 +8462,7 @@ function applyWorld(w) {
       if (a[0] <= NET.boomHwm) return;
       NET.boomHwm = a[0];
       booms.push({ id: a[0], x: a[1], y: a[2], t: 0, seed: a[3] || 0, big: a[4] ? 1 : 0, cry: a[5] ? 1 : 0 });
-      if (player && dist2(player.x, player.y, a[1], a[2]) < 900 * 900) { burst(a[1], a[2], '#ffb066', 14, 170); burst(a[1], a[2], '#ff7847', 10, 130); burst(a[1], a[2], '#8a7a6a', 8, 80); boomSmoke(a[1], a[2]); } // ゲスト側も破片と煙を出す（ホストと同じ見た目に）
+      if (player && dist2(player.x, player.y, a[1], a[2]) < 900 * 900) { if (a[5]) { burst(a[1], a[2], '#aee6ff', 14, 170); burst(a[1], a[2], '#3fa9ff', 10, 130); burst(a[1], a[2], '#5a7ac8', 8, 80); } else { burst(a[1], a[2], '#ffb066', 14, 170); burst(a[1], a[2], '#ff7847', 10, 130); burst(a[1], a[2], '#8a7a6a', 8, 80); } boomSmoke(a[1], a[2], a[5] ? 1 : 0); } // ゲスト側も破片と煙を出す（ホストと同じ見た目に。クリスタルは青）
       if (player && dist2(player.x, player.y, a[1], a[2]) < 620 * 620) { var bd2 = Math.sqrt(dist2(player.x, player.y, a[1], a[2])); SE.boom((1 - bd2 / 620 * 0.45) * Math.max(0.55, 1 - (a[3] || 0) * 0.07)); shake = Math.max(shake, 5); }
     });
   }
@@ -8597,7 +8596,7 @@ function netProcessReq(q) {
       // ゲストの植え替え：植えてある畑を別の色に。実っていれば収穫分を渡してから植え替える（育ち中の株は戻らない）
       var rp2 = plots[q.i];
       if (rp2 && rp2.planted) {
-        var rk = (typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS.indexOf(q.key) >= 0) ? q.key : 'mushroom';
+        var rk = 'mushroom'; // 畑はピンクのみ：植え替え先は常にピンク
         var rcost2 = {}; rcost2[rk] = 1;
         if (rk !== rp2.key && netVerifyBoxPay(q, rcost2)) {
           netDeductBox(q.boxCost);
@@ -8615,7 +8614,7 @@ function netProcessReq(q) {
       // 植え付けは3色どれでも可：ゲストが選んだ色（q.key、不正なら通常キノコ）で検証する
       var pp = plots[q.i];
       if (pp && !pp.planted) {
-        var pk = (typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS.indexOf(q.key) >= 0) ? q.key : 'mushroom';
+        var pk = 'mushroom'; // 畑はピンクのみ
         var pcost = {}; pcost[pk] = 1;
         if (netVerifyBoxPay(q, pcost)) {
           netDeductBox(q.boxCost);
