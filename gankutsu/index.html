@@ -2810,19 +2810,21 @@ function doHandAction() {
       if (e.down || e.sleep) return;
       var rr = NET.players[e.uid]; if (!rr || rr.out) return;
       var d = dist2(player.x, player.y, e.x, e.y);
-      if (d < rpD) { rpD = d; rp = { uid: e.uid, x: e.x, y: e.y, hp: (rr.hp !== undefined ? rr.hp : 100), maxhp: rr.mhp || 100, name: rr.name || '仲間' }; }
+      if (d < rpD) { rpD = d; rp = { uid: e.uid, x: e.x, y: e.y, hp: (rr.hp !== undefined ? rr.hp : 100), maxhp: rr.mhp || 100, hu: (rr.hu !== undefined ? rr.hu : 100), maxhu: rr.mhu || (100 + partyBonus.hunger), name: rr.name || '仲間' }; }
     });
     if (rp && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0) { // 食べ物を選択中だけ渡せる（自動選択は廃止）
-      if (rp.hp >= rp.maxhp) { toast(rp.name + ' は元気（HP満タン）'); return; }
+      if (rp.hp >= rp.maxhp && rp.hu >= rp.maxhu) { toast(rp.name + ' は元気（HP・空腹とも満タン）'); return; }
       if (!healFoodKey(selKey)) { toast('🍄 ゼリー・キノコでは回復しない', 3000); return; }
       var pFood = selKey;
-      var pHeal = foodHealAmount(pFood);
+      var pF = ITEMS[pFood].food; // プレイヤー同士は自分で食べる時と同じ効果（HPと空腹の両方。mateHp はCPU仲間専用）
+      var pHp = pF.hp || 0, pHu = pF.hu || 0;
       addInv(pFood, -1);
-      if (isGuestMode()) netReq({ t: 'feedPlayer', u: rp.uid, key: pFood });
-      else if (typeof netSendEvent === 'function') netSendEvent(rp.uid, { type: 'heal', heal: pHeal, name: ITEMS[pFood].name });
+      if (isGuestMode()) netReq({ t: 'feedPlayer', to: rp.uid, key: pFood }); // 対象は to で送る（u は netReq が送信者uidに差し替えるため、対象を入れると渡した本人が回復してしまうバグがあった）
+      else if (typeof netSendEvent === 'function') netSendEvent(rp.uid, { type: 'heal', heal: pHp, hu: pHu, name: ITEMS[pFood].name });
       SE.eat();
-      addFloater(rp.x, rp.y - 32, '+' + pHeal + ' ❤️', '#7ee787');
-      toast(ITEMS[pFood].icon + ' ' + rp.name + ' に' + ITEMS[pFood].name + '（HP+' + pHeal + '）');
+      if (pHp > 0) addFloater(rp.x, rp.y - 32, '+' + pHp + ' ❤️', '#7ee787');
+      if (pHu > 0) addFloater(rp.x, rp.y - 48, '+' + pHu + ' 🍖', '#ffc46b');
+      toast(ITEMS[pFood].icon + ' ' + rp.name + ' に' + ITEMS[pFood].name + '（HP+' + pHp + '・空腹+' + pHu + '）');
       refreshHotbar(); updateHUD();
       return;
     }
@@ -7988,12 +7990,14 @@ function netProcessEvent(ev) {
     // 他のプレイヤーがポーチを手に入れた位置に紫キラキラ（音は本人のみ）
     if (typeof powerSparkle === 'function') powerSparkle(ev.x, ev.y);
   } else if (ev.type === 'heal') {
-    // 仲間に食べ物をもらった（ホスト権威）：自分のHPに適用する
+    // 仲間に食べ物をもらった（ホスト権威）：自分のHPと空腹に適用する
     if (!player.down) {
-      var hh = ev.heal || 0;
+      var hh = ev.heal || 0, hu2 = ev.hu || 0;
       player.hp = clamp(player.hp + hh, 0, (typeof pMaxHp === 'function') ? pMaxHp() : 100);
-      addFloater(player.x, player.y - 32, '+' + hh + ' ❤️', '#7ee787');
-      toast('🍲 ' + (ev.name || '料理') + ' を食べさせてもらった（HP+' + hh + '）', 2800);
+      player.hu = clamp(player.hu + hu2, 0, (typeof pMaxHu === 'function') ? pMaxHu() : 100);
+      if (hh > 0) addFloater(player.x, player.y - 32, '+' + hh + ' ❤️', '#7ee787');
+      if (hu2 > 0) addFloater(player.x, player.y - 48, '+' + hu2 + ' 🍖', '#ffc46b');
+      toast('🍲 ' + (ev.name || '料理') + ' を食べさせてもらった（HP+' + hh + '・空腹+' + hu2 + '）', 2800);
       if (typeof SE !== 'undefined' && SE.eat) SE.eat();
       if (typeof updateHUD === 'function') updateHUD();
     }
@@ -8366,7 +8370,7 @@ function netRemoteDrawList() {
       sleep: !!r.slp, wakeP: r.wakeP || 0,
       promptText: (r.down && !r.out && player && !player.down && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 復活させる'
         : (!r.down && r.slp && player && !player.down && !(player.sleepT > 0) && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 起こす'
-        : (!r.down && !r.slp && (r.hp !== undefined ? r.hp : 100) < (r.mhp || 100) && player && !player.down && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0 && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 食べ物を渡す' : null
+        : (!r.down && !r.slp && ((r.hp !== undefined ? r.hp : 100) < (r.mhp || 100) || (r.hu !== undefined ? r.hu : 100) < (r.mhu || 100)) && player && !player.down && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0 && dist2(player.x, player.y, r.x, r.y) < 62 * 62) ? '🖐️ 食べ物を渡す' : null
     });
   });
   return out;
@@ -8950,16 +8954,18 @@ function netProcessReq(q) {
       break;
     }
     case 'feedPlayer': {
-      // 他プレイヤーへの食事（ホスト権威）：対象がホスト本人なら直接回復、ゲストなら heal イベントで本人が適用する
-      var tp = NET.players[q.u];
-      if (tp && !tp.down && !tp.out && healFoodKey(q.key)) {
-        var pHeal2 = foodHealAmount(q.key);
-        if (q.u === NET.uid) {
-          player.hp = clamp(player.hp + pHeal2, 0, (typeof pMaxHp === 'function') ? pMaxHp() : 100);
-          addFloater(player.x, player.y - 32, '+' + pHeal2 + ' ❤️', '#7ee787');
-          toast('🍲 ' + ITEMS[q.key].name + ' を食べさせてもらった（HP+' + pHeal2 + '）', 2800);
+      // 他プレイヤーへの食事（ホスト権威）：対象は q.to（q.u は送信者）。HPと空腹の両方を、自分で食べる時と同じ量だけ適用する
+      var tp = NET.players[q.to], gp = NET.players[q.u], tpf = ITEMS[q.key] && ITEMS[q.key].food;
+      if (tp && gp && tpf && !tp.down && !tp.out && healFoodKey(q.key) && typeof tp.x === 'number' && typeof gp.x === 'number' && dist2(tp.x, tp.y, gp.x, gp.y) < 130 * 130) {
+        var pHp2 = tpf.hp || 0, pHu2 = tpf.hu || 0;
+        if (q.to === NET.uid) {
+          player.hp = clamp(player.hp + pHp2, 0, (typeof pMaxHp === 'function') ? pMaxHp() : 100);
+          player.hu = clamp(player.hu + pHu2, 0, (typeof pMaxHu === 'function') ? pMaxHu() : 100);
+          if (pHp2 > 0) addFloater(player.x, player.y - 32, '+' + pHp2 + ' ❤️', '#7ee787');
+          if (pHu2 > 0) addFloater(player.x, player.y - 48, '+' + pHu2 + ' 🍖', '#ffc46b');
+          toast('🍲 ' + ITEMS[q.key].name + ' を食べさせてもらった（HP+' + pHp2 + '・空腹+' + pHu2 + '）', 2800);
           SE.eat(); updateHUD();
-        } else netSendEvent(q.u, { type: 'heal', heal: pHeal2, name: ITEMS[q.key].name });
+        } else netSendEvent(q.to, { type: 'heal', heal: pHp2, hu: pHu2, name: ITEMS[q.key].name });
       }
       break;
     }
@@ -9160,7 +9166,7 @@ setInterval(function () {
     var tk = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(selKey) ? 'sword' : (selKey === 'lantern' ? 'lantern' : (isPickKey(selKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチを持っていることを全員へ同期する（フライパン優先）
     NET.myRef.update({
       x: Math.round(player.x), y: Math.round(player.y), fx: player.face.x, fy: player.face.y,
-      hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
+      hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, mhu: (typeof pMaxHu === 'function') ? pMaxHu() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
       downT: Math.round(player.downT * 10) / 10, reviveP: player.down ? Math.round(player.reviveT / REVIVE_TIME * 100) / 100 : 0,
       slp: player.sleepT > 0 ? 1 : 0, wakeP: player.sleepT > 0 ? Math.round((player.wakeT || 0) / WAKE_TIME * 100) / 100 : 0,
       tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(selKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
