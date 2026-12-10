@@ -7617,7 +7617,7 @@ function startGameCore(seed, humans) {
   else {
     // お手伝いダイアログの選択（meta.mates／NET.matesSel）があればそれを優先し、選択された仲間だけを編成する
     var msSel = (typeof netMatesSel === 'function') ? netMatesSel() : null;
-    if (msSel) companions = allMates.filter(function (c, i) { return !!msSel[i]; });
+    if (msSel) companions = (humans >= 4) ? [] : allMates.filter(function (c, i) { return !!msSel[i]; }); // プレイヤー4人以上なら、選択があっても仲間は編成しない（2026-12-11のルール：4人で仲間は全員帰る）
     else companions = allMates.slice(0, Math.max(0, Math.min(3, 4 - (humans || 1))));
   }
   buildPartyHud();
@@ -7945,11 +7945,13 @@ function netTileHpApply(s) { // 項目17：ホストから部分ダメージ（�
   if (grid[idx]) tileHp[idx] = v; // 床タイル（壊れた後）には適用しない
 }
 function startOnlineGame(seed) {
+  NET._floorStartT = Date.now();
   netSnapAllInterp(); // 階リセット（ゲストは meta.rst 適用時もここを通る）：補間履歴を捨てて新配置へ即スナップ（フェードイン後のスライド防止）
   document.getElementById('lobbyScr').style.display = 'none';
   document.getElementById('titleScr').style.display = 'none';
   var humans = Object.keys(NET.players).length || 1;
   startGameCore(seed || 1, humans);
+  if (NET.restoreSave || NET.preSave || NET.lateJoin) { if ((inv.pick1 || 0) > 0) addInv('pick1', -1); refreshHotbar(); } // セーブ復元・途中参加は丸裸スタート（初期装備の石ピッケルを配らない）
   if (NET.mode === 'host' && NET.restoreSave) { // セーブ復元（ホスト）：生成直後に状態を上書きし、セーブは消費する（読み込んだら消える＝事故・強制終了でも巻き戻せない）
     netApplySaveHost(NET.restoreSave); NET.restoreSave = null;
     setTimeout(function () { netDeleteSave(); }, 45000); // ゲストの取りこぼし対策に少し遅らせて消す
@@ -9367,7 +9369,7 @@ function netTickFetchJobs(dt) {
    ゲストは手持ち分だけ先に払い、ボックス分（boxCost）をリクエストに含めて送ってくる。
    ホストは実コストとボックス残量を検証してから差し引く（ゲストのスナップショットだけで先行消費しない）。
    共有ボックスが壊れている間はボックス払い不可。 */
-var CRAFT_COSTS = { pick1: { wood: 1, stone: 5 }, pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, boots1: { copperIngot: 10, stone: 30 }, boots2: { ironIngot: 20, stone: 60 }, boots3: { crystal: 30, stone: 90 }, gloves1: { copperIngot: 10, stone: 30 }, gloves2: { ironIngot: 20, stone: 60 }, gloves3: { crystal: 30, stone: 90 }, lantern: { copperIngot: 10, blueJelly: 1, mushroomB: 3 }, compass: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3, mushroomB: 3, mushroomP: 3 }, medal: { redJelly: 1, ironIngot: 2 }, bomb: { wood: 5, jelly: 30, copperIngot: 12, mushroomP: 1 }, bombBig: { wood: 5, jelly: 30, ironIngot: 12, mushroomP: 3 }, bombCry: { wood: 5, jelly: 30, crystal: 12, mushroomP: 5 }, enhSword1: { sword3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword2: { sword3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword3: { sword3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword4: { sword3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword5: { sword3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword6: { sword3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword7: { sword3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots1: { boots3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots2: { boots3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots3: { boots3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots4: { boots3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots5: { boots3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots6: { boots3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots7: { boots3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves1: { gloves3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves2: { gloves3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves3: { gloves3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves4: { gloves3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves5: { gloves3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves6: { gloves3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves7: { gloves3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } };
+var CRAFT_COSTS = { pick1: { wood: 1, stone: 5 }, pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, boots1: { copperIngot: 10, stone: 30 }, boots2: { ironIngot: 20, stone: 60 }, boots3: { crystal: 30, stone: 90 }, gloves1: { copperIngot: 10, stone: 30 }, gloves2: { ironIngot: 20, stone: 60 }, gloves3: { crystal: 30, stone: 90 }, lantern: { copperIngot: 10, blueJelly: 1, mushroomB: 1 }, compass: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3, mushroomB: 1, mushroomP: 1 }, medal: { redJelly: 1, ironIngot: 2 }, bomb: { wood: 5, jelly: 15, copperIngot: 3, mushroomP: 1 }, bombBig: { wood: 5, jelly: 15, ironIngot: 3, mushroomY: 1 }, bombCry: { wood: 5, jelly: 15, crystal: 3, mushroomB: 1 }, enhSword1: { sword3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword2: { sword3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword3: { sword3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword4: { sword3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword5: { sword3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword6: { sword3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword7: { sword3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots1: { boots3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots2: { boots3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots3: { boots3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots4: { boots3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots5: { boots3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots6: { boots3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots7: { boots3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves1: { gloves3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves2: { gloves3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves3: { gloves3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves4: { gloves3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves5: { gloves3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves6: { gloves3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves7: { gloves3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } };
 function netVerifyBoxPay(q, realCost) {
   var bp = q.boxCost || {};
   var bf = facByType('box');
@@ -9495,8 +9497,21 @@ setInterval(function () {
     NET.tileHpDirty = {};
     NET.roomRef.child('thp').update(upd2);
   }
+  netTrimCompanions();
   NET.roomRef.child('world').set(netBuildWorld());
 }, 200);
+/* お手伝い仲間のルール（ユーザー決定）：プレイヤー3人以下なら選んだ仲間は全員いてよい（3人＋CPU3人も可）。プレイヤーが4人になったら仲間は全員帰る（途中参加で人間8人＋CPU3人になる穴を防ぐ） */
+function netTrimCompanions() {
+  if (NET.mode !== 'host' || typeof state === 'undefined' || state !== 'play') return;
+  var humans = Object.keys(NET.players).length;
+  if (humans < 4) return;
+  companions.forEach(function (c) {
+    if (c.out) return;
+    c.out = true; c.down = false; c.sleepT = 0; c.revive = null; c.cooking = false;
+    if (c.bag) { Object.keys(c.bag).forEach(function (k) { if (c.bag[k] > 0) addBox(k, c.bag[k]); }); c.bag = {}; c.bagN = 0; } // 持っていた物はボックスへ
+    toast(c.name + ' は帰っていった', 2600);
+  });
+}
 /* ホストの生存ビート（ゲストが切断検知に使う） */
 setInterval(function () {
   if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta/hostBeat').set(Date.now());
@@ -11371,11 +11386,13 @@ document.getElementById('btnStartOnline').addEventListener('click', function () 
   var minPlayers = (((typeof CHEAT !== 'undefined' && CHEAT) || NET.cheatRoom) || (NET.meta && NET.meta.restored)) ? 1 : 2; // 神モードと復元ルームだけ1人開始可（通常ルームは2人未満をはじく）
   if (n < minPlayers || n > 8) return;
   initAudio();
+  if (NET.restoredRoom && NET.restoreSave && NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) { netStartOnlineNow(); return; } // セーブ復元：お手伝い編成は引き継ぐので選び直しダイアログは出さない
   if (n <= 3) {
     // 3人以下：開始前にホストだけにお手伝いダイアログを出す（ゲストはロビーで待機し、phase はまだ play にしない）
     showMatesDialog(function (sel) { NET.matesSel = sel; netStartOnlineNow(); });
     return;
   }
+  if (!NET.matesSel) NET.matesSel = [0, 0, 0]; // 4人以上で開始＝仲間なしを「選択」として記録する（後で人数が減って階を進んでも、初期並びの仲間が勝手についてこないように）
   netStartOnlineNow();
 });
 document.getElementById('btnLeave').addEventListener('click', function () {
