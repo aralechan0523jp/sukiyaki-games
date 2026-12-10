@@ -892,7 +892,7 @@ var SE = {
     noiseBurst(0.02, 0.008, 4200);
   },
   hurt: function () { beep(95, 0.12, 'sine', 0.15, 45); noiseBurst(0.08, 0.1, 500); }, // ダメージ音（2026-12-01に案1「重いドスッ」の短め版で決定）
-  slime: function (volMul) { // モンスターを殴った音「ドスッ上げ3」（2026-12-10決定。低音中心のドスッはスマホスピーカーで聞こえにくいため、芯を240→95Hzに上げ、520Hzのノックを足して音量も上げた版）：サイン240→95Hz（0.24秒）＋LP900Hzノイズ＋520→234Hzのノック。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（CPU仲間は0.5）
+  slime: function (volMul) { // モンスターを殴った音「ドスッ上げ3」（2026-12-10決定。低音中心のドスッはスマホスピーカーで聞こえにくいため、芯を240→95Hzに上げ、520Hzのノックを足して音量も上げた版）：サイン240→95Hz（0.24秒）＋LP900Hzノイズ＋520→234Hzのノック。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（CPU仲間は0.25）
     if (!AC || muted) return;
     var t0 = AC.currentTime;
     try { // ノイズの衝撃
@@ -3057,10 +3057,12 @@ function mineTile(tx, ty, tier, who) {
   }
   return true;
 }
-function damageSlime(s, dmg, dir, volMul) {
+function damageSlime(s, dmg, dir, volMul, by) {
   if (s.jump) return; // ジャンプ中（青・大型）は攻撃も被弾もなし
   if (NET.mode === 'guest') { netHitSlime(s, dmg, dir); return; }
   s.hp -= dmg; s.hurtT = 0.18;
+  // 打撃音の同期（ホスト）：誰が当てたかを world の fx に積み、ゲスト側で「他人の打撃音は25%」で鳴らす（自分の分は各画面で既に鳴っている）
+  if (typeof NET !== 'undefined' && NET.mode === 'host') { (NET.hitFx = NET.hitFx || []).push([Math.round(s.x), Math.round(s.y), by || (volMul === 0.25 ? 'cpu' : NET.uid)]); if (NET.hitFx.length > 12) NET.hitFx.splice(0, NET.hitFx.length - 12); }
   if (s.fly) { s.x += dir.x * 16; s.y += dir.y * 16; } // 飛行モンスターは壁をすり抜けるのでノックバックも直接移動
   else tryMove(s, dir.x * 16, dir.y * 16); // ノックバックも衝突判定付き：壁にめり込まず、手前で止まる／壁沿いに滑る
   addFloater(s.x, s.y - s.r - 8, '-' + dmg, '#ff9a8a');
@@ -5606,7 +5608,7 @@ function updateCompanions(dt) {
         var foeP = nearestSlime(c.x, c.y, GADO_FIGHT_RANGE);
         if (foeP) {
           if (moveToward(c, foeP.x, foeP.y, dt, foeP.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeP.x, foeP.y)) {
-            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }, 0.25); // ガドの攻撃は4（仲間共通の3より強い）。CPUの音は一律25%（2026-12-06に50%から変更）
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeP, 4 + partyBonus.atk, { x: Math.sign(foeP.x - c.x) || 1, y: 0 }, 0.25, 'cpu'); // ガドの攻撃は4（仲間共通の3より強い）。CPUの音は一律25%（2026-12-06に50%から変更）
           }
           return;
         }
@@ -5656,7 +5658,7 @@ function updateCompanions(dt) {
           c.fightA = null; // 敵がいない／追いすぎた：仕事に戻る
         } else {
           if (moveToward(c, foeL2.x, foeL2.y, dt, foeL2.r + 12) && c.atkCd <= 0 && !losBlocked(c.x, c.y, foeL2.x, foeL2.y)) {
-            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeL2, 3 + partyBonus.atk, { x: Math.sign(foeL2.x - c.x) || 1, y: 0 }, 0.25); // CPU仲間の音は一律25%（2026-12-06）
+            c.atkCd = 0.8; c.swingT = 0.2; damageSlime(foeL2, 3 + partyBonus.atk, { x: Math.sign(foeL2.x - c.x) || 1, y: 0 }, 0.25, 'cpu'); // CPU仲間の音は一律25%（2026-12-06）
           }
           return;
         }
@@ -8278,7 +8280,19 @@ function netIbSample(ib, now) {
   if (h.length === 1) return { x: last.x, y: last.y };
   var rt = now - NET_INTERP_DELAY;
   if (rt <= h[0].t) return { x: h[0].x, y: h[0].y };
-  if (rt >= last.t) return { x: last.x, y: last.y }; // 途絶時：最新点で保持（飛ばさない・巻き戻さない）
+  if (rt >= last.t) {
+    // 途絶時：最後の2点の速度で最大200msだけ予測してから保持する（カクツキ軽減。飛ばさない・巻き戻さない）
+    var over = rt - last.t;
+    if (over <= 200 && h.length >= 2) {
+      var pa = h[h.length - 2], pspan = last.t - pa.t;
+      if (pspan > 0) {
+        var pvx = (last.x - pa.x) / pspan, pvy = (last.y - pa.y) / pspan;
+        var pdx = pvx * over, pdy = pvy * over;
+        if (pdx * pdx + pdy * pdy <= 60 * 60) return { x: last.x + pdx, y: last.y + pdy }; // 予測は最大60pxまで
+      }
+    }
+    return { x: last.x, y: last.y };
+  }
   for (var i = h.length - 2; i >= 0; i--) {
     if (h[i].t <= rt) {
       var a = h[i], b = h[i + 1], span = b.t - a.t;
@@ -8311,9 +8325,10 @@ function netSnapAllInterp() {
   companions.forEach(function (c) { c._ib = null; c._snapInit = 0; });
 }
 
-/* リモートプレイヤーの受信位置を補間バッファへ記録する（players リスナーから呼ぶ。ゲストのみ） */
+/* リモートプレイヤーの受信位置を補間バッファへ記録する（players リスナーから呼ぶ。ホスト・ゲスト共通：
+   相手キャラの表示を滑らかにするため、ホスト側でもゲストの位置を補間する） */
 function netIbObservePlayers() {
-  if (NET.mode !== 'guest') return;
+  if (NET.mode === 'solo') return;
   var now = Date.now();
   Object.keys(NET.players).forEach(function (id) {
     if (id === NET.uid) return;
@@ -8335,7 +8350,7 @@ function netRemoteDrawList() {
     if (!r || typeof r.x !== 'number') return;
     var d = NET.disp[id];
     if (!d) { d = NET.disp[id] = { x: r.x, y: r.y }; }
-    var smp = (NET.mode === 'guest') ? netIbSample(NET.ibuf[id], Date.now()) : null;
+    var smp = netIbSample(NET.ibuf[id], Date.now()); // ホスト・ゲストとも補間表示（相手キャラのカクツキ軽減）
     if (smp) { d.x = smp.x; d.y = smp.y; }
     else if (NET.snapUntil && Date.now() < NET.snapUntil) { d.x = r.x; d.y = r.y; } // 階リセット直後（主にホスト側）：指数平滑で引きずらず即スナップ
     else { d.x += (r.x - d.x) * 0.35; d.y += (r.y - d.y) * 0.35; } // ホスト側と、バッファが溜まるまでの間は従来方式
@@ -8359,7 +8374,9 @@ function netRemoteDrawList() {
 
 /* ---------------- world スナップショット（ホスト→全員） ---------------- */
 function netBuildWorld() {
+  var fx = NET.hitFx || null; NET.hitFx = [];
   return {
+    fx: fx,
     t: Math.round(gameTime * 10) / 10,
     fire: Math.round(fireFuel * 100) / 100,
     ce: coreEnergy, cl: coreLv, cleared: cleared ? 1 : 0,
@@ -8407,6 +8424,7 @@ function applyWorld(w) {
   coreEnergy = w.ce || 0; coreLv = w.cl || 1;
   if (w.cleared && !cleared) { cleared = true; ended = true; showEnding(); }
   if (w.box) box = w.box;
+  if (w.fx) w.fx.forEach(function (f) { if (f[2] !== NET.uid) SE.slime(0.25); }); // 他人・CPUの打撃音はゲスト画面で25%（自分の分は攻撃時に100%で鳴らしている）
   if (w.sl) {
     var used = [];
     w.sl.forEach(function (a) {
@@ -8569,7 +8587,7 @@ function netProcessReq(q) {
   var rq = NET.players[q.u];
   switch (q.t) {
     case 'mine': mineTile(q.tx, q.ty, q.tier || 1, null); break;
-    case 'hitSlime': { var s = null; if (q.sid) { for (var hsi = 0; hsi < slimes.length; hsi++) if (slimes[hsi].sid === q.sid) { s = slimes[hsi]; break; } } if (!s) s = slimes[q.i]; if (s && !s.dead) damageSlime(s, q.dmg || 2, { x: q.dx || 0, y: q.dy || 0 }); break; } // 個体ID優先（旧ゲスト互換で番号も残す）
+    case 'hitSlime': { var s = null; if (q.sid) { for (var hsi = 0; hsi < slimes.length; hsi++) if (slimes[hsi].sid === q.sid) { s = slimes[hsi]; break; } } if (!s) s = slimes[q.i]; if (s && !s.dead) damageSlime(s, q.dmg || 2, { x: q.dx || 0, y: q.dy || 0 }, 0.25, q.u); break; } // 個体ID優先（旧ゲスト互換で番号も残す）。ホスト画面ではゲストの打撃音は25%
     case 'wood': {
       var w = woodBlocks[q.i];
       if (w && !w.taken) {
