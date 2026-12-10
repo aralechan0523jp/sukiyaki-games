@@ -1287,6 +1287,7 @@ var DOWN_TIME = 60, REVIVE_TIME = 15; // 気絶（60秒以内に、近くで15�
 var LOW_HP = 30, LOW_HUNGER = 25; // 自分のHP・空腹がこの値以下になったら警告表示（画面端パルス＋自分のバー点滅）
 var GADO_FIGHT_RANGE = 200; // ガド：誰かが倒れている時、自分の周囲この範囲（px）内にモンスターがいれば蘇生より戦闘を優先する
 var WAKE_TIME = 5; // 催眠ガスで寝ている仲間・プレイヤーを起こす作業時間（近くで5秒）
+var KUKU_COOK_CAP = 999999; // ククの自動料理：作り置き上限は無制限（2026-12-11 ユーザー指定。材料がある限り全料理を作り続ける）
 /* 料理・精錬・クラフトの注文キュー（別々のキュー・各最大20件・FIFO・同時進行OK。1品／1個／1件＝1ジョブ）
    精錬ジョブ {kind:'smelt',from,to,t,owner}（精錬キュー。注文時に鉱石＋木材を消費、1個10秒・離れていても進む）
    料理ジョブ {kind:'cook',give,name,cost,t,owner}（料理キュー。注文時に食材＋水1個を消費、1品3秒・焚き火の近くに人間がいる間だけ進む）
@@ -2195,6 +2196,7 @@ function makeCompanions() {
    コウモリ（bat）：HP20（基準値・スケールする）・攻撃6・速さ100、地下2階〜。飛行。3体グループで出現し、
      初期18体（6グループ）＋10秒ごとに3体（上限27）。ドロップなし
    基礎HP = 6 + 5日ごとのステップ（1〜5日目=6、6〜10日目=7…。階によらず1日目=6） */
+var SLIME_SID = 0; // スライムの個体ID（ホストが採番しスナップショットで同期。ゲストの攻撃はこのIDで対象を指定する）
 function makeSlime(x, y, kind) {
   var baseHp = 6 + Math.floor(Math.floor(gameTime / dayLen) / 5); // 基礎HP = 6 + 5日ごとのステップ（2026-12-06：階数スケーリング廃止＋日数も5日毎に緩和）
   var defs = {
@@ -2214,6 +2216,7 @@ function makeSlime(x, y, kind) {
   var d = defs[kind] || defs.green;
   var hp = d.fixed ? d.hp1 : Math.round(d.hp1 * baseHp / 6); // HPスケーリング：1日目（基礎HP6）で基準値と完全一致。全種が5日毎に伸びる（2026-12-06：エリートも固定をやめて同ルールに）
   return {
+    sid: ++SLIME_SID,
     x: x, y: y, r: d.r, big: d.big, kind: kind || 'green',
     fly: !!d.fly, elite: !!d.elite,
     hp: hp, maxhp: hp,
@@ -5536,6 +5539,7 @@ function findFetchDigTarget(c, shore) {
 }
 function updateCompanions(dt) {
   companions.forEach(function (c) {
+    if (!c.down && !c.out && c.hp > 0 && c.hp < c.maxhp) c.hp = Math.min(c.maxhp, c.hp + 0.3 * dt); // 仲間は少しずつ自然回復する（微量：毎秒0.3。気絶・脱落中は回復しない。2026-12-11 ユーザー指定）
     if (c.bubbleT > 0) c.bubbleT -= dt;
     if (c.hurtT > 0) c.hurtT -= dt;
     if (c.swingT > 0) c.swingT -= dt;
@@ -5693,7 +5697,7 @@ function updateCompanions(dt) {
       var fireF = facilities.filter(function (f) { return f.type === 'fire'; })[0];
       if (c.state === 'idle') {
         if (ripe) c.state = 'harvest';
-        else if ((((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4) || ((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < 4)) && fireFuel > 0) c.state = 'cook';
+        else if ((((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < KUKU_COOK_CAP) || ((box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) || ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < KUKU_COOK_CAP)) && fireFuel > 0) c.state = 'cook'; // ククは全料理を作る（焼いた肉→シチュー→焼ききのこの順。各料理ボックスに上限まで）
         else if (dryPlot && (box.water || 0) >= 1) c.state = 'waterPlot';
         else if (emptyPlot && boxMushKey()) c.state = 'plantPlot'; // 植え付けはピンクのみ
         else if ((box.water || 0) + (c.bag.water || 0) < 3 && findWaterShore()) c.state = 'goFetch'; // ボックスの水が3個未満なら湖へ汲みに行く
@@ -5760,7 +5764,7 @@ function updateCompanions(dt) {
               var cg = c.cookGive || 'grilledMush'; c.cookGive = null;
               addBox(cg, 1);
               SE.cookDoneKuku(0.5); // ククの自動料理の完成音はプレイヤーの50%（2026-12-02ユーザー指示）
-              sayBubble(c, cg === 'grilledMeat' ? '焼いた肉できたよ🍖' : '焼ききのこできたよ');
+              sayBubble(c, cg === 'grilledMeat' ? '焼いた肉できたよ🍖' : (cg === 'stew' ? 'シチューできたよ🍲' : '焼ききのこできたよ'));
               if (panelType === 'box') openPanel('box');
               c.state = 'idle';
             }
@@ -5769,12 +5773,15 @@ function updateCompanions(dt) {
         else if (moveToward(c, fireF.x + 10, fireF.y + 30, dt, 10)) {
           // 焚き火に着いた。プレイヤーの料理キューがある間は始めない。材料＋水は共有ボックスから使う
           if (!cookQueue.length) {
-            if ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < 4) {
-              addBox('mushroom', -1); addBox('water', -1);
-              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; SE.sizzle(0.5); // 焚き火の料理は1品3秒（プレイヤーと同じ）。調理開始でシュー（ククは音量50%）
-            } else if ((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < 4) {
+            if ((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < KUKU_COOK_CAP) {
               addBox('meat', -1); addBox('water', -1); // 焼いた肉も水1が必要（2026-12-05）
-              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMeat'; SE.sizzle(0.5);
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMeat'; SE.sizzle(0.5); // 焚き火の料理は1品3秒（プレイヤーと同じ）。調理開始でシュー（ククは音量50%）
+            } else if ((box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) {
+              addBox('mushroom', -2); addBox('jelly', -1); addBox('water', -1);
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'stew'; SE.sizzle(0.5);
+            } else if ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < KUKU_COOK_CAP) {
+              addBox('mushroom', -1); addBox('water', -1);
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; SE.sizzle(0.5);
             } else c.state = 'idle';
           }
           // 料理キューがある間は焚き火のそばで順番待ちする
@@ -8029,7 +8036,7 @@ function netHitSlime(s, dmg, dir) {
   s.predHp = Math.max(0, predBase - dmg); // 連続ヒットは予測同士で積み上げる（実HPには触らない＝二重計算にならない）
   addFloater(s.x, s.y - s.r - 8, '-' + dmg, '#ff9a8a');
   burst(s.x, s.y, (SLIME_COLORS[s.kind || 'green'] || SLIME_COLORS.green).burst, 6, 90); SE.slime();
-  netReq({ t: 'hitSlime', i: i, dmg: dmg, dx: dir.x, dy: dir.y });
+  netReq({ t: 'hitSlime', i: i, sid: s.sid || 0, dmg: dmg, dx: dir.x, dy: dir.y }); // 対象は個体IDで指定（配列の並び順はホストとゲストで違うため、番号だけだと別個体に当たる）
 }
 
 /* ---------------- 他プレイヤー（リモート）参照ヘルパー ---------------- */
@@ -8357,7 +8364,7 @@ function netBuildWorld() {
     fire: Math.round(fireFuel * 100) / 100,
     ce: coreEnergy, cl: coreLv, cleared: cleared ? 1 : 0,
     box: box,
-    sl: slimes.map(function (s) { return [Math.round(s.x), Math.round(s.y), s.kind, Math.round(s.hp), s.maxhp, Math.round(s.hopT * 10) / 10, s.faceX < 0 ? -1 : 1, s.aimT > 0 ? 1 : 0, Math.round(s.jumpH || 0), (s.squashT > 0 ? 1 : 0)]; }),
+    sl: slimes.map(function (s) { return [Math.round(s.x), Math.round(s.y), s.kind, Math.round(s.hp), s.maxhp, Math.round(s.hopT * 10) / 10, s.faceX < 0 ? -1 : 1, s.aimT > 0 ? 1 : 0, Math.round(s.jumpH || 0), (s.squashT > 0 ? 1 : 0), s.sid || 0]; }), // a[10]＝個体ID（ゲストの攻撃対象の特定用）
     ar: arrows.map(function (a) { return [Math.round(a.x), Math.round(a.y), Math.round(a.vx), Math.round(a.vy)]; }),
     bm: bombs.map(function (b) { return [b.id, Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), Math.round(b.t * 100) / 100, Math.round(b.dur * 100) / 100, b.big ? 1 : 0, b.cry ? 1 : 0]; }), // 爆弾（飛行中）：[id, 始点x, 始点y, 着弾x, 着弾y, 経過, 飛行時間]
     bx: booms.map(function (b) { return [b.id, Math.round(b.x), Math.round(b.y), b.seed || 0, b.big ? 1 : 0, b.cry ? 1 : 0]; }), // 爆発（見た目＋ゲスト側SE用）：[id, x, y, 連鎖の何発目か]
@@ -8418,7 +8425,7 @@ function applyWorld(w) {
       if (!s) { s = makeSlime(a[0], a[1], a[2]); slimes.push(s); s.x = a[0]; s.y = a[1]; }
       s._snap = true; used.push(s);
       if (a[9] && !s.sqSync && (a[2] === 'blue' || a[2] === 'redL' || a[2] === 'yellowL' || a[2] === 'purpleL') && typeof player !== 'undefined' && player) { var gl2 = dist2(a[0], a[1], player.x, player.y); if (gl2 < 620 * 620) { SE.land(1 - Math.sqrt(gl2) / 620 * 0.55); shake = Math.max(shake, 5 * (1 - Math.sqrt(gl2) / 620 * 0.6)); } } // ゲスト：着地の瞬間にズドン＋画面シェイク
-      s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5]; s.jumpH = a[8] || 0; s.sqSync = a[9] ? 1 : 0;
+      s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5]; s.jumpH = a[8] || 0; s.sqSync = a[9] ? 1 : 0; if (a[10]) s.sid = a[10]; // 個体IDを権威値で上書き（ゲスト側の採番と混ざらないように）
       s._ib = netIbPush(s._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       s.predHp = undefined; // 楽観表示の予測HPは権威値でリセット（予測は表示専用・ここで必ず整合させる）
       s.dead = a[3] <= 0; // HP0以下は死亡扱い（ゴブリンの復活待ちをゲストでも非表示にする）
@@ -8562,7 +8569,7 @@ function netProcessReq(q) {
   var rq = NET.players[q.u];
   switch (q.t) {
     case 'mine': mineTile(q.tx, q.ty, q.tier || 1, null); break;
-    case 'hitSlime': { var s = slimes[q.i]; if (s && !s.dead) damageSlime(s, q.dmg || 2, { x: q.dx || 0, y: q.dy || 0 }); break; }
+    case 'hitSlime': { var s = null; if (q.sid) { for (var hsi = 0; hsi < slimes.length; hsi++) if (slimes[hsi].sid === q.sid) { s = slimes[hsi]; break; } } if (!s) s = slimes[q.i]; if (s && !s.dead) damageSlime(s, q.dmg || 2, { x: q.dx || 0, y: q.dy || 0 }); break; } // 個体ID優先（旧ゲスト互換で番号も残す）
     case 'wood': {
       var w = woodBlocks[q.i];
       if (w && !w.taken) {
