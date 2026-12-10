@@ -467,9 +467,15 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 </div><div class="opt" data-theme="10" data-idx="2">
 <img data-k="10-2" alt="テーマ10 案2">
 <button type="button" class="pick" onclick="pick(10,2,this)">2<span class="radio"></span></button>
-</div><div class="opt other" data-theme="10" data-idx="3">
+</div><div class="opt" data-theme="10" data-idx="3">
+<img data-k="10-3" alt="テーマ10 案3">
+<button type="button" class="pick" onclick="pick(10,3,this)">3<span class="radio"></span></button>
+</div><div class="opt" data-theme="10" data-idx="4">
+<img data-k="10-4" alt="テーマ10 案4">
+<button type="button" class="pick" onclick="pick(10,4,this)">4<span class="radio"></span></button>
+</div><div class="opt other" data-theme="10" data-idx="5">
 <div class="otherbox">その他</div>
-<button type="button" class="pick" onclick="pick(10,3,this)">その他<span class="radio"></span></button>
+<button type="button" class="pick" onclick="pick(10,5,this)">その他<span class="radio"></span></button>
 </div></div><input type="text" class="memo" id="memo10" placeholder="コメントを入力（任意）"></section>
 <section class="card"><h2>11）あっかんべー</h2><div class="opts"><div class="opt" data-theme="11" data-idx="1">
 <img data-k="11-1" alt="テーマ11 案1">
@@ -2349,7 +2355,7 @@ h1 { text-align:center; font-size:26px; margin:8px 0 10px; }
 <div id="toast">データを更新したよん</div>
 <script>
 var NAMES = {1: "おっけー！", 2: "いってきます", 3: "ただいま", 4: "えらい！", 5: "ゲーム中〜", 6: "おはよう", 7: "連絡ちょうだい", 8: "元気です", 9: "幸せ〜", 10: "南無", 11: "あっかんべー", 12: "ごめん無理ー", 13: "理解不能", 14: "賛成でーす", 15: "お気に入り", 16: "癒され中...", 17: "いいね！", 18: "忙しいー！", 19: "待ってるよ！", 20: "どっか行こ！", 21: "ちがくないか？", 22: "えへっ", 23: "寝ます", 24: "なるほど", 25: "！！", 26: "うれしい", 27: "なんでよーもう！", 30: "予定どう？", 31: "はじめましょう", 32: "がんばるぞ", 28: "まだ？", 29: "考え中", 33: "伝達！", 34: "ババーン！", 35: "シャキーン！", 36: "やればできる！", 37: "おめでとう", 38: "何かいる？", 39: "またね！", 40: "祝！"};
-var OTHER = {1: 15, 2: 15, 3: 15, 4: 15, 5: 15, 6: 15, 7: 15, 8: 15, 9: 15, 10: 3, 11: 2, 12: 15, 13: 37, 14: 15, 15: 15, 16: 22, 17: 15, 18: 3, 19: 15, 20: 15, 21: 17, 22: 15, 23: 15, 24: 15, 25: 17, 26: 17, 27: 17, 30: 9, 31: 151, 32: 17, 28: 2, 29: 17, 33: 17, 34: 17, 35: 17, 36: 17, 37: 29, 38: 17, 39: 17, 40: 17};
+var OTHER = {1: 15, 2: 15, 3: 15, 4: 15, 5: 15, 6: 15, 7: 15, 8: 15, 9: 15, 10: 5, 11: 2, 12: 15, 13: 37, 14: 15, 15: 15, 16: 22, 17: 15, 18: 3, 19: 15, 20: 15, 21: 17, 22: 15, 23: 15, 24: 15, 25: 17, 26: 17, 27: 17, 30: 9, 31: 151, 32: 17, 28: 2, 29: 17, 33: 17, 34: 17, 35: 17, 36: 17, 37: 29, 38: 17, 39: 17, 40: 17};
 var THEME_LIST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40];
 var DECIDED = {};
 (function(){
