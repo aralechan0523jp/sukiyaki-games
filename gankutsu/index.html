@@ -1049,6 +1049,7 @@ var ITEMS = {
   mushroom:     { name: 'きのこ',       icon: '🍄' },
   mushroomB:    { name: '青キノコ',     icon: '🍄' },
   mushroomP:    { name: '紫キノコ',     icon: '🍄' },
+  mushroomY:    { name: '黄キノコ',     icon: '🍄' }, // 新アイテム（2026-12-10 追加。大樽爆弾の材料）
   jelly:        { name: 'ゼリー',       icon: '🟢' },
   redJelly:     { name: '赤いゼリー',   icon: '🔴' },
   blueJelly:    { name: '青いゼリー',   icon: '🔵' },
@@ -1101,10 +1102,10 @@ var ITEMS = {
   bombBig:      { name: '大樽爆弾',     icon: '💣' },
   bombCry:      { name: 'クリスタル爆弾', icon: '💣' }
 };
-var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','mushroom','mushroomB','mushroomP','jelly','redJelly','blueJelly','yellowJelly','water','meat','grilledMush','stew','grilledMeat','artifact','htorch','torch','bomb','bombBig','bombCry','revive']; // bombBig/bombCry を追加（階移動の持ち越し・死亡ドロップ・ボックス破壊散乱の対象にする。2026-12-10 不具合修正）
+var ITEM_ORDER = ['wood','stone','copperOre','ironOre','crystal','gold','copperIngot','ironIngot','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','mushroom','mushroomB','mushroomP','mushroomY','jelly','redJelly','blueJelly','yellowJelly','water','meat','grilledMush','stew','grilledMeat','artifact','htorch','torch','bomb','bombBig','bombCry','revive']; // bombBig/bombCry を追加（階移動の持ち越し・死亡ドロップ・ボックス破壊散乱の対象にする。2026-12-10 不具合修正）
 /* 共有ボックスパネル専用の表示順（ITEM_ORDER＝持ち物欄/ホットバーの順は変えない）。
    指定リストにないアイテムはアーティファクトの直前へ差し込み、表示から漏れないようにする */
-var BOX_PANEL_ORDER = ['grilledMush','stew','grilledMeat','water','wood','meat','mushroom','mushroomB','mushroomP','jelly','redJelly','blueJelly','yellowJelly','stone','copperOre','ironOre','copperIngot','ironIngot','crystal','htorch','torch','bomb','bombBig','bombCry','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','revive','gold','artifact']; // 2026-12-10 ユーザー指定の並び
+var BOX_PANEL_ORDER = ['grilledMush','stew','grilledMeat','water','wood','meat','mushroom','mushroomB','mushroomP','mushroomY','jelly','redJelly','blueJelly','yellowJelly','stone','copperOre','ironOre','copperIngot','ironIngot','crystal','htorch','torch','bomb','bombBig','bombCry','pick1','pick2','pick3','pick4','sword1','sword2','sword3','sword3_1','sword3_2','sword3_3','sword3_4','sword3_5','sword3_6','sword3_7','gloves1','gloves2','gloves3','gloves3_1','gloves3_2','gloves3_3','gloves3_4','gloves3_5','gloves3_6','gloves3_7','boots1','boots2','boots3','boots3_1','boots3_2','boots3_3','boots3_4','boots3_5','boots3_6','boots3_7','lantern','compass','revive','gold','artifact']; // 2026-12-10 ユーザー指定の並び
 function boxPanelOrder() {
   var order = BOX_PANEL_ORDER.filter(function (k) { return !!ITEMS[k]; });
   var extras = ITEM_ORDER.filter(function (k) { return order.indexOf(k) < 0; });
@@ -1161,11 +1162,21 @@ function tryMove(e, dx, dy) {
    中心タイルが固体でない場合は何もしない */
 function unstickEntity(e) {
   if (!e) return;
+  if (!collideCircle(e.x, e.y, e.r)) return; // どこにもめり込んでいなければ何もしない
+  // 一番近い「めり込まない位置」へ最小限だけ押し出す（中心が固体タイル内にある場合はもちろん、
+  // 中心は床でも体が施設・壁にめり込んでいる場合も救済する。施設の作り直し完了直後などに発生する）
+  for (var rad = 2; rad <= 84; rad += 2) {
+    for (var k = 0; k < 16; k++) {
+      var a = k / 16 * Math.PI * 2;
+      var nx = e.x + Math.cos(a) * rad, ny = e.y + Math.sin(a) * rad;
+      if (!collideCircle(nx, ny, e.r)) { e.x = nx; e.y = ny; return; }
+    }
+  }
+  // 最終手段：最も近い床タイルの中心へ
   var ctx = Math.floor(e.x / T), cty = Math.floor(e.y / T);
-  if (!isSolidTile(ctx, cty)) return;
-  for (var rad = 1; rad <= 8; rad++) {
-    for (var dy = -rad; dy <= rad; dy++) for (var dx = -rad; dx <= rad; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+  for (var rad2 = 1; rad2 <= 8; rad2++) {
+    for (var dy = -rad2; dy <= rad2; dy++) for (var dx = -rad2; dx <= rad2; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad2) continue;
       var tx = ctx + dx, ty = cty + dy;
       if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
       if (isSolidTile(tx, ty)) continue;
@@ -1244,8 +1255,11 @@ var REBUILD_COST = {
   fire:    { stone: 30, wood: 10, copperOre: 6 },
   box:     { stone: 20, wood: 10, copperOre: 6 }
 };
-/* 施設レベルアップ（2026-12-10追加）：壊れていない施設で何回でも。銅＝HP+10・速度+5%、鉄＝HP+20・速度+10%。
-   速度ボーナスは合計+200%（＝3倍）で頭打ち。コストの石・木材は共通で、インゴットだけ素材が変わる */
+/* 施設レベルアップ（2026-12-10追加）：銅＝HP+10・速度+5%（1ポイント）、鉄＝HP+20・速度+10%（2ポイント）。
+   強化ポイント（銅1・鉄2の換算）の合計30が天井。コア強化は10回が天井。コストの石・木材は共通で、インゴットだけ素材が変わる */
+var FAC_UP_MAX_PTS = 30, CORE_UP_MAX = 10;
+function facUpPts(f) { return (f.upC || 0) + (f.upI || 0) * 2; }
+function facUpRoom(f, mat) { if (!f) return false; if (mat === 'core') return (f.up || 0) < CORE_UP_MAX; return facUpPts(f) + (mat === 'iron' ? 2 : 1) <= FAC_UP_MAX_PTS; }
 var FAC_UP_COST = {
   furnace: { stone: 50, wood: 10, ingot: 10 },
   bench:   { stone: 40, wood: 12, ingot: 8 },
@@ -1259,7 +1273,7 @@ function facUpCost(type, mat) {
   c[mat === 'iron' ? 'ironIngot' : 'copperIngot'] = b.ingot;
   return c;
 }
-function facSpdBonus(f) { return Math.min(2, (f.upC || 0) * 0.05 + (f.upI || 0) * 0.10); } // 速度ボーナス（最大+200%＝3倍）
+function facSpdBonus(f) { return Math.min(1.5, facUpPts(f) * 0.05); } // 速度ボーナス（強化ポイント×5%、最大+150%＝2.5倍）
 function facSpdMul(f) { return 1 + facSpdBonus(f); }
 /* 壊れる前の修復コスト（固定値） */
 var REPAIR_COST = {
@@ -1376,9 +1390,9 @@ function applyCraftByKey(key) {
   else if (key === 'torch3') giveCrafted('torch', 5);
   else if (key === 'htorch') giveCrafted('htorch', 1);
   else if (key === 'medal') giveCrafted('gold', 1);
-  else if (key === 'bomb') giveCrafted('bomb', 1);
-  else if (key === 'bombBig') giveCrafted('bombBig', 1);
-  else if (key === 'bombCry') giveCrafted('bombCry', 1);
+  else if (key === 'bomb') giveCrafted('bomb', 3); // 爆弾は1回で3個できる
+  else if (key === 'bombBig') giveCrafted('bombBig', 3);
+  else if (key === 'bombCry') giveCrafted('bombCry', 3);
   else if (key === 'pick1') giveCrafted('pick1', 1);
   else if (key === 'pick2') giveCrafted('pick2', 1);
   else if (key === 'pick3') giveCrafted('pick3', 1);
@@ -1592,14 +1606,14 @@ var INV_CAP = {
   boots3_1: 3, boots3_2: 3, boots3_3: 3, boots3_4: 3, boots3_5: 3, boots3_6: 3, boots3_7: 3,
   lantern: 3, compass: 3,
   wood: 999, stone: 999, copperOre: 999, ironOre: 999, crystal: 999, copperIngot: 999, ironIngot: 999,
-  water: 999, mushroom: 999, mushroomB: 999, mushroomP: 999, jelly: 999, redJelly: 999, blueJelly: 999, yellowJelly: 999
+  water: 999, mushroom: 999, mushroomB: 999, mushroomP: 999, mushroomY: 999, jelly: 999, redJelly: 999, blueJelly: 999, yellowJelly: 999
 };
 function invCap(k) { var c = INV_CAP[k]; return c != null ? c : 99; }
 function invFull(k) { return (inv[k] || 0) >= invCap(k); }
 /* キノコ3色（2026-12-10）：通常キノコ（ピンク）は料理用、青キノコはランタンの材料、紫キノコは爆弾の材料。
    色は自然発生の時だけ抽選で決まり（ピンク90%／紫7%／水色3%）、手持ち・ボックス間の移動では変わらない */
-var MUSH_KEYS = ['mushroom', 'mushroomB', 'mushroomP'];
-function rollMushroom() { var r = Math.random(); return r < 0.90 ? 'mushroom' : (r < 0.99 ? 'mushroomP' : 'mushroomB'); } // 色抽選：ピンク90%／紫9%／青1%（2026-12-10 ユーザー指定）
+var MUSH_KEYS = ['mushroom', 'mushroomB', 'mushroomP', 'mushroomY']; // 黄は末尾に追加（同期の色番号を壊さない）
+function rollMushroom() { var r = Math.random(); return r < 0.85 ? 'mushroom' : (r < 0.95 ? 'mushroomP' : (r < 0.99 ? 'mushroomY' : 'mushroomB')); } // 色抽選：ピンク85%／紫10%／黄4%／青1%（2026-12-10 ユーザー指定）
 /* 植え付けに使える色（手持ち＋ボックスに1個以上ある最初の色。なければ null） */
 function plantMushKey() { return countPlus('mushroom') >= 1 ? 'mushroom' : null; } // 畑で育てるのはピンクのみ（2026-12-10 ユーザー指定）
 /* ボックス内の植え付け用キノコ（クク用：ボックスに1個以上ある最初の色。なければ null） */
@@ -2387,7 +2401,7 @@ var HOTBAR_ORDER = (function () {
     .concat(enh('sword3'), ['sword2', 'sword1'])
     .concat(['meat', 'grilledMush', 'stew', 'grilledMeat'])
     .concat(['htorch', 'torch', 'bomb', 'bombBig', 'bombCry'])
-    .concat(['wood', 'stone', 'copperOre', 'ironOre', 'crystal', 'copperIngot', 'ironIngot', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly'])
+    .concat(['wood', 'stone', 'copperOre', 'ironOre', 'crystal', 'copperIngot', 'ironIngot', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'mushroomY', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly'])
     .concat(['lantern', 'compass'], enh('gloves3'), ['gloves2', 'gloves1'], enh('boots3'), ['boots2', 'boots1'])
     .concat(['artifact', 'gold', 'revive']); // 2026-12-10 ユーザー指定：素材は篝火・爆弾の後、ランタン・方位磁石・グローブ・靴・貴重品は後ろ
   ITEM_ORDER.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); });
@@ -3694,6 +3708,7 @@ function startRepairWork(f) {
 /* レベルアップ作業の開始（7秒の近接作業・同時に1つだけ）。開始できたら true */
 function startUpgradeWork(f, mat) {
   if (!f || f.broken || f.upgrading) return false;
+  if (!facUpRoom(f, mat)) return false; // 天井（施設30ポイント／コア10回）
   if (NET.mode === 'guest') { netReq({ t: 'facUp', ftype: f.type, mat: mat }); return true; }
   f.upgrading = { t: 0, mat: mat };
   return true;
@@ -3702,6 +3717,7 @@ function startUpgradeWork(f, mat) {
 function orderFacUpgrade(f, mat) {
   var cost = facUpCost(f.type, mat);
   if (!cost || f.broken || f.upgrading) return;
+  if (!facUpRoom(f, mat)) { toast(mat === 'core' ? 'コアの強化は最大（10回）' : 'この施設の強化は最大（30ポイント）'); return; }
   if (!canAffordPlus(cost)) return;
   if (NET.mode === 'guest') {
     var bpU = boxPortionOf(cost);
@@ -4223,7 +4239,7 @@ function openPanel(type) {
     body.appendChild(upHead);
     if (upSecOpen) {
     var upHpNow = facObj.upC * 10 + facObj.upI * 20;
-    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：HP +' + upHpNow + (type !== 'box' ? '／作業スピード +' + Math.round(facSpdBonus(facObj) * 100) + '%' + (facSpdBonus(facObj) >= 2 ? '（最大）' : '') : '') + '</div>'));
+    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：HP +' + upHpNow + (type !== 'box' ? '／作業スピード +' + Math.round(facSpdBonus(facObj) * 100) + '%' : '') + '（強化ポイント ' + facUpPts(facObj) + '／30）</div>'));
     if (facObj.upgrading) {
       var upct2 = Math.floor(facObj.upgrading.t / UPGRADE_TIME * 100);
       body.appendChild(el('<div style="font-size:14px;line-height:1.7;">⬆️ <b>' + facObj.label + ' を強化中…</b></div>'));
@@ -4232,8 +4248,8 @@ function openPanel(type) {
     } else {
       (function () {
         var cC = facUpCost(type, 'copper'), cI = facUpCost(type, 'iron');
-        row(itemIconHtml('copperIngot'), '銅で強化', costText(cC) + '<br>HP+10' + (type !== 'box' ? '／作業スピード+5%' : ''), '強化', function () { orderFacUpgrade(facObj, 'copper'); }, !canAffordPlus(cC));
-        row(itemIconHtml('ironIngot'), '鉄で強化', costText(cI) + '<br>HP+20' + (type !== 'box' ? '／作業スピード+10%' : ''), '強化', function () { orderFacUpgrade(facObj, 'iron'); }, !canAffordPlus(cI));
+        row(itemIconHtml('copperIngot'), '銅で強化', costText(cC) + '<br>HP+10' + (type !== 'box' ? '／作業スピード+5%' : ''), '強化', function () { orderFacUpgrade(facObj, 'copper'); }, !canAffordPlus(cC) || !facUpRoom(facObj, 'copper'));
+        row(itemIconHtml('ironIngot'), '鉄で強化', costText(cI) + '<br>HP+20' + (type !== 'box' ? '／作業スピード+10%' : ''), '強化', function () { orderFacUpgrade(facObj, 'iron'); }, !canAffordPlus(cI) || !facUpRoom(facObj, 'iron'));
       })();
     }
     }
@@ -4244,8 +4260,8 @@ function openPanel(type) {
     var recipes = [
       { key: 'htorch', icon: itemIconHtml('htorch'), name: 'たいまつ', desc: '一定時間自分のまわりが明るくなる', cost: { wood: 1, stone: 4 }, show: true, done: false },
       { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
-      { key: 'lantern', icon: lanternIconHtml(), name: 'ランタン', desc: '自分のまわりが明るくなる', cost: { copperIngot: 10, blueJelly: 1, mushroomB: 3 }, show: true, done: false },
-      { key: 'compass', icon: itemIconHtml('compass'), name: '方位磁石', desc: 'アーティファクトのある方向を矢印で示す', cost: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3, mushroomB: 3, mushroomP: 3 }, show: true, done: false },
+      { key: 'lantern', icon: lanternIconHtml(), name: 'ランタン', desc: '自分のまわりが明るくなる', cost: { copperIngot: 10, blueJelly: 1, mushroomB: 1 }, show: true, done: false }, // 青キノコ3→1（2026-12-10 ユーザー指定）
+      { key: 'compass', icon: itemIconHtml('compass'), name: '方位磁石', desc: 'アーティファクトのある方向を矢印で示す', cost: { jelly: 1, redJelly: 1, blueJelly: 1, yellowJelly: 1, ironIngot: 3, mushroomB: 1, mushroomP: 1 }, show: true, done: false }, // 青・紫キノコは各1（2026-12-10 ユーザー指定）
       { key: 'pick1', icon: itemIconHtml('pick1'), name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
       { key: 'pick2', icon: itemIconHtml('pick2'), name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
       { key: 'pick3', icon: itemIconHtml('pick3'), name: '鉄のピッケル', desc: '', cost: { ironIngot: 20, stone: 50 }, show: true, done: false },
@@ -4263,9 +4279,9 @@ function openPanel(type) {
       { key: 'enhBoots' + (enhBoots + 1), icon: itemIconHtml('boots3_' + (enhBoots + 1)), name: 'クリスタルの靴+' + (enhBoots + 1), desc: '', cost: enhCost('boots3', enhBoots), show: bootsTier >= 3 && enhBoots < 7, done: false },
       { key: 'enhGloves' + (enhGloves + 1), icon: itemIconHtml('gloves3_' + (enhGloves + 1)), name: 'クリスタルのグローブ+' + (enhGloves + 1), desc: '', cost: enhCost('gloves3', enhGloves), show: glovesTier >= 3 && enhGloves < 7, done: false },
       { key: 'medal', icon: itemIconHtml('gold'), name: '幸せのメダル', desc: '精霊ガチャを呼び出せるメダル', cost: { redJelly: 1, ironIngot: 2 }, show: true, done: false },
-      { key: 'bomb', icon: itemIconHtml('bomb'), name: '樽爆弾', desc: '投げると連鎖爆発（壁・施設も壊れる）', cost: { wood: 5, jelly: 30, copperIngot: 12, mushroomP: 1 }, show: true, done: false },
-      { key: 'bombBig', icon: itemIconHtml('bombBig'), name: '大樽爆弾', desc: '投げると連鎖爆発（威力が大きい・導火線2秒）', cost: { wood: 5, jelly: 30, ironIngot: 12, mushroomP: 3 }, show: true, done: false },
-      { key: 'bombCry', icon: itemIconHtml('bombCry'), name: 'クリスタル爆弾', desc: '投げると連鎖爆発（最強・導火線1秒）', cost: { wood: 5, jelly: 30, crystal: 12, mushroomP: 5 }, show: true, done: false }
+      { key: 'bomb', icon: itemIconHtml('bomb'), name: '樽爆弾×3', desc: '投げると連鎖爆発（壁・施設も壊れる）。1回で3個できる', cost: { wood: 5, jelly: 30, copperIngot: 12, mushroomP: 1 }, show: true, done: false },
+      { key: 'bombBig', icon: itemIconHtml('bombBig'), name: '大樽爆弾×3', desc: '投げると連鎖爆発（威力が大きい・導火線2秒）。1回で3個できる', cost: { wood: 5, jelly: 30, ironIngot: 12, mushroomY: 1 }, show: true, done: false }, // 材料は黄キノコ1（2026-12-10 ユーザー指定）
+      { key: 'bombCry', icon: itemIconHtml('bombCry'), name: 'クリスタル爆弾×3', desc: '投げると連鎖爆発（最強・導火線1秒）。1回で3個できる', cost: { wood: 5, jelly: 30, crystal: 12, mushroomB: 1 }, show: true, done: false } // 紫キノコ5→青キノコ1（2026-12-10 ユーザー指定）
     ];
     recipes.forEach(function (rc) {
       if (!rc.show && !rc.done) return;
@@ -4388,14 +4404,14 @@ function openPanel(type) {
     coreUpHead.addEventListener('click', function () { coreUpSecOpen = !coreUpSecOpen; openPanel(type); });
     body.appendChild(coreUpHead);
     if (coreUpSecOpen) {
-    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回（光の範囲 +' + (facObj ? (facObj.up || 0) * 15 : 0) + 'px／そばの回復 +' + (facObj ? ((facObj.up || 0) * 0.3).toFixed(1) : '0.0') + '/秒）</div>'));
+    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回／10回（光の範囲 +' + (facObj ? (facObj.up || 0) * 15 : 0) + 'px／そばの回復 +' + (facObj ? ((facObj.up || 0) * 0.3).toFixed(1) : '0.0') + '/秒）' + (facObj && (facObj.up || 0) >= CORE_UP_MAX ? '（最大）' : '') + '</div>'));
     if (facObj && facObj.upgrading) {
       var cuct = Math.floor(facObj.upgrading.t / UPGRADE_TIME * 100);
       body.appendChild(el('<div style="font-size:14px;line-height:1.7;">⬆️ <b>コアを強化中…</b></div>'));
       body.appendChild(el('<div id="coreProgOuter"><div id="coreProgFill" style="width:' + cuct + '%;background:linear-gradient(90deg,#e8a33d,#ffd94d);"></div></div>'));
       body.appendChild(el('<div style="font-size:13px;color:#bdb2dd;">進みぐあい ' + cuct + '%（あと約 ' + Math.ceil(UPGRADE_TIME - facObj.upgrading.t) + ' 秒）</div>'));
     } else if (facObj) {
-      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }) + '<br>光の範囲+15px／そばの回復+0.3/秒', '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }));
+      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }) + '<br>光の範囲+15px／そばの回復+0.3/秒', '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }) || !facUpRoom(facObj, 'core'));
     }
     }
   }
@@ -4404,7 +4420,7 @@ function openPanel(type) {
 function closePanel() { panelType = null; upSecOpen = false; coreUpSecOpen = false; document.getElementById('panelWrap').classList.remove('open'); }
 document.getElementById('panelClose').addEventListener('click', closePanel);
 /* 「資材を入れる」対象：石・ゼリー（赤含む）・木材・鉱石・クリスタルのみ（2026-12-02に「全部入れる」から変更） */
-var BOX_MATERIALS = ['wood', 'stone', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly', 'copperOre', 'ironOre', 'crystal', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'meat', 'copperIngot', 'ironIngot'];
+var BOX_MATERIALS = ['wood', 'stone', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly', 'copperOre', 'ironOre', 'crystal', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'mushroomY', 'meat', 'copperIngot', 'ironIngot'];
 /* 共有ボックスへ手持ちの資材だけをまとめて入れる */
 function boxInAll() {
   var moved = false;
@@ -6020,7 +6036,7 @@ function loadGameSprites() {
   if (typeof ITEM_SPRITE_URLS !== 'undefined') { for (var k3 in ITEM_SPRITE_URLS) itemSpriteImgs[k3] = mk(ITEM_SPRITE_URLS[k3]); }
 }
 /* アイテムID → アイコン画像キー（画像があるアイテムだけ絵文字から画像アイコンに差し替える） */
-var ITEM_SPRITE_KEYS = { wood: 'item_wood', stone: 'item_stone', mushroom: 'item_mushroom', mushroomB: 'item_mushroom_blue', mushroomP: 'item_mushroom_purple', water: 'item_water', copperOre: 'copper_ore', ironOre: 'iron_ore', crystal: 'crystal', copperIngot: 'copper_ingot', ironIngot: 'iron_ingot', jelly: 'jelly', redJelly: 'red_jelly', blueJelly: 'blue_jelly', yellowJelly: 'yellow_jelly', lantern: 'lantern', sword1: 'item_sword1', sword2: 'item_sword2', sword3: 'item_sword3', pick1: 'item_pick1', pick2: 'item_pick2', pick3: 'item_pick3', pick4: 'item_pick4', boots1: 'item_boots1', boots2: 'item_boots2', boots3: 'item_boots3', gloves1: 'item_gloves1', gloves2: 'item_gloves2', gloves3: 'item_gloves3', sword3_1: 'item_sword3', sword3_2: 'item_sword3', sword3_3: 'item_sword3', sword3_4: 'item_sword3', sword3_5: 'item_sword3', sword3_6: 'item_sword3', sword3_7: 'item_sword3', boots3_1: 'item_boots3', boots3_2: 'item_boots3', boots3_3: 'item_boots3', boots3_4: 'item_boots3', boots3_5: 'item_boots3', boots3_6: 'item_boots3', boots3_7: 'item_boots3', gloves3_1: 'item_gloves3', gloves3_2: 'item_gloves3', gloves3_3: 'item_gloves3', gloves3_4: 'item_gloves3', gloves3_5: 'item_gloves3', gloves3_6: 'item_gloves3', gloves3_7: 'item_gloves3', gold: 'medal', artifact: 'artifact', torch: 'torch', htorch: 'htorch', bomb: 'item_bomb', bombBig: 'item_bomb_big', bombCry: 'item_bomb_crystal', compass: 'compass', grilledMush: 'grilledMush', stew: 'stew', meat: 'meat', grilledMeat: 'grilledMeat', revive: 'revive' };
+var ITEM_SPRITE_KEYS = { wood: 'item_wood', stone: 'item_stone', mushroom: 'item_mushroom', mushroomB: 'item_mushroom_blue', mushroomP: 'item_mushroom_purple', mushroomY: 'item_mushroom_yellow', water: 'item_water', copperOre: 'copper_ore', ironOre: 'iron_ore', crystal: 'crystal', copperIngot: 'copper_ingot', ironIngot: 'iron_ingot', jelly: 'jelly', redJelly: 'red_jelly', blueJelly: 'blue_jelly', yellowJelly: 'yellow_jelly', lantern: 'lantern', sword1: 'item_sword1', sword2: 'item_sword2', sword3: 'item_sword3', pick1: 'item_pick1', pick2: 'item_pick2', pick3: 'item_pick3', pick4: 'item_pick4', boots1: 'item_boots1', boots2: 'item_boots2', boots3: 'item_boots3', gloves1: 'item_gloves1', gloves2: 'item_gloves2', gloves3: 'item_gloves3', sword3_1: 'item_sword3', sword3_2: 'item_sword3', sword3_3: 'item_sword3', sword3_4: 'item_sword3', sword3_5: 'item_sword3', sword3_6: 'item_sword3', sword3_7: 'item_sword3', boots3_1: 'item_boots3', boots3_2: 'item_boots3', boots3_3: 'item_boots3', boots3_4: 'item_boots3', boots3_5: 'item_boots3', boots3_6: 'item_boots3', boots3_7: 'item_boots3', gloves3_1: 'item_gloves3', gloves3_2: 'item_gloves3', gloves3_3: 'item_gloves3', gloves3_4: 'item_gloves3', gloves3_5: 'item_gloves3', gloves3_6: 'item_gloves3', gloves3_7: 'item_gloves3', gold: 'medal', artifact: 'artifact', torch: 'torch', htorch: 'htorch', bomb: 'item_bomb', bombBig: 'item_bomb_big', bombCry: 'item_bomb_crystal', compass: 'compass', grilledMush: 'grilledMush', stew: 'stew', meat: 'meat', grilledMeat: 'grilledMeat', revive: 'revive' };
 /* DOM表示用：画像があるアイテムは <img>、無いアイテムは従来の絵文字を返す（lanternIconHtml と同じ流儀） */
 function itemIconHtml(id) {
   var key = ITEM_SPRITE_KEYS[id];
@@ -8841,7 +8857,7 @@ function netProcessReq(q) {
       // レベルアップのボックス払い：ホストがボックス残量を検証・差し引いてから作業を開始する
       var f7 = facByType(q.ftype);
       var uc7 = facUpCost(q.ftype, q.mat);
-      if (f7 && uc7 && !f7.broken && !f7.upgrading && netVerifyBoxPay(q, uc7)) {
+      if (f7 && uc7 && !f7.broken && !f7.upgrading && facUpRoom(f7, q.mat) && netVerifyBoxPay(q, uc7)) { // 天井（30ポイント）もホスト側で検証
         netDeductBox(q.boxCost);
         f7.upgrading = { t: 0, mat: q.mat };
         netSendEvent(q.u, { type: 'toast', msg: f7.label + ' を強化中（' + UPGRADE_TIME + '秒）' });
