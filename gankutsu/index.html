@@ -241,7 +241,7 @@
       <div class="nameRow"><span style="color:#ffe9c9;font-weight:700">名前</span><input id="inName" maxlength="10" placeholder="名前を入力" autocomplete="off"></div>
       <div id="charGrid"></div>
       <button class="bigBtn goldBtn" id="btnCreate">🏠 ルームを作る</button>
-      <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 コードで参加</button></div>
+      <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
       <div id="titleErr"></div>
       <button class="bigBtn sub2" id="btnSolo">1人で練習</button>
       <button class="bigBtn sub2" id="btnHelpTitle">❓ 遊び方</button>
@@ -7803,10 +7803,28 @@ function enterRoom(code, asHost) {
   }
   attachNetListeners();
   document.getElementById('titleScr').style.display = 'none';
-  document.getElementById('lobbyScr').style.display = 'flex';
-  renderLobbyList();
-  if (asHost && NET.restoreSave) setTimeout(netAutoStartRestored, 800); // セーブ復元の部屋は待ち合わせ画面で待たずに即開始する（後から入る人は途中参加になる）
+  if (asHost && NET.restoreSave) {
+    // セーブ復元のホストは参加待ち画面を出さない（自動開始までの0.8秒に「退出する」等を誤タップできる問題への対策。2026-12-12 ユーザー承認の案）
+    showRestoreLoading();
+    setTimeout(netAutoStartRestored, 800); // 待ち合わせ画面で待たずに即開始する（後から入る人は途中参加になる）
+    setTimeout(function () { // 保険：3秒たっても始まらなかったら参加待ち画面を出して手動で開始できるようにする
+      if (!NET.started && NET.restoreSave) { hideRestoreLoading(); document.getElementById('lobbyScr').style.display = 'flex'; renderLobbyList(); }
+    }, 3000);
+  } else {
+    document.getElementById('lobbyScr').style.display = 'flex';
+    renderLobbyList();
+  }
 }
+var restoreLoadEls = null;
+function showRestoreLoading() {
+  if (restoreLoadEls) { restoreLoadEls.wrap.style.display = 'flex'; return; }
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:#14101f;color:#ffe9c9;font-size:18px;font-weight:900;';
+  wrap.textContent = '💾 セーブから再開しています…';
+  document.body.appendChild(wrap);
+  restoreLoadEls = { wrap: wrap };
+}
+function hideRestoreLoading() { if (restoreLoadEls) { restoreLoadEls.wrap.remove(); restoreLoadEls = null; } }
 function renderLobbyList() {
   var list = document.getElementById('lobbyList'); if (!list || NET.started) return;
   var ids = Object.keys(NET.players);
@@ -7959,6 +7977,7 @@ function startOnlineGame(seed) {
   netSnapAllInterp(); // 階リセット（ゲストは meta.rst 適用時もここを通る）：補間履歴を捨てて新配置へ即スナップ（フェードイン後のスライド防止）
   document.getElementById('lobbyScr').style.display = 'none';
   document.getElementById('titleScr').style.display = 'none';
+  hideRestoreLoading(); // 復元ホストの読み込み画面も閉じる
   var humans = Object.keys(NET.players).length || 1;
   startGameCore(seed || 1, humans);
   if (NET.restoreSave || NET.preSave || NET.lateJoin) { if ((inv.pick1 || 0) > 0) addInv('pick1', -1); refreshHotbar(); } // セーブ復元・途中参加は丸裸スタート（初期装備の石ピッケルを配らない）
