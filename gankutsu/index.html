@@ -7860,7 +7860,7 @@ function attachNetListeners() {
     if (NET.mode === 'guest' && NET.started) {
       if (m.gov && m.gov !== NET.lastGov) { NET.lastGov = m.gov; gameOverActive = true; showGameOver(); }
       if (m.saveCd && m.saveCd !== NET.lastSaveCd) { NET.lastSaveCd = m.saveCd; showSaveCountdown(m.saveCd); } // セーブのカウントダウン開始
-      if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
+      if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
       if (m.saveHold && !NET._saveHold) { NET._saveHold = true; WORLD_FROZEN = true; hideSaveCountdown(); toast('💾 ホストがセーブの確認中…', 2600); } // 最終確認中は世界停止に追随
       if (!m.saveHold && NET._saveHold) { NET._saveHold = false; if (!m.frozen) WORLD_FROZEN = false; }
       if (m.offer && m.offer !== NET.lastOffer) { NET.lastOffer = m.offer; startOfferCutscene(true, !!m.offerEnd); } // 献上演出を全員で同期再生
@@ -7963,8 +7963,9 @@ function startOnlineGame(seed) {
   startGameCore(seed || 1, humans);
   if (NET.restoreSave || NET.preSave || NET.lateJoin) { if ((inv.pick1 || 0) > 0) addInv('pick1', -1); refreshHotbar(); } // セーブ復元・途中参加は丸裸スタート（初期装備の石ピッケルを配らない）
   if (NET.mode === 'host' && NET.restoreSave) { // セーブ復元（ホスト）：生成直後に状態を上書きし、セーブは消費する（読み込んだら消える＝事故・強制終了でも巻き戻せない）
+    var restoredAt = NET.restoreSave.at || 0;
     netApplySaveHost(NET.restoreSave); NET.restoreSave = null;
-    setTimeout(function () { netDeleteSave(); }, 45000); // ゲストの取りこぼし対策に少し遅らせて消す
+    setTimeout(function () { netConsumeRestoredSave(restoredAt); }, 45000); // ゲストの取りこぼし対策に少し遅らせて消す（復元したセーブ本人だけを消す）
   }
   if (NET.mode === 'guest' && NET.lateJoin) { // 途中参加：現在の全差分（掘った壁・壁の残HP・経過時間）をホストへ請求する
     NET._tilesApplied = false;
@@ -8008,7 +8009,8 @@ function netBuildSave() {
     matesSel: (NET.matesSel && NET.matesSel.length === 3) ? NET.matesSel.slice() : null, // お手伝い編成も引き継ぐ
     chests: chests.map(function (c) { return [c.content, c.opened ? 1 : 0, c.gone ? 1 : 0, c.hp]; }),
     shrooms: shrooms.map(function (sm) { return [sm.key, sm.taken ? 1 : 0]; }),
-    plots: plots.map(function (p) { return [p.planted ? 1 : 0, p.key || '', p.stage || 0, p.wet ? 1 : 0]; }),
+    plots: plots.map(function (p) { return [p.planted ? 1 : 0, p.key || '', p.stage || 0, p.wet ? 1 : 0, Math.round((p.timer || 0) * 10) / 10]; }), // 5番目は段階内の育ち具合（タイマー）も引き継ぐ
+    tc: torches.map(function (t) { return [t.tx, t.ty, t.hp == null ? 3 : t.hp]; }), // 置いた篝火（世界同期 w.tc と同じ形）
     wood: woodBlocks.map(function (w) { return [w.hp, w.taken ? 1 : 0, Math.round(w.respawnT || 0)]; }),
     cleared: (typeof cleared !== 'undefined' && cleared) ? 1 : 0, ended: (typeof ended !== 'undefined' && ended) ? 1 : 0
   };
@@ -8039,6 +8041,7 @@ function netApplySaveHost(sv) {
   (sv.fac || []).forEach(function (a) {
     var f = facByType(a[0]); if (!f) return;
     f.hp = a[1]; f.broken = !!a[2]; f.up = a[3] || 0; f.upC = a[4] || 0; f.upI = a[5] || 0; f.upgrading = null;
+    f.maxhp = 100 + (f.upC || 0) * 10 + (f.upI || 0) * 20; // 最大HPは強化から再計算する（戻し忘れると HP 130/100 のような表示になり修理もできなくなった）
   });
   partyBonus = { hp: (sv.pb || {}).hp || 0, hunger: (sv.pb || {}).hunger || 0, atk: (sv.pb || {}).atk || 0, speed: (sv.pb || {}).speed || 0 };
   if (player) { player.hp = pMaxHp(); player.hunger = pMaxHu(); } // 再開時はHP・空腹マックス（精霊ボーナス込みの最大値まで）
@@ -8054,7 +8057,8 @@ function netApplySaveHost(sv) {
   });
   (sv.chests || []).forEach(function (a, i) { var c = chests[i]; if (!c) return; c.content = a[0]; c.opened = !!a[1]; c.gone = !!a[2]; c.hp = a[3]; });
   (sv.shrooms || []).forEach(function (a, i) { var sm = shrooms[i]; if (!sm) return; sm.key = a[0]; sm.taken = !!a[1]; });
-  (sv.plots || []).forEach(function (a, i) { var p = plots[i]; if (!p) return; p.planted = !!a[0]; p.key = a[1] || undefined; p.stage = a[2] || 0; p.wet = !!a[3]; });
+  (sv.plots || []).forEach(function (a, i) { var p = plots[i]; if (!p) return; p.planted = !!a[0]; p.key = a[1] || undefined; p.stage = a[2] || 0; p.wet = !!a[3]; p.timer = a[4] || 0; });
+  torches = (sv.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; }); // 置いた篝火を戻す（ゲストは world スナップショットの w.tc で受け取る）
   (sv.wood || []).forEach(function (a, i) { var w = woodBlocks[i]; if (!w) return; w.hp = a[0]; w.taken = !!a[1]; w.respawnT = a[2] || 0; });
   if (typeof cleared !== 'undefined') cleared = !!sv.cleared;
   if (typeof ended !== 'undefined') ended = !!sv.ended;
@@ -8067,6 +8071,16 @@ function netApplySaveGuest(sv) { // ゲスト：マップ差分はセーブか�
   if (player) { player.hp = pMaxHp(); player.hunger = pMaxHu(); } // 再開時はHP・空腹マックス（精霊ボーナス込み）
 }
 function netDeleteSave() { if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('save').remove(); }
+/* 復元の消費削除：45秒タイマーが発火した時点でセーブが「復元した当人」のままの時だけ消す。
+   無条件に消すと、復元後すぐ（45秒以内に）新しくセーブし直した場合に新しいセーブまで消えてしまい、
+   phase='saved' だけが残って同じコードで二度と入れなくなった（2026-12-12 動画で確認） */
+function netConsumeRestoredSave(restoredAt) {
+  if (NET.mode !== 'host' || !NET.roomRef || !restoredAt) return;
+  NET.roomRef.child('save').once('value').then(function (s) {
+    var sv = s.val();
+    if (sv && sv.at === restoredAt) NET.roomRef.child('save').remove();
+  }).catch(function () {});
+}
 var _dmgPingLast = 0;
 function netNoteSaveDamage() { // プレイヤー/施設がダメージを受けた（セーブのカウントダウン判定用。モンスター・爆弾・空腹すべて含む）
   if (NET.mode === 'host') NET.lastDmgT = Date.now();
@@ -8157,43 +8171,64 @@ function netFarPlayerFromCore() { // コアから離れているプレイヤー�
   }
   return null;
 }
+function netLowStatPlayerName() { // HPか空腹が25以下のプレイヤーの名前を返す（セーブ→復帰で全回復になるため、瀕死セーブの抜け道を防ぐ。2026-12-12 ユーザー指定。本人含む全プレイヤーが対象、気絶中は気絶チェック側で弾くので対象外）
+  if (player && !player.down && (player.hp <= 25 || player.hu <= 25)) return myName || 'ホスト';
+  var ids = Object.keys(NET.players);
+  for (var i = 0; i < ids.length; i++) {
+    var p = NET.players[ids[i]];
+    if (!p || p.down) continue;
+    if ((typeof p.hp === 'number' && p.hp <= 25) || (typeof p.hu === 'number' && p.hu <= 25)) return p.name || 'ゲスト';
+  }
+  return null;
+}
 function netStartSaveGuard() { // コアパネルの「セーブして中断」：10秒カウントダウン（プレイヤー/施設がモンスターから被弾したら中止）→ 世界停止 → 最終確認
   if (NET.mode !== 'host' || !NET.roomRef || NET.saveGuard) return;
   var downName = null; // プレイヤー（ホスト・ゲスト）の気絶もセーブ不可（気絶したまま保存して助かる抜け道を防ぐ）
   if (player && player.down) downName = myName || 'ホスト';
   if (!downName) Object.keys(NET.players).forEach(function (id) { var p = NET.players[id]; if (!downName && p && p.down) downName = p.name || 'ゲスト'; });
   if (downName) { toast('😵 ' + downName + ' が気絶している間はセーブできない', 3400); return; }
-  if (Object.keys(NET.players).length > 1) { var far0 = netFarPlayerFromCore(); if (far0) { toast('🚶 ' + far0 + ' がコアの近くにいないのでセーブできない（全員集合してから）', 3600); return; } }
+  { var far0 = netFarPlayerFromCore(); if (far0) { toast('🚶 ' + far0 + ' がコアの近くにいないのでセーブできない（全員集合してから）', 3600); return; } } // 人数に関係なく常にチェック（1人でもホスト本人が離れていたら不可。2026-12-12：人数ゲートを外した）
+  var low0 = netLowStatPlayerName();
+  if (low0) { toast('💔 ' + low0 + ' のHPか空腹が25以下なのでセーブできない（回復してから）', 3600); return; }
   if (WORLD_FROZEN || (typeof offerCut !== 'undefined' && offerCut) || (typeof spiritOffer !== 'undefined' && spiritOffer) || (typeof rouletteState !== 'undefined' && rouletteState)) { toast('今はセーブできない', 2400); return; }
   var boxFac0 = facByType('box');
   if (boxFac0 && boxFac0.broken) { toast('📦 共有ボックスが壊れている間はセーブできない（直してから）', 3400); return; } // 壊れていると中身が地面に散っていて、セーブに残らないため
   NET.lastDmgT = 0;
   NET.saveGuard = { start: Date.now() };
-  NET.roomRef.child('meta').update({ saveCd: NET.saveGuard.start, saveAbort: 0, saveHold: 0 });
+  NET.roomRef.child('meta').update({ saveCd: NET.saveGuard.start, saveAbort: 0, saveHold: 0, saveFar: 0, saveLow: 0 });
   showSaveCountdown(NET.saveGuard.start);
   saveGuardTimer = setInterval(function () {
     if (!NET.saveGuard) { clearInterval(saveGuardTimer); saveGuardTimer = null; return; }
     if (NET.lastDmgT && NET.lastDmgT >= NET.saveGuard.start) { // 被弾したので中止
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now() });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0 });
       hideSaveCountdown();
       toast('⚠️ ダメージを受けたのでセーブを中止した', 3200);
       return;
     }
-    if (Object.keys(NET.players).length > 1) { var far1 = netFarPlayerFromCore(); if (far1) { // カウントダウン中に誰かがコアから離れたら中止
+    { var far1 = netFarPlayerFromCore(); if (far1) { // カウントダウン中に誰かがコアから離れたら中止（1人プレイでもホスト本人を監視する。人数ゲートがあるとソロで離れ放題だった）
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: far1 });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: far1, saveLow: 0 });
       hideSaveCountdown();
       toast('🚶 ' + far1 + ' がコアから離れたのでセーブを中止した', 3200);
       return;
     } }
+    var low1 = netLowStatPlayerName();
+    if (low1) { // カウントダウン中に誰かのHPか空腹が25以下になったら中止（空腹は時間で減るので開始時チェックだけでは抜ける）
+      clearInterval(saveGuardTimer); saveGuardTimer = null;
+      NET.saveGuard = null;
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: low1 });
+      hideSaveCountdown();
+      toast('💔 ' + low1 + ' のHPか空腹が25以下になったのでセーブを中止した', 3200);
+      return;
+    }
     var boxFac1 = facByType('box');
     if (boxFac1 && boxFac1.broken) { // カウントダウン中に（爆弾などで）ボックスが壊れたら中止
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now() });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0 });
       hideSaveCountdown();
       toast('📦 共有ボックスが壊れたのでセーブを中止した', 3200);
       return;
@@ -11291,7 +11326,15 @@ document.getElementById('btnJoin').addEventListener('click', function () {
       });
       return;
     }
-    if (m.phase && m.phase !== 'lobby') { titleError('そのルームはもう始まっています'); return; }
+    if (m.phase && m.phase !== 'lobby') {
+      if (m.phase === 'saved' && !sv) { // セーブが無いのに phase='saved' だけ残った部屋：締め出さずホストとして引き継ぐ（シード・神モードは部屋のものを引き継ぐ）
+        NET.seed = m.seed || NET.seed;
+        NET.cheatRoom = !!m.cheat;
+        enterRoom(code, true);
+        return;
+      }
+      titleError('そのルームはもう始まっています'); return;
+    }
     // ロビー状態の部屋：ホストが本当にいるかを確認する（ホストがロビーから抜けた部屋は phase が 'lobby' のまま残り、セーブがあっても復元に入れず、入った人が「ホスト不在のロビー」で待ちぼうけになる事故があった）
     netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
       var pv = ps.val() || {};
@@ -11402,12 +11445,10 @@ function showMatesDialog(cb) {
   refreshMatesModal();
   matesEls.wrap.style.display = 'flex';
 }
-function netAutoStartRestored() { // セーブ復元ホストの自動開始：お手伝い編成がセーブにあれば待ち合わせを飛ばして即開始。無い古いセーブだけ従来どおりロビーで手動開始
+function netAutoStartRestored() { // セーブ復元ホストの自動開始：待ち合わせを飛ばして即開始する。お手伝い編成がセーブにあれば引き継ぎ、無いセーブでも標準編成（netDefaultCompanions の補充ルール）で自動開始する（2026-12-12 ユーザー指定。以前は編成なしだとロビーで止まってタップが必要だった）
   if (!NET.isHost || NET.started || !NET.restoreSave || !NET.roomRef) return;
-  if (NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) {
-    NET.matesSel = NET.restoreSave.matesSel.slice();
-    netStartOnlineNow();
-  }
+  if (NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) NET.matesSel = NET.restoreSave.matesSel.slice();
+  netStartOnlineNow();
 }
 function netStartOnlineNow() {
   NET.roomRef.child('tiles').remove();
@@ -11424,7 +11465,7 @@ document.getElementById('btnStartOnline').addEventListener('click', function () 
   var minPlayers = (((typeof CHEAT !== 'undefined' && CHEAT) || NET.cheatRoom) || (NET.meta && NET.meta.restored)) ? 1 : 2; // 神モードと復元ルームだけ1人開始可（通常ルームは2人未満をはじく）
   if (n < minPlayers || n > 8) return;
   initAudio();
-  if (NET.restoredRoom && NET.restoreSave && NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) { netStartOnlineNow(); return; } // セーブ復元：お手伝い編成は引き継ぐので選び直しダイアログは出さない
+  if (NET.restoredRoom && NET.restoreSave) { if (NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) NET.matesSel = NET.restoreSave.matesSel.slice(); netStartOnlineNow(); return; } // セーブ復元：編成があれば引き継ぎ、無くても標準編成で開始（選び直しダイアログは出さない。自動開始と同じ扱い）
   if (n <= 3) {
     // 3人以下：開始前にホストだけにお手伝いダイアログを出す（ゲストはロビーで待機し、phase はまだ play にしない）
     showMatesDialog(function (sel) { NET.matesSel = sel; netStartOnlineNow(); });
