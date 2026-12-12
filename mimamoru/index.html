@@ -316,9 +316,14 @@
       <button type="button" id="btn-role" class="set-row"><span>役割切替</span><span class="set-note" id="role-switch-note"></span></button>
       <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span><span class="set-note">機種変更に備える</span></button>
+      <button type="button" id="btn-preset-edit" class="set-row"><span>プリセット編集</span><span class="set-note">🍓🍅🍎 ›</span></button>
+      <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
+    </div>
+    <div class="card hidden" id="preset-edit-card">
+      <h2>プリセット編集</h2>
       <div id="preset-editor"></div>
       <button type="button" id="btn-preset-reset" class="set-row"><span>プリセットを初期値に戻す</span><span class="set-note">🍓🍅🍎</span></button>
-      <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
+      <button type="button" id="btn-preset-back" class="set-row"><span>設定に戻る</span><span class="set-note">‹</span></button>
     </div>
   </section>
 </main>
@@ -333,6 +338,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213o"></script>
+<script src="app.js?v=20261213p"></script>
 </body>
 </html>

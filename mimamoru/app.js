@@ -49,6 +49,10 @@ function applyTab() {
   $("rename-note").textContent = myProfile.display_name + " ›";
   const settings = currentTab === "settings";
   $("view-settings").classList.toggle("hidden", !settings);
+  if (!settings) {
+    $("preset-edit-card").classList.add("hidden");
+    $("btn-preset-edit").closest(".card").classList.remove("hidden");
+  }
   $("view-performer").classList.toggle("hidden", settings || !performer);
   $("view-supervisor").classList.toggle("hidden", settings || performer);
   const panels = performer
@@ -1280,6 +1284,16 @@ function renderPresetEditor() {
 }
 renderPresetChips();
 renderPresetEditor();
+$("btn-preset-edit").addEventListener("click", () => {
+  $("preset-edit-card").classList.remove("hidden");
+  $("btn-preset-edit").closest(".card").classList.add("hidden");
+  window.scrollTo({ top: 0 });
+});
+$("btn-preset-back").addEventListener("click", () => {
+  $("preset-edit-card").classList.add("hidden");
+  $("btn-preset-edit").closest(".card").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+});
 $("btn-preset-reset").addEventListener("click", () => {
   if (!window.confirm("プリセットを初期値に戻しますか？")) return;
   presets = PRESET_DEFAULTS.map((p) => ({ ...p }));
