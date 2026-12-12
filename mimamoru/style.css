@@ -612,7 +612,7 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 10px;
   white-space: nowrap;
   padding: 10px 0;
 }
