@@ -507,11 +507,12 @@ body.dark .form-grid .cell label { color: #9ca3af; }
 body.dark .form-grid .cell .custom-min { border-top-color: #333; }
 
 /* 待機画面のプレビューリング */
-.preview-wrap { width: 168px; height: 168px; margin: 2px auto 4px; }
-.preview-ring .track { stroke: var(--accent); }
+.preview-wrap { width: 144px; height: 144px; margin: 0 auto 2px; }
+#timer-idle .preview-ring .track { stroke: var(--accent); }
+body.dark #timer-idle .preview-ring .track { stroke: var(--accent); }
 .preview-ring .prog { stroke: #e5e7eb; transition: none; }
 body.dark .preview-ring .prog { stroke: #333; }
-.preview-wrap .timer-time { font-size: 38px; }
+.preview-wrap .timer-time { font-size: 34px; }
 
 /* 下部タブメニュー */
 .tabbar {
@@ -584,7 +585,8 @@ body.dark .live-card { border-color: #2a2a33; background: #14141b; }
 .live-name { font-size: 17px; font-weight: 800; }
 .live-wrap { width: 216px; height: 216px; margin: 10px auto 2px; }
 .live-wrap .timer-time { font-size: 46px; }
-.live-ring .track { stroke: var(--live-accent, #ec4899); }
+.live-card .live-ring .track { stroke: var(--live-accent, #ec4899); }
+body.dark .live-card .live-ring .track { stroke: var(--live-accent, #ec4899); }
 .live-ring .prog { stroke: #e5e7eb; transition: stroke-dashoffset 0.5s linear; }
 body.dark .live-ring .prog { stroke: #333; }
 .live-info { text-align: center; color: #6b7280; font-size: 13px; margin: 6px 0 0; }
