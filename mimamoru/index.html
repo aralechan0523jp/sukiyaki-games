@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>監視でサボり防止⁉︎みまもるイチゴちゃんタイマー</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../pomodoro/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../pomodoro/icons/icon-192.png">
+<meta name="theme-color" content="#e8382f">
+<meta name="apple-mobile-web-app-title" content="みまもるイチゴちゃん">
+<link rel="stylesheet" href="style.css?v=20261212a">
+</head>
+<body>
+<main>
+  <div class="theme-row topbar"><span class="theme-left"><button type="button" id="account-label" class="name-pill hidden" title="クリックで名前を変更"></button></span><button id="btn-theme" type="button" class="theme-toggle">🌙 ダーク</button></div>
+
+  <!-- Supabase 未設定の案内（config.js が無い / プレースホルダのまま） -->
+  <div id="view-unconfigured" class="notice hidden">
+    <strong>Supabase が未設定です。</strong>
+    <p>
+      このページと同じ場所に <code>config.js</code> を置き、
+      Supabase の URL と anon key を設定してください。
+      お手本は <code>config.example.js</code>、手順は README.md にあります。
+    </p>
+  </div>
+
+  <!-- ログイン / 新規登録 -->
+  <section id="view-auth" class="card hidden">
+    <h2>ログイン</h2>
+    <label for="auth-email">メールアドレス</label>
+    <input id="auth-email" type="email" autocomplete="email">
+    <label for="auth-password">パスワード</label>
+    <input id="auth-password" type="password" autocomplete="current-password">
+    <p id="auth-error" class="error"></p>
+    <button id="btn-signin" type="button">ログイン</button>
+    <button id="btn-signup" type="button" class="secondary">新規登録</button>
+    <p class="muted">新規登録すると確認メールが届く場合があります。メール内のリンクを開いてからログインしてください。</p>
+  </section>
+
+  <!-- プロフィール登録（初回のみ） -->
+  <section id="view-profile" class="card hidden">
+    <h2>はじめに登録してください</h2>
+    <label for="profile-name">表示名</label>
+    <input id="profile-name" type="text" placeholder="例: たろう">
+    <label for="profile-role">役割</label>
+    <select id="profile-role">
+      <option value="performer">作業する人</option>
+      <option value="supervisor">見守る人</option>
+    </select>
+    <p id="profile-error" class="error"></p>
+    <button id="btn-save-profile" type="button">登録する</button>
+  </section>
+
+  <!-- 作業する人画面（タブ: タイマー / 履歴 / 登録） -->
+  <section id="view-performer" class="hidden">
+    <div class="tab-panel" id="panel-perf-timer">
+      <div class="card timer-card">
+        <p class="watch-line"><span id="watch-dot" class="dot"></span><span id="watch-text">見守り: 未接続</span></p>
+
+        <div id="timer-idle">
+          <div class="timer-wrap preview-wrap">
+            <svg class="timer-ring preview-ring" width="168" height="168" viewBox="0 0 180 180">
+              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
+              <circle class="prog" cx="90" cy="90" r="80" fill="none"
+                stroke-width="5" stroke-linecap="butt"
+                stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
+            </svg>
+            <div class="timer-time">
+              <span id="preview-text">25:00</span>
+              <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="cell cell-wide">
+              <label for="task-name">タスク名</label>
+              <input id="task-name" type="text" placeholder="例: 勉強">
+            </div>
+            <div class="cell">
+              <label for="task-mode">進め方</label>
+              <select id="task-mode">
+                <option value="single">単発</option>
+                <option value="cycle">サイクル</option>
+              </select>
+            </div>
+            <div id="cycle-settings" class="contents hidden">
+              <div class="cell">
+                <label for="task-sets">セット数</label>
+                <select id="task-sets">
+                  <option value="1">1セット</option>
+                  <option value="2">2セット</option>
+                  <option value="3">3セット</option>
+                  <option value="4" selected>4セット</option>
+                  <option value="5">5セット</option>
+                  <option value="6">6セット</option>
+                </select>
+              </div>
+              <div class="cell">
+                <label for="task-focus-minutes">作業の時間（分）</label>
+                <select id="task-focus-minutes">
+                  <option value="15">15分</option>
+                  <option value="20">20分</option>
+                  <option value="25" selected>25分</option>
+                  <option value="30">30分</option>
+                  <option value="40">40分</option>
+                  <option value="50">50分</option>
+                  <option value="custom">カスタム</option>
+                </select>
+                <input id="task-focus-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+              </div>
+              <div class="cell">
+                <label for="task-break-minutes">休憩の時間（分）</label>
+                <select id="task-break-minutes">
+                  <option value="3">3分</option>
+                  <option value="5" selected>5分</option>
+                  <option value="10">10分</option>
+                  <option value="15">15分</option>
+                  <option value="custom">カスタム</option>
+                </select>
+                <input id="task-break-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+              </div>
+              <div class="cell">
+                <label for="task-longbreak">最終セット後の長休憩（分）</label>
+                <select id="task-longbreak">
+                  <option value="15" selected>15分</option>
+                  <option value="20">20分</option>
+                  <option value="25">25分</option>
+                  <option value="30">30分</option>
+                  <option value="custom">カスタム</option>
+                </select>
+                <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+              </div>
+            </div>
+            <div class="cell" id="single-minutes-row">
+              <label for="task-minutes">目標時間（分）</label>
+              <select id="task-minutes">
+                <option value="15">15分</option>
+                <option value="25" selected>25分</option>
+                <option value="50">50分</option>
+                <option value="custom">カスタム</option>
+              </select>
+              <input id="task-minutes-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+            </div>
+            <div class="cell" id="sound-row">
+              <label for="sound-select">終了時の音</label>
+              <select id="sound-select">
+                <option value="off">無音</option>
+                <option value="chime" selected>チャイム</option>
+                <option value="bell">ベル</option>
+                <option value="alert">アラート</option>
+                <option value="bird">鳥のさえずり</option>
+                <option value="micro">電子音</option>
+                <option value="melody">メロディ</option>
+              </select>
+            </div>
+          </div>
+          <p id="start-error" class="error"></p>
+          <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
+            <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
+            <button type="button" class="accent-dot" data-accent="#f97316" style="--dot:#f97316" aria-label="オレンジ"></button>
+            <button type="button" class="accent-dot" data-accent="#eab308" style="--dot:#eab308" aria-label="黄色"></button>
+            <button type="button" class="accent-dot" data-accent="#ec4899" style="--dot:#ec4899" aria-label="ピンク"></button>
+            <button type="button" class="accent-dot" data-accent="#38bdf8" style="--dot:#38bdf8" aria-label="水色"></button>
+            <button type="button" class="accent-dot" data-accent="#a855f7" style="--dot:#a855f7" aria-label="紫"></button>
+            <button type="button" class="accent-dot" data-accent="#16a34a" style="--dot:#16a34a" aria-label="緑"></button>
+            <button type="button" class="accent-dot" data-accent="#84cc16" style="--dot:#84cc16" aria-label="ライムグリーン"></button>
+            <button type="button" class="accent-dot" data-accent="#2dd4bf" style="--dot:#2dd4bf" aria-label="ミント"></button>
+            <button type="button" class="accent-dot" data-accent="#262626" style="--dot:#262626; border-color:#9ca3af" aria-label="黒"></button>
+            <button type="button" class="accent-dot" data-accent="#f8fafc" style="--dot:#f8fafc; border-color:#9ca3af" aria-label="白"></button>
+          </div>
+          <button id="btn-start" type="button">作業をはじめる</button>
+        </div>
+
+        <div id="timer-active" class="hidden">
+          <div class="timer-wrap">
+            <svg class="timer-ring" width="180" height="180" viewBox="0 0 180 180">
+              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3"></circle>
+              <circle id="ring-prog" class="prog" cx="90" cy="90" r="80" fill="none"
+                stroke-width="3" stroke-linecap="butt"
+                stroke-dasharray="502.65" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="timer-time">
+              <span id="timer-text">25:00</span>
+              <small id="timer-task"></small>
+              <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
+            </div>
+          </div>
+          <p id="cycle-info" class="center muted"></p>
+          <p id="timer-status" class="center muted"></p>
+          <p id="timer-error" class="error"></p>
+          <button id="btn-pause" type="button" class="secondary">一時停止</button>
+          <button id="btn-resume" type="button" class="hidden">再開する</button>
+          <button id="btn-finish" type="button" class="big" disabled>完了する</button>
+          <button id="btn-abandon" type="button" class="secondary">中断する</button>
+        </div>
+
+        <div id="timer-break" class="hidden">
+          <div class="timer-wrap">
+            <svg class="timer-ring" width="180" height="180" viewBox="0 0 180 180">
+              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3"></circle>
+              <circle id="ring-prog-break" class="prog break" cx="90" cy="90" r="80" fill="none"
+                stroke-width="3" stroke-linecap="butt"
+                stroke-dasharray="502.65" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="timer-time">
+              <span id="break-text">05:00</span>
+              <small id="break-label">休憩中</small>
+              <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
+            </div>
+          </div>
+          <p id="break-status" class="center muted"></p>
+          <button id="btn-break-next" type="button" class="big">次の集中をはじめる</button>
+          <button id="btn-break-repeat" type="button" class="secondary hidden">もう一度同じ内容ではじめる</button>
+          <button id="btn-break-end" type="button" class="secondary">サイクルをやめる</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-perf-history">
+      <div class="card">
+        <div class="cal">
+          <div class="cal-head">
+            <button type="button" class="mini" data-calnav-perf="-1">＜</button>
+            <span class="cal-title" id="cal-title-perf"></span>
+            <button type="button" class="mini" data-calnav-perf="1">＞</button>
+          </div>
+          <div class="cal-grid cal-week"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+          <div class="cal-grid" id="cal-days-perf"></div>
+          <div class="cal-foot">
+            <span class="cal-today" id="cal-today-perf"></span>
+            <button type="button" id="hist-all-perf" class="secondary hidden">すべて表示</button>
+          </div>
+        </div>
+        <div id="history-performer"><p class="muted">まだ記録がありません。</p></div>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-perf-pair">
+      <div class="card">
+        <h2>ペア登録</h2>
+        <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
+        <code id="invite-code" class="invite"></code>
+        <div id="pair-list-performer"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 見守る人画面（タブ: 状態 / 履歴 / 登録） -->
+  <section id="view-supervisor" class="hidden">
+    <div class="tab-panel" id="panel-sup-live">
+      <div id="live-list"><p class="muted">読み込み中…</p></div>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-sup-history">
+      <div class="card">
+        <div class="cal">
+          <div class="cal-head">
+            <button type="button" class="mini" data-calnav-sup="-1">＜</button>
+            <span class="cal-title" id="cal-title-sup"></span>
+            <button type="button" class="mini" data-calnav-sup="1">＞</button>
+          </div>
+          <div class="cal-grid cal-week"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+          <div class="cal-grid" id="cal-days-sup"></div>
+          <div class="cal-foot">
+            <span class="cal-today" id="cal-today-sup"></span>
+            <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
+          </div>
+        </div>
+        <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-sup-pair">
+      <div class="card">
+        <h2>ペア登録</h2>
+        <label for="join-code">作業する人から受け取った招待コード</label>
+        <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
+        <p id="join-error" class="error"></p>
+        <p id="join-ok" class="ok"></p>
+        <button id="btn-join" type="button">このコードでつなぐ</button>
+        <div id="pair-list-supervisor"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定（両役割共通） -->
+  <section id="view-settings" class="hidden">
+    <div class="card">
+      <h2>設定</h2>
+      <button type="button" id="btn-role" class="set-row"><span>役割切替</span><span class="set-note" id="role-switch-note"></span></button>
+      <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
+      <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
+    </div>
+  </section>
+</main>
+
+<nav id="tabbar" class="tabbar hidden" aria-label="メニュー">
+  <button type="button" class="tab" data-tab="timer"><span class="tab-icon" id="tab-first-icon"></span><span id="tab-first-label">タイマー</span></button>
+  <button type="button" class="tab" data-tab="history"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span>履歴</span></button>
+  <button type="button" class="tab" data-tab="pair"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg></span><span>登録</span></button>
+  <button type="button" class="tab" data-tab="settings"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/></svg></span><span>設定</span></button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
+<script src="config.js?v=20261207a"></script>
+<script src="app.js?v=20261212a"></script>
+</body>
+</html>

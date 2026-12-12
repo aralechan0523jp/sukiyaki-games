@@ -1,0 +1,1808 @@
+"use strict";
+/* ポモドーロ監視アプリ - フロントエンド
+   書き込みはすべて Supabase の RPC 経由（直接テーブルを触らない）。
+   時刻の判定はサーバー側で行われるため、ここでの表示は目安。 */
+
+const $ = (id) => document.getElementById(id);
+const CIRCUMFERENCE = 502.65; // r=80 の円周
+
+let sb = null;            // Supabase クライアント
+let currentUser = null;   // auth ユーザー
+let myProfile = null;     // profiles 行
+let currentSession = null; // 進行中セッション（本人用）
+let tickTimer = null;
+let heartbeatTimer = null;
+let wakeLock = null;
+let wakeLockWanted = false;
+let lastWakeLockTry = 0;
+let realtimeChannel = null;
+
+/* ---------- 共通 ---------- */
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function showOnly(id) {
+  for (const v of ["view-unconfigured", "view-auth", "view-profile", "view-performer", "view-supervisor"]) {
+    $(v).classList.toggle("hidden", v !== id);
+  }
+  $("account-label").classList.toggle("hidden", !(currentUser && myProfile));
+  $("tabbar").classList.toggle("hidden", !(currentUser && myProfile));
+  if (!(currentUser && myProfile)) $("view-settings").classList.add("hidden");
+}
+
+/* ---------- 下部タブメニュー（タイマー/状態・履歴・登録・設定） ---------- */
+let currentTab = "timer";
+const TAB_ICON_TIMER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>';
+const TAB_ICON_LIVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+function applyTab() {
+  if (!myProfile) return;
+  const performer = myProfile.role === "performer";
+  document.body.classList.toggle("role-sup", !performer);
+  $("tab-first-label").textContent = performer ? "タイマー" : "状態";
+  $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
+  $("role-switch-note").textContent = (performer ? "見守る人になる" : "作業する人になる") + " ›";
+  $("rename-note").textContent = myProfile.display_name + " ›";
+  const settings = currentTab === "settings";
+  $("view-settings").classList.toggle("hidden", !settings);
+  $("view-performer").classList.toggle("hidden", settings || !performer);
+  $("view-supervisor").classList.toggle("hidden", settings || performer);
+  const panels = performer
+    ? { timer: "panel-perf-timer", history: "panel-perf-history", pair: "panel-perf-pair" }
+    : { timer: "panel-sup-live", history: "panel-sup-history", pair: "panel-sup-pair" };
+  for (const [tab, id] of Object.entries(panels)) {
+    $(id).classList.toggle("hidden", tab !== currentTab);
+  }
+  document.querySelectorAll("#tabbar .tab").forEach((t) =>
+    t.classList.toggle("on", t.dataset.tab === currentTab));
+}
+
+document.querySelectorAll("#tabbar .tab").forEach((t) =>
+  t.addEventListener("click", () => {
+    if (document.body.classList.contains("working")) return; // 作業中・休憩中はタブを使えない
+    currentTab = t.dataset.tab;
+    applyTab();
+    window.scrollTo({ top: 0 });
+  }));
+
+/* 設定タブの名前変更は名前ピルと同じ処理を使う */
+$("btn-rename").addEventListener("click", () => $("account-label").click());
+
+function fmtClock(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function fmtDateTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+const STATUS_LABEL = {
+  running: "作業中",
+  paused: "一時停止中",
+  pending_approval: "承認待ち",
+  approved: "完了",
+  rejected: "差し戻し",
+  abandoned: "中断",
+};
+
+/* タイマーの色（パレット）: セッションに記録され、履歴・実績にも色ドットとうっすら背景で表示する */
+const ACCENT_PALETTE = ["#ef4444", "#f97316", "#eab308", "#ec4899", "#38bdf8", "#a855f7", "#16a34a", "#84cc16", "#2dd4bf", "#262626", "#f8fafc"];
+function sessionAccent(s) {
+  return s && ACCENT_PALETTE.includes(s.accent_color) ? s.accent_color : null;
+}
+function colorDot(s) {
+  const c = sessionAccent(s);
+  return c ? `<span class="cdot" style="background:${c}"></span>` : "";
+}
+function colorTint(s) {
+  const c = sessionAccent(s);
+  return c ? ` style="--tint:${c}"` : "";
+}
+
+function badgeFor(status) {
+  const cls = status === "approved" || status === "running" ? "good"
+    : status === "rejected" || status === "abandoned" ? "bad" : "warn";
+  return `<span class="badge ${cls}">${esc(STATUS_LABEL[status] || status)}</span>`;
+}
+
+function cycleBadge(s) {
+  if (!s || s.mode !== "cycle") return "";
+  return `<span class="badge">🔁 ${s.set_index || "?"}/${s.total_sets || "?"}</span> `;
+}
+
+/* 集中度ランク: 100点から減点（画面離脱 −5/回、完全離脱 −15/回、3分超えの一時停止 −5/回）
+   S=100, A=95〜99, B=90〜94, C=85〜89, D=84以下。Sはレインボー */
+const RANK_COLORS = { A: "#ef4444", B: "#f97316", C: "#16a34a", D: "#3b82f6" };
+function rankColorOf(rank) {
+  return RANK_COLORS[rank];
+}
+function sessionScore(c) {
+  let score = 100;
+  if (c) {
+    score -= 5 * (c.hidden || 0);
+    score -= 15 * (c.gap || 0);
+    score -= 3 * (c.pauses || 0);
+    score -= 2 * (c.longPauses || 0);
+  }
+  return Math.max(0, score);
+}
+function scoreToRank(score) {
+  return score >= 100 ? "S" : score >= 95 ? "A" : score >= 90 ? "B" : score >= 85 ? "C" : "D";
+}
+function rankBadgeHtml(s, c) {
+  if (!s || !["pending_approval", "approved", "rejected"].includes(s.status)) return "";
+  const rank = scoreToRank(sessionScore(c));
+  if (rank === "S") return `<span class="rank-badge-svg"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="rank-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="0.2" stop-color="#f97316"/><stop offset="0.4" stop-color="#eab308"/><stop offset="0.55" stop-color="#16a34a"/><stop offset="0.7" stop-color="#38bdf8"/><stop offset="0.85" stop-color="#a855f7"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="none" stroke="url(#rank-rainbow)" stroke-width="2"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="700" fill="url(#rank-rainbow)">S</text></svg></span> `;
+  const col = rankColorOf(rank);
+  return `<span class="rank-badge" style="border-color:${col};color:${col}">${rank}</span> `;
+}
+/* 秒→「1分20秒」表記（離脱時間用） */
+function fmtDurSec(sec) {
+  sec = Math.round(sec || 0);
+  if (sec < 60) return `${sec}秒`;
+  const m = Math.floor(sec / 60);
+  const rest = sec % 60;
+  if (m < 60) return rest > 0 ? `${m}分${rest}秒` : `${m}分`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return rm > 0 ? `${h}時間${rm}分` : `${h}時間`;
+}
+/* 作業側の履歴行に出す離脱サマリー（例: 画面離脱 3回・1分20秒　完全離脱 1回・2分） */
+function leaveSummaryHtml(c) {
+  if (!c) return "";
+  const parts = [];
+  if (c.hidden > 0) parts.push(`画面離脱 ${c.hidden}回・${fmtDurSec(c.hiddenSec || 0)}`);
+  if (c.gap > 0) parts.push(`完全離脱 ${c.gap}回・${fmtDurSec(c.gapSec || 0)}`);
+  if (parts.length === 0) return "";
+  return `<div class="row-leave">${parts.join("　")}</div>`;
+}
+/* ランク計算用に events を集計する（作業側の履歴用）。離脱の合計秒数も数える */
+async function fetchLeaveStats(sessionIds) {
+  const stats = {};
+  if (!sessionIds || sessionIds.length === 0) return stats;
+  const { data: evs } = await sb.from("events")
+    .select("session_id, type, detail, created_at")
+    .in("session_id", sessionIds)
+    .in("type", ["visibility_hidden", "visibility_visible", "gap_detected", "paused", "resumed"])
+    .order("created_at", { ascending: true });
+  const hiddenSince = {};
+  const pauseSince = {};
+  for (const e of evs || []) {
+    const c = stats[e.session_id] || (stats[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, pauses: 0, longPauses: 0 });
+    if (e.type === "visibility_hidden") {
+      if (!hiddenSince[e.session_id]) { c.hidden += 1; hiddenSince[e.session_id] = new Date(e.created_at).getTime(); }
+    } else if (e.type === "visibility_visible") {
+      if (hiddenSince[e.session_id]) {
+        c.hiddenSec += (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+        delete hiddenSince[e.session_id];
+      }
+    } else if (e.type === "gap_detected") {
+      c.gap += 1;
+      const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
+      if (m) c.gapSec += parseInt(m[1], 10);
+    } else if (e.type === "paused") {
+      c.pauses += 1;
+      pauseSince[e.session_id] = new Date(e.created_at).getTime();
+    } else if (e.type === "resumed") {
+      const p = pauseSince[e.session_id];
+      if (p) {
+        if ((new Date(e.created_at).getTime() - p) / 1000 > 180) c.longPauses += 1;
+        delete pauseSince[e.session_id];
+      }
+    }
+  }
+  return stats;
+}
+
+/* ---------- 履歴の日付しぼり込み ---------- */
+let perfHistDate = "";
+let supHistDate = "";
+function dayRange(dateStr) {
+  const d0 = new Date(`${dateStr}T00:00:00`);
+  const d1 = new Date(d0.getTime() + 24 * 60 * 60 * 1000);
+  return { d0: d0.toISOString(), d1: d1.toISOString() };
+}
+/* ---------- 履歴カレンダー（月表示・日ごとの作業時間の合計つき） ----------
+   数えるのは終わった記録（完了・中断）で、実際に作業した時間。
+   中断した記録も、作業した分は合計に入る。進行中の分は終わってから加算される。 */
+const COUNTED_STATUSES = ["pending_approval", "approved", "rejected", "abandoned"];
+function workedSec(s) {
+  const start = new Date(s.started_at).getTime();
+  let end;
+  if (s.status === "paused" && s.paused_at) end = new Date(s.paused_at).getTime();
+  else if (s.ended_at) end = new Date(s.ended_at).getTime();
+  else end = Date.now();
+  return Math.max(0, (end - start) / 1000 - (s.pause_total_sec || 0));
+}
+function fmtTotal(sec) {
+  const m = Math.floor((sec || 0) / 60);
+  if (m <= 0) return "";
+  if (m < 60) return `${m}分`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest ? `${h}時間${rest}分` : `${h}時間`;
+}
+function dayKeyLocal(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const calToday = new Date();
+const calState = {
+  perf: { y: calToday.getFullYear(), m: calToday.getMonth(), totals: {} },
+  sup: { y: calToday.getFullYear(), m: calToday.getMonth(), totals: {} },
+};
+async function fetchMonthTotals(kind) {
+  const st = calState[kind];
+  const totals = {};
+  const accumulate = (rows) => {
+    for (const s of rows || []) {
+      if (kind === "sup" && s.performer_id === currentUser.id) continue;
+      const k = dayKeyLocal(s.started_at);
+      totals[k] = (totals[k] || 0) + workedSec(s);
+    }
+  };
+  const base = () => {
+    let q = sb.from("sessions")
+      .select("performer_id, started_at, ended_at, paused_at, status, pause_total_sec, performer_hidden_at")
+      .in("status", COUNTED_STATUSES);
+    if (kind === "perf") q = q.eq("performer_id", currentUser.id).is("performer_hidden_at", null);
+    return q;
+  };
+  const from = new Date(st.y, st.m, 1);
+  const to = new Date(st.y, st.m + 1, 1);
+  const { data } = await base().gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).limit(500);
+  accumulate(data);
+  st.totals = totals;
+  st.all = Object.assign({}, st.all, totals);
+}
+function renderCalendar(kind) {
+  const st = calState[kind];
+  const selected = kind === "perf" ? perfHistDate : supHistDate;
+  $("cal-title-" + kind).textContent = `${st.y}年${st.m + 1}月`;
+  const firstDow = new Date(st.y, st.m, 1).getDay();
+  const daysInMonth = new Date(st.y, st.m + 1, 0).getDate();
+  const todayKey = dayKeyLocal(new Date().toISOString());
+  let html = "";
+  for (let i = 0; i < firstDow; i++) html += '<div class="cal-cell empty"></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${st.y}-${String(st.m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const dow = new Date(st.y, st.m, d).getDay();
+    html += `<button type="button" class="cal-cell${key === todayKey ? " today" : ""}${key === selected ? " selected" : ""}" data-calday-${kind}="${key}"><span class="cal-num${dow === 0 ? " sun" : dow === 6 ? " sat" : ""}">${d}</span><span class="cal-sum">${fmtTotal(st.totals[key] || 0)}</span></button>`;
+  }
+  $("cal-days-" + kind).innerHTML = html;
+  // 合計ラベル: 日を選んでいればその日の合計、選んでいなければ表示中の月の合計
+  if (selected) {
+    $("cal-today-" + kind).textContent = `${parseInt(selected.slice(8), 10)}日の合計: ${fmtTotal((st.all || {})[selected] || 0) || "0分"}`;
+  } else {
+    const monthSec = Object.values(st.totals || {}).reduce((sum, v) => sum + v, 0);
+    $("cal-today-" + kind).textContent = `${st.m + 1}月の合計: ${fmtTotal(monthSec) || "0分"}`;
+  }
+  document.querySelectorAll(`[data-calday-${kind}]`).forEach((el) => {
+    el.addEventListener("click", async () => {
+      const key = el.getAttribute(`data-calday-${kind}`);
+      if (kind === "perf") {
+        perfHistDate = perfHistDate === key ? "" : key;
+        $("hist-all-perf").classList.toggle("hidden", !perfHistDate);
+        await loadPerformer();
+      } else {
+        supHistDate = supHistDate === key ? "" : key;
+        supHistPage = 0;
+        $("hist-all-sup").classList.toggle("hidden", !supHistDate);
+        await loadSupervisor();
+      }
+    });
+  });
+}
+async function refreshCalendar(kind) {
+  try {
+    await fetchMonthTotals(kind);
+    renderCalendar(kind);
+  } catch (e) { console.warn("calendar failed:", e); }
+}
+for (const kind of ["perf", "sup"]) {
+  document.querySelectorAll(`[data-calnav-${kind}]`).forEach((el) => {
+    el.addEventListener("click", async () => {
+      const st = calState[kind];
+      const d = new Date(st.y, st.m + parseInt(el.getAttribute(`data-calnav-${kind}`), 10), 1);
+      st.y = d.getFullYear();
+      st.m = d.getMonth();
+      await refreshCalendar(kind);
+    });
+  });
+}
+$("hist-all-perf").addEventListener("click", async () => {
+  perfHistDate = "";
+  $("hist-all-perf").classList.add("hidden");
+  await loadPerformer();
+});
+$("hist-all-sup").addEventListener("click", async () => {
+  supHistDate = "";
+  supHistPage = 0;
+  $("hist-all-sup").classList.add("hidden");
+  await loadSupervisor();
+});
+
+/* ---------- 起動 ---------- */
+
+function isConfigured() {
+  const c = window.POMODORO_CONFIG;
+  return !!(c
+    && typeof c.SUPABASE_URL === "string"
+    && c.SUPABASE_URL.startsWith("https://")
+    && !c.SUPABASE_URL.includes("xxxxxxxx")
+    && typeof c.SUPABASE_ANON_KEY === "string"
+    && c.SUPABASE_ANON_KEY.length > 20
+    && !c.SUPABASE_ANON_KEY.includes("（"));
+}
+
+async function init() {
+  if (!isConfigured()) {
+    showOnly("view-unconfigured");
+    return;
+  }
+  sb = window.supabase.createClient(
+    window.POMODORO_CONFIG.SUPABASE_URL,
+    window.POMODORO_CONFIG.SUPABASE_ANON_KEY
+  );
+
+  const { data } = await sb.auth.getSession();
+  currentUser = data.session ? data.session.user : null;
+  sb.auth.onAuthStateChange((_event, session) => {
+    currentUser = session ? session.user : null;
+    refresh();
+  });
+  await refresh();
+}
+
+async function refresh() {
+  if (!sb) return;
+  if (!currentUser) {
+    myProfile = null;
+    showOnly("view-auth");
+    return;
+  }
+  const { data, error } = await sb.from("profiles")
+    .select("*").eq("id", currentUser.id).maybeSingle();
+  if (error) {
+    console.error(error);
+    showOnly("view-auth");
+    $("auth-error").textContent = `プロフィールの取得に失敗しました: ${error.message}`;
+    return;
+  }
+  myProfile = data;
+  if (!myProfile) {
+    showOnly("view-profile");
+    return;
+  }
+  $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "作業" : "見守り"}`;
+  $("account-label").classList.toggle("role-perf", myProfile.role === "performer");
+  $("account-label").classList.toggle("role-sup", myProfile.role !== "performer");
+  if (myProfile.role === "performer") {
+    showOnly("view-performer");
+    applyTab();
+    await loadPerformer();
+  } else {
+    showOnly("view-supervisor");
+    applyTab();
+    await loadSupervisor();
+    subscribeRealtime();
+  }
+}
+
+/* ---------- 認証 / プロフィール ---------- */
+
+$("btn-signin").addEventListener("click", async () => {
+  $("auth-error").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({
+    email: $("auth-email").value.trim(),
+    password: $("auth-password").value,
+  });
+  if (error) $("auth-error").textContent = `ログインできませんでした: ${error.message}`;
+});
+
+$("btn-signup").addEventListener("click", async () => {
+  $("auth-error").textContent = "";
+  const { error } = await sb.auth.signUp({
+    email: $("auth-email").value.trim(),
+    password: $("auth-password").value,
+  });
+  if (error) {
+    $("auth-error").textContent = `登録できませんでした: ${error.message}`;
+  } else {
+    $("auth-error").textContent = "登録しました。確認メールが届いた場合はリンクを開いてからログインしてください。";
+  }
+});
+
+$("btn-role").addEventListener("click", async (e) => {
+  e.preventDefault();
+  if (!myProfile) return;
+  const next = myProfile.role === "performer" ? "supervisor" : "performer";
+  const nextLabel = next === "performer" ? "作業する人" : "見守る人";
+  if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペアは解除されず休止状態になります。役割を戻すと自動で復活します。`)) return;
+  const { error } = await sb.rpc("change_role", { p_new_role: next });
+  if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
+  location.reload();
+});
+
+$("account-label").addEventListener("click", async () => {
+  if (!currentUser || !myProfile) return;
+  const name = window.prompt("新しい表示名を入力してください", myProfile.display_name);
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (!trimmed) { alert("表示名を入力してください。"); return; }
+  if (trimmed === myProfile.display_name) return;
+  const { error } = await sb.from("profiles").update({ display_name: trimmed }).eq("id", currentUser.id);
+  if (error) { alert(`名前を変更できませんでした: ${error.message}`); return; }
+  await refresh();
+});
+
+$("btn-signout").addEventListener("click", async (e) => {
+  e.preventDefault();
+  currentTab = "timer";
+  stopTimers();
+  await releaseWakeLock();
+  if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+  await sb.auth.signOut();
+});
+
+$("btn-save-profile").addEventListener("click", async () => {
+  $("profile-error").textContent = "";
+  const name = $("profile-name").value.trim();
+  if (!name) { $("profile-error").textContent = "表示名を入力してください。"; return; }
+  const { error } = await sb.from("profiles").insert({
+    id: currentUser.id,
+    display_name: name,
+    role: $("profile-role").value,
+  });
+  if (error) { $("profile-error").textContent = error.message; return; }
+  await refresh();
+});
+
+/* ---------- 作業する人: ペア・履歴 ---------- */
+
+function attachRemovePairButtons(box) {
+  box.querySelectorAll("[data-remove-pair]").forEach((b) => {
+    b.addEventListener("click", () => removePair(b.dataset.removePair, b.dataset.name));
+  });
+}
+
+async function removePair(pairId, name) {
+  if (!window.confirm(`${name}さんとのペアを解除しますか？\n解除すると、その招待コードも無効になります。`)) return;
+  const { error } = await sb.rpc("remove_pair", { p_pair_id: pairId });
+  if (error) { alert(`解除できませんでした: ${error.message}`); return; }
+  await refresh();
+}
+
+async function profileName(id) {
+  if (!id) return "（未接続）";
+  const { data } = await sb.from("profiles").select("display_name").eq("id", id).maybeSingle();
+  return data ? data.display_name : "（不明）";
+}
+
+async function profileRole(id) {
+  if (!id) return null;
+  const { data } = await sb.from("profiles").select("role").eq("id", id).maybeSingle();
+  return data ? data.role : null;
+}
+
+async function loadPerformer() {
+  updateWorkingMode();
+  // ペア状態
+  const { data: pairs } = await sb.from("pairs")
+    .select("*").eq("performer_id", currentUser.id).order("created_at", { ascending: false });
+  const list = $("pair-list-performer");
+  list.innerHTML = "";
+  let watched = false;
+  const watcherNames = [];
+  let pendingCode = "";
+  for (const p of pairs || []) {
+    if (p.supervisor_id) {
+      const name = await profileName(p.supervisor_id);
+      const role = await profileRole(p.supervisor_id);
+      if (role === "supervisor") {
+        watched = true;
+        watcherNames.push(name);
+        list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+      } else {
+        list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止中</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+      }
+    } else {
+      if (!pendingCode) pendingCode = p.invite_code;
+      list.innerHTML += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
+    }
+  }
+  inviteCode = pendingCode;
+  renderInvite();
+  attachRemovePairButtons(list);
+  $("watch-dot").classList.toggle("on", watched);
+  $("watch-text").textContent = watched ? `${watcherNames.join("・")}見守り中` : "見守り: 未接続";
+
+  // 進行中セッションの復元（ページを開き直したとき）
+  if (!currentSession) {
+    const { data: active } = await sb.from("sessions")
+      .select("*").eq("performer_id", currentUser.id)
+      .in("status", ["running", "paused"])
+      .order("started_at", { ascending: false }).limit(1);
+    if (active && active.length > 0) setCurrentSession(active[0]);
+  }
+
+  // 休憩中の復元（ページを開き直したとき）
+  if (!currentSession) {
+    const cyc = loadCycle();
+    if (cyc && cyc.phase === "break") showBreak();
+  }
+
+  // 履歴（「隠す」にした記録は出さない。記録自体はサーバーに残り、見守る人には見える）
+  let hq = sb.from("sessions")
+    .select("*").eq("performer_id", currentUser.id)
+    .is("performer_hidden_at", null)
+    .order("started_at", { ascending: false });
+  if (perfHistDate) {
+    const { d0, d1 } = dayRange(perfHistDate);
+    hq = hq.gte("started_at", d0).lt("started_at", d1).limit(100);
+  } else {
+    hq = hq.limit(20);
+  }
+  const { data: hist } = await hq;
+  const box = $("history-performer");
+  if (hist && hist.length > 0) {
+    const rankStats = await fetchLeaveStats(hist.map((s) => s.id));
+    box.innerHTML = hist.map((s) => `
+      <div class="hist-item tinted" data-hist-perf="${s.id}"${colorTint(s)}>
+        <div class="row stack">
+          <div class="row-line">
+            <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))}</span>
+            <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, rankStats[s.id])}</span>
+          </div>
+          <div class="row-task">${esc(s.task_name)} ${progressText(s)}</div>
+          ${leaveSummaryHtml(rankStats[s.id])}
+        </div>
+      </div>`).join("");
+    const abandonedCount = hist.filter((s) => s.status === "abandoned").length;
+    if (abandonedCount > 0) {
+      box.innerHTML += `<div class="pager"><span class="muted">中断の記録 ${abandonedCount}件</span><button type="button" class="mini" id="btn-hide-abandoned-perf">中断を全部隠す</button></div>`;
+      $("btn-hide-abandoned-perf").addEventListener("click", async () => {
+        if (!window.confirm("中断の記録を全部隠しますか？（見守る人の画面には残ります）")) return;
+        const { error } = await sb.rpc("hide_abandoned_sessions_as_performer");
+        if (error) { alert(`隠せませんでした: ${error.message}`); return; }
+        await loadPerformer();
+      });
+    }
+    attachLongPressHide(box);
+  } else {
+    box.innerHTML = perfHistDate
+      ? '<p class="muted">この日の記録はありません。</p>'
+      : '<p class="muted">まだ記録がありません。</p>';
+  }
+  await refreshCalendar("perf");
+}
+
+let inviteCode = "";
+let inviteShown = false;
+
+function renderInvite() {
+  if (!inviteCode) inviteShown = false;
+  $("invite-code").textContent = inviteShown ? inviteCode : "";
+  $("btn-invite").textContent = inviteShown ? "招待コードを隠す" : "招待コードを表示";
+}
+
+$("btn-invite").addEventListener("click", async () => {
+  if (inviteShown) { inviteShown = false; renderInvite(); return; }
+  if (!inviteCode) {
+    const { data, error } = await sb.rpc("create_pair_invite");
+    if (error) { alert(`招待コードを発行できませんでした: ${error.message}`); return; }
+    inviteCode = data;
+  }
+  inviteShown = true;
+  renderInvite();
+  await loadPerformer();
+});
+
+/* ---------- 作業する人: タイマー ---------- */
+
+/* 終了時の音（Web Audioで合成、音源ファイルなし。種類は端末に保存） */
+let audioCtx = null;
+function createAudio() {
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  catch (e) { audioCtx = null; }
+}
+function ensureAudio() {
+  if (!audioCtx) createAudio();
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+document.addEventListener("pointerdown", ensureAudio);
+document.addEventListener("touchend", ensureAudio);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ensureAudio(); });
+
+/* 音のパターン定義（freq, 開始秒, 長さ, 波形, 音量） */
+const SOUND_SEQS = {
+  chime: { tones: [[880, 0, 0.35, "sine", 0.22], [659.25, 0.22, 0.4, "sine", 0.22], [880, 0.6, 0.35, "sine", 0.22], [659.25, 0.82, 0.4, "sine", 0.22]], sweeps: [] },
+  bell: { tones: [[1567.98, 0, 0.5, "triangle", 0.2], [2093, 0, 0.3, "sine", 0.06], [1567.98, 0.35, 0.5, "triangle", 0.2], [2093, 0.35, 0.3, "sine", 0.06], [1567.98, 0.7, 0.5, "triangle", 0.2], [2093, 0.7, 0.3, "sine", 0.06]], sweeps: [] },
+  alert: { tones: [[1046.5, 0, 0.12, "square", 0.12], [1046.5, 0.18, 0.12, "square", 0.12], [1046.5, 0.36, 0.12, "square", 0.12], [1046.5, 0.55, 0.12, "square", 0.12], [1046.5, 0.73, 0.12, "square", 0.12], [1046.5, 0.91, 0.12, "square", 0.12], [1046.5, 1.1, 0.12, "square", 0.12], [1046.5, 1.28, 0.12, "square", 0.12], [1046.5, 1.46, 0.12, "square", 0.12]], sweeps: [] },
+  bird: { tones: [], sweeps: [[2800, 3400, 0, 0.09, 0.15], [2800, 3400, 0.16, 0.09, 0.15], [2600, 3300, 0.36, 0.1, 0.15], [2900, 3500, 0.55, 0.12, 0.15]] },
+  micro: { tones: [[1900, 0, 0.09, "sine", 0.2], [1900, 0.25, 0.09, "sine", 0.2], [1900, 0.5, 0.09, "sine", 0.2], [1900, 0.8, 0.5, "sine", 0.2]], sweeps: [] },
+  melody: { tones: [[523.25, 0, 0.22, "sine", 0.22], [659.26, 0.16, 0.22, "sine", 0.22], [783.99, 0.32, 0.22, "sine", 0.22], [659.26, 0.48, 0.22, "sine", 0.22], [880, 0.64, 0.22, "sine", 0.22], [783.99, 0.8, 0.5, "sine", 0.22]], sweeps: [] },
+};
+
+/* パターンを WAV 化する（<audio> で鳴らす用） */
+const wavUrlCache = {};
+function soundWavUrl(kind) {
+  if (wavUrlCache[kind]) return wavUrlCache[kind];
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return null;
+  const SR = 22050;
+  let total = 0.1;
+  for (const t of seq.tones) total = Math.max(total, t[1] + t[2] + 0.05);
+  for (const s of seq.sweeps) total = Math.max(total, s[2] + s[3] + 0.05);
+  const n = Math.floor(SR * total);
+  const data = new Float32Array(n);
+  const env = (lt, dur, vol) => lt < 0.02 ? vol * (lt / 0.02) : vol * Math.pow(0.0001 / vol, (lt - 0.02) / Math.max(dur - 0.02, 0.01));
+  const waveVal = (type, f, lt) => {
+    const ph = (f * lt) % 1;
+    if (type === "square") return ph < 0.5 ? 1 : -1;
+    if (type === "triangle") return 2 * Math.abs(2 * (ph - Math.floor(ph + 0.5))) - 1;
+    return Math.sin(2 * Math.PI * f * lt);
+  };
+  for (const [f, st, dur, type, vol] of seq.tones) {
+    const from = Math.max(0, Math.floor(st * SR));
+    const to = Math.min(n, Math.floor((st + dur) * SR));
+    for (let i = from; i < to; i++) { const lt = i / SR - st; data[i] += waveVal(type, f, lt) * env(lt, dur, vol); }
+  }
+  for (const [f1, f2, st, dur, vol] of seq.sweeps) {
+    const from = Math.max(0, Math.floor(st * SR));
+    const to = Math.min(n, Math.floor((st + dur) * SR));
+    for (let i = from; i < to; i++) { const lt = i / SR - st; data[i] += Math.sin(2 * Math.PI * (f1 * lt + (f2 - f1) * lt * lt / (2 * dur))) * env(lt, dur, vol); }
+  }
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVE"); wstr(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32767, true);
+  const url = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  wavUrlCache[kind] = url;
+  return url;
+}
+
+const loopWavCache = {};
+/* チカチカ中ループ再生用: 約30秒の音声に、終了音を（長さ＋2.5秒）間隔で繰り返し入れたもの */
+function soundLoopWavUrl(kind) {
+  if (loopWavCache[kind]) return loopWavCache[kind];
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return null;
+  const SR = 22050;
+  const dur = soundDurationSec(kind);
+  const step = dur + 2.5;
+  const total = 30;
+  const n = Math.floor(SR * total);
+  const data = new Float32Array(n);
+  const env = (lt, d, vol) => lt < 0.02 ? vol * (lt / 0.02) : vol * Math.pow(0.0001 / vol, (lt - 0.02) / Math.max(d - 0.02, 0.01));
+  const waveVal = (type, f, lt) => {
+    const ph = (f * lt) % 1;
+    if (type === "square") return ph < 0.5 ? 1 : -1;
+    if (type === "triangle") return 2 * Math.abs(2 * (ph - Math.floor(ph + 0.5))) - 1;
+    return Math.sin(2 * Math.PI * f * lt);
+  };
+  for (let off = 0; off + dur <= total; off += step) {
+    for (const [f, st, d, type, vol] of seq.tones) {
+      const from = Math.max(0, Math.floor((off + st) * SR));
+      const to = Math.min(n, Math.floor((off + st + d) * SR));
+      for (let i = from; i < to; i++) { const lt = i / SR - off - st; data[i] += waveVal(type, f, lt) * env(lt, d, vol); }
+    }
+    for (const [f1, f2, st, d, vol] of seq.sweeps) {
+      const from = Math.max(0, Math.floor((off + st) * SR));
+      const to = Math.min(n, Math.floor((off + st + d) * SR));
+      for (let i = from; i < to; i++) { const lt = i / SR - off - st; data[i] += Math.sin(2 * Math.PI * (f1 * lt + (f2 - f1) * lt * lt / (2 * d))) * env(lt, d, vol); }
+    }
+  }
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const wstr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVE"); wstr(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32767, true);
+  const url = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  loopWavCache[kind] = url;
+  return url;
+}
+
+/* iOS対策: タップのタイミングで無音を一瞬再生し、<audio> の再生ロックを解除しておく。
+   解除済みの要素なら、タイマー終了のような「タップなし」のタイミングでも鳴らせる。 */
+let endAudioEl = null;
+let audioPrimed = false;
+function silentWavUrl() {
+  const SR = 22050, n = Math.floor(SR * 0.05);
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVE"); wstr(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+function primeAudio() {
+  ensureAudio();
+  if (audioPrimed) return;
+  if (!endAudioEl) endAudioEl = new Audio();
+  endAudioEl.src = silentWavUrl();
+  endAudioEl.play().then(() => { audioPrimed = true; endAudioEl.pause(); }).catch(() => {});
+}
+document.addEventListener("pointerdown", primeAudio);
+document.addEventListener("touchend", primeAudio);
+
+function tone(freq, start, dur, type, vol) {
+  const t0 = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
+function sweep(f1, f2, start, dur, vol) {
+  const t0 = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(f1, t0);
+  osc.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
+async function playEndSound() {
+  const kind = localStorage.getItem("pomodoro-sound") || "chime";
+  if (kind === "off") return;
+  // まず <audio> 再生（タイマー終了のようなタップなしのタイミングでも鳴りやすい）
+  try {
+    if (!endAudioEl) endAudioEl = new Audio();
+    const url = soundWavUrl(kind);
+    if (url) {
+      if (endAudioEl.src !== url) endAudioEl.src = url;
+      endAudioEl.currentTime = 0;
+      await endAudioEl.play();
+      audioPrimed = true;
+      return;
+    }
+  } catch (e) { /* Web Audioへフォールバック */ }
+  // フォールバック: Web Audio
+  if (!audioCtx) createAudio();
+  if (!audioCtx) return;
+  try { await audioCtx.resume(); } catch (e) { /* 復帰できない場合は下で作り直す */ }
+  if (audioCtx.state !== "running") {
+    // ホーム画面から戻った後など、iPhoneが音の仕組みを止めたまま復帰させない時は作り直す
+    try { await audioCtx.close(); } catch (e) { /* noop */ }
+    audioCtx = null;
+    createAudio();
+    if (!audioCtx) return;
+    try { await audioCtx.resume(); } catch (e) { /* noop */ }
+    if (audioCtx.state !== "running") return;
+  }
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return;
+  for (const [f, st, dur, type, vol] of seq.tones) tone(f, st, dur, type, vol);
+  for (const [f1, f2, st, dur, vol] of seq.sweeps) sweep(f1, f2, st, dur, vol);
+}
+
+/* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
+let flashSoundTimer = null;
+let flashDismissed = false;
+/* 終了音1回分の長さ（秒） */
+function soundDurationSec(kind) {
+  const seq = SOUND_SEQS[kind];
+  if (!seq) return 0;
+  let end = 0;
+  for (const t of seq.tones) end = Math.max(end, t[1] + t[2]);
+  for (const s of seq.sweeps) end = Math.max(end, s[2] + s[3]);
+  return end;
+}
+
+function startFlash() {
+  // タップで止めた後は、同じ到達・終了の間は再開しない（タイマーの定期描画で呼ばれ続けても鳴らさない）
+  if (flashDismissed) return;
+  if (!document.body.classList.contains("flashing")) {
+    playFlashSound();
+  }
+  document.body.classList.add("flashing");
+}
+
+/* 終了音を止めるまで鳴らし続ける: 繰り返し入りの音声をループ再生する（再生し直しがiOSで不安定なための対策） */
+async function playFlashSound() {
+  const kind = localStorage.getItem("pomodoro-sound") || "chime";
+  if (kind === "off" || !SOUND_SEQS[kind]) return;
+  try {
+    if (!endAudioEl) endAudioEl = new Audio();
+    const url = soundLoopWavUrl(kind);
+    if (url) {
+      if (endAudioEl.src !== url) endAudioEl.src = url;
+      endAudioEl.loop = true;
+      endAudioEl.currentTime = 0;
+      await endAudioEl.play();
+      audioPrimed = true;
+      return;
+    }
+  } catch (e) { /* フォールバックへ */ }
+  if (endAudioEl) endAudioEl.loop = false;
+  playEndSound();
+  clearInterval(flashSoundTimer);
+  flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 2.5) * 1000);
+}
+function stopFlash() {
+  document.body.classList.remove("flashing");
+  clearInterval(flashSoundTimer);
+  flashSoundTimer = null;
+  if (endAudioEl) { endAudioEl.loop = false; try { endAudioEl.pause(); } catch (e) { /* noop */ } }
+}
+/* チカチカ中は、画面のどこかをタップしても音とチカチカを止められる */
+document.addEventListener("pointerdown", () => {
+  if (document.body.classList.contains("flashing")) {
+    flashDismissed = true;
+    stopFlash();
+  }
+});
+
+/* サイクル状態（25分集中＋5分休憩 ×4、最後は長休憩）端末に保存して再読込に耐える */
+function loadCycle() {
+  try { return JSON.parse(localStorage.getItem("pomodoro-cycle") || "null"); }
+  catch (e) { return null; }
+}
+function saveCycle(c) {
+  if (c) localStorage.setItem("pomodoro-cycle", JSON.stringify(c));
+  else localStorage.removeItem("pomodoro-cycle");
+}
+
+/* 経過/目標の表示（例: 10/15分）。一時停止の時間は除いて数える */
+function progressText(s) {
+  const start = new Date(s.started_at).getTime();
+  let end;
+  if (s.status === "paused" && s.paused_at) end = new Date(s.paused_at).getTime();
+  else if (s.ended_at) end = new Date(s.ended_at).getTime();
+  else end = Date.now();
+  const sec = Math.max(0, (end - start) / 1000 - (s.pause_total_sec || 0));
+  return `${Math.floor(sec / 60)}/${s.target_minutes}分`;
+}
+
+function effectiveElapsedSec(s) {
+  const start = new Date(s.started_at).getTime();
+  if (s.status === "paused" && s.paused_at) {
+    return Math.max(0, (new Date(s.paused_at).getTime() - start) / 1000 - s.pause_total_sec);
+  }
+  return Math.max(0, (Date.now() - start) / 1000 - s.pause_total_sec);
+}
+
+function renderTimer() {
+  if (!currentSession) return;
+  const s = currentSession;
+  const elapsed = effectiveElapsedSec(s);
+  const total = s.target_minutes * 60;
+  const remaining = total - elapsed;
+  const progress = Math.min(1, elapsed / total);
+
+  $("timer-text").textContent = remaining > 0 ? fmtClock(remaining) : "00:00";
+  $("timer-task").textContent = `${s.task_name} / 目標 ${s.target_minutes}分`;
+  const ring = $("ring-prog");
+  ring.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
+  ring.classList.toggle("running", s.status === "running");
+
+  $("btn-pause").classList.toggle("hidden", s.status !== "running");
+  // 時間到達後に一時停止は意味がないので押せなくする（中断は、完了が通らない時の逃げ道として残す）
+  $("btn-pause").disabled = remaining <= 0;
+  $("btn-resume").classList.toggle("hidden", s.status !== "paused");
+  $("btn-finish").disabled = remaining > 0;
+  $("timer-status").textContent =
+    s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
+    : remaining > 0 ? ""
+    : "目標時間に到達しました。完了できます";
+
+  const cyc = loadCycle();
+  $("cycle-info").textContent = cyc
+    ? `サイクル: セット ${cyc.setIndex} / ${cyc.totalSets || 4}`
+    : "";
+  $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了する";
+  // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
+  if (remaining > 0) flashDismissed = false;
+  if (remaining <= 0 && s.status === "running") startFlash();
+  else if (s.status !== "running") stopFlash();
+  // 画面を暗くしない仕組み（Wake Lock）が外れていたら取り直す
+  // ※ここの else で stopFlash() を呼ぶと、開始したばかりの点滅・音が即止まってしまう
+  if (s.status === "running" && (!wakeLock || wakeLock.released)) requestWakeLock();
+}
+
+/* 作業中（セッション進行中・休憩中）は集中モード: 下のカードとログアウトを隠し、役割切替・名前変更を無効化する */
+function updateWorkingMode() {
+  const cyc = loadCycle();
+  const working = !!currentSession || !!(cyc && cyc.phase === "break");
+  document.body.classList.toggle("working", working);
+  $("account-label").disabled = working;
+  $("tabbar").classList.toggle("disabled", working);
+  if (working && currentTab !== "timer") { currentTab = "timer"; applyTab(); }
+  requestAnimationFrame(updateScrollLock);
+}
+
+/* 作業中で画面に収まっているときはスクロールを固定する（収まらないときは通常通りスクロール可） */
+function updateScrollLock() {
+  const working = document.body.classList.contains("working");
+  const fits = document.documentElement.scrollHeight <= window.innerHeight + 1;
+  document.body.classList.toggle("locked", working && fits);
+}
+window.addEventListener("resize", updateScrollLock);
+window.addEventListener("orientationchange", () => setTimeout(updateScrollLock, 300));
+
+function setCurrentSession(s) {
+  currentSession = s;
+  // 前の回の警告文（ハートビート不足など）が新しい回に残らないように消す
+  $("timer-error").textContent = "";
+  $("timer-idle").classList.toggle("hidden", !!s);
+  $("timer-active").classList.toggle("hidden", !s);
+  if (!s) updatePreview();
+  updateWorkingMode();
+  if (!s) { stopTimers(); return; }
+  renderTimer();
+  stopTimers();
+  tickTimer = setInterval(renderTimer, 500);
+  heartbeatTimer = setInterval(sendHeartbeat, 30000);
+  if (s.status === "running") requestWakeLock();
+}
+
+function stopTimers() {
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+}
+
+async function refetchSession() {
+  if (!currentSession) return;
+  const { data } = await sb.from("sessions").select("*").eq("id", currentSession.id).maybeSingle();
+  if (data) { currentSession = data; renderTimer(); }
+}
+
+async function sendHeartbeat() {
+  if (!currentSession || currentSession.status !== "running") return;
+  const { error } = await sb.rpc("heartbeat", { p_session_id: currentSession.id });
+  if (error) console.warn("heartbeat failed:", error.message);
+}
+
+function syncModeRows() {
+  const cycle = $("task-mode").value === "cycle";
+  $("cycle-settings").classList.toggle("hidden", !cycle);
+  $("single-minutes-row").classList.toggle("hidden", cycle);
+}
+$("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(); updatePreview(); });
+
+/* 待機画面のプレビュー: 設定した作業時間を円の中に表示する */
+function updatePreview() {
+  const cycle = $("task-mode").value === "cycle";
+  const mins = cycle
+    ? readMinutes("task-focus-minutes", "task-focus-custom")
+    : readMinutes("task-minutes", "task-minutes-custom");
+  $("preview-text").textContent = validMinutes(mins) ? fmtClock(mins * 60) : "--:--";
+}
+
+/* 時間の読み取り: 選択式 or カスタム入力（1〜600分） */
+const CUSTOM_PAIRS = [
+  ["task-focus-minutes", "task-focus-custom"],
+  ["task-break-minutes", "task-break-custom"],
+  ["task-longbreak", "task-longbreak-custom"],
+  ["task-minutes", "task-minutes-custom"],
+];
+function syncCustomInputs() {
+  for (const [s, c] of CUSTOM_PAIRS) $(c).classList.toggle("hidden", $(s).value !== "custom");
+}
+function readMinutes(selectId, customId) {
+  if ($(selectId).value === "custom") return parseInt($(customId).value, 10);
+  return parseInt($(selectId).value, 10);
+}
+function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 120; }
+for (const [s, c] of CUSTOM_PAIRS) {
+  $(s).addEventListener("change", () => { syncCustomInputs(); saveFormState(); updatePreview(); });
+  $(c).addEventListener("input", () => { saveFormState(); updatePreview(); });
+}
+
+/* フォームの前回入力を端末に記憶する（タスク名・進め方・セット数・各時間） */
+function saveFormState() {
+  const data = {
+    task: $("task-name").value,
+    mode: $("task-mode").value,
+    sets: $("task-sets").value,
+    minutes: $("task-minutes").value, minutesCustom: $("task-minutes-custom").value,
+    focus: $("task-focus-minutes").value, focusCustom: $("task-focus-custom").value,
+    brk: $("task-break-minutes").value, brkCustom: $("task-break-custom").value,
+    longbrk: $("task-longbreak").value, longbrkCustom: $("task-longbreak-custom").value,
+  };
+  try { localStorage.setItem("pomodoro-form", JSON.stringify(data)); } catch (e) { /* 保存できなくても続行 */ }
+}
+function restoreFormState() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem("pomodoro-form") || "null"); } catch (e) { /* 壊れていたら初期値のまま */ }
+  if (!d) return;
+  const set = (id, v) => { if (v != null && v !== "") $(id).value = v; };
+  set("task-name", d.task); set("task-mode", d.mode); set("task-sets", d.sets);
+  set("task-minutes", d.minutes); set("task-minutes-custom", d.minutesCustom);
+  set("task-focus-minutes", d.focus); set("task-focus-custom", d.focusCustom);
+  set("task-break-minutes", d.brk); set("task-break-custom", d.brkCustom);
+  set("task-longbreak", d.longbrk); set("task-longbreak-custom", d.longbrkCustom);
+  syncModeRows();
+  syncCustomInputs();
+}
+$("task-name").addEventListener("input", saveFormState);
+$("task-sets").addEventListener("change", saveFormState);
+restoreFormState();
+updatePreview();
+
+async function startFocusSession(task, minutes) {
+  const cyc = loadCycle();
+  const baseArgs = {
+    p_task_name: task, p_target_minutes: minutes,
+    p_mode: cyc ? "cycle" : "single",
+    p_set_index: cyc ? cyc.setIndex : null,
+    p_total_sets: cyc ? (cyc.totalSets || 4) : null,
+  };
+  let { data, error } = await sb.rpc("start_session", {
+    ...baseArgs,
+    p_accent_color: localStorage.getItem("pomodoro-accent") || "#16a34a",
+  });
+  if (error) {
+    // サーバー側の拡張（色の記録）が未適用の間は、色なしで再試行する
+    const retry = await sb.rpc("start_session", baseArgs);
+    if (!retry.error) { data = retry.data; error = null; }
+  }
+  if (error) {
+    // サーバー側の拡張（サイクル記録）が未適用の間は、従来の引数で再試行する
+    const retry = await sb.rpc("start_session", {
+      p_task_name: task, p_target_minutes: minutes,
+    });
+    if (!retry.error) { data = retry.data; error = null; }
+  }
+  if (error) return { error };
+  const { data: row } = await sb.from("sessions").select("*").eq("id", data).maybeSingle();
+  if (row) {
+    setCurrentSession(row);
+    sendHeartbeat();
+  }
+  return { row };
+}
+
+$("btn-start").addEventListener("click", async () => {
+  primeAudio();
+  $("start-error").textContent = "";
+  const task = $("task-name").value.trim() || "勉強";
+  const cycle = $("task-mode").value === "cycle";
+  const minutes = cycle
+    ? readMinutes("task-focus-minutes", "task-focus-custom")
+    : readMinutes("task-minutes", "task-minutes-custom");
+  const breakMin = readMinutes("task-break-minutes", "task-break-custom");
+  const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
+  if (!validMinutes(minutes) || (cycle && (!validMinutes(breakMin) || !validMinutes(longBreakMin)))) {
+    $("start-error").textContent = "時間は1〜120分の数字で入力してください。";
+    return;
+  }
+  saveFormState();
+  if (cycle) {
+    saveCycle({
+      task,
+      setIndex: 1,
+      totalSets: parseInt($("task-sets").value, 10),
+      focusMin: minutes,
+      breakMin,
+      longBreak: longBreakMin,
+      phase: "focus",
+    });
+  } else {
+    saveCycle(null);
+  }
+  const { error } = await startFocusSession(task, minutes);
+  if (error) { $("start-error").textContent = error.message; saveCycle(null); return; }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+$("btn-pause").addEventListener("click", async () => {
+  const reason = window.prompt("一時停止の理由を入力してください", "電話");
+  if (!reason) return;
+  const { error } = await sb.rpc("pause_session", {
+    p_session_id: currentSession.id, p_reason: reason,
+  });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await releaseWakeLock();
+  await refetchSession();
+});
+
+$("btn-resume").addEventListener("click", async () => {
+  const { error } = await sb.rpc("resume_session", { p_session_id: currentSession.id });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await refetchSession();
+  await requestWakeLock();
+  sendHeartbeat();
+});
+
+$("btn-finish").addEventListener("click", async () => {
+  $("timer-error").textContent = "";
+  const finishedSessionId = currentSession.id;
+  const { error } = await sb.rpc("finish_session", { p_session_id: currentSession.id });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await releaseWakeLock();
+  stopFlash();
+  setCurrentSession(null);
+  const cyc = loadCycle();
+  if (cyc) {
+    // サイクル: 最終セットの後は長休憩、それ以外は通常休憩へ
+    const isLong = cyc.setIndex >= (cyc.totalSets || 4);
+    startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc, finishedSessionId);
+    await loadPerformer();
+    return;
+  }
+  $("timer-idle").classList.remove("hidden");
+  $("timer-active").classList.add("hidden");
+  await loadPerformer();
+});
+
+$("btn-abandon").addEventListener("click", async () => {
+  if (!window.confirm("この回を中断しますか？記録は残りますが実績にはなりません。")) return;
+  const { error } = await sb.rpc("abandon_session", { p_session_id: currentSession.id });
+  if (error) { $("timer-error").textContent = error.message; return; }
+  await releaseWakeLock();
+  stopFlash();
+  saveCycle(null);
+  setCurrentSession(null);
+  $("timer-idle").classList.remove("hidden");
+  $("timer-active").classList.add("hidden");
+  await loadPerformer();
+});
+
+/* ---------- 作業する人: 休憩（サイクル用、端末側タイマー） ---------- */
+
+let breakTimer = null;
+
+function startBreak(minutes, isLong, cyc, sessionId) {
+  cyc.phase = "break";
+  cyc.breakEndsAt = Date.now() + minutes * 60000;
+  cyc.breakTotal = minutes * 60;
+  cyc.breakIsLong = isLong;
+  cyc.lastSessionId = sessionId || null;
+  cyc.breakEndLogged = false;
+  saveCycle(cyc);
+  // 見守り画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
+  if (sessionId) {
+    const send = () => sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
+    send().then(({ error }) => { if (error) setTimeout(send, 2000); });
+  }
+  showBreak();
+}
+
+/* 休憩の終了をサーバーへ知らせる（1回だけ） */
+function markBreakEnded() {
+  const cyc = loadCycle();
+  if (!cyc || cyc.phase !== "break" || !cyc.lastSessionId || cyc.breakEndLogged) return;
+  cyc.breakEndLogged = true;
+  saveCycle(cyc);
+  const send = () => sb.rpc("log_event", { p_session_id: cyc.lastSessionId, p_type: "break_ended", p_detail: "" });
+  send().then(({ error }) => { if (error) setTimeout(send, 2000); });
+}
+
+function showBreak() {
+  const cyc = loadCycle();
+  if (!cyc || cyc.phase !== "break") return;
+  $("timer-idle").classList.add("hidden");
+  $("timer-active").classList.add("hidden");
+  $("timer-break").classList.remove("hidden");
+  $("break-label").textContent = cyc.breakIsLong ? "長休憩中" : "休憩中";
+  $("btn-break-next").textContent = cyc.breakIsLong
+    ? "サイクル終了"
+    : `${cyc.setIndex + 1}セット目を開始する`;
+  // 長休憩のときだけ「もう一度同じ内容ではじめる」を出す
+  $("btn-break-repeat").classList.toggle("hidden", !cyc.breakIsLong);
+  // 長休憩（最終）では「サイクルをやめる」は「サイクル完了（最初に戻る）」と同じ役割なので出さない
+  $("btn-break-end").classList.toggle("hidden", !!cyc.breakIsLong);
+  updateWorkingMode();
+  requestWakeLock();
+  if (breakTimer) clearInterval(breakTimer);
+  renderBreak();
+  breakTimer = setInterval(renderBreak, 500);
+}
+
+function renderBreak() {
+  const cyc = loadCycle();
+  if (!cyc || cyc.phase !== "break") return;
+  if (!wakeLock || wakeLock.released) requestWakeLock();
+  const remaining = Math.max(0, Math.round((cyc.breakEndsAt - Date.now()) / 1000));
+  $("break-text").textContent = fmtClock(remaining);
+  const progress = cyc.breakTotal > 0 ? Math.min(1, 1 - remaining / cyc.breakTotal) : 1;
+  $("ring-prog-break").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
+  if (remaining <= 0) {
+    $("break-status").textContent = "休憩が終わりました。ボタンを押して次へ進んでください。";
+    markBreakEnded();
+    startFlash();
+  } else {
+    flashDismissed = false;
+    $("break-status").textContent = "";
+  }
+}
+
+function endBreakView() {
+  if (breakTimer) { clearInterval(breakTimer); breakTimer = null; }
+  stopFlash();
+  $("timer-break").classList.add("hidden");
+}
+
+$("btn-break-next").addEventListener("click", async () => {
+  primeAudio();
+  markBreakEnded();
+  const cyc = loadCycle();
+  endBreakView();
+  if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
+  if (cyc.breakIsLong) {
+    saveCycle(null);
+    $("timer-idle").classList.remove("hidden");
+    alert("サイクル完了です。おつかれさまでした。");
+    await loadPerformer();
+    return;
+  }
+  cyc.setIndex += 1;
+  cyc.phase = "focus";
+  delete cyc.breakEndsAt;
+  saveCycle(cyc);
+  const { error } = await startFocusSession(cyc.task, cyc.focusMin || 25);
+  if (error) {
+    alert(`次の集中を開始できませんでした: ${error.message}`);
+    saveCycle(null);
+    $("timer-idle").classList.remove("hidden");
+  }
+});
+
+$("btn-break-repeat").addEventListener("click", async () => {
+  primeAudio();
+  markBreakEnded();
+  const cyc = loadCycle();
+  endBreakView();
+  if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
+  // 同じタスク・同じ設定のまま、1セット目からもう一周する
+  const again = {
+    task: cyc.task,
+    setIndex: 1,
+    totalSets: cyc.totalSets || 4,
+    focusMin: cyc.focusMin || 25,
+    breakMin: cyc.breakMin || 5,
+    longBreak: cyc.longBreak || 15,
+    phase: "focus",
+  };
+  saveCycle(again);
+  const { error } = await startFocusSession(again.task, again.focusMin);
+  if (error) {
+    alert(`開始できませんでした: ${error.message}`);
+    saveCycle(null);
+    $("timer-idle").classList.remove("hidden");
+    return;
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+$("btn-break-end").addEventListener("click", async () => {
+  if (!window.confirm("サイクルをやめますか？（完了したセットの実績はそのまま残ります）")) return;
+  markBreakEnded();
+  endBreakView();
+  await releaseWakeLock();
+  saveCycle(null);
+  $("timer-idle").classList.remove("hidden");
+  await loadPerformer();
+});
+
+/* ---------- Wake Lock / 画面離脱の記録 ---------- */
+
+async function requestWakeLock() {
+  if (!("wakeLock" in navigator)) return;
+  wakeLockWanted = true;
+  if (wakeLock && !wakeLock.released) return;
+  // 失敗や解除が続いても、短時間に何度も取り直さない
+  const now = Date.now();
+  if (now - lastWakeLockTry < 3000) return;
+  lastWakeLockTry = now;
+  try {
+    const sentinel = await navigator.wakeLock.request("screen");
+    wakeLock = sentinel;
+    // システム側で解除されたら、必要な間は自動で取り直す（アプリ開き直し後のスリープ対策）
+    sentinel.addEventListener("release", () => {
+      if (wakeLock === sentinel) wakeLock = null;
+      if (wakeLockWanted && !document.hidden) setTimeout(requestWakeLock, 1000);
+    });
+    if (currentSession) {
+      sb.rpc("log_event", {
+        p_session_id: currentSession.id, p_type: "wake_lock_acquired", p_detail: "",
+      }).then(() => {}, () => {});
+    }
+  } catch (e) {
+    console.warn("Wake Lock を取得できませんでした:", e);
+  }
+}
+
+async function releaseWakeLock() {
+  wakeLockWanted = false;
+  if (wakeLock) {
+    try { await wakeLock.release(); } catch (e) { /* すでに解除済みなら無視 */ }
+    wakeLock = null;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!currentSession || !sb) return;
+  const type = document.hidden ? "visibility_hidden" : "visibility_visible";
+  sb.rpc("log_event", {
+    p_session_id: currentSession.id, p_type: type, p_detail: "",
+  }).then(() => {}, () => {});
+  // 戻ってきたら Wake Lock とハートビートを立て直す
+  if (!document.hidden && currentSession.status === "running") {
+    requestWakeLock();
+    sendHeartbeat();
+  }
+});
+
+/* ---------- 管理者 ---------- */
+
+$("btn-join").addEventListener("click", async () => {
+  $("join-error").textContent = "";
+  $("join-ok").textContent = "";
+  const code = $("join-code").value.trim();
+  if (!code) { $("join-error").textContent = "招待コードを入力してください。"; return; }
+  const { error } = await sb.rpc("claim_pair_invite", { p_invite_code: code });
+  if (error) { $("join-error").textContent = error.message; return; }
+  $("join-ok").textContent = "ペア登録しました。";
+  $("join-code").value = "";
+  await loadSupervisor();
+});
+
+async function loadSupervisor() {
+  // ペア一覧
+  const { data: pairs } = await sb.from("pairs")
+    .select("*").eq("supervisor_id", currentUser.id);
+  const pairBox = $("pair-list-supervisor");
+  pairBox.innerHTML = "";
+  for (const p of pairs || []) {
+    const name = await profileName(p.performer_id);
+    const role = await profileRole(p.performer_id);
+    const badge = role === "performer"
+      ? '<span class="badge good">接続済み</span>'
+      : '<span class="badge warn">休止中</span>';
+    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+  }
+  attachRemovePairButtons(pairBox);
+
+  // RLS により、見られるのはペア相手のセッションだけ
+  const { data: sessions } = await sb.from("sessions")
+    .select("*").order("started_at", { ascending: false }).limit(100);
+  // 自分が作業した記録で「隠す」にしたものは、自分の画面に出さない（相手の画面には残る）
+  const rows = (sessions || []).filter((s) => !(s.performer_id === currentUser.id && s.performer_hidden_at));
+
+  const names = {};
+  for (const s of rows) {
+    if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
+  }
+
+  // 履歴の日付しぼり込み: 選んだ日は、その日の終わった記録を取り直す（いまの状態・承認待ちは通常どおり）
+  let histDone = null;
+  if (supHistDate) {
+    const { d0, d1 } = dayRange(supHistDate);
+    const { data: daySessions } = await sb.from("sessions")
+      .select("*")
+      .in("status", ["approved", "rejected", "abandoned"])
+      .gte("started_at", d0).lt("started_at", d1)
+      .order("started_at", { ascending: false }).limit(100);
+    histDone = (daySessions || []).filter((s) => s.performer_id !== currentUser.id);
+    for (const s of histDone) {
+      if (!(s.performer_id in names)) names[s.performer_id] = await profileName(s.performer_id);
+    }
+  }
+
+  // 離脱回数と時間: events からセッションごとに集計する
+  const fmtDur = (sec) => {
+    sec = Math.round(sec);
+    if (sec < 60) return `${sec}秒`;
+    const m = Math.floor(sec / 60);
+    const rest = sec % 60;
+    return rest > 0 ? `${m}分${rest}秒` : `${m}分`;
+  };
+  const leaveCounts = {};
+  const evIds = [...new Set([...rows.map((s) => s.id), ...(histDone || []).map((s) => s.id)])];
+  if (evIds.length > 0) {
+    const { data: evs } = await sb.from("events")
+      .select("session_id, type, detail, created_at")
+      .in("session_id", evIds)
+      .in("type", ["visibility_hidden", "visibility_visible", "gap_detected", "paused", "resumed"])
+      .order("created_at", { ascending: true });
+    const hiddenSince = {};
+    const pauseSince = {};
+    const fmtHM = (t) => {
+      const d = new Date(t);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
+    for (const e of evs || []) {
+      if (!leaveCounts[e.session_id]) leaveCounts[e.session_id] = { hidden: 0, hiddenSec: 0, gap: 0, gapSec: 0, pauses: 0, longPauses: 0, details: [] };
+      const c = leaveCounts[e.session_id];
+      if (e.type === "visibility_hidden") {
+        c.hidden += 1;
+        hiddenSince[e.session_id] = new Date(e.created_at).getTime();
+      } else if (e.type === "visibility_visible") {
+        if (hiddenSince[e.session_id]) {
+          const sec = (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+          c.hiddenSec += sec;
+          c.details.push({ kind: "screen", text: `画面離脱 ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）` });
+          delete hiddenSince[e.session_id];
+        }
+      } else if (e.type === "gap_detected") {
+        c.gap += 1;
+        const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
+        const sec = m ? parseInt(m[1], 10) : 0;
+        if (m) c.gapSec += sec;
+        c.details.push({ kind: "full", text: `完全離脱 ${fmtHM(e.created_at)}（約${fmtDur(sec)}）` });
+      } else if (e.type === "paused") {
+        c.pauses += 1;
+        pauseSince[e.session_id] = { at: e.created_at, reason: e.detail || "" };
+      } else if (e.type === "resumed") {
+        const p = pauseSince[e.session_id];
+        if (p) {
+          if ((new Date(e.created_at).getTime() - new Date(p.at).getTime()) / 1000 > 180) c.longPauses += 1;
+          c.details.push({ kind: "pause", text: `一時停止 ${fmtHM(p.at)}〜${fmtHM(e.created_at)}（理由：${p.reason}）` });
+          delete pauseSince[e.session_id];
+        }
+      }
+    }
+  }
+  const leaveDetail = (s) => {
+    const c = leaveCounts[s.id];
+    if (!c || !c.details || c.details.length === 0) return "";
+    const html = c.details
+      .map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`)
+      .join("<br>");
+    return `<div class="row"><span class="leave-details">${html}</span></div>`;
+  };
+  const leaveNote = (s) => {
+    const c = leaveCounts[s.id];
+    if (!c) return "";
+    let out = "";
+    if (c.hidden > 0) out += ` <span class="badge warn">画面離脱 ${c.hidden}回・${fmtDur(c.hiddenSec)}</span>`;
+    if (c.gap > 0) out += ` <span class="badge bad">完全離脱 ${c.gap}回・${fmtDur(c.gapSec)}</span>`;
+    return out;
+  };
+  const gapNote = (s) => {
+    // ハートビートの空白は events 側に gap_detected として残る。
+    // 一覧では最終ハートビートからの経過で簡易表示する。
+    if (s.status === "running" && s.last_heartbeat_at) {
+      const sec = (Date.now() - new Date(s.last_heartbeat_at).getTime()) / 1000;
+      if (sec > 90) return ' <span class="badge bad">離脱の可能性</span>';
+    }
+    return "";
+  };
+  const rowHtml = (s, withActions) => `
+    <div class="row tinted stack"${colorTint(s)}>
+      <div class="row-line">
+        <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])}</span>
+        <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
+      </div>
+      <div class="row-task">${esc(s.task_name)} ${progressText(s)}${gapNote(s)}${leaveNote(s)}</div>
+    </div>
+    ${leaveDetail(s)}`;
+
+  // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
+  const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
+  // 休憩中の表示: 直近のサイクル記録に break_started があり、まだ終わっていなければ休憩中
+  let breakRowsHtml = "";
+  const cycPending = partnerRows.filter((s) => s.mode === "cycle" && ["pending_approval", "approved"].includes(s.status));
+  if (cycPending.length > 0) {
+    const { data: bev } = await sb.from("events")
+      .select("session_id, type, detail, created_at")
+      .in("session_id", cycPending.map((s) => s.id))
+      .in("type", ["break_started", "break_ended"])
+      .order("created_at", { ascending: true });
+    const lastBreak = {};
+    for (const e of bev || []) lastBreak[e.session_id] = e;
+    const nowMs = Date.now();
+    const shownBreak = new Set();
+    for (const s of cycPending) {
+      if (shownBreak.has(s.performer_id)) continue;
+      const e = lastBreak[s.id];
+      if (!e || e.type !== "break_started") continue;
+      // その人の最新のセッションがこの記録でなければ、もう休憩ではない
+      const newest = partnerRows.find((r) => r.performer_id === s.performer_id);
+      if (!newest || newest.id !== s.id) continue;
+      const mins = parseInt(e.detail || "", 10);
+      const startAt = new Date(e.created_at).getTime();
+      const endAt = Number.isFinite(mins) ? startAt + mins * 60000 : startAt;
+      if (nowMs > endAt + 5 * 60000) continue; // 終了予定＋5分を過ぎたら古い情報として消す
+      shownBreak.add(s.performer_id);
+      const remainMin = Math.max(0, Math.ceil((endAt - nowMs) / 60000));
+      const note = remainMin > 0 ? `（あと約${remainMin}分）` : "";
+      breakRowsHtml += `<div class="row tinted"${colorTint(s)}><span>${colorDot(s)}${esc(names[s.performer_id])} / 休憩中</span><span><span class="badge">休憩中${note}</span></span></div>`;
+    }
+  }
+
+  const liveCardHtml = (s) => {
+    const accent = sessionAccent(s) || "#ec4899";
+    const c = leaveCounts[s.id];
+    const details = c && c.details && c.details.length
+      ? c.details.map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`).join("<br>")
+      : "";
+    const badges = `${leaveNote(s)}${gapNote(s)}`.trim();
+    const detailHtml = (details || badges)
+      ? `<div class="live-detail">${badges ? `<div>${badges}</div>` : ""}${details}</div>` : "";
+    const cycle = s.mode === "cycle" && s.set_index
+      ? `サイクル ${s.set_index}/${s.total_sets || 4} セット目 ・ ` : "";
+    return `
+    <div class="live-card" style="--live-accent:${accent}">
+      <div class="live-head"><span class="live-name">${esc(names[s.performer_id])}</span><span>${cycleBadge(s)}${badgeFor(s.status)}</span></div>
+      <div class="timer-wrap live-wrap">
+        <svg class="timer-ring live-ring" width="216" height="216" viewBox="0 0 180 180">
+          <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3.5"></circle>
+          <circle class="prog live-prog" cx="90" cy="90" r="80" fill="none" stroke-width="3.5" stroke-linecap="butt" stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
+        </svg>
+        <div class="timer-time">
+          <span class="live-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span>
+          <small>${esc(s.task_name)}</small>
+        </div>
+      </div>
+      <p class="live-info">${cycle}目標 ${s.target_minutes}分</p>
+      ${detailHtml}
+    </div>`;
+  };
+  const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
+  const liveHtml = live.map(liveCardHtml).join("") + breakRowsHtml;
+  $("live-list").innerHTML = liveHtml
+    || '<p class="muted">いま進行中のセッションはありません。</p>';
+  ensureLiveTicker();
+
+
+
+  // 見守る側の履歴はペア相手の分だけ（自分の作業記録は作業する人側の履歴に出る）
+  const done = histDone || rows.filter((s) => s.performer_id !== currentUser.id && ["approved", "rejected", "abandoned"].includes(s.status));
+  renderSupHistory(done, rowHtml);
+  await refreshCalendar("sup");
+}
+
+/* 見守る人: 状態タブの円と残り時間を1秒ごとに更新する */
+let liveTicker = null;
+function tickLiveRings() {
+  document.querySelectorAll(".live-remain").forEach((el) => {
+    const start = new Date(el.dataset.started).getTime();
+    const end = el.dataset.status === "paused" && el.dataset.pausedAt
+      ? new Date(el.dataset.pausedAt).getTime() : Date.now();
+    const elapsed = Math.max(0, (end - start) / 1000 - Number(el.dataset.pauseTotal || 0));
+    const total = Number(el.dataset.target) * 60;
+    const remaining = total - elapsed;
+    el.textContent = remaining > 0 ? fmtClock(remaining) : "00:00";
+    const card = el.closest(".live-card");
+    const prog = card ? card.querySelector(".live-prog") : null;
+    if (prog) prog.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - Math.min(1, elapsed / total)));
+  });
+}
+function ensureLiveTicker() {
+  tickLiveRings();
+  if (!liveTicker) liveTicker = setInterval(tickLiveRings, 1000);
+}
+
+/* 見守る人の実績: 10件ごとのページ送り＋長押し削除（見守る人だけ） */
+let supHistPage = 0;
+
+function renderSupHistory(done, rowHtml) {
+  const box = $("history-supervisor");
+  if (!done.length) {
+    box.innerHTML = supHistDate
+      ? '<p class="muted">この日の記録はありません。</p>'
+      : '<p class="muted">まだ記録がありません。</p>';
+    return;
+  }
+  const per = 10;
+  const pages = Math.ceil(done.length / per);
+  if (supHistPage >= pages) supHistPage = pages - 1;
+  if (supHistPage < 0) supHistPage = 0;
+  const items = done.slice(supHistPage * per, supHistPage * per + per);
+  let html = items.map((s) => `<div class="hist-item" data-hist="${s.id}" data-perf="${s.performer_id}">${rowHtml(s, false)}</div>`).join("");
+  if (pages > 1) {
+    html += `<div class="pager"><button type="button" class="mini" data-page="-1"${supHistPage === 0 ? " disabled" : ""}>前へ</button><span class="muted">${supHistPage + 1} / ${pages}</span><button type="button" class="mini" data-page="1"${supHistPage >= pages - 1 ? " disabled" : ""}>次へ</button></div>`;
+  }
+  const abandonedCount = done.filter((s) => s.status === "abandoned").length;
+  if (abandonedCount > 0) {
+    html += `<div class="pager"><span class="muted">中断の記録 ${abandonedCount}件</span><button type="button" class="mini" id="btn-del-abandoned">中断を全部消す</button></div>`;
+  }
+  box.innerHTML = html;
+  for (const b of box.querySelectorAll("[data-page]")) {
+    b.addEventListener("click", () => {
+      supHistPage += Number(b.dataset.page);
+      renderSupHistory(done, rowHtml);
+    });
+  }
+  const bulk = $("btn-del-abandoned");
+  if (bulk) {
+    bulk.addEventListener("click", async () => {
+      if (!window.confirm("中断の記録を全部消しますか？（自分の作業記録は自分の画面から隠すだけです）")) return;
+      const { error } = await sb.rpc("delete_abandoned_sessions");
+      if (error) { alert(`削除できませんでした: ${error.message}`); return; }
+      const { error: herr } = await sb.rpc("hide_abandoned_sessions_as_performer");
+      if (herr) { alert(`自分の記録を隠せませんでした: ${herr.message}`); return; }
+      supHistPage = 0;
+      await loadSupervisor();
+    });
+  }
+  attachLongPressDelete(box);
+}
+
+function attachLongPressDelete(box) {
+  for (const el of box.querySelectorAll("[data-hist]")) {
+    let timer = null;
+    let sx = 0, sy = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    el.addEventListener("pointerdown", (e) => {
+      sx = e.clientX; sy = e.clientY;
+      cancel();
+      timer = setTimeout(async () => {
+        timer = null;
+        if (el.dataset.perf === currentUser.id) {
+          // 自分が作業した記録は実削除できないので「自分の画面から隠す」だけ
+          if (!window.confirm("この記録を自分の画面から隠しますか？（見守る人の画面には残ります）")) return;
+          const { error } = await sb.rpc("hide_session_as_performer", { p_session_id: el.dataset.hist });
+          if (error) { alert(`隠せませんでした: ${error.message}`); return; }
+        } else {
+          if (!window.confirm("この記録を削除しますか？（元に戻せません）")) return;
+          const { error } = await sb.rpc("delete_session_as_supervisor", { p_session_id: el.dataset.hist });
+          if (error) { alert(`削除できませんでした: ${error.message}`); return; }
+        }
+        await loadSupervisor();
+      }, 600);
+    });
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("pointermove", (e) => {
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel();
+    });
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+}
+
+/* 作業する人の履歴: 長押しで「自分の画面から隠す」（実削除はしない） */
+function attachLongPressHide(box) {
+  for (const el of box.querySelectorAll("[data-hist-perf]")) {
+    let timer = null;
+    let sx = 0, sy = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    el.addEventListener("pointerdown", (e) => {
+      sx = e.clientX; sy = e.clientY;
+      cancel();
+      timer = setTimeout(async () => {
+        timer = null;
+        if (!window.confirm("この記録を自分の画面から隠しますか？（見守る人の画面には残ります）")) return;
+        const { error } = await sb.rpc("hide_session_as_performer", { p_session_id: el.dataset.histPerf });
+        if (error) { alert(`隠せませんでした: ${error.message}`); return; }
+        await loadPerformer();
+      }, 600);
+    });
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("pointermove", (e) => {
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel();
+    });
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+}
+
+function subscribeRealtime() {
+  if (realtimeChannel || !sb) return;
+  let timer = null;
+  const reload = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { loadSupervisor(); }, 500);
+  };
+  realtimeChannel = sb.channel("supervisor-dashboard")
+    .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, reload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "events" }, reload)
+    .subscribe();
+  // 休憩中など、サーバー側に変化が起きない時間帯でも表示が古くならないよう30秒ごとに更新する
+  setInterval(() => {
+    if (document.hidden || !currentUser) return;
+    const sup = $("view-supervisor");
+    if (sup && !sup.classList.contains("hidden")) loadSupervisor();
+  }, 30000);
+}
+
+/* ---------- テーマ切り替え（白⇔黒、端末に記憶） ---------- */
+function applyTheme(theme) {
+  const dark = theme === "dark";
+  document.body.classList.toggle("dark", dark);
+  $("btn-theme").textContent = dark ? "☀️ ライト" : "🌙 ダーク";
+}
+applyTheme(localStorage.getItem("pomodoro-theme") || "light");
+$("btn-theme").addEventListener("click", () => {
+  const next = document.body.classList.contains("dark") ? "light" : "dark";
+  localStorage.setItem("pomodoro-theme", next);
+  applyTheme(next);
+});
+
+/* ---------- タイマーの色（トップの丸で選択、端末に記憶。作業中は行ごと隠れる） ---------- */
+function applyAccent(color) {
+  document.body.style.setProperty("--accent", color);
+  document.querySelectorAll(".accent-dot").forEach((d) =>
+    d.classList.toggle("selected", d.dataset.accent === color));
+}
+/* ピンチ拡大・ダブルタップ拡大の防止（iOS Safari 向け） */
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => {
+  if (e.touches.length > 1 || document.body.classList.contains("locked")) e.preventDefault();
+}, { passive: false });
+
+applyAccent(localStorage.getItem("pomodoro-accent") || "#16a34a");
+document.querySelectorAll(".accent-dot").forEach((d) =>
+  d.addEventListener("click", () => {
+    localStorage.setItem("pomodoro-accent", d.dataset.accent);
+    applyAccent(d.dataset.accent);
+  }));
+
+
+/* 終了時の音の設定（選んだらその場で試し鳴らし） */
+const SOUND_LABELS = { off: "無音", chime: "チャイム", bell: "ベル", alert: "アラート", bird: "鳥のさえずり", micro: "電子音", melody: "メロディ" };
+function renderSoundChip() {
+  const kind = localStorage.getItem("pomodoro-sound") || "chime";
+  document.querySelectorAll(".sound-chip").forEach((el) => {
+    el.textContent = `♪ ${SOUND_LABELS[kind] || kind}`;
+  });
+}
+function toggleSoundMute() {
+  const cur = localStorage.getItem("pomodoro-sound") || "chime";
+  let next;
+  if (cur === "off") {
+    // 無音から戻すときは、前に使っていた音（なければチャイム）
+    next = localStorage.getItem("pomodoro-sound-last") || "chime";
+  } else {
+    localStorage.setItem("pomodoro-sound-last", cur);
+    next = "off";
+  }
+  localStorage.setItem("pomodoro-sound", next);
+  const sel = $("sound-select");
+  if (sel) sel.value = next;
+  renderSoundChip();
+  // チカチカ中に切り替えたら、再生中のループ音にもすぐ反映する
+  if (document.body.classList.contains("flashing")) {
+    if (next === "off") {
+      clearInterval(flashSoundTimer);
+      flashSoundTimer = null;
+      if (endAudioEl) { endAudioEl.loop = false; try { endAudioEl.pause(); } catch (e) { /* noop */ } }
+    } else {
+      playFlashSound();
+    }
+  }
+}
+document.querySelectorAll(".sound-chip").forEach((el) =>
+  el.addEventListener("click", toggleSoundMute));
+
+const soundSelect = $("sound-select");
+if (soundSelect) {
+  soundSelect.value = localStorage.getItem("pomodoro-sound") || "chime";
+  soundSelect.addEventListener("change", () => {
+    localStorage.setItem("pomodoro-sound", soundSelect.value);
+    renderSoundChip();
+    playEndSound();
+  });
+}
+renderSoundChip();
+
+init();

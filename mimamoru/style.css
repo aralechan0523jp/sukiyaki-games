@@ -1,0 +1,605 @@
+/* ポモドーロ監視アプリ - シンプルデザイン
+   白背景・黒文字。緑 (#16a34a) は「集中中・正常」のときだけ使う。 */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  background: #fff;
+  color: #111;
+  line-height: 1.6;
+  /* 文字選択とピンチ拡大を無効化（入力欄だけは選択可） */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+input, textarea { -webkit-user-select: text; user-select: text; }
+html, body { overscroll-behavior: none; }
+body.locked { overflow: hidden; }
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 14px 16px 104px;
+}
+
+h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
+h1.logo { margin: 4px 0 14px; }
+h1.logo .logo-banner { display: block; width: 100%; height: auto; }
+h2 { font-size: 15px; margin: 24px 0 8px; }
+.card h2 { margin-top: 2px; }
+.timer-card > p:first-of-type { margin-top: 0; }
+.card h2::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  background: url("../pomodoro/icons/tomato.png") center / contain no-repeat;
+  margin-right: 7px;
+  vertical-align: -5px;
+}
+p, li { font-size: 14px; }
+
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+label { display: block; font-size: 13px; color: #444; margin: 10px 0 4px; }
+
+input, select {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 16px; /* iOS で入力時に拡大しないためのサイズ */
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  color: #111;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 15px;
+  border-radius: 999px;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+}
+button.secondary {
+  background: #fff;
+  color: #111;
+  border-color: #d1d5db;
+}
+button.big {
+  padding: 24px 12px;
+  font-size: 17px;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+
+.notice {
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 14px;
+}
+.error { color: #b91c1c; font-size: 13px; min-height: 1.2em; }
+.ok { color: #16a34a; font-size: 13px; }
+.muted { color: #6b7280; font-size: 12px; }
+.center { text-align: center; }
+
+/* 円形タイマー */
+.timer-wrap {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  margin: 8px auto;
+}
+.timer-ring { transform: rotate(-90deg); display: block; width: 100%; height: 100%; }
+.timer-ring .track { stroke: #e5e7eb; }
+.timer-ring .prog { stroke: #111; transition: stroke-dashoffset 0.5s linear; }
+.timer-ring .prog.running { stroke: #16a34a; }
+
+/* タイマーの色（アクセント）: 作業リングは「色＝残り時間、グレーが経過」の逆向き。色はトップの丸で選択 */
+body { --accent: #16a34a; }
+#timer-active .timer-ring .track { stroke: var(--accent); }
+#timer-active .timer-ring .prog,
+#timer-active .timer-ring .prog.running { stroke: #e5e7eb; }
+body.dark #timer-active .timer-ring .prog,
+body.dark #timer-active .timer-ring .prog.running { stroke: #333; }
+.accent-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 2px; }
+button.accent-dot {
+  width: 15px; height: 15px; border-radius: 50%;
+  background: var(--dot); border: 2px solid transparent;
+  padding: 0; margin: 0;
+}
+button.accent-dot.selected {
+  border-color: #111;
+  border-width: 1px;
+  box-shadow: 0 0 0 1px #fff, 0 0 0 2px #111;
+}
+body.dark button.accent-dot { background: var(--dot); border-color: transparent; }
+body.dark button.accent-dot.selected {
+  border-color: #fff;
+  border-width: 1px;
+  box-shadow: 0 0 0 1px #111, 0 0 0 2px #fff;
+}
+#start-error:empty { display: none; }
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid;
+  font-size: 12px;
+  font-weight: 700;
+  margin-left: 6px;
+  vertical-align: middle;
+  background: transparent;
+}
+.rank-badge-svg {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.rank-badge-svg svg { animation: rank-hue 2.5s linear infinite; }
+@keyframes rank-hue { to { filter: hue-rotate(360deg); } }
+
+body.working .accent-row { display: none; }
+.timer-time {
+  position: absolute;
+  inset: 0;
+  font-size: 52px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  line-height: 1.1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.timer-time small {
+  font-size: 12px;
+  font-weight: 400;
+  color: #6b7280;
+  line-height: 1.3;
+  margin-top: 4px;
+  max-width: 150px;
+}
+button.sound-chip {
+  width: auto;
+  margin: 4px 0 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #6b7280;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+}
+body.dark button.sound-chip { background: transparent; color: #9ca3af; border: none; }
+
+.dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.dot.on { background: #16a34a; }
+
+/* 履歴・管理者リスト */
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 14px;
+}
+.row:last-child { border-bottom: none; }
+#history-supervisor .row, #pending-list .row, #history-performer .row { font-size: 10px; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tinted {
+  /* カードの枠いっぱいまで横に伸ばす（角は四角） */
+  margin-left: -16px;
+  margin-right: -16px;
+  padding-left: 16px;
+  padding-right: 16px;
+  background: color-mix(in srgb, var(--tint, transparent) 10%, transparent);
+}
+body.dark .tinted {
+  background: color-mix(in srgb, var(--tint, transparent) 30%, transparent);
+}
+.cdot {
+  display: inline-block;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, .55);
+  margin-right: 6px;
+}
+.badge {
+  font-size: 11px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+.badge.good { border-color: #16a34a; color: #16a34a; }
+.badge.warn { border-color: #f59e0b; color: #b45309; }
+.badge.bad { border-color: #b91c1c; color: #b91c1c; }
+.pill-link {
+  display: inline-block;
+  font-size: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 3px 12px;
+  white-space: nowrap;
+  text-decoration: none;
+  margin: 0 2px;
+}
+.pill-link.purple { border-color: #9333ea; color: #9333ea; }
+.pill-link.blue { border-color: #2563eb; color: #2563eb; }
+.custom-min { margin-top: 6px; }
+.hist-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+/* 履歴カレンダー */
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cal-head button { margin: 0; }
+.cal-title { font-weight: 700; font-size: 15px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-week { text-align: center; font-size: 11px; color: #6b7280; margin-bottom: 2px; }
+.cal-week .sun { color: #dc2626; }
+.cal-week .sat { color: #2563eb; }
+.cal-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 46px; padding: 4px 1px; background: #f3f4f6; border: 1px solid transparent; border-radius: 9px; color: inherit; font: inherit; cursor: pointer; margin: 0; width: auto; }
+.cal-cell.empty { pointer-events: none; background: transparent; }
+.cal-num { font-size: 14px; font-weight: 600; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center; }
+.cal-num.sun { color: #dc2626; }
+.cal-num.sat { color: #2563eb; }
+.cal-cell.today .cal-num { background: #ec4899; color: #fff; }
+.cal-cell.selected { background: rgba(236, 72, 153, .14); border-color: rgba(236, 72, 153, .55); }
+.cal-sum { font-size: 9px; color: #db2777; min-height: 11px; white-space: nowrap; }
+body.dark .cal-cell { background: #d1d5db; color: #111; }
+body.dark .cal-cell.empty { background: transparent; }
+body.dark .cal-sum { color: #db2777; }
+body.dark .cal-cell.selected { background: rgba(236, 72, 153, .35); }
+.cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.cal-today { font-weight: 700; font-size: 14px; }
+.cal-foot button { width: auto; margin: 0; padding: 1px 8px; font-size: 11px; border-radius: 999px; line-height: 1.5; }
+.row-leave { font-size: 10px; color: #d97706; margin-top: 2px; }
+body.dark .row-leave { color: #fbbf24; }
+.hist-filter input[type="date"] { width: 100%; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
+.hist-filter button { flex: none; width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
+.date-wrap { position: relative; flex: 1; min-width: 0; display: block; overflow: hidden; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; }
+body.dark .date-wrap { border-color: #444; background: #1a1a1a; }
+.date-wrap input[type="date"] { border: none; background: transparent; border-radius: 0; }
+.date-ph { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 15px; pointer-events: none; }
+.date-wrap input:valid + .date-ph { display: none; }
+input[type="date"] { color-scheme: light; }
+body.dark input[type="date"] { color-scheme: dark; }
+.row.stack { display: block; }
+.row-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row-task { margin-top: 2px; }
+.row .actions { display: flex; gap: 8px; }
+.row .actions button { width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
+.row .actions button.decide-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.row .actions button.decide-btn.ok { border: 2px solid #16a34a; color: #16a34a; }
+.row .actions button.decide-btn.ng { border: 2px solid #dc2626; color: #dc2626; }
+body.dark .row .actions button.decide-btn { background: transparent; }
+body.dark .row .actions button.decide-btn.ok { border-color: #4ade80; color: #4ade80; }
+body.dark .row .actions button.decide-btn.ng { border-color: #f87171; color: #f87171; }
+
+/* テーマ切り替えボタン */
+.theme-row { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 10px; }
+.theme-row .pill-link { padding: 3px 12px; margin: 0; line-height: 1.5; }
+.theme-left { display: inline-flex; align-items: center; gap: 8px; }
+#account-label { font-size: 12px; }
+/* 上段の3つのピル（役割切替・名前・テーマ切替）は高さをそろえる */
+.theme-row .pill-link,
+.theme-row button.name-pill,
+.theme-row button.theme-toggle {
+  height: 26px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+}
+button.name-pill {
+  width: auto;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 3px 12px;
+  background: #f693bf;
+  border: 1px solid #f693bf;
+  border-radius: 999px;
+  color: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* 名前ピルの色は役割で変える: 作業=薄いピンク、見守り=少し濃い水色（どちらも白文字） */
+button.name-pill.role-sup { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+/* ダーク時は body.dark button の白背景ルールより優先させる */
+body.dark button.name-pill { background: #f693bf; border-color: #f693bf; color: #fff; }
+body.dark button.name-pill.role-sup { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+
+/* 作業中（集中モード）: タイマー以外のカードとログアウトを隠し、役割切替・名前ピルを押せなくする（テーマ切替は使える） */
+body.working #view-performer .card:not(.timer-card) { display: none; }
+body.working #account-bar { display: none; }
+body.working #btn-role,
+body.working #account-label { pointer-events: none; opacity: .45; }
+
+/* タブレット等の広い画面: スマホ用の細い列のままにせず、少し広く使う */
+@media (min-width: 700px) {
+  main { max-width: 720px; }
+}
+
+/* 横画面（高さの低い画面／タブレットの横向き）: タイマーを左・操作ボタンを右に並べ、リングは画面の高さに合わせて縮める */
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
+  main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; padding-top: 10px; padding-bottom: 16px; }
+  main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; }
+  h1.logo { margin: 0; }
+  h1.logo .logo-banner { width: auto; height: 52px; }
+  .theme-row { flex: 1; margin: 0 0 0 14px; }
+
+  /* 作業中: カード全体を2段組みに。円は左に大きく、見守り状態・ボタン類は右カラムへ */
+  body.working .timer-card {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    column-gap: 20px;
+    row-gap: 8px;
+    align-items: center;
+    align-content: center;
+  }
+  body.working #timer-active, body.working #timer-break { display: contents; }
+  body.working .timer-card .timer-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    width: min(320px, 60vh);
+    height: min(320px, 60vh);
+    margin: 0;
+    justify-self: center;
+  }
+  body.working #timer-status:empty, body.working #timer-error:empty,
+  body.working #cycle-info:empty { display: none; }
+  body.working .timer-card > p,
+  body.working #timer-active > *:not(.timer-wrap),
+  body.working #timer-break > *:not(.timer-wrap) { grid-column: 2; min-width: 0; }
+  body.working .timer-card button { margin-top: 0; width: 55%; justify-self: center; }
+  body.working .timer-card button.big { padding-top: 14px; padding-bottom: 14px; }
+}
+/* タブレットの横向き・作業中: カードを画面幅いっぱいに広げ、リングも画面の高さに合わせて最大化する */
+@media (orientation: landscape) and (min-width: 900px) {
+  body.working main { max-width: none; }
+  body.working .timer-card .timer-wrap { width: min(640px, 78vh); height: min(640px, 78vh); }
+  body.working .timer-time { font-size: 92px; }
+  body.working .timer-time small { font-size: 17px; }
+}
+button.theme-toggle {
+  width: auto;
+  margin: 0;
+  padding: 3px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: #fff;
+  color: #111;
+  border-color: #d1d5db;
+}
+
+/* ダークテーマ（背景黒） */
+body.dark { background: #000; color: #f5f5f5; }
+body.dark .card { border-color: #333; }
+body.dark label { color: #ccc; }
+body.dark input, body.dark select {
+  background: #1a1a1a;
+  color: #f5f5f5;
+  border-color: #444;
+}
+body.dark button { background: #f5f5f5; color: #111; border-color: #f5f5f5; }
+body.dark button.secondary { background: transparent; color: #f5f5f5; border-color: #555; }
+body.dark button.theme-toggle { background: transparent; color: #f5f5f5; border-color: #555; }
+body.dark .notice { background: #1a1a1a; }
+body.dark .error { color: #f87171; }
+body.dark .muted { color: #9ca3af; }
+body.dark .timer-ring .track { stroke: #333; }
+body.dark .timer-ring .prog { stroke: #f5f5f5; }
+body.dark .timer-ring .prog.running { stroke: #16a34a; }
+body.dark .timer-time small { color: #9ca3af; }
+body.dark .row { border-bottom-color: #262626; }
+body.dark .badge { border-color: #555; }
+body.dark .badge.good { border-color: #16a34a; color: #16a34a; }
+body.dark .badge.warn { border-color: #f59e0b; color: #fbbf24; }
+body.dark .badge.bad { border-color: #f87171; color: #f87171; }
+body.dark .pill-link.purple { border-color: #c084fc; color: #c084fc; }
+body.dark .pill-link.blue { border-color: #60a5fa; color: #60a5fa; }
+
+/* 時間到達時の背景点滅（白⇔黒、背景だけ） */
+body.flashing { animation: flashbw 1s steps(1, end) infinite; }
+@keyframes flashbw {
+  0%, 49% { background-color: #fff; }
+  50%, 100% { background-color: #000; }
+}
+.timer-ring .prog.break { stroke: #6b7280; }
+body.dark .timer-ring .prog.break { stroke: #9ca3af; }
+
+/* 離脱の内訳（種類ごとに色分け） */
+.leave-details { font-size: 10px; line-height: 1.9; }
+.ld-screen { color: #b45309; }
+.ld-full { color: #b91c1c; font-weight: 700; }
+.ld-pause { color: #16a34a; }
+body.dark .ld-screen { color: #fbbf24; }
+body.dark .ld-full { color: #f87171; }
+body.dark .ld-pause { color: #4ade80; }
+
+.hidden { display: none !important; }
+code.invite {
+  display: block;
+  text-align: center;
+  font-size: 28px;
+  letter-spacing: 0.3em;
+  padding: 10px 0;
+}
+button.mini {
+  width: auto;
+  margin: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+body.dark button.mini { background: transparent; color: #f5f5f5; border-color: #555; }
+
+/* ===== 新UI（mimamoru）: 下部タブメニュー＋1画面グリッド ===== */
+
+/* 待機画面の設定グリッド（2列） */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.form-grid .contents { display: contents; }
+.form-grid .cell-wide { grid-column: 1 / -1; }
+.form-grid .cell {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 7px 10px 9px;
+  min-width: 0;
+}
+.form-grid .cell label { margin: 0 0 2px; font-size: 11px; color: #6b7280; }
+.form-grid .cell input,
+.form-grid .cell select {
+  border: none;
+  padding: 2px 0;
+  font-size: 15px;
+  background: transparent;
+}
+.form-grid .cell .custom-min {
+  border-top: 1px solid #e5e7eb;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+body.dark .form-grid .cell { border-color: #333; }
+body.dark .form-grid .cell label { color: #9ca3af; }
+body.dark .form-grid .cell .custom-min { border-top-color: #333; }
+
+/* 待機画面のプレビューリング */
+.preview-wrap { width: 168px; height: 168px; margin: 2px auto 4px; }
+.preview-ring .track { stroke: var(--accent); }
+.preview-ring .prog { stroke: #e5e7eb; transition: none; }
+body.dark .preview-ring .prog { stroke: #333; }
+.preview-wrap .timer-time { font-size: 38px; }
+
+/* 下部タブメニュー */
+.tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  background: rgba(255,255,255,.96);
+  border-top: 1px solid #e5e7eb;
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+  z-index: 50;
+}
+body.dark .tabbar { background: rgba(16,16,22,.96); border-top-color: #2a2a33; }
+.tabbar .tab {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  padding: 4px 0 2px;
+  background: none;
+  border: none;
+  border-radius: 12px;
+  color: #8b8b96;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+body.dark .tabbar .tab { background: none; color: #8b8b96; }
+.tabbar .tab-icon { display: block; width: 23px; height: 23px; }
+.tabbar .tab-icon svg { width: 23px; height: 23px; display: block; }
+.tabbar .tab.on { color: #ec4899; }
+body.dark .tabbar .tab.on { color: #f472b6; }
+body.role-sup .tabbar .tab.on { color: #0284c7; }
+body.dark.role-sup .tabbar .tab.on { color: #38bdf8; }
+/* 作業中・休憩中はタブを押せなくする */
+.tabbar.disabled { opacity: .3; pointer-events: none; }
+
+/* 設定タブの行 */
+button.set-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px;
+  background: #fff;
+  color: #111;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font-size: 14px;
+  text-align: left;
+}
+button.set-row .set-note { color: #6b7280; font-size: 12px; }
+button.set-row.logout { color: #b91c1c; justify-content: center; font-weight: 700; }
+body.dark button.set-row { background: #17171d; color: #f5f5f7; border-color: #2a2a33; }
+body.dark button.set-row .set-note { color: #9ca3af; }
+body.dark button.set-row.logout { color: #f87171; }
+
+/* 見守る人: 状態タブのライブカード（大きな円） */
+.live-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+body.dark .live-card { border-color: #2a2a33; background: #14141b; }
+.live-head { display: flex; justify-content: space-between; align-items: center; }
+.live-name { font-size: 17px; font-weight: 800; }
+.live-wrap { width: 216px; height: 216px; margin: 10px auto 2px; }
+.live-wrap .timer-time { font-size: 46px; }
+.live-ring .track { stroke: var(--live-accent, #ec4899); }
+.live-ring .prog { stroke: #e5e7eb; transition: stroke-dashoffset 0.5s linear; }
+body.dark .live-ring .prog { stroke: #333; }
+.live-info { text-align: center; color: #6b7280; font-size: 13px; margin: 6px 0 0; }
+body.dark .live-info { color: #9ca3af; }
+.live-detail {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  margin-top: 12px;
+  line-height: 1.7;
+}
+body.dark .live-detail { border-color: #26262f; background: #101016; }
+
+/* 横画面でもタブバーの下にコンテンツが隠れないように */
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
+  main { padding-bottom: 92px; }
+}
