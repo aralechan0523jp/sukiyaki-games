@@ -26,7 +26,7 @@ function esc(s) {
 }
 
 function showOnly(id) {
-  for (const v of ["view-unconfigured", "view-auth", "view-profile", "view-performer", "view-supervisor"]) {
+  for (const v of ["view-unconfigured", "view-start", "view-auth", "view-profile", "view-performer", "view-supervisor"]) {
     $(v).classList.toggle("hidden", v !== id);
   }
   $("account-label").classList.toggle("hidden", !(currentUser && myProfile));
