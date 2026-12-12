@@ -173,17 +173,27 @@ function scoreToRank(score) {
     : score >= evalSettings.rankB ? "B"
     : score >= evalSettings.rankC ? "C" : "D";
 }
+function scoreBreakdownText(c) {
+  const parts = [];
+  if (c) {
+    if (c.hidden > 0) parts.push(`画面離脱${c.hidden}回 −${evalSettings.hidden * c.hidden}`);
+    if (c.gap > 0) parts.push(`完全離脱${c.gap}回 −${evalSettings.gap * c.gap}`);
+    if (c.pauses > 0) parts.push(`一時停止${c.pauses}回 −${evalSettings.pause * c.pauses}`);
+    if (c.longPauses > 0) parts.push(`長い一時停止${c.longPauses}回 −${evalSettings.longPause * c.longPauses}`);
+  }
+  return parts.length ? `（${parts.join("・")}）` : "（減点なし）";
+}
 function rankBadgeHtml(s, c) {
   if (evalSettings.mode === "none") return "";
   if (!s || !["pending_approval", "approved", "rejected"].includes(s.status)) return "";
   const score = sessionScore(c);
   if (evalSettings.mode === "hanamaru") {
-    return score >= evalSettings.hanamaru ? `<span class="hanamaru" data-score="${score}">💮</span> ` : "";
+    return score >= evalSettings.hanamaru ? `<span class="hanamaru" data-score="${score}" data-breakdown="${scoreBreakdownText(c)}">💮</span> ` : "";
   }
   const rank = scoreToRank(score);
-  if (rank === "S") return `<span class="rank-badge-svg" data-score="${score}"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="rank-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="0.2" stop-color="#f97316"/><stop offset="0.4" stop-color="#eab308"/><stop offset="0.55" stop-color="#16a34a"/><stop offset="0.7" stop-color="#38bdf8"/><stop offset="0.85" stop-color="#a855f7"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="none" stroke="url(#rank-rainbow)" stroke-width="2"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="700" fill="url(#rank-rainbow)">S</text></svg></span> `;
+  if (rank === "S") return `<span class="rank-badge-svg" data-score="${score}" data-breakdown="${scoreBreakdownText(c)}"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="rank-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="0.2" stop-color="#f97316"/><stop offset="0.4" stop-color="#eab308"/><stop offset="0.55" stop-color="#16a34a"/><stop offset="0.7" stop-color="#38bdf8"/><stop offset="0.85" stop-color="#a855f7"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="none" stroke="url(#rank-rainbow)" stroke-width="2"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="700" fill="url(#rank-rainbow)">S</text></svg></span> `;
   const col = rankColorOf(rank);
-  return `<span class="rank-badge" data-score="${score}" style="border-color:${col};color:${col}">${rank}</span> `;
+  return `<span class="rank-badge" data-score="${score}" data-breakdown="${scoreBreakdownText(c)}" style="border-color:${col};color:${col}">${rank}</span> `;
 }
 /* 秒→「1分20秒」表記（離脱時間用） */
 function fmtDurSec(sec) {
@@ -200,8 +210,9 @@ function fmtDurSec(sec) {
 function leaveSummaryHtml(c) {
   if (!c) return "";
   const parts = [];
-  if (c.hidden > 0) parts.push(`画面離脱 ${c.hidden}回・${fmtDurSec(c.hiddenSec || 0)}`);
-  if (c.gap > 0) parts.push(`完全離脱 ${c.gap}回・${fmtDurSec(c.gapSec || 0)}`);
+  if (c.hidden > 0) parts.push(`<span class="ld-screen">画面離脱 ${c.hidden}回・${fmtDurSec(c.hiddenSec || 0)}</span>`);
+  if (c.gap > 0) parts.push(`<span class="ld-full">完全離脱 ${c.gap}回・${fmtDurSec(c.gapSec || 0)}</span>`);
+  if (c.pauses > 0) parts.push(`<span class="ld-pause">一時停止 ${c.pauses}回</span>`);
   if (parts.length === 0) return "";
   return `<div class="row-leave">${parts.join("　")}</div>`;
 }
@@ -1364,7 +1375,7 @@ $("btn-preset-edit").addEventListener("click", () => {
 });
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-score]");
-  if (el) showToast(`${el.dataset.score}点`);
+  if (el) showToast(`${el.dataset.score}点${el.dataset.breakdown || ""}`);
 });
 function showToast(msg) {
   let t = $("toast");
@@ -1967,22 +1978,26 @@ async function loadSupervisor() {
   filterBox.classList.toggle("hidden", partners.length < 2);
   filterBox.innerHTML = "";
   if (partners.length >= 2) {
+    const sel = document.createElement("select");
+    sel.className = "person-select";
+    sel.setAttribute("aria-label", "表示する人を選ぶ");
     for (const opt of [...partners, { id: "", name: "全員" }]) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = opt.name;
-      b.classList.toggle("on", supFilterPerformer === opt.id);
-      b.addEventListener("click", async () => {
-        supFilterPerformer = opt.id;
-        if (opt.id) localStorage.setItem("mimamoru-sup-filter", opt.id);
-        else localStorage.removeItem("mimamoru-sup-filter");
-        supHistPage = 0;
-        calState.sup.all = {};
-        await refreshCalendar("sup");
-        await loadSupervisor();
-      });
-      filterBox.appendChild(b);
+      const o = document.createElement("option");
+      o.value = opt.id;
+      o.textContent = opt.name;
+      sel.appendChild(o);
     }
+    sel.value = supFilterPerformer || "";
+    sel.addEventListener("change", async () => {
+      supFilterPerformer = sel.value;
+      if (sel.value) localStorage.setItem("mimamoru-sup-filter", sel.value);
+      else localStorage.removeItem("mimamoru-sup-filter");
+      supHistPage = 0;
+      calState.sup.all = {};
+      await refreshCalendar("sup");
+      await loadSupervisor();
+    });
+    filterBox.appendChild(sel);
   }
 
   // RLS により、見られるのはペア相手のセッションだけ
@@ -2070,8 +2085,8 @@ async function loadSupervisor() {
     if (!c || !c.details || c.details.length === 0) return "";
     const html = c.details
       .map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`)
-      .join("<br>");
-    return `<div class="row"><span class="leave-details">${html}</span></div>`;
+      .join("　");
+    return `<div class="row-leave leave-details">${html}</div>`;
   };
   const gapNote = (s) => {
     // ハートビートの空白は events 側に gap_detected として残る。

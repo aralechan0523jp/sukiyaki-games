@@ -278,8 +278,7 @@ body.dark .cal-cell.selected { background: rgba(236, 72, 153, .35); }
 .cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
 .cal-today { font-weight: 700; font-size: 14px; }
 .cal-foot button { width: auto; margin: 0; padding: 1px 8px; font-size: 11px; border-radius: 999px; line-height: 1.5; }
-.row-leave { font-size: 10px; color: #d97706; margin-top: 2px; }
-body.dark .row-leave { color: #fbbf24; }
+.row-leave { font-size: 10px; margin-top: -2px; line-height: 1.5; }
 .hist-filter input[type="date"] { width: 100%; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
 .hist-filter button { flex: none; width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
 .date-wrap { position: relative; flex: 1; min-width: 0; display: block; overflow: hidden; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; }
@@ -446,10 +445,10 @@ body.dark .timer-ring .prog.break { stroke: #9ca3af; }
 
 /* 離脱の内訳（種類ごとに色分け） */
 .leave-details { font-size: 10px; line-height: 1.6; }
-.ld-screen { color: #b45309; }
+.ld-screen { color: #ea580c; }
 .ld-full { color: #b91c1c; font-weight: 700; }
 .ld-pause { color: #16a34a; }
-body.dark .ld-screen { color: #fbbf24; }
+body.dark .ld-screen { color: #fb923c; }
 body.dark .ld-full { color: #f87171; }
 body.dark .ld-pause { color: #4ade80; }
 
@@ -611,7 +610,7 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
   gap: 8px;
   font-size: 10px;
   white-space: nowrap;
-  padding: 10px 0;
+  padding: 8px 0 6px;
 }
 .row.oneline .h-date,
 .row.oneline .h-name,
@@ -629,7 +628,11 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
   flex-shrink: 0;
 }
 #history-performer .row-leave,
-#history-supervisor .row-leave { padding-bottom: 8px; }
+#history-supervisor .row-leave { padding-bottom: 7px; }
+#history-performer .hist-item,
+#history-supervisor .tinted { border-bottom: 1px solid rgba(128,128,128,.18); }
+#history-performer .hist-item:last-child,
+#history-supervisor .tinted:last-child { border-bottom: none; }
 
 /* サイクルバッジのピクトグラム */
 .badge.cycle {
@@ -779,3 +782,12 @@ body.role-sup .cal-cell.selected { background: rgba(14, 165, 233, .14); border-c
 body.dark.role-sup .cal-cell.selected { background: rgba(14, 165, 233, .35); }
 body.role-sup .cal-sum { color: #0284c7; }
 body.dark.role-sup .cal-sum { color: #0284c7; }
+
+/* 見守り履歴の人切替（プルダウン） */
+#sup-person-filter { margin: 2px 0 8px; }
+#sup-person-filter .person-select {
+  width: auto; max-width: 100%; padding: 5px 28px 5px 12px; border-radius: 999px;
+  font-size: 13px; line-height: 1.4; border: 1px solid #0ea5e9; color: #0284c7;
+  background: transparent; font-weight: 700;
+}
+body.dark #sup-person-filter .person-select { color: #38bdf8; }
