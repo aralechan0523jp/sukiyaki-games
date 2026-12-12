@@ -119,9 +119,10 @@ function historyBadge(s) {
   return badgeFor(s.status);
 }
 
+const CYCLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 21 6.5l-4 4"/><path d="M3 12.5v-1a5 5 0 0 1 5-5h13"/><path d="m7 21.5-4-4 4-4"/><path d="M21 11.5v1a5 5 0 0 1-5 5H3"/></svg>';
 function cycleBadge(s) {
   if (!s || s.mode !== "cycle") return "";
-  return `<span class="badge">🔁 ${s.set_index || "?"}/${s.total_sets || "?"}</span> `;
+  return `<span class="badge cycle">${CYCLE_ICON}${s.set_index || "?"}/${s.total_sets || "?"}</span>`;
 }
 
 /* 集中度ランク: 100点から減点（画面離脱 −5/回、完全離脱 −15/回、3分超えの一時停止 −5/回）
@@ -566,8 +567,7 @@ async function loadPerformer() {
         <div class="row oneline">
           <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
           <span class="h-task">${esc(s.task_name)}</span>
-          <span class="h-prog">${progressText(s)}</span>
-          <span class="h-right">${cycleBadge(s)}${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
+          <span class="h-right">${cycleBadge(s)}<span class="h-prog">${historyMinutes(s)}</span>${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
         </div>
         ${leaveSummaryHtml(rankStats[s.id])}
       </div>`).join("");
@@ -892,6 +892,13 @@ function saveCycle(c) {
 }
 
 /* 経過/目標の表示（例: 10/15分）。一時停止の時間は除いて数える */
+function historyMinutes(s) {
+  if (["approved", "pending_approval", "rejected"].includes(s.status)) {
+    return `${s.target_minutes}分`;
+  }
+  return progressText(s);
+}
+
 function progressText(s) {
   const start = new Date(s.started_at).getTime();
   let end;
@@ -1515,8 +1522,7 @@ async function loadSupervisor() {
       <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
       <span class="h-name">${esc(names[s.performer_id])}</span>
       <span class="h-task">${esc(s.task_name)}</span>
-      <span class="h-prog">${progressText(s)}</span>
-      <span class="h-right">${cycleBadge(s)}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
+      <span class="h-right">${cycleBadge(s)}<span class="h-prog">${historyMinutes(s)}</span>${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
     </div>
     ${notes ? `<div class="row-leave">${notes}</div>` : ""}
     ${leaveDetail(s)}`;

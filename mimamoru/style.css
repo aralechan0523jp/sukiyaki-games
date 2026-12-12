@@ -633,3 +633,12 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 }
 #history-performer .row-leave,
 #history-supervisor .row-leave { padding-bottom: 8px; }
+
+/* サイクルバッジのピクトグラム */
+.badge.cycle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.badge.cycle svg { width: 13px; height: 13px; display: block; }
+.live-head .badge.cycle svg { width: 14px; height: 14px; }
