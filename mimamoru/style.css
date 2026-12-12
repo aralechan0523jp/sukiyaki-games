@@ -743,3 +743,4 @@ body.dark .preset-edit { border-top-color: #2a2a33; }
 #timer-idle .form-grid .cell input,
 #timer-idle .form-grid .cell select { flex: 1; min-width: 0; text-align: right; }
 #timer-idle .form-grid .cell .custom-min { flex-basis: 100%; text-align: left; }
+#timer-idle .form-grid .cell #task-name { text-align: left; }
