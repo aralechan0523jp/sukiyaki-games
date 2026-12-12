@@ -51,6 +51,7 @@ function applyTab() {
   $("view-settings").classList.toggle("hidden", !settings);
   if (!settings) {
     $("preset-edit-card").classList.add("hidden");
+    $("eval-edit-card").classList.add("hidden");
     $("btn-preset-edit").closest(".card").classList.remove("hidden");
   }
   $("view-performer").classList.toggle("hidden", settings || !performer);
@@ -141,25 +142,48 @@ const RANK_COLORS = { A: "#ef4444", B: "#f97316", C: "#16a34a", D: "#3b82f6" };
 function rankColorOf(rank) {
   return RANK_COLORS[rank];
 }
+const EVAL_DEFAULT = { mode: "rank", hanamaru: 95, hidden: 5, gap: 15, pause: 3, longPause: 2, rankS: 100, rankA: 95, rankB: 90, rankC: 85 };
+let evalSettings = { ...EVAL_DEFAULT };
+function normalizeEval(s) {
+  const out = { ...EVAL_DEFAULT };
+  if (s && typeof s === "object") {
+    if (["rank", "hanamaru", "none"].includes(s.mode)) out.mode = s.mode;
+    else if (s.enabled === false) out.mode = "none";
+    for (const k of Object.keys(EVAL_DEFAULT)) {
+      if (k === "mode") continue;
+      const v = Number(s[k]);
+      if (Number.isFinite(v)) out[k] = Math.min(100, Math.max(0, Math.round(v)));
+    }
+  }
+  return out;
+}
 function sessionScore(c) {
   let score = 100;
   if (c) {
-    score -= 5 * (c.hidden || 0);
-    score -= 15 * (c.gap || 0);
-    score -= 3 * (c.pauses || 0);
-    score -= 2 * (c.longPauses || 0);
+    score -= evalSettings.hidden * (c.hidden || 0);
+    score -= evalSettings.gap * (c.gap || 0);
+    score -= evalSettings.pause * (c.pauses || 0);
+    score -= evalSettings.longPause * (c.longPauses || 0);
   }
   return Math.max(0, score);
 }
 function scoreToRank(score) {
-  return score >= 100 ? "S" : score >= 95 ? "A" : score >= 90 ? "B" : score >= 85 ? "C" : "D";
+  return score >= evalSettings.rankS ? "S"
+    : score >= evalSettings.rankA ? "A"
+    : score >= evalSettings.rankB ? "B"
+    : score >= evalSettings.rankC ? "C" : "D";
 }
 function rankBadgeHtml(s, c) {
+  if (evalSettings.mode === "none") return "";
   if (!s || !["pending_approval", "approved", "rejected"].includes(s.status)) return "";
-  const rank = scoreToRank(sessionScore(c));
-  if (rank === "S") return `<span class="rank-badge-svg"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="rank-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="0.2" stop-color="#f97316"/><stop offset="0.4" stop-color="#eab308"/><stop offset="0.55" stop-color="#16a34a"/><stop offset="0.7" stop-color="#38bdf8"/><stop offset="0.85" stop-color="#a855f7"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="none" stroke="url(#rank-rainbow)" stroke-width="2"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="700" fill="url(#rank-rainbow)">S</text></svg></span> `;
+  const score = sessionScore(c);
+  if (evalSettings.mode === "hanamaru") {
+    return score >= evalSettings.hanamaru ? `<span class="hanamaru" data-score="${score}">💮</span> ` : "";
+  }
+  const rank = scoreToRank(score);
+  if (rank === "S") return `<span class="rank-badge-svg" data-score="${score}"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="rank-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="0.2" stop-color="#f97316"/><stop offset="0.4" stop-color="#eab308"/><stop offset="0.55" stop-color="#16a34a"/><stop offset="0.7" stop-color="#38bdf8"/><stop offset="0.85" stop-color="#a855f7"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="none" stroke="url(#rank-rainbow)" stroke-width="2"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="700" fill="url(#rank-rainbow)">S</text></svg></span> `;
   const col = rankColorOf(rank);
-  return `<span class="rank-badge" style="border-color:${col};color:${col}">${rank}</span> `;
+  return `<span class="rank-badge" data-score="${score}" style="border-color:${col};color:${col}">${rank}</span> `;
 }
 /* 秒→「1分20秒」表記（離脱時間用） */
 function fmtDurSec(sec) {
@@ -415,6 +439,10 @@ async function refresh() {
       alert("この招待リンクは見守る人用です。役割を見守る人に変更すると使えます（リンクはもう一度開いてください）。");
     }
   }
+  if (myProfile) {
+    evalSettings = normalizeEval(myProfile.eval_settings);
+    $("btn-eval-edit").classList.toggle("hidden", myProfile.role !== "supervisor");
+  }
   $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
   // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
   $("btn-signout").classList.toggle("hidden", !!currentUser.is_anonymous);
@@ -602,8 +630,14 @@ async function loadPerformer() {
       const role = await profileRole(p.supervisor_id);
       if (role === "supervisor") {
         watched = true;
-        watcherNames.push(name);
-        list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        if (p.is_main) watcherNames.unshift(name);
+        else watcherNames.push(name);
+        const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
+        list.innerHTML += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span>見守る人: ${esc(name)}</span><span>${mainBadge}<span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        if (p.is_main) {
+          const { data: mp } = await sb.from("profiles").select("eval_settings").eq("id", p.supervisor_id).maybeSingle();
+          evalSettings = normalizeEval(mp && mp.eval_settings);
+        }
       } else {
         list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止中</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
       }
@@ -615,8 +649,9 @@ async function loadPerformer() {
   inviteCode = pendingCode;
   renderInvite();
   attachRemovePairButtons(list);
+  attachLongPressMain(list);
   $("watch-dot").classList.toggle("on", watched);
-  $("watch-text").textContent = watched ? `${watcherNames.join("・")}見守り中` : "見守り: 未接続";
+  $("watch-text").textContent = watched ? `${watcherNames.join(" & ")}見守り中` : "見守り: 未接続";
 
   // 進行中セッションの復元（ページを開き直したとき）
   if (!currentSession) {
@@ -1023,6 +1058,10 @@ function effectiveElapsedSec(s) {
   return Math.max(0, (Date.now() - start) / 1000 - s.pause_total_sec);
 }
 
+function fmtEndTime(ts) {
+  const d = new Date(ts);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 function renderTimer() {
   if (!currentSession) return;
   const s = currentSession;
@@ -1032,6 +1071,8 @@ function renderTimer() {
   const progress = Math.min(1, elapsed / total);
 
   $("timer-text").textContent = remaining > 0 ? fmtClock(remaining) : "00:00";
+  $("timer-end").textContent = remaining > 0
+    ? `${fmtEndTime(Date.now() + remaining * 1000)} 終了予定` : "";
   $("timer-task").textContent = `${s.task_name} / 目標 ${s.target_minutes}分`;
   const ring = $("ring-prog");
   ring.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
@@ -1237,11 +1278,13 @@ const PRESET_SELECTS = [
   ["longBreak", "長休憩", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"]]],
   ["sound", "終了時の音", [["", "変えない"], ["off", "無音"], ["chime", "チャイム"], ["bell", "ベル"], ["alert", "アラート"], ["bird", "鳥のさえずり"], ["micro", "電子音"], ["melody", "メロディ"]]],
 ];
+let presetDraft = null;
 function renderPresetEditor() {
   const box = $("preset-editor");
   if (!box) return;
+  if (!presetDraft) presetDraft = JSON.parse(JSON.stringify(presets));
   box.innerHTML = "";
-  presets.forEach((p, i) => {
+  presetDraft.forEach((p, i) => {
     const wrap = document.createElement("div");
     wrap.className = "preset-edit";
     const nameLabel = document.createElement("label");
@@ -1250,9 +1293,7 @@ function renderPresetEditor() {
     nameInput.type = "text";
     nameInput.value = p.name;
     nameInput.addEventListener("change", () => {
-      presets[i].name = nameInput.value.trim() || presets[i].name;
-      savePresets();
-      renderPresetChips();
+      presetDraft[i].name = nameInput.value.trim();
     });
     wrap.appendChild(nameLabel);
     wrap.appendChild(nameInput);
@@ -1263,9 +1304,7 @@ function renderPresetEditor() {
     taskInput.value = p.task || "";
     taskInput.placeholder = "例: 勉強";
     taskInput.addEventListener("change", () => {
-      presets[i].task = taskInput.value.trim();
-      savePresets();
-      syncPresetChips();
+      presetDraft[i].task = taskInput.value.trim();
     });
     wrap.appendChild(taskLabel);
     wrap.appendChild(taskInput);
@@ -1289,9 +1328,7 @@ function renderPresetEditor() {
       sel.value = p[key];
       if (sel.value !== p[key]) sel.value = options[0][0];
       sel.addEventListener("change", () => {
-        presets[i][key] = sel.value;
-        savePresets();
-        syncPresetChips();
+        presetDraft[i][key] = sel.value;
         if (key === "mode") renderPresetEditor();
       });
       cell.appendChild(lab);
@@ -1305,20 +1342,181 @@ function renderPresetEditor() {
 renderPresetChips();
 renderPresetEditor();
 $("btn-preset-edit").addEventListener("click", () => {
+  presetDraft = JSON.parse(JSON.stringify(presets));
+  renderPresetEditor();
   $("preset-edit-card").classList.remove("hidden");
   $("btn-preset-edit").closest(".card").classList.add("hidden");
   window.scrollTo({ top: 0 });
 });
-$("btn-preset-back").addEventListener("click", () => {
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-score]");
+  if (el) showToast(`${el.dataset.score}点`);
+});
+function showToast(msg) {
+  let t = $("toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    t.className = "toast";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+$("btn-preset-save").addEventListener("click", () => {
+  if (presetDraft && presetDraft.some((p) => !p.name.trim())) {
+    alert("プリセットの名前が空のものがあります。名前を入れてください。");
+    return;
+  }
+  if (presetDraft) {
+    const names = presetDraft.map((p) => p.name.trim());
+    if (new Set(names).size !== names.length) {
+      alert("プリセットの名前が重複しています。違う名前にしてください。");
+      return;
+    }
+  }
+  if (presetDraft) {
+    presets = presetDraft;
+    presetDraft = null;
+    savePresets();
+    renderPresetChips();
+  }
+  showToast("保存しました");
   $("preset-edit-card").classList.add("hidden");
   $("btn-preset-edit").closest(".card").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 });
+$("btn-preset-back").addEventListener("click", () => {
+  if (presetDraft && JSON.stringify(presetDraft) !== JSON.stringify(presets)) {
+    if (!window.confirm("保存されていません。変更を破棄して戻りますか？")) return;
+  }
+  presetDraft = null;
+  $("preset-edit-card").classList.add("hidden");
+  $("btn-preset-edit").closest(".card").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+});
+function attachLongPressMain(box) {
+  for (const el of box.querySelectorAll("[data-main-pair]")) {
+    if (el.dataset.isMain === "1") continue;
+    let timer = null;
+    let sx = 0, sy = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    el.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      sx = e.clientX; sy = e.clientY;
+      cancel();
+      timer = setTimeout(async () => {
+        timer = null;
+        if (!window.confirm(`${el.dataset.name}さんをメインの見守りにしますか？\n評価設定と記録の削除はメインの見守りが担当します。`)) return;
+        const { error } = await sb.rpc("set_main_supervisor", { p_pair_id: el.dataset.mainPair });
+        if (error) { alert(`変更できませんでした: ${error.message}`); return; }
+        await refresh();
+      }, 600);
+    });
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("pointermove", (e) => {
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel();
+    });
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+}
+
+const EVAL_FIELDS = [
+  ["hidden", "画面離脱の減点（1回）"],
+  ["gap", "完全離脱の減点（1回）"],
+  ["pause", "一時停止の減点（1回）"],
+  ["longPause", "長い一時停止の減点（3分超・1回）"],
+  ["rankS", "Sランク（点以上）"],
+  ["rankA", "Aランク（点以上）"],
+  ["rankB", "Bランク（点以上）"],
+  ["rankC", "Cランク（点以上）"],
+];
+let evalDraft = null;
+function renderEvalEditor() {
+  if (!evalDraft) evalDraft = { ...evalSettings };
+  const box = $("eval-editor");
+  box.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "preset-edit";
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "set-row";
+  const modeLabel = { rank: "ランク", hanamaru: "💮", none: "なし" };
+  toggle.innerHTML = `<span>評価表示</span><span class="set-note">${modeLabel[evalDraft.mode]}</span>`;
+  toggle.addEventListener("click", () => {
+    const order = ["rank", "hanamaru", "none"];
+    evalDraft = { ...evalDraft, mode: order[(order.indexOf(evalDraft.mode) + 1) % order.length] };
+    renderEvalEditor();
+  });
+  wrap.appendChild(toggle);
+  const fields = evalDraft.mode === "hanamaru"
+    ? [["hanamaru", "💮がつく点数（点以上）"], ...EVAL_FIELDS.slice(0, 4)]
+    : evalDraft.mode === "rank" ? EVAL_FIELDS : [];
+  for (const [key, label] of fields) {
+    const lab = document.createElement("label");
+    lab.textContent = label;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "100";
+    input.inputMode = "numeric";
+    input.value = evalDraft[key];
+    input.addEventListener("change", () => {
+      evalDraft = normalizeEval({ ...evalDraft, [key]: input.value });
+      input.value = evalDraft[key];
+    });
+    wrap.appendChild(lab);
+    wrap.appendChild(input);
+  }
+  box.appendChild(wrap);
+}
+$("btn-eval-edit").addEventListener("click", () => {
+  evalDraft = { ...evalSettings };
+  renderEvalEditor();
+  $("eval-edit-card").classList.remove("hidden");
+  $("btn-eval-edit").closest(".card").classList.add("hidden");
+  window.scrollTo({ top: 0 });
+});
+$("btn-eval-save").addEventListener("click", async () => {
+  const d = normalizeEval(evalDraft || evalSettings);
+  if (d.mode === "rank" && !(d.rankS > d.rankA && d.rankA > d.rankB && d.rankB > d.rankC)) {
+    alert("ランクの境目は S > A > B > C の順にしてください。");
+    return;
+  }
+  const { error } = await sb.from("profiles")
+    .update({ eval_settings: d }).eq("id", currentUser.id);
+  if (error) { alert(`保存できませんでした: ${error.message}`); return; }
+  evalSettings = d;
+  evalDraft = null;
+  showToast("保存しました");
+  $("eval-edit-card").classList.add("hidden");
+  $("btn-eval-edit").closest(".card").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+  if (myProfile && myProfile.role === "supervisor") await loadSupervisor();
+});
+$("btn-eval-back").addEventListener("click", async () => {
+  if (evalDraft && JSON.stringify(normalizeEval(evalDraft)) !== JSON.stringify(normalizeEval(evalSettings))) {
+    if (!window.confirm("保存されていません。変更を破棄して戻りますか？")) return;
+  }
+  evalDraft = null;
+  $("eval-edit-card").classList.add("hidden");
+  $("btn-eval-edit").closest(".card").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+  if (myProfile && myProfile.role === "supervisor") await loadSupervisor();
+});
+$("btn-eval-reset").addEventListener("click", () => {
+  if (!window.confirm("評価設定を初期値に戻しますか？（保存するで確定）")) return;
+  evalDraft = { ...EVAL_DEFAULT };
+  renderEvalEditor();
+});
+
 $("btn-preset-reset").addEventListener("click", () => {
-  if (!window.confirm("プリセットを初期値に戻しますか？")) return;
-  presets = PRESET_DEFAULTS.map((p) => ({ ...p }));
-  savePresets();
-  renderPresetChips();
+  if (!window.confirm("プリセットを初期値に戻しますか？（保存するで確定）")) return;
+  presetDraft = PRESET_DEFAULTS.map((p) => ({ ...p }));
   renderPresetEditor();
 });
 
@@ -1569,6 +1767,8 @@ function renderBreak() {
   if (!wakeLock || wakeLock.released) requestWakeLock();
   const remaining = Math.max(0, Math.round((cyc.breakEndsAt - Date.now()) / 1000));
   $("break-text").textContent = fmtClock(remaining);
+  $("break-end").textContent = remaining > 0
+    ? `${fmtEndTime(cyc.breakEndsAt)} 終了予定` : "";
   const progress = cyc.breakTotal > 0 ? Math.min(1, 1 - remaining / cyc.breakTotal) : 1;
   $("ring-prog-break").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
   if (remaining <= 0) {
@@ -1719,13 +1919,15 @@ async function loadSupervisor() {
     .select("*").eq("supervisor_id", currentUser.id);
   const pairBox = $("pair-list-supervisor");
   pairBox.innerHTML = "";
+  mainPerformerIds = new Set((pairs || []).filter((p) => p.is_main).map((p) => p.performer_id));
   for (const p of pairs || []) {
     const name = await profileName(p.performer_id);
     const role = await profileRole(p.performer_id);
     const badge = role === "performer"
       ? '<span class="badge good">接続済み</span>'
       : '<span class="badge warn">休止中</span>';
-    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+    const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
+    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${mainBadge}${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
   }
   attachRemovePairButtons(pairBox);
 
@@ -2033,6 +2235,7 @@ function ensureLiveTicker() {
 
 /* 見守る人の実績: 10件ごとのページ送り＋長押し削除（見守る人だけ） */
 let supHistPage = 0;
+let mainPerformerIds = new Set();
 
 function renderSupHistory(done, rowHtml) {
   const box = $("history-supervisor");
@@ -2051,7 +2254,7 @@ function renderSupHistory(done, rowHtml) {
   if (pages > 1) {
     html += `<div class="pager"><button type="button" class="mini" data-page="-1"${supHistPage === 0 ? " disabled" : ""}>前へ</button><span class="muted">${supHistPage + 1} / ${pages}</span><button type="button" class="mini" data-page="1"${supHistPage >= pages - 1 ? " disabled" : ""}>次へ</button></div>`;
   }
-  const abandonedCount = done.filter((s) => s.status === "abandoned").length;
+  const abandonedCount = done.filter((s) => s.status === "abandoned" && mainPerformerIds.has(s.performer_id)).length;
   if (abandonedCount > 0) {
     html += `<div class="pager"><span class="muted">中断の記録 ${abandonedCount}件</span><button type="button" class="mini" id="btn-del-abandoned">中断を全部消す</button></div>`;
   }
@@ -2093,6 +2296,7 @@ function attachLongPressDelete(box) {
           const { error } = await sb.rpc("hide_session_as_performer", { p_session_id: el.dataset.hist });
           if (error) { alert(`隠せませんでした: ${error.message}`); return; }
         } else {
+          if (!mainPerformerIds.has(el.dataset.perf)) return;
           if (!window.confirm("この記録を削除しますか？（元に戻せません）")) return;
           const { error } = await sb.rpc("delete_session_as_supervisor", { p_session_id: el.dataset.hist });
           if (error) { alert(`削除できませんでした: ${error.message}`); return; }
