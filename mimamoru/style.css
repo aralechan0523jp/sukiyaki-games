@@ -22,7 +22,7 @@ body.locked { overflow: hidden; }
 main {
   max-width: 520px;
   margin: 0 auto;
-  padding: calc(20px + env(safe-area-inset-top)) 8px calc(84px + env(safe-area-inset-bottom));
+  padding: 0 8px calc(84px + env(safe-area-inset-bottom));
 }
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
@@ -689,3 +689,15 @@ body.dark .recent-when { color: #9ca3af; }
 
 /* 最後のカードの下余白は付けない（下の20pxはmain側で確保） */
 .tab-panel > .card:last-child, #live-list > .live-card:last-child { margin-bottom: 0; }
+
+/* 上部バー（名前ピル＋テーマ切替）はスクロールしても残す */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: calc(20px + env(safe-area-inset-top)) 0 10px;
+  margin-bottom: 0;
+  background: #fff;
+}
+body.dark .topbar { background: #000; }
+body.flashing .topbar { background: transparent; }
