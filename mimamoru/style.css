@@ -605,3 +605,31 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
   main { padding-bottom: 92px; }
 }
+
+/* 履歴の1行表示（日付 タスク 進み具合 … バッジ・ランク） */
+#history-performer .row.oneline,
+#history-supervisor .row.oneline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 10px 0;
+}
+.row.oneline .h-date,
+.row.oneline .h-name,
+.row.oneline .h-prog { flex-shrink: 0; }
+.row.oneline .h-task {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.row.oneline .h-right {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#history-performer .row-leave,
+#history-supervisor .row-leave { padding-bottom: 8px; }

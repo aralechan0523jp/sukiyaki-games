@@ -114,6 +114,11 @@ function badgeFor(status) {
   return `<span class="badge ${cls}">${esc(STATUS_LABEL[status] || status)}</span>`;
 }
 
+function historyBadge(s) {
+  if (!s || s.status === "approved") return "";
+  return badgeFor(s.status);
+}
+
 function cycleBadge(s) {
   if (!s || s.mode !== "cycle") return "";
   return `<span class="badge">🔁 ${s.set_index || "?"}/${s.total_sets || "?"}</span> `;
@@ -558,14 +563,13 @@ async function loadPerformer() {
     const rankStats = await fetchLeaveStats(hist.map((s) => s.id));
     box.innerHTML = hist.map((s) => `
       <div class="hist-item tinted" data-hist-perf="${s.id}"${colorTint(s)}>
-        <div class="row stack">
-          <div class="row-line">
-            <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))}</span>
-            <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, rankStats[s.id])}</span>
-          </div>
-          <div class="row-task">${esc(s.task_name)} ${progressText(s)}</div>
-          ${leaveSummaryHtml(rankStats[s.id])}
+        <div class="row oneline">
+          <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
+          <span class="h-task">${esc(s.task_name)}</span>
+          <span class="h-prog">${progressText(s)}</span>
+          <span class="h-right">${cycleBadge(s)}${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
         </div>
+        ${leaveSummaryHtml(rankStats[s.id])}
       </div>`).join("");
     const abandonedCount = hist.filter((s) => s.status === "abandoned").length;
     if (abandonedCount > 0) {
@@ -1504,15 +1508,19 @@ async function loadSupervisor() {
     }
     return "";
   };
-  const rowHtml = (s, withActions) => `
-    <div class="row tinted stack"${colorTint(s)}>
-      <div class="row-line">
-        <span>${colorDot(s)}${esc(fmtDateTime(s.started_at))} ${esc(names[s.performer_id])}</span>
-        <span>${cycleBadge(s)}${badgeFor(s.status)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
-      </div>
-      <div class="row-task">${esc(s.task_name)} ${progressText(s)}${gapNote(s)}${leaveNote(s)}</div>
+  const rowHtml = (s, withActions) => {
+    const notes = `${gapNote(s)}${leaveNote(s)}`.trim();
+    return `
+    <div class="row tinted oneline"${colorTint(s)}>
+      <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
+      <span class="h-name">${esc(names[s.performer_id])}</span>
+      <span class="h-task">${esc(s.task_name)}</span>
+      <span class="h-prog">${progressText(s)}</span>
+      <span class="h-right">${cycleBadge(s)}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
     </div>
+    ${notes ? `<div class="row-leave">${notes}</div>` : ""}
     ${leaveDetail(s)}`;
+  };
 
   // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
@@ -1543,7 +1551,7 @@ async function loadSupervisor() {
       shownBreak.add(s.performer_id);
       const remainMin = Math.max(0, Math.ceil((endAt - nowMs) / 60000));
       const note = remainMin > 0 ? `（あと約${remainMin}分）` : "";
-      breakRowsHtml += `<div class="row tinted"${colorTint(s)}><span>${colorDot(s)}${esc(names[s.performer_id])} / 休憩中</span><span><span class="badge">休憩中${note}</span></span></div>`;
+      breakRowsHtml += `<div class="row tinted"${colorTint(s)}><span>${esc(names[s.performer_id])} / 休憩中</span><span><span class="badge">休憩中${note}</span></span></div>`;
     }
   }
 
