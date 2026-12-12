@@ -762,3 +762,20 @@ body.dark button.save-btn { background: #ec4899; color: #fff; border-color: #ec4
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .timer-time .end-time { font-size: 13px; color: #6b7280; min-height: 16px; }
 body.dark .timer-time .end-time { color: #9ca3af; }
+.eval-mode-seg { display: flex; gap: 8px; margin: 4px 0 6px; }
+.eval-mode-seg button {
+  flex: 1; padding: 10px 0; border-radius: 12px; font-size: 15px; cursor: pointer;
+  background: transparent; border: 1px solid #e5e7eb; color: inherit;
+}
+.eval-mode-seg button.on { background: #0ea5e9; border-color: #0ea5e9; color: #fff; font-weight: 700; }
+body.dark .eval-mode-seg button { background: transparent; border-color: #3a3a44; color: #f5f5f5; }
+body.dark .eval-mode-seg button.on { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+
+/* 見守り側は青系に統一（保存ボタン・カレンダー） */
+body.role-sup button.save-btn { background: #0ea5e9; border-color: #0ea5e9; }
+body.dark.role-sup button.save-btn { background: #0ea5e9; border-color: #0ea5e9; }
+body.role-sup .cal-cell.today .cal-num { background: #0ea5e9; }
+body.role-sup .cal-cell.selected { background: rgba(14, 165, 233, .14); border-color: rgba(14, 165, 233, .55); }
+body.dark.role-sup .cal-cell.selected { background: rgba(14, 165, 233, .35); }
+body.role-sup .cal-sum { color: #0284c7; }
+body.dark.role-sup .cal-sum { color: #0284c7; }

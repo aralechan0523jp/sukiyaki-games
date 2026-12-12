@@ -1442,17 +1442,23 @@ function renderEvalEditor() {
   box.innerHTML = "";
   const wrap = document.createElement("div");
   wrap.className = "preset-edit";
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "set-row";
-  const modeLabel = { rank: "ランク", hanamaru: "💮", none: "なし" };
-  toggle.innerHTML = `<span>評価表示</span><span class="set-note">${modeLabel[evalDraft.mode]}</span>`;
-  toggle.addEventListener("click", () => {
-    const order = ["rank", "hanamaru", "none"];
-    evalDraft = { ...evalDraft, mode: order[(order.indexOf(evalDraft.mode) + 1) % order.length] };
-    renderEvalEditor();
-  });
-  wrap.appendChild(toggle);
+  const modeLabel = document.createElement("label");
+  modeLabel.textContent = "評価";
+  wrap.appendChild(modeLabel);
+  const seg = document.createElement("div");
+  seg.className = "eval-mode-seg";
+  for (const [mode, label] of [["rank", "ランク"], ["hanamaru", "💮"], ["none", "なし"]]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.classList.toggle("on", evalDraft.mode === mode);
+    b.addEventListener("click", () => {
+      evalDraft = { ...evalDraft, mode };
+      renderEvalEditor();
+    });
+    seg.appendChild(b);
+  }
+  wrap.appendChild(seg);
   const fields = evalDraft.mode === "hanamaru"
     ? [["hanamaru", "💮がつく点数（点以上）"], ...EVAL_FIELDS.slice(0, 4)]
     : evalDraft.mode === "rank" ? EVAL_FIELDS : [];
