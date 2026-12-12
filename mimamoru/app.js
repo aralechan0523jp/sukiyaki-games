@@ -1117,43 +1117,175 @@ function syncModeRows() {
 }
 $("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(); updatePreview(); syncPresetChips(); });
 
-/* プリセット: 進め方と時間だけを一括で入れる（タスク名・色・音はそのまま） */
-const PRESETS = {
-  light: { mode: "single", minutes: "15", longBreak: "15" },
-  focus: { mode: "cycle", sets: "4", focus: "25", breakMin: "5", longBreak: "15" },
-  deep: { mode: "cycle", sets: "2", focus: "50", breakMin: "10", longBreak: "20" },
-};
+/* プリセット: 進め方・時間・音を一括で入れる（タスク名・色はそのまま）。
+   長押しで今の設定を上書き、設定タブでも編集できる。端末に保存。 */
+const PRESET_DEFAULTS = [
+  { name: "🍓15分", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime" },
+  { name: "🍅25分🔁", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "" },
+  { name: "🍎40分🔁", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "" },
+];
+function loadPresets() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("mimamoru-presets") || "null");
+    if (Array.isArray(saved) && saved.length === 3) {
+      return saved.map((p, i) => ({ ...PRESET_DEFAULTS[i], ...p }));
+    }
+  } catch (e) { /* 壊れていたら初期値 */ }
+  return PRESET_DEFAULTS.map((p) => ({ ...p }));
+}
+let presets = loadPresets();
+function savePresets() {
+  localStorage.setItem("mimamoru-presets", JSON.stringify(presets));
+}
+function presetMatches(p) {
+  let on = $("task-mode").value === p.mode && $("task-longbreak").value === p.longBreak;
+  if (on && p.sound) on = (localStorage.getItem("pomodoro-sound") || "chime") === p.sound;
+  if (on && p.mode === "single") on = $("task-minutes").value === p.minutes;
+  if (on && p.mode === "cycle") {
+    on = $("task-sets").value === p.sets
+      && $("task-focus-minutes").value === p.focus
+      && $("task-break-minutes").value === p.breakMin;
+  }
+  return on;
+}
 function syncPresetChips() {
   document.querySelectorAll("[data-preset]").forEach((chip) => {
-    const p = PRESETS[chip.dataset.preset];
-    let on = $("task-mode").value === p.mode && $("task-longbreak").value === p.longBreak;
-    if (on && p.mode === "single") on = $("task-minutes").value === p.minutes;
-    if (on && p.mode === "cycle") {
-      on = $("task-sets").value === p.sets
-        && $("task-focus-minutes").value === p.focus
-        && $("task-break-minutes").value === p.breakMin;
-    }
-    chip.classList.toggle("on", on);
+    chip.classList.toggle("on", presetMatches(presets[Number(chip.dataset.preset)]));
   });
 }
-document.querySelectorAll("[data-preset]").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    const p = PRESETS[chip.dataset.preset];
-    $("task-mode").value = p.mode;
-    $("task-longbreak").value = p.longBreak;
-    if (p.mode === "single") {
-      $("task-minutes").value = p.minutes;
-    } else {
-      $("task-sets").value = p.sets;
-      $("task-focus-minutes").value = p.focus;
-      $("task-break-minutes").value = p.breakMin;
-    }
-    syncModeRows();
-    syncCustomInputs();
-    saveFormState();
-    updatePreview();
-    syncPresetChips();
+function applyPreset(p) {
+  $("task-mode").value = p.mode;
+  $("task-longbreak").value = p.longBreak;
+  $("task-minutes").value = p.minutes;
+  $("task-sets").value = p.sets;
+  $("task-focus-minutes").value = p.focus;
+  $("task-break-minutes").value = p.breakMin;
+  if (p.sound) {
+    localStorage.setItem("pomodoro-sound", p.sound);
+    $("sound-select").value = p.sound;
+    renderSoundChip();
+  }
+  syncModeRows();
+  syncCustomInputs();
+  saveFormState();
+  updatePreview();
+  syncPresetChips();
+}
+function currentSettingsAsPreset(name) {
+  return {
+    name,
+    mode: $("task-mode").value,
+    minutes: $("task-minutes").value,
+    sets: $("task-sets").value,
+    focus: $("task-focus-minutes").value,
+    breakMin: $("task-break-minutes").value,
+    longBreak: $("task-longbreak").value,
+    sound: localStorage.getItem("pomodoro-sound") || "chime",
+  };
+}
+function renderPresetChips() {
+  const row = document.querySelector(".preset-row");
+  row.innerHTML = "";
+  presets.forEach((p, i) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "preset-chip";
+    chip.dataset.preset = String(i);
+    chip.textContent = p.name;
+    let pressTimer = null;
+    let longPressed = false;
+    chip.addEventListener("pointerdown", () => {
+      longPressed = false;
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        const name = window.prompt("プリセットの名前（今の設定で上書きします）", presets[i].name);
+        if (name === null) return;
+        presets[i] = currentSettingsAsPreset(name.trim() || presets[i].name);
+        savePresets();
+        renderPresetChips();
+        renderPresetEditor();
+        syncPresetChips();
+      }, 600);
+    });
+    const cancel = () => { if (pressTimer) clearTimeout(pressTimer); };
+    chip.addEventListener("pointerup", cancel);
+    chip.addEventListener("pointerleave", cancel);
+    chip.addEventListener("pointercancel", cancel);
+    chip.addEventListener("click", () => {
+      if (longPressed) return;
+      applyPreset(presets[i]);
+    });
+    row.appendChild(chip);
   });
+  syncPresetChips();
+}
+
+/* 設定タブのプリセット編集 */
+const PRESET_SELECTS = [
+  ["mode", "進め方", [["single", "単発"], ["cycle", "サイクル"]]],
+  ["sets", "セット数", [["1", "1セット"], ["2", "2セット"], ["3", "3セット"], ["4", "4セット"], ["5", "5セット"], ["6", "6セット"]]],
+  ["focus", "作業の時間（分）", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
+  ["minutes", "目標時間（分）", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
+  ["breakMin", "休憩の時間（分）", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
+  ["longBreak", "長休憩（分）", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"]]],
+  ["sound", "終了時の音", [["", "変えない"], ["off", "無音"], ["chime", "チャイム"], ["bell", "ベル"], ["alert", "アラート"], ["bird", "鳥のさえずり"], ["micro", "電子音"], ["melody", "メロディ"]]],
+];
+function renderPresetEditor() {
+  const box = $("preset-editor");
+  if (!box) return;
+  box.innerHTML = "";
+  presets.forEach((p, i) => {
+    const wrap = document.createElement("div");
+    wrap.className = "preset-edit";
+    const nameLabel = document.createElement("label");
+    nameLabel.textContent = `プリセット${i + 1}の名前`;
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.value = p.name;
+    nameInput.addEventListener("change", () => {
+      presets[i].name = nameInput.value.trim() || presets[i].name;
+      savePresets();
+      renderPresetChips();
+    });
+    wrap.appendChild(nameLabel);
+    wrap.appendChild(nameInput);
+    const grid = document.createElement("div");
+    grid.className = "form-grid";
+    for (const [key, label, options] of PRESET_SELECTS) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      const lab = document.createElement("label");
+      lab.textContent = label;
+      const sel = document.createElement("select");
+      for (const [v, t] of options) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = t;
+        sel.appendChild(opt);
+      }
+      sel.value = p[key];
+      if (sel.value !== p[key]) sel.value = options[0][0];
+      sel.addEventListener("change", () => {
+        presets[i][key] = sel.value;
+        savePresets();
+        syncPresetChips();
+      });
+      cell.appendChild(lab);
+      cell.appendChild(sel);
+      grid.appendChild(cell);
+    }
+    wrap.appendChild(grid);
+    box.appendChild(wrap);
+  });
+}
+renderPresetChips();
+renderPresetEditor();
+$("btn-preset-reset").addEventListener("click", () => {
+  if (!window.confirm("プリセットを初期値に戻しますか？")) return;
+  presets = PRESET_DEFAULTS.map((p) => ({ ...p }));
+  savePresets();
+  renderPresetChips();
+  renderPresetEditor();
 });
 
 /* 待機画面のプレビュー: 設定した作業時間を円の中に表示する */

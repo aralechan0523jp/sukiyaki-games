@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#c22c51">
 <meta name="apple-mobile-web-app-title" content="みまもる集中タイマー">
-<link rel="stylesheet" href="style.css?v=20261213m">
+<link rel="stylesheet" href="style.css?v=20261213o">
 </head>
 <body>
 <main>
@@ -109,7 +109,7 @@
             <button type="button" class="accent-dot" data-accent="#f8fafc" style="--dot:#f8fafc; border-color:#9ca3af" aria-label="白"></button>
           </div>
           <div class="form-grid">
-            <div class="cell cell-wide">
+            <div class="cell">
               <label for="task-name">タスク名</label>
               <input id="task-name" type="text" placeholder="例: 勉強">
             </div>
@@ -316,6 +316,8 @@
       <button type="button" id="btn-role" class="set-row"><span>役割切替</span><span class="set-note" id="role-switch-note"></span></button>
       <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span><span class="set-note">機種変更に備える</span></button>
+      <div id="preset-editor"></div>
+      <button type="button" id="btn-preset-reset" class="set-row"><span>プリセットを初期値に戻す</span><span class="set-note">🍓🍅🍎</span></button>
       <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
     </div>
   </section>
@@ -331,6 +333,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213n"></script>
+<script src="app.js?v=20261213o"></script>
 </body>
 </html>
