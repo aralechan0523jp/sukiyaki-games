@@ -22,7 +22,7 @@ body.locked { overflow: hidden; }
 main {
   max-width: 520px;
   margin: 0 auto;
-  padding: 14px 16px 104px;
+  padding: 20px 8px calc(80px + env(safe-area-inset-bottom));
 }
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
@@ -31,21 +31,18 @@ h1.logo .logo-banner { display: block; width: 100%; height: auto; }
 h2 { font-size: 15px; margin: 24px 0 8px; }
 .card h2 { margin-top: 2px; }
 .timer-card > p:first-of-type { margin-top: 0; }
-.card h2::before {
-  content: "";
-  display: inline-block;
-  width: 22px;
-  height: 22px;
-  background: url("../pomodoro/icons/tomato.png") center / contain no-repeat;
+.card h2 .h-icon {
+  width: 20px;
+  height: 20px;
   margin-right: 7px;
-  vertical-align: -5px;
+  vertical-align: -4px;
 }
 p, li { font-size: 14px; }
 
 .card {
   border: 1px solid #e5e7eb;
   border-radius: 16px;
-  padding: 16px;
+  padding: 16px 8px;
   margin-bottom: 16px;
 }
 
@@ -218,10 +215,10 @@ body.dark button.sound-chip { background: transparent; color: #9ca3af; border: n
 .hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tinted {
   /* カードの枠いっぱいまで横に伸ばす（角は四角） */
-  margin-left: -16px;
-  margin-right: -16px;
-  padding-left: 16px;
-  padding-right: 16px;
+  margin-left: -8px;
+  margin-right: -8px;
+  padding-left: 8px;
+  padding-right: 8px;
   background: color-mix(in srgb, var(--tint, transparent) 10%, transparent);
 }
 body.dark .tinted {
@@ -316,7 +313,7 @@ body.dark .row .actions button.decide-btn.ok { border-color: #4ade80; color: #4a
 body.dark .row .actions button.decide-btn.ng { border-color: #f87171; color: #f87171; }
 
 /* テーマ切り替えボタン */
-.theme-row { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 10px; }
+.theme-row { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; }
 .theme-row .pill-link { padding: 3px 12px; margin: 0; line-height: 1.5; }
 .theme-left { display: inline-flex; align-items: center; gap: 8px; }
 #account-label { font-size: 12px; }
@@ -577,7 +574,7 @@ body.dark button.set-row.logout { color: #f87171; }
 .live-card {
   border: 1px solid #e5e7eb;
   border-radius: 20px;
-  padding: 16px;
+  padding: 16px 8px;
   margin-bottom: 12px;
 }
 body.dark .live-card { border-color: #2a2a33; background: #14141b; }
@@ -603,7 +600,7 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 
 /* 横画面でもタブバーの下にコンテンツが隠れないように */
 @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
-  main { padding-bottom: 92px; }
+  main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
 
 /* 履歴の1行表示（日付 タスク 進み具合 … バッジ・ランク） */

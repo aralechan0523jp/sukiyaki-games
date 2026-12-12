@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#c22c51">
 <meta name="apple-mobile-web-app-title" content="みまもる集中タイマー">
-<link rel="stylesheet" href="style.css?v=20261213e">
+<link rel="stylesheet" href="style.css?v=20261213f">
 </head>
 <body>
 <main>
@@ -27,7 +27,7 @@
 
   <!-- ログインなしではじめる（新規） -->
   <section id="view-start" class="card hidden">
-    <h2>はじめまして</h2>
+    <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>はじめまして</h2>
     <label for="start-name">名前</label>
     <input id="start-name" type="text" placeholder="例: たろう" autocomplete="nickname">
     <label>役割</label>
@@ -43,7 +43,7 @@
 
   <!-- ログイン / 新規登録 -->
   <section id="view-auth" class="card hidden">
-    <h2>既存アカウントでログイン</h2>
+    <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>既存アカウントでログイン</h2>
     <label for="auth-email">メールアドレス</label>
     <input id="auth-email" type="email" autocomplete="email">
     <label for="auth-password">パスワード</label>
@@ -57,7 +57,7 @@
 
   <!-- プロフィール登録（初回のみ） -->
   <section id="view-profile" class="card hidden">
-    <h2>はじめに登録してください</h2>
+    <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>はじめに登録してください</h2>
     <label for="profile-name">表示名</label>
     <input id="profile-name" type="text" placeholder="例: たろう">
     <label for="profile-role">役割</label>
@@ -177,6 +177,7 @@
             <button type="button" class="accent-dot" data-accent="#f97316" style="--dot:#f97316" aria-label="オレンジ"></button>
             <button type="button" class="accent-dot" data-accent="#eab308" style="--dot:#eab308" aria-label="黄色"></button>
             <button type="button" class="accent-dot" data-accent="#ec4899" style="--dot:#ec4899" aria-label="ピンク"></button>
+            <button type="button" class="accent-dot" data-accent="#1e40af" style="--dot:#1e40af" aria-label="ネイビー"></button>
             <button type="button" class="accent-dot" data-accent="#38bdf8" style="--dot:#38bdf8" aria-label="水色"></button>
             <button type="button" class="accent-dot" data-accent="#a855f7" style="--dot:#a855f7" aria-label="紫"></button>
             <button type="button" class="accent-dot" data-accent="#16a34a" style="--dot:#16a34a" aria-label="緑"></button>
@@ -254,7 +255,7 @@
 
     <div class="tab-panel hidden" id="panel-perf-pair">
       <div class="card">
-        <h2>ペア登録</h2>
+        <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg>ペア登録</h2>
         <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
         <code id="invite-code" class="invite"></code>
         <div id="pair-list-performer"></div>
@@ -290,7 +291,7 @@
 
     <div class="tab-panel hidden" id="panel-sup-pair">
       <div class="card">
-        <h2>ペア登録</h2>
+        <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg>ペア登録</h2>
         <label for="join-code">作業する人から受け取った招待コード</label>
         <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
         <p id="join-error" class="error"></p>
@@ -304,7 +305,7 @@
   <!-- 設定（両役割共通） -->
   <section id="view-settings" class="hidden">
     <div class="card">
-      <h2>設定</h2>
+      <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19.60 12.00L21.98 12.63L21.24 15.83L18.83 15.34L17.37 17.37L18.61 19.50L15.83 21.24L14.46 19.19L12.00 19.60L11.37 21.98L8.17 21.24L8.66 18.83L6.63 17.37L4.50 18.61L2.76 15.83L4.81 14.46L4.40 12.00L2.02 11.37L2.76 8.17L5.17 8.66L6.63 6.63L5.39 4.50L8.17 2.76L9.54 4.81L12.00 4.40L12.63 2.02L15.83 2.76L15.34 5.17L17.37 6.63L19.50 5.39L21.24 8.17L19.19 9.54Z"/><circle cx="12" cy="12" r="3.2"/></svg>設定</h2>
       <button type="button" id="btn-role" class="set-row"><span>役割切替</span><span class="set-note" id="role-switch-note"></span></button>
       <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span><span class="set-note">機種変更に備える</span></button>
@@ -323,6 +324,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213h"></script>
+<script src="app.js?v=20261213i"></script>
 </body>
 </html>

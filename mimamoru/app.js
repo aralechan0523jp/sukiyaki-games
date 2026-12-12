@@ -95,7 +95,7 @@ const STATUS_LABEL = {
 };
 
 /* タイマーの色（パレット）: セッションに記録され、履歴・実績にも色ドットとうっすら背景で表示する */
-const ACCENT_PALETTE = ["#ef4444", "#f97316", "#eab308", "#ec4899", "#38bdf8", "#a855f7", "#16a34a", "#84cc16", "#2dd4bf", "#262626", "#f8fafc"];
+const ACCENT_PALETTE = ["#ef4444", "#f97316", "#eab308", "#ec4899", "#1e40af", "#38bdf8", "#a855f7", "#16a34a", "#84cc16", "#2dd4bf", "#262626", "#f8fafc"];
 function sessionAccent(s) {
   return s && ACCENT_PALETTE.includes(s.accent_color) ? s.accent_color : null;
 }
@@ -1566,14 +1566,16 @@ async function loadSupervisor() {
   const rowHtml = (s, withActions) => {
     const notes = gapNote(s).trim();
     return `
-    <div class="row tinted oneline"${colorTint(s)}>
-      <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
-      <span class="h-name">${esc(names[s.performer_id])}</span>
-      <span class="h-task">${esc(s.task_name)}</span>
-      <span class="h-right">${historyPill(s)}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
-    </div>
-    ${notes ? `<div class="row-leave">${notes}</div>` : ""}
-    ${leaveDetail(s)}`;
+    <div class="tinted"${colorTint(s)}>
+      <div class="row oneline">
+        <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
+        <span class="h-name">${esc(names[s.performer_id])}</span>
+        <span class="h-task">${esc(s.task_name)}</span>
+        <span class="h-right">${historyPill(s)}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
+      </div>
+      ${notes ? `<div class="row-leave">${notes}</div>` : ""}
+      ${leaveDetail(s)}
+    </div>`;
   };
 
   // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
