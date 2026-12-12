@@ -124,6 +124,11 @@ function cycleBadge(s) {
   if (!s || s.mode !== "cycle") return "";
   return `<span class="badge cycle">${CYCLE_ICON}${s.set_index || "?"}/${s.total_sets || "?"}</span>`;
 }
+/* 履歴用: サイクルと分数を同じ楕円に（単発は分数だけの楕円） */
+function historyPill(s) {
+  const cyc = s.mode === "cycle" ? `${CYCLE_ICON}${s.set_index || "?"}/${s.total_sets || "?"} ` : "";
+  return `<span class="badge cycle">${cyc}${historyMinutes(s)}</span>`;
+}
 
 /* 集中度ランク: 100点から減点（画面離脱 −5/回、完全離脱 −15/回、3分超えの一時停止 −5/回）
    S=100, A=95〜99, B=90〜94, C=85〜89, D=84以下。Sはレインボー */
@@ -567,7 +572,7 @@ async function loadPerformer() {
         <div class="row oneline">
           <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
           <span class="h-task">${esc(s.task_name)}</span>
-          <span class="h-right">${cycleBadge(s)}<span class="h-prog">${historyMinutes(s)}</span>${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
+          <span class="h-right">${historyPill(s)}${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
         </div>
         ${leaveSummaryHtml(rankStats[s.id])}
       </div>`).join("");
@@ -1522,7 +1527,7 @@ async function loadSupervisor() {
       <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
       <span class="h-name">${esc(names[s.performer_id])}</span>
       <span class="h-task">${esc(s.task_name)}</span>
-      <span class="h-right">${cycleBadge(s)}<span class="h-prog">${historyMinutes(s)}</span>${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
+      <span class="h-right">${historyPill(s)}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
     </div>
     ${notes ? `<div class="row-leave">${notes}</div>` : ""}
     ${leaveDetail(s)}`;
