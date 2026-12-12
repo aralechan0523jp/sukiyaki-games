@@ -783,6 +783,7 @@ async function playEndSound() {
     if (!endAudioEl) endAudioEl = new Audio();
     const url = soundWavUrl(kind);
     if (url) {
+      endAudioEl.loop = false;
       if (endAudioEl.src !== url) endAudioEl.src = url;
       endAudioEl.currentTime = 0;
       await endAudioEl.play();
@@ -812,6 +813,7 @@ async function playEndSound() {
 /* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
 let flashSoundTimer = null;
 let flashDismissed = false;
+let flashSoundGen = 0; // 止めた後に遅れて鳴り始める競合を防ぐ世代番号
 /* 終了音1回分の長さ（秒） */
 function soundDurationSec(kind) {
   const seq = SOUND_SEQS[kind];
@@ -835,6 +837,7 @@ function startFlash() {
 async function playFlashSound() {
   const kind = localStorage.getItem("pomodoro-sound") || "chime";
   if (kind === "off" || !SOUND_SEQS[kind]) return;
+  const gen = ++flashSoundGen;
   try {
     if (!endAudioEl) endAudioEl = new Audio();
     const url = soundLoopWavUrl(kind);
@@ -843,6 +846,12 @@ async function playFlashSound() {
       endAudioEl.loop = true;
       endAudioEl.currentTime = 0;
       await endAudioEl.play();
+      if (gen !== flashSoundGen) {
+        // 鳴り始める前にタップ等で止められていたら、遅れて始まった再生を止める
+        endAudioEl.loop = false;
+        try { endAudioEl.pause(); } catch (e) { /* noop */ }
+        return;
+      }
       audioPrimed = true;
       return;
     }
@@ -853,6 +862,7 @@ async function playFlashSound() {
   flashSoundTimer = setInterval(() => playEndSound(), (soundDurationSec(kind) + 2.5) * 1000);
 }
 function stopFlash() {
+  flashSoundGen++;
   document.body.classList.remove("flashing");
   clearInterval(flashSoundTimer);
   flashSoundTimer = null;
@@ -860,7 +870,8 @@ function stopFlash() {
 }
 /* チカチカ中は、画面のどこかをタップしても音とチカチカを止められる */
 document.addEventListener("pointerdown", () => {
-  if (document.body.classList.contains("flashing")) {
+  if (document.body.classList.contains("flashing")
+      || (endAudioEl && endAudioEl.loop && !endAudioEl.paused)) {
     flashDismissed = true;
     stopFlash();
   }
@@ -1780,6 +1791,11 @@ function toggleSoundMute() {
   const sel = $("sound-select");
   if (sel) sel.value = next;
   renderSoundChip();
+  // 無音にしたら、鳴っている終了音も止める
+  if (next === "off" && endAudioEl && !endAudioEl.paused) {
+    endAudioEl.loop = false;
+    try { endAudioEl.pause(); } catch (e) { /* noop */ }
+  }
   // チカチカ中に切り替えたら、再生中のループ音にもすぐ反映する
   if (document.body.classList.contains("flashing")) {
     if (next === "off") {
@@ -1800,6 +1816,10 @@ if (soundSelect) {
   soundSelect.addEventListener("change", () => {
     localStorage.setItem("pomodoro-sound", soundSelect.value);
     renderSoundChip();
+    if (soundSelect.value === "off") {
+      if (endAudioEl) { endAudioEl.loop = false; try { endAudioEl.pause(); } catch (e) { /* noop */ } }
+      return;
+    }
     playEndSound();
   });
 }
