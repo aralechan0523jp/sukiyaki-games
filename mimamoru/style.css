@@ -642,3 +642,36 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 }
 .badge.cycle svg { width: 13px; height: 13px; display: block; }
 .live-head .badge.cycle svg { width: 14px; height: 14px; }
+
+/* 見守る人: 状態タブの表示切替とリスト表示 */
+.live-view-toggle { display: flex; justify-content: flex-end; gap: 0; margin-bottom: 10px; }
+.live-view-toggle button {
+  font-size: 12px; font-weight: 700; padding: 5px 14px; cursor: pointer;
+  border: 1px solid #d1d5db; background: transparent; color: #6b7280;
+}
+.live-view-toggle button:first-child { border-radius: 999px 0 0 999px; }
+.live-view-toggle button:last-child { border-radius: 0 999px 999px 0; border-left: none; }
+.live-view-toggle button.active { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+body.dark .live-view-toggle button { border-color: #3a3a44; color: #9ca3af; }
+body.dark .live-view-toggle button.active { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+.live-row { padding: 10px 14px; margin-bottom: 10px; }
+.live-row-main { display: flex; align-items: center; gap: 12px; }
+.live-row-ring { flex: none; }
+.live-row-meta { flex: 1; min-width: 0; }
+.live-row-name { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-row-sub { font-size: 11px; color: #6b7280; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.dark .live-row-sub { color: #9ca3af; }
+.live-row-remain { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+.live-row .live-detail { margin-top: 8px; }
+
+/* ログインなし開始画面 */
+.start-role { display: flex; gap: 10px; margin: 6px 0 10px; }
+.start-role button {
+  flex: 1; padding: 12px 0; font-size: 15px; font-weight: 700; cursor: pointer;
+  border: 2px solid #d1d5db; border-radius: 14px; background: transparent; color: #6b7280;
+}
+.start-role button.active { border-color: #ec4899; color: #ec4899; background: rgba(236,72,153,.08); }
+.start-role button[data-startrole="supervisor"].active { border-color: #0ea5e9; color: #0ea5e9; background: rgba(14,165,233,.08); }
+body.dark .start-role button { border-color: #3a3a44; color: #9ca3af; }
+.start-login-link { text-align: center; margin-top: 14px; }
+button.linklike { background: none; border: none; color: #0ea5e9; font-size: 13px; cursor: pointer; text-decoration: underline; padding: 4px; }

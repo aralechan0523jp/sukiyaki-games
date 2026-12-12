@@ -378,7 +378,7 @@ async function refresh() {
   if (!sb) return;
   if (!currentUser) {
     myProfile = null;
-    showOnly("view-auth");
+    showOnly("view-start");
     return;
   }
   const { data, error } = await sb.from("profiles")
@@ -390,6 +390,9 @@ async function refresh() {
     return;
   }
   myProfile = data;
+  $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
+  // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
+  $("btn-signout").classList.toggle("hidden", !!currentUser.is_anonymous);
   if (!myProfile) {
     showOnly("view-profile");
     return;
@@ -410,6 +413,51 @@ async function refresh() {
 }
 
 /* ---------- 認証 / プロフィール ---------- */
+
+/* ログインなしではじめる（匿名アカウント＋名前・役割登録） */
+let startRole = "performer";
+document.querySelectorAll("[data-startrole]").forEach((b) => {
+  b.addEventListener("click", () => {
+    startRole = b.dataset.startrole;
+    document.querySelectorAll("[data-startrole]").forEach((x) =>
+      x.classList.toggle("active", x === b));
+  });
+});
+$("btn-show-login").addEventListener("click", () => showOnly("view-auth"));
+$("btn-show-start").addEventListener("click", () => showOnly("view-start"));
+$("btn-start").addEventListener("click", async () => {
+  $("start-error").textContent = "";
+  const name = $("start-name").value.trim();
+  if (!name) { $("start-error").textContent = "名前を入力してください。"; return; }
+  $("btn-start").disabled = true;
+  try {
+    const { data, error } = await sb.auth.signInAnonymously();
+    if (error) throw error;
+    const { error: pErr } = await sb.from("profiles").insert({
+      id: data.user.id,
+      display_name: name,
+      role: startRole,
+    });
+    if (pErr) throw pErr;
+    currentUser = data.user;
+    await refresh();
+  } catch (e) {
+    $("start-error").textContent = `はじめられませんでした: ${e.message}`;
+  } finally {
+    $("btn-start").disabled = false;
+  }
+});
+
+/* 引き継ぎ用メール設定（匿名アカウントを通常アカウント化） */
+$("btn-link-email").addEventListener("click", async () => {
+  const email = window.prompt("引き継ぎ用のメールアドレスを入力してください");
+  if (!email) return;
+  const password = window.prompt("パスワードを設定してください（6文字以上）");
+  if (!password) return;
+  const { error } = await sb.auth.updateUser({ email: email.trim(), password });
+  if (error) { alert(`設定できませんでした: ${error.message}`); return; }
+  alert("設定しました。確認メールが届いた場合はリンクを開いてください。次からはそのメールとパスワードでログインできます。");
+});
 
 $("btn-signin").addEventListener("click", async () => {
   $("auth-error").textContent = "";
@@ -458,6 +506,9 @@ $("account-label").addEventListener("click", async () => {
 
 $("btn-signout").addEventListener("click", async (e) => {
   e.preventDefault();
+  if (currentUser && currentUser.is_anonymous) {
+    if (!window.confirm("ログインなしのアカウントです。ログアウトすると、このアカウントには二度と入れなくなります（ペア・履歴も引き継げません）。\nそれでもログアウトしますか？")) return;
+  }
   currentTab = "timer";
   stopTimers();
   await releaseWakeLock();
@@ -1586,8 +1637,35 @@ async function loadSupervisor() {
       ${detailHtml}
     </div>`;
   };
+  const liveRowHtml = (s) => {
+    const accent = sessionAccent(s) || "#ec4899";
+    const c = leaveCounts[s.id];
+    const details = c && c.details && c.details.length
+      ? c.details.map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`).join("<br>")
+      : "";
+    const badges = gapNote(s).trim();
+    const detailHtml = (details || badges)
+      ? `<div class="live-detail">${badges ? `<div>${badges}</div>` : ""}${details}</div>` : "";
+    const cycle = s.mode === "cycle" && s.set_index
+      ? `${s.set_index}/${s.total_sets || 4} セット目 ・ ` : "";
+    return `
+    <div class="live-card live-row" style="--live-accent:${accent}">
+      <div class="live-row-main">
+        <svg class="timer-ring live-ring live-row-ring" width="64" height="64" viewBox="0 0 180 180">
+          <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="10"></circle>
+          <circle class="prog live-prog" cx="90" cy="90" r="80" fill="none" stroke-width="10" stroke-linecap="butt" stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
+        </svg>
+        <div class="live-row-meta">
+          <div class="live-row-name">${esc(names[s.performer_id])} ${cycleBadge(s)}${badgeFor(s.status)}</div>
+          <div class="live-row-sub">${esc(s.task_name)} ・ ${cycle}目標 ${s.target_minutes}分</div>
+        </div>
+        <span class="live-remain live-row-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span>
+      </div>
+      ${detailHtml}
+    </div>`;
+  };
   const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
-  const liveHtml = live.map(liveCardHtml).join("") + breakRowsHtml;
+  const liveHtml = live.map(liveViewMode === "list" ? liveRowHtml : liveCardHtml).join("") + breakRowsHtml;
   $("live-list").innerHTML = liveHtml
     || '<p class="muted">いま進行中のセッションはありません。</p>';
   ensureLiveTicker();
@@ -1599,6 +1677,24 @@ async function loadSupervisor() {
   renderSupHistory(done, rowHtml);
   await refreshCalendar("sup");
 }
+
+/* 見守る人: 状態タブの表示切替（カード / リスト）。端末に記憶する */
+let liveViewMode = localStorage.getItem("mimamoru-live-view") === "list" ? "list" : "card";
+function syncLiveViewToggle() {
+  document.querySelectorAll("[data-liveview]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.liveview === liveViewMode);
+  });
+}
+document.querySelectorAll("[data-liveview]").forEach((b) => {
+  b.addEventListener("click", () => {
+    if (liveViewMode === b.dataset.liveview) return;
+    liveViewMode = b.dataset.liveview;
+    localStorage.setItem("mimamoru-live-view", liveViewMode);
+    syncLiveViewToggle();
+    loadSupervisor();
+  });
+});
+syncLiveViewToggle();
 
 /* 見守る人: 状態タブの円と残り時間を1秒ごとに更新する */
 let liveTicker = null;

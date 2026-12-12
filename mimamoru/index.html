@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#c22c51">
 <meta name="apple-mobile-web-app-title" content="みまもる集中タイマー">
-<link rel="stylesheet" href="style.css?v=20261213a">
+<link rel="stylesheet" href="style.css?v=20261213c">
 </head>
 <body>
 <main>
@@ -25,9 +25,25 @@
     </p>
   </div>
 
+  <!-- ログインなしではじめる（新規） -->
+  <section id="view-start" class="card hidden">
+    <h2>はじめまして</h2>
+    <label for="start-name">名前</label>
+    <input id="start-name" type="text" placeholder="例: たろう" autocomplete="nickname">
+    <label>役割</label>
+    <div class="start-role">
+      <button type="button" data-startrole="performer" class="active">作業する人</button>
+      <button type="button" data-startrole="supervisor">見守る人</button>
+    </div>
+    <p class="muted">役割はあとから設定で変更できます。</p>
+    <p id="start-error" class="error"></p>
+    <button id="btn-start" type="button">はじめる</button>
+    <p class="muted start-login-link"><button type="button" id="btn-show-login" class="linklike">既存アカウントでログイン</button></p>
+  </section>
+
   <!-- ログイン / 新規登録 -->
   <section id="view-auth" class="card hidden">
-    <h2>ログイン</h2>
+    <h2>既存アカウントでログイン</h2>
     <label for="auth-email">メールアドレス</label>
     <input id="auth-email" type="email" autocomplete="email">
     <label for="auth-password">パスワード</label>
@@ -36,6 +52,7 @@
     <button id="btn-signin" type="button">ログイン</button>
     <button id="btn-signup" type="button" class="secondary">新規登録</button>
     <p class="muted">新規登録すると確認メールが届く場合があります。メール内のリンクを開いてからログインしてください。</p>
+    <p class="muted start-login-link"><button type="button" id="btn-show-start" class="linklike">ログインなしではじめる</button></p>
   </section>
 
   <!-- プロフィール登録（初回のみ） -->
@@ -248,6 +265,7 @@
   <!-- 見守る人画面（タブ: 状態 / 履歴 / 登録） -->
   <section id="view-supervisor" class="hidden">
     <div class="tab-panel" id="panel-sup-live">
+      <div class="live-view-toggle"><button type="button" data-liveview="card">カード</button><button type="button" data-liveview="list">リスト</button></div>
       <div id="live-list"><p class="muted">読み込み中…</p></div>
     </div>
 
@@ -289,6 +307,7 @@
       <h2>設定</h2>
       <button type="button" id="btn-role" class="set-row"><span>役割切替</span><span class="set-note" id="role-switch-note"></span></button>
       <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
+      <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span><span class="set-note">機種変更に備える</span></button>
       <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
     </div>
   </section>
@@ -304,6 +323,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213b"></script>
+<script src="app.js?v=20261213d"></script>
 </body>
 </html>
