@@ -621,7 +621,7 @@ async function loadPerformer() {
   const { data: pairs } = await sb.from("pairs")
     .select("*").eq("performer_id", currentUser.id).order("created_at", { ascending: false });
   const list = $("pair-list-performer");
-  list.innerHTML = "";
+  let listHtml = "";
   let watched = false;
   const watcherNames = [];
   let pendingCode = "";
@@ -634,19 +634,20 @@ async function loadPerformer() {
         if (p.is_main) watcherNames.unshift(name);
         else watcherNames.push(name);
         const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
-        list.innerHTML += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span>見守る人: ${esc(name)}</span><span>${mainBadge}<span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        listHtml += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span>見守る人: ${esc(name)}</span><span>${mainBadge}<span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
         if (p.is_main) {
           const { data: mp } = await sb.from("profiles").select("eval_settings").eq("id", p.supervisor_id).maybeSingle();
           evalSettings = normalizeEval(mp && mp.eval_settings);
         }
       } else {
-        list.innerHTML += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止中</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        listHtml += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止中</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
       }
     } else {
       if (!pendingCode) pendingCode = p.invite_code;
-      list.innerHTML += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
+      listHtml += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
     }
   }
+  list.innerHTML = listHtml;
   inviteCode = pendingCode;
   renderInvite();
   attachRemovePairButtons(list);
@@ -1925,7 +1926,7 @@ async function loadSupervisor() {
   const { data: pairs } = await sb.from("pairs")
     .select("*").eq("supervisor_id", currentUser.id);
   const pairBox = $("pair-list-supervisor");
-  pairBox.innerHTML = "";
+  let pairHtml = "";
   mainPerformerIds = new Set((pairs || []).filter((p) => p.is_main).map((p) => p.performer_id));
   for (const p of pairs || []) {
     const name = await profileName(p.performer_id);
@@ -1934,8 +1935,9 @@ async function loadSupervisor() {
       ? '<span class="badge good">接続済み</span>'
       : '<span class="badge warn">休止中</span>';
     const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
-    pairBox.innerHTML += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${mainBadge}${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+    pairHtml += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${mainBadge}${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
   }
+  pairBox.innerHTML = pairHtml;
   attachRemovePairButtons(pairBox);
 
   // 履歴の人ごと切替（見守ってる人が2人以上のときだけ）
