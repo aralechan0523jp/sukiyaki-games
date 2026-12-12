@@ -1124,9 +1124,9 @@ $("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(
 /* プリセット: 進め方・時間・音を一括で入れる（タスク名・色はそのまま）。
    長押しで今の設定を上書き、設定タブでも編集できる。端末に保存。 */
 const PRESET_DEFAULTS = [
-  { name: "🍓ﾌﾟﾘｾｯﾄ", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime", task: "" },
-  { name: "🍅ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "", task: "" },
-  { name: "🍎ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "melody", task: "" },
+  { name: "🍓ﾌﾟﾘｾｯﾄ", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime", task: "🍓軽め" },
+  { name: "🍅ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "", task: "🍅タイマー" },
+  { name: "🍎ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "melody", task: "🍎ガッツリンゴ" },
 ];
 function loadPresets() {
   try {
