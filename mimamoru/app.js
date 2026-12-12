@@ -1231,10 +1231,10 @@ function renderPresetChips() {
 const PRESET_SELECTS = [
   ["mode", "進め方", [["single", "単発"], ["cycle", "サイクル"]]],
   ["sets", "セット数", [["1", "1セット"], ["2", "2セット"], ["3", "3セット"], ["4", "4セット"], ["5", "5セット"], ["6", "6セット"]]],
-  ["focus", "作業の時間（分）", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
-  ["minutes", "目標時間（分）", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
-  ["breakMin", "休憩の時間（分）", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
-  ["longBreak", "長休憩（分）", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"]]],
+  ["focus", "作業の時間", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
+  ["minutes", "作業の時間", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
+  ["breakMin", "休憩の時間", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
+  ["longBreak", "長休憩", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"]]],
   ["sound", "終了時の音", [["", "変えない"], ["off", "無音"], ["chime", "チャイム"], ["bell", "ベル"], ["alert", "アラート"], ["bird", "鳥のさえずり"], ["micro", "電子音"], ["melody", "メロディ"]]],
 ];
 function renderPresetEditor() {
@@ -1272,6 +1272,9 @@ function renderPresetEditor() {
     const grid = document.createElement("div");
     grid.className = "form-grid";
     for (const [key, label, options] of PRESET_SELECTS) {
+      // 進め方に関係ない項目は出さない（単発=目標時間、サイクル=セット数・作業・休憩）
+      if (p.mode === "single" && ["sets", "focus", "breakMin"].includes(key)) continue;
+      if (p.mode === "cycle" && key === "minutes") continue;
       const cell = document.createElement("div");
       cell.className = "cell";
       const lab = document.createElement("label");
@@ -1289,6 +1292,7 @@ function renderPresetEditor() {
         presets[i][key] = sel.value;
         savePresets();
         syncPresetChips();
+        if (key === "mode") renderPresetEditor();
       });
       cell.appendChild(lab);
       cell.appendChild(sel);
