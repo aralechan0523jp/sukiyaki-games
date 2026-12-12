@@ -111,7 +111,7 @@ body { --accent: #16a34a; }
 #timer-active .timer-ring .prog.running { stroke: #e5e7eb; }
 body.dark #timer-active .timer-ring .prog,
 body.dark #timer-active .timer-ring .prog.running { stroke: #333; }
-.accent-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 2px; }
+.accent-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0 12px; }
 button.accent-dot {
   width: 15px; height: 15px; border-radius: 50%;
   background: var(--dot); border: 2px solid transparent;
@@ -701,3 +701,13 @@ body.dark .recent-when { color: #9ca3af; }
 }
 body.dark .topbar { background: #000; }
 body.flashing .topbar { background: transparent; }
+
+/* 監視タブの変化通知（赤い点滅） */
+.tabbar .tab { position: relative; }
+.tab-alert {
+  position: absolute; top: 2px; left: calc(50% + 6px);
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #ef4444;
+  animation: tab-alert-blink 1s steps(1, end) infinite;
+}
+@keyframes tab-alert-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }

@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#c22c51">
 <meta name="apple-mobile-web-app-title" content="みまもる集中タイマー">
-<link rel="stylesheet" href="style.css?v=20261213h">
+<link rel="stylesheet" href="style.css?v=20261213j">
 </head>
 <body>
 <main>
@@ -28,6 +28,7 @@
   <!-- ログインなしではじめる（新規） -->
   <section id="view-start" class="card hidden">
     <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>はじめまして</h2>
+    <p id="invite-banner" class="notice hidden">招待リンクから来ました。名前を入れて「はじめる」を押すと、見守りペアが成立します。</p>
     <label for="start-name">名前</label>
     <input id="start-name" type="text" placeholder="例: たろう" autocomplete="nickname">
     <label>役割</label>
@@ -88,6 +89,20 @@
               <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
             </div>
           </div>
+          <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
+            <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
+            <button type="button" class="accent-dot" data-accent="#f97316" style="--dot:#f97316" aria-label="オレンジ"></button>
+            <button type="button" class="accent-dot" data-accent="#eab308" style="--dot:#eab308" aria-label="黄色"></button>
+            <button type="button" class="accent-dot" data-accent="#ec4899" style="--dot:#ec4899" aria-label="ピンク"></button>
+            <button type="button" class="accent-dot" data-accent="#1e40af" style="--dot:#1e40af" aria-label="ネイビー"></button>
+            <button type="button" class="accent-dot" data-accent="#38bdf8" style="--dot:#38bdf8" aria-label="水色"></button>
+            <button type="button" class="accent-dot" data-accent="#a855f7" style="--dot:#a855f7" aria-label="紫"></button>
+            <button type="button" class="accent-dot" data-accent="#16a34a" style="--dot:#16a34a" aria-label="緑"></button>
+            <button type="button" class="accent-dot" data-accent="#84cc16" style="--dot:#84cc16" aria-label="ライムグリーン"></button>
+            <button type="button" class="accent-dot" data-accent="#2dd4bf" style="--dot:#2dd4bf" aria-label="ミント"></button>
+            <button type="button" class="accent-dot" data-accent="#262626" style="--dot:#262626; border-color:#9ca3af" aria-label="黒"></button>
+            <button type="button" class="accent-dot" data-accent="#f8fafc" style="--dot:#f8fafc; border-color:#9ca3af" aria-label="白"></button>
+          </div>
           <div class="form-grid">
             <div class="cell cell-wide">
               <label for="task-name">タスク名</label>
@@ -136,17 +151,6 @@
                 </select>
                 <input id="task-break-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
               </div>
-              <div class="cell">
-                <label for="task-longbreak">長休憩（分）</label>
-                <select id="task-longbreak">
-                  <option value="15" selected>15分</option>
-                  <option value="20">20分</option>
-                  <option value="25">25分</option>
-                  <option value="30">30分</option>
-                  <option value="custom">カスタム</option>
-                </select>
-                <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
-              </div>
             </div>
             <div class="cell" id="single-minutes-row">
               <label for="task-minutes">目標時間（分）</label>
@@ -157,6 +161,17 @@
                 <option value="custom">カスタム</option>
               </select>
               <input id="task-minutes-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+            </div>
+          <div class="cell" id="longbreak-row">
+              <label for="task-longbreak">長休憩（分）</label>
+              <select id="task-longbreak">
+                <option value="15" selected>15分</option>
+                <option value="20">20分</option>
+                <option value="25">25分</option>
+                <option value="30">30分</option>
+                <option value="custom">カスタム</option>
+              </select>
+              <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
             </div>
             <div class="cell" id="sound-row">
               <label for="sound-select">終了時の音</label>
@@ -172,20 +187,6 @@
             </div>
           </div>
           <p id="start-error" class="error"></p>
-          <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
-            <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
-            <button type="button" class="accent-dot" data-accent="#f97316" style="--dot:#f97316" aria-label="オレンジ"></button>
-            <button type="button" class="accent-dot" data-accent="#eab308" style="--dot:#eab308" aria-label="黄色"></button>
-            <button type="button" class="accent-dot" data-accent="#ec4899" style="--dot:#ec4899" aria-label="ピンク"></button>
-            <button type="button" class="accent-dot" data-accent="#1e40af" style="--dot:#1e40af" aria-label="ネイビー"></button>
-            <button type="button" class="accent-dot" data-accent="#38bdf8" style="--dot:#38bdf8" aria-label="水色"></button>
-            <button type="button" class="accent-dot" data-accent="#a855f7" style="--dot:#a855f7" aria-label="紫"></button>
-            <button type="button" class="accent-dot" data-accent="#16a34a" style="--dot:#16a34a" aria-label="緑"></button>
-            <button type="button" class="accent-dot" data-accent="#84cc16" style="--dot:#84cc16" aria-label="ライムグリーン"></button>
-            <button type="button" class="accent-dot" data-accent="#2dd4bf" style="--dot:#2dd4bf" aria-label="ミント"></button>
-            <button type="button" class="accent-dot" data-accent="#262626" style="--dot:#262626; border-color:#9ca3af" aria-label="黒"></button>
-            <button type="button" class="accent-dot" data-accent="#f8fafc" style="--dot:#f8fafc; border-color:#9ca3af" aria-label="白"></button>
-          </div>
           <button id="btn-start" type="button">作業をはじめる</button>
         </div>
 
@@ -257,6 +258,7 @@
       <div class="card">
         <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg>ペア登録</h2>
         <button id="btn-invite" type="button" class="secondary">招待コードを表示</button>
+        <button id="btn-invite-link" type="button" class="secondary">招待リンクを送る</button>
         <code id="invite-code" class="invite"></code>
         <div id="pair-list-performer"></div>
       </div>
@@ -315,7 +317,7 @@
 </main>
 
 <nav id="tabbar" class="tabbar hidden" aria-label="メニュー">
-  <button type="button" class="tab" data-tab="timer"><span class="tab-icon" id="tab-first-icon"></span><span id="tab-first-label">タイマー</span></button>
+  <button type="button" class="tab" data-tab="timer"><span class="tab-icon" id="tab-first-icon"></span><span id="tab-alert" class="tab-alert hidden"></span><span id="tab-first-label">タイマー</span></button>
   <button type="button" class="tab" data-tab="history"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span>履歴</span></button>
   <button type="button" class="tab" data-tab="pair"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg></span><span>登録</span></button>
   <button type="button" class="tab" data-tab="settings"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19.60 12.00L21.98 12.63L21.24 15.83L18.83 15.34L17.37 17.37L18.61 19.50L15.83 21.24L14.46 19.19L12.00 19.60L11.37 21.98L8.17 21.24L8.66 18.83L6.63 17.37L4.50 18.61L2.76 15.83L4.81 14.46L4.40 12.00L2.02 11.37L2.76 8.17L5.17 8.66L6.63 6.63L5.39 4.50L8.17 2.76L9.54 4.81L12.00 4.40L12.63 2.02L15.83 2.76L15.34 5.17L17.37 6.63L19.50 5.39L21.24 8.17L19.19 9.54Z"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>設定</span></button>
@@ -324,6 +326,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213i"></script>
+<script src="app.js?v=20261213l"></script>
 </body>
 </html>

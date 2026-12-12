@@ -59,6 +59,7 @@ function applyTab() {
   }
   document.querySelectorAll("#tabbar .tab").forEach((t) =>
     t.classList.toggle("on", t.dataset.tab === currentTab));
+  if (currentTab === "timer") $("tab-alert").classList.add("hidden");
 }
 
 document.querySelectorAll("#tabbar .tab").forEach((t) =>
@@ -355,6 +356,15 @@ function isConfigured() {
     && !c.SUPABASE_ANON_KEY.includes("（"));
 }
 
+/* 招待リンク（?invite=コード）で開かれたら、コードを預かってURLから消す */
+(function captureInvite() {
+  const code = new URLSearchParams(location.search).get("invite");
+  if (code) {
+    sessionStorage.setItem("mimamoru-invite", code.trim());
+    history.replaceState(null, "", location.pathname);
+  }
+})();
+
 async function init() {
   if (!isConfigured()) {
     showOnly("view-unconfigured");
@@ -390,6 +400,17 @@ async function refresh() {
     return;
   }
   myProfile = data;
+  // 招待リンクのコードがあれば、見守る人として自動でペア登録する
+  const pendingInvite = sessionStorage.getItem("mimamoru-invite");
+  if (pendingInvite && myProfile) {
+    sessionStorage.removeItem("mimamoru-invite");
+    if (myProfile.role === "supervisor") {
+      const { error: cErr } = await sb.rpc("claim_pair_invite", { p_invite_code: pendingInvite });
+      alert(cErr ? `ペア登録できませんでした: ${cErr.message}` : "ペア登録しました。");
+    } else {
+      alert("この招待リンクは見守る人用です。役割を見守る人に変更すると使えます（リンクはもう一度開いてください）。");
+    }
+  }
   $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
   // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
   $("btn-signout").classList.toggle("hidden", !!currentUser.is_anonymous);
@@ -415,7 +436,12 @@ async function refresh() {
 /* ---------- 認証 / プロフィール ---------- */
 
 /* ログインなしではじめる（匿名アカウント＋名前・役割登録） */
-let startRole = "performer";
+let startRole = sessionStorage.getItem("mimamoru-invite") ? "supervisor" : "performer";
+if (startRole === "supervisor") {
+  document.querySelectorAll("[data-startrole]").forEach((x) =>
+    x.classList.toggle("active", x.dataset.startrole === "supervisor"));
+  $("invite-banner").classList.remove("hidden");
+}
 document.querySelectorAll("[data-startrole]").forEach((b) => {
   b.addEventListener("click", () => {
     startRole = b.dataset.startrole;
@@ -665,6 +691,26 @@ $("btn-invite").addEventListener("click", async () => {
   inviteShown = true;
   renderInvite();
   await loadPerformer();
+});
+
+$("btn-invite-link").addEventListener("click", async () => {
+  if (!inviteCode) {
+    const { data, error } = await sb.rpc("create_pair_invite");
+    if (error) { alert(`招待リンクを作れませんでした: ${error.message}`); return; }
+    inviteCode = data;
+    renderInvite();
+    await loadPerformer();
+  }
+  const url = `${location.origin}${location.pathname}?invite=${inviteCode}`;
+  const text = `みまもる集中タイマーの招待リンクです。開いて名前を入れると、見守りペアが成立します。\n${url}`;
+  if (navigator.share) {
+    try { await navigator.share({ text }); } catch (e) { /* キャンセル時は何もしない */ }
+  } else if (navigator.clipboard) {
+    await navigator.clipboard.writeText(text);
+    alert("招待リンクをコピーしました。LINEなどで送ってください。");
+  } else {
+    window.prompt("この招待リンクをコピーして送ってください", url);
+  }
 });
 
 /* ---------- 作業する人: タイマー ---------- */
@@ -1135,9 +1181,9 @@ async function startFocusSession(task, minutes) {
   const cyc = loadCycle();
   const baseArgs = {
     p_task_name: task, p_target_minutes: minutes,
-    p_mode: cyc ? "cycle" : "single",
-    p_set_index: cyc ? cyc.setIndex : null,
-    p_total_sets: cyc ? (cyc.totalSets || 4) : null,
+    p_mode: cyc && !cyc.single ? "cycle" : "single",
+    p_set_index: cyc && !cyc.single ? cyc.setIndex : null,
+    p_total_sets: cyc && !cyc.single ? (cyc.totalSets || 4) : null,
   };
   let { data, error } = await sb.rpc("start_session", {
     ...baseArgs,
@@ -1174,7 +1220,7 @@ $("btn-start").addEventListener("click", async () => {
     : readMinutes("task-minutes", "task-minutes-custom");
   const breakMin = readMinutes("task-break-minutes", "task-break-custom");
   const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
-  if (!validMinutes(minutes) || (cycle && (!validMinutes(breakMin) || !validMinutes(longBreakMin)))) {
+  if (!validMinutes(minutes) || !validMinutes(longBreakMin) || (cycle && !validMinutes(breakMin))) {
     $("start-error").textContent = "時間は1〜120分の数字で入力してください。";
     return;
   }
@@ -1190,7 +1236,17 @@ $("btn-start").addEventListener("click", async () => {
       phase: "focus",
     });
   } else {
-    saveCycle(null);
+    // 単発も終わったら長休憩に入る（1セットのサイクルとして扱う）
+    saveCycle({
+      task,
+      setIndex: 1,
+      totalSets: 1,
+      focusMin: minutes,
+      breakMin,
+      longBreak: longBreakMin,
+      phase: "focus",
+      single: true,
+    });
   }
   const { error } = await startFocusSession(task, minutes);
   if (error) { $("start-error").textContent = error.message; saveCycle(null); return; }
@@ -1288,7 +1344,7 @@ function showBreak() {
   $("timer-break").classList.remove("hidden");
   $("break-label").textContent = cyc.breakIsLong ? "長休憩中" : "休憩中";
   $("btn-break-next").textContent = cyc.breakIsLong
-    ? "サイクル終了"
+    ? (cyc.single ? "終了" : "サイクル終了")
     : `${cyc.setIndex + 1}セット目を開始する`;
   // 長休憩のときだけ「もう一度同じ内容ではじめる」を出す
   $("btn-break-repeat").classList.toggle("hidden", !cyc.breakIsLong);
@@ -1334,7 +1390,7 @@ $("btn-break-next").addEventListener("click", async () => {
   if (cyc.breakIsLong) {
     saveCycle(null);
     $("timer-idle").classList.remove("hidden");
-    alert("サイクル完了です。おつかれさまでした。");
+    alert(cyc.single ? "完了です。おつかれさまでした。" : "サイクル完了です。おつかれさまでした。");
     await loadPerformer();
     return;
   }
@@ -1365,6 +1421,7 @@ $("btn-break-repeat").addEventListener("click", async () => {
     breakMin: cyc.breakMin || 5,
     longBreak: cyc.longBreak || 15,
     phase: "focus",
+    single: !!cyc.single,
   };
   saveCycle(again);
   const { error } = await startFocusSession(again.task, again.focusMin);
@@ -1582,7 +1639,7 @@ async function loadSupervisor() {
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
   // 休憩中の表示: 直近のサイクル記録に break_started があり、まだ終わっていなければ休憩中
   let breakRowsHtml = "";
-  const cycPending = partnerRows.filter((s) => s.mode === "cycle" && ["pending_approval", "approved"].includes(s.status));
+  const cycPending = partnerRows.filter((s) => ["pending_approval", "approved"].includes(s.status));
   if (cycPending.length > 0) {
     const { data: bev } = await sb.from("events")
       .select("session_id, type, detail, created_at")
@@ -1688,6 +1745,12 @@ async function loadSupervisor() {
     </div>`;
   };
   const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
+  // 監視タブ以外を見ている間に相手の状態が変わったら、タブに赤い点滅を出す
+  const liveSig = live.map((s) => { const c = leaveCounts[s.id] || {}; return `${s.id}:${s.status}:${c.hidden || 0}:${c.gap || 0}`; }).sort().join(",");
+  if (window.__lastLiveSig !== undefined && window.__lastLiveSig !== liveSig && currentTab !== "timer") {
+    $("tab-alert").classList.remove("hidden");
+  }
+  window.__lastLiveSig = liveSig;
   const liveHtml = live.map(liveViewMode === "list" ? liveRowHtml : liveCardHtml).join("") + breakRowsHtml;
   $("live-list").innerHTML = liveHtml
     || '<p class="muted">いま進行中のセッションはありません。</p>';
