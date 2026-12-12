@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#c22c51">
 <meta name="apple-mobile-web-app-title" content="みまもる集中タイマー">
-<link rel="stylesheet" href="style.css?v=20261213j">
+<link rel="stylesheet" href="style.css?v=20261213m">
 </head>
 <body>
 <main>
@@ -88,6 +88,11 @@
               <span id="preview-text">25:00</span>
               <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
             </div>
+          </div>
+          <div class="preset-row" role="group" aria-label="プリセット">
+            <button type="button" class="preset-chip" data-preset="light">軽め 15分</button>
+            <button type="button" class="preset-chip" data-preset="focus">集中 25分×4</button>
+            <button type="button" class="preset-chip" data-preset="deep">ガッツリ 50分×2</button>
           </div>
           <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
             <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
@@ -326,6 +331,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213l"></script>
+<script src="app.js?v=20261213n"></script>
 </body>
 </html>

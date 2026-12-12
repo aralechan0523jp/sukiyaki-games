@@ -711,3 +711,22 @@ body.flashing .topbar { background: transparent; }
   animation: tab-alert-blink 1s steps(1, end) infinite;
 }
 @keyframes tab-alert-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }
+
+/* 監視タブ自体（目アイコン＋文字）の赤点滅 */
+.tabbar .tab.alerting { animation: tab-text-blink 1s steps(1, end) infinite; }
+@keyframes tab-text-blink { 0%, 60% { color: #ef4444; } 61%, 100% { color: #8b8b96; } }
+body.dark button.recent-toggle { background: transparent; color: #38bdf8; border: none; border-top: 1px dashed #2a2a33; }
+body.dark .live-view-toggle button:not(.active) { background: transparent; }
+body.dark .start-role button:not(.active) { background: transparent; }
+body.dark button.linklike { background: transparent; }
+
+/* プリセット */
+.preset-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 2px 0 4px; }
+button.preset-chip {
+  border: 1.5px solid #d1d5db; border-radius: 999px; padding: 7px 14px;
+  font-size: 13px; font-weight: 700; background: transparent; color: inherit; cursor: pointer; margin: 0; width: auto;
+}
+button.preset-chip.on { background: #ec4899; border-color: #ec4899; color: #fff; }
+body.dark button.preset-chip { background: transparent; color: #f5f5f5; border-color: #3a3a44; }
+body.dark button.preset-chip.on { background: #ec4899; border-color: #ec4899; color: #fff; }
+body.working .preset-row { display: none; }

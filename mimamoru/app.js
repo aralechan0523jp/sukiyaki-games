@@ -59,7 +59,7 @@ function applyTab() {
   }
   document.querySelectorAll("#tabbar .tab").forEach((t) =>
     t.classList.toggle("on", t.dataset.tab === currentTab));
-  if (currentTab === "timer") $("tab-alert").classList.add("hidden");
+  if (currentTab === "timer") document.querySelector('#tabbar .tab[data-tab="timer"]').classList.remove("alerting");
 }
 
 document.querySelectorAll("#tabbar .tab").forEach((t) =>
@@ -1115,7 +1115,46 @@ function syncModeRows() {
   $("cycle-settings").classList.toggle("hidden", !cycle);
   $("single-minutes-row").classList.toggle("hidden", cycle);
 }
-$("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(); updatePreview(); });
+$("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(); updatePreview(); syncPresetChips(); });
+
+/* プリセット: 進め方と時間だけを一括で入れる（タスク名・色・音はそのまま） */
+const PRESETS = {
+  light: { mode: "single", minutes: "15", longBreak: "15" },
+  focus: { mode: "cycle", sets: "4", focus: "25", breakMin: "5", longBreak: "15" },
+  deep: { mode: "cycle", sets: "2", focus: "50", breakMin: "10", longBreak: "20" },
+};
+function syncPresetChips() {
+  document.querySelectorAll("[data-preset]").forEach((chip) => {
+    const p = PRESETS[chip.dataset.preset];
+    let on = $("task-mode").value === p.mode && $("task-longbreak").value === p.longBreak;
+    if (on && p.mode === "single") on = $("task-minutes").value === p.minutes;
+    if (on && p.mode === "cycle") {
+      on = $("task-sets").value === p.sets
+        && $("task-focus-minutes").value === p.focus
+        && $("task-break-minutes").value === p.breakMin;
+    }
+    chip.classList.toggle("on", on);
+  });
+}
+document.querySelectorAll("[data-preset]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const p = PRESETS[chip.dataset.preset];
+    $("task-mode").value = p.mode;
+    $("task-longbreak").value = p.longBreak;
+    if (p.mode === "single") {
+      $("task-minutes").value = p.minutes;
+    } else {
+      $("task-sets").value = p.sets;
+      $("task-focus-minutes").value = p.focus;
+      $("task-break-minutes").value = p.breakMin;
+    }
+    syncModeRows();
+    syncCustomInputs();
+    saveFormState();
+    updatePreview();
+    syncPresetChips();
+  });
+});
 
 /* 待機画面のプレビュー: 設定した作業時間を円の中に表示する */
 function updatePreview() {
@@ -1142,7 +1181,7 @@ function readMinutes(selectId, customId) {
 }
 function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 120; }
 for (const [s, c] of CUSTOM_PAIRS) {
-  $(s).addEventListener("change", () => { syncCustomInputs(); saveFormState(); updatePreview(); });
+  $(s).addEventListener("change", () => { syncCustomInputs(); saveFormState(); updatePreview(); syncPresetChips(); });
   $(c).addEventListener("input", () => { saveFormState(); updatePreview(); });
 }
 
@@ -1173,9 +1212,10 @@ function restoreFormState() {
   syncCustomInputs();
 }
 $("task-name").addEventListener("input", saveFormState);
-$("task-sets").addEventListener("change", saveFormState);
+$("task-sets").addEventListener("change", () => { saveFormState(); syncPresetChips(); });
 restoreFormState();
 updatePreview();
+syncPresetChips();
 
 async function startFocusSession(task, minutes) {
   const cyc = loadCycle();
@@ -1639,6 +1679,7 @@ async function loadSupervisor() {
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
   // 休憩中の表示: 直近のサイクル記録に break_started があり、まだ終わっていなければ休憩中
   let breakRowsHtml = "";
+  const shownBreak = new Set();
   const cycPending = partnerRows.filter((s) => ["pending_approval", "approved"].includes(s.status));
   if (cycPending.length > 0) {
     const { data: bev } = await sb.from("events")
@@ -1649,7 +1690,6 @@ async function loadSupervisor() {
     const lastBreak = {};
     for (const e of bev || []) lastBreak[e.session_id] = e;
     const nowMs = Date.now();
-    const shownBreak = new Set();
     for (const s of cycPending) {
       if (shownBreak.has(s.performer_id)) continue;
       const e = lastBreak[s.id];
@@ -1746,11 +1786,18 @@ async function loadSupervisor() {
   };
   const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
   // 監視タブ以外を見ている間に相手の状態が変わったら、タブに赤い点滅を出す
-  const liveSig = live.map((s) => { const c = leaveCounts[s.id] || {}; return `${s.id}:${s.status}:${c.hidden || 0}:${c.gap || 0}`; }).sort().join(",");
-  if (window.__lastLiveSig !== undefined && window.__lastLiveSig !== liveSig && currentTab !== "timer") {
-    $("tab-alert").classList.remove("hidden");
+  const liveMap = {};
+  for (const s of live) {
+    const c = leaveCounts[s.id] || {};
+    liveMap[s.id] = `${s.status}:${c.hidden || 0}:${c.gap || 0}`;
   }
-  window.__lastLiveSig = liveSig;
+  for (const pid of shownBreak) liveMap[`break:${pid}`] = "break";
+  if (window.__lastLiveMap !== undefined && currentTab !== "timer") {
+    // 開始・一時停止/再開・離脱だけ点滅。終了・中断（消える変化）は点滅しない
+    const changed = Object.entries(liveMap).some(([id, sig]) => window.__lastLiveMap[id] !== sig);
+    if (changed) document.querySelector('#tabbar .tab[data-tab="timer"]').classList.add("alerting");
+  }
+  window.__lastLiveMap = liveMap;
   const liveHtml = live.map(liveViewMode === "list" ? liveRowHtml : liveCardHtml).join("") + breakRowsHtml;
   $("live-list").innerHTML = liveHtml
     || '<p class="muted">いま進行中のセッションはありません。</p>';
