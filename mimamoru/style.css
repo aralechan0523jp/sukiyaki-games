@@ -675,3 +675,17 @@ body.dark .live-row-sub { color: #9ca3af; }
 body.dark .start-role button { border-color: #3a3a44; color: #9ca3af; }
 .start-login-link { text-align: center; margin-top: 14px; }
 button.linklike { background: none; border: none; color: #0ea5e9; font-size: 13px; cursor: pointer; text-decoration: underline; padding: 4px; }
+
+/* 監視カードの「最近の記録」 */
+.recent-toggle {
+  display: block; width: 100%; text-align: left; margin-top: 10px; padding: 8px 2px 2px;
+  background: none; border: none; border-top: 1px dashed #e5e7eb;
+  font-size: 12px; font-weight: 700; color: #0ea5e9; cursor: pointer;
+}
+body.dark .recent-toggle { border-top-color: #2a2a33; }
+.recent-list { padding: 4px 2px 2px; }
+.recent-line { display: flex; align-items: center; gap: 8px; font-size: 11px; padding: 3px 0; }
+.recent-when { color: #6b7280; flex: none; font-variant-numeric: tabular-nums; }
+body.dark .recent-when { color: #9ca3af; }
+.recent-task { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.recent-right { flex: none; display: inline-flex; align-items: center; gap: 4px; }

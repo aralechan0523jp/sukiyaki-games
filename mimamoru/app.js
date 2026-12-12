@@ -43,7 +43,7 @@ function applyTab() {
   if (!myProfile) return;
   const performer = myProfile.role === "performer";
   document.body.classList.toggle("role-sup", !performer);
-  $("tab-first-label").textContent = performer ? "タイマー" : "状態";
+  $("tab-first-label").textContent = performer ? "タイマー" : "監視";
   $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
   $("role-switch-note").textContent = (performer ? "見守る人になる" : "作業する人になる") + " ›";
   $("rename-note").textContent = myProfile.display_name + " ›";
@@ -1609,6 +1609,25 @@ async function loadSupervisor() {
     }
   }
 
+  /* 監視カードの下に付ける「最近の記録」（タップで開閉、人ごとに記憶） */
+  const recentOpen = new Set(JSON.parse(localStorage.getItem("mimamoru-recent-open") || "[]"));
+  const recentHtml = (performerId) => {
+    const items = rows
+      .filter((x) => x.performer_id === performerId && ["approved", "rejected", "abandoned"].includes(x.status))
+      .slice(0, 5);
+    if (!items.length) return "";
+    const open = recentOpen.has(performerId);
+    const lines = items.map((x) => `
+      <div class="recent-line">
+        <span class="recent-when">${esc(fmtDateTime(x.started_at))}</span>
+        <span class="recent-task">${esc(x.task_name)}</span>
+        <span class="recent-right">${historyPill(x)}${historyBadge(x)}${rankBadgeHtml(x, leaveCounts[x.id])}</span>
+      </div>`).join("");
+    return `
+    <button type="button" class="recent-toggle" data-recent="${performerId}">最近の記録 ${open ? "▾" : "▸"}</button>
+    <div class="recent-list${open ? "" : " hidden"}">${lines}</div>`;
+  };
+
   const liveCardHtml = (s) => {
     const accent = sessionAccent(s) || "#ec4899";
     const c = leaveCounts[s.id];
@@ -1635,6 +1654,7 @@ async function loadSupervisor() {
       </div>
       <p class="live-info">${cycle}目標 ${s.target_minutes}分</p>
       ${detailHtml}
+      ${recentHtml(s.performer_id)}
     </div>`;
   };
   const liveRowHtml = (s) => {
@@ -1662,6 +1682,7 @@ async function loadSupervisor() {
         <span class="live-remain live-row-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span>
       </div>
       ${detailHtml}
+      ${recentHtml(s.performer_id)}
     </div>`;
   };
   const live = partnerRows.filter((s) => ["running", "paused"].includes(s.status));
@@ -1691,10 +1712,25 @@ document.querySelectorAll("[data-liveview]").forEach((b) => {
     liveViewMode = b.dataset.liveview;
     localStorage.setItem("mimamoru-live-view", liveViewMode);
     syncLiveViewToggle();
+
     loadSupervisor();
   });
 });
 syncLiveViewToggle();
+
+/* 監視カードの「最近の記録」開閉（人ごとに端末へ記憶） */
+$("live-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-recent]");
+  if (!btn) return;
+  const id = btn.dataset.recent;
+  const open = new Set(JSON.parse(localStorage.getItem("mimamoru-recent-open") || "[]"));
+  if (open.has(id)) open.delete(id); else open.add(id);
+  localStorage.setItem("mimamoru-recent-open", JSON.stringify([...open]));
+  const list = btn.nextElementSibling;
+  const nowOpen = open.has(id);
+  if (list) list.classList.toggle("hidden", !nowOpen);
+  btn.textContent = `最近の記録 ${nowOpen ? "▾" : "▸"}`;
+});
 
 /* 見守る人: 状態タブの円と残り時間を1秒ごとに更新する */
 let liveTicker = null;
