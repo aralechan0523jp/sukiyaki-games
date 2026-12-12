@@ -286,6 +286,7 @@ async function fetchMonthTotals(kind) {
   const accumulate = (rows) => {
     for (const s of rows || []) {
       if (kind === "sup" && s.performer_id === currentUser.id) continue;
+      if (kind === "sup" && supFilterPerformer && s.performer_id !== supFilterPerformer) continue;
       const k = dayKeyLocal(s.started_at);
       totals[k] = (totals[k] || 0) + workedSec(s);
     }
@@ -1937,6 +1938,39 @@ async function loadSupervisor() {
   }
   attachRemovePairButtons(pairBox);
 
+  // 履歴の人ごと切替（見守ってる人が2人以上のときだけ）
+  const filterBox = $("sup-person-filter");
+  const partners = [];
+  for (const p of pairs || []) {
+    if (!partners.some((x) => x.id === p.performer_id)) {
+      partners.push({ id: p.performer_id, name: await profileName(p.performer_id) });
+    }
+  }
+  if (supFilterPerformer && !partners.some((x) => x.id === supFilterPerformer)) {
+    supFilterPerformer = "";
+    localStorage.removeItem("mimamoru-sup-filter");
+  }
+  filterBox.classList.toggle("hidden", partners.length < 2);
+  filterBox.innerHTML = "";
+  if (partners.length >= 2) {
+    for (const opt of [...partners, { id: "", name: "全員" }]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = opt.name;
+      b.classList.toggle("on", supFilterPerformer === opt.id);
+      b.addEventListener("click", async () => {
+        supFilterPerformer = opt.id;
+        if (opt.id) localStorage.setItem("mimamoru-sup-filter", opt.id);
+        else localStorage.removeItem("mimamoru-sup-filter");
+        supHistPage = 0;
+        calState.sup.all = {};
+        await refreshCalendar("sup");
+        await loadSupervisor();
+      });
+      filterBox.appendChild(b);
+    }
+  }
+
   // RLS により、見られるのはペア相手のセッションだけ
   const { data: sessions } = await sb.from("sessions")
     .select("*").order("started_at", { ascending: false }).limit(100);
@@ -2180,7 +2214,8 @@ async function loadSupervisor() {
 
 
   // 見守る側の履歴はペア相手の分だけ（自分の作業記録は作業する人側の履歴に出る）
-  const done = histDone || rows.filter((s) => s.performer_id !== currentUser.id && ["approved", "rejected", "abandoned"].includes(s.status));
+  let done = histDone || rows.filter((s) => s.performer_id !== currentUser.id && ["approved", "rejected", "abandoned"].includes(s.status));
+  if (supFilterPerformer) done = done.filter((s) => s.performer_id === supFilterPerformer);
   renderSupHistory(done, rowHtml);
   await refreshCalendar("sup");
 }
@@ -2242,6 +2277,7 @@ function ensureLiveTicker() {
 /* 見守る人の実績: 10件ごとのページ送り＋長押し削除（見守る人だけ） */
 let supHistPage = 0;
 let mainPerformerIds = new Set();
+let supFilterPerformer = localStorage.getItem("mimamoru-sup-filter") || "";
 
 function renderSupHistory(done, rowHtml) {
   const box = $("history-supervisor");
