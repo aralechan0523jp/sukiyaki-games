@@ -426,9 +426,9 @@ document.querySelectorAll("[data-startrole]").forEach((b) => {
 $("btn-show-login").addEventListener("click", () => showOnly("view-auth"));
 $("btn-show-start").addEventListener("click", () => showOnly("view-start"));
 $("btn-start-anon").addEventListener("click", async () => {
-  $("start-error").textContent = "";
+  $("anon-error").textContent = "";
   const name = $("start-name").value.trim();
-  if (!name) { $("start-error").textContent = "名前を入力してください。"; return; }
+  if (!name) { $("anon-error").textContent = "名前を入力してください。"; return; }
   $("btn-start-anon").disabled = true;
   try {
     const { data, error } = await sb.auth.signInAnonymously();
@@ -442,7 +442,7 @@ $("btn-start-anon").addEventListener("click", async () => {
     currentUser = data.user;
     await refresh();
   } catch (e) {
-    $("start-error").textContent = `はじめられませんでした: ${e.message}`;
+    $("anon-error").textContent = `はじめられませんでした: ${e.message}`;
   } finally {
     $("btn-start-anon").disabled = false;
   }
