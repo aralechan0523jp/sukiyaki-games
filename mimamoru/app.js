@@ -1564,7 +1564,7 @@ async function loadSupervisor() {
     const details = c && c.details && c.details.length
       ? c.details.map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`).join("<br>")
       : "";
-    const badges = `${leaveNote(s)}${gapNote(s)}`.trim();
+    const badges = gapNote(s).trim();
     const detailHtml = (details || badges)
       ? `<div class="live-detail">${badges ? `<div>${badges}</div>` : ""}${details}</div>` : "";
     const cycle = s.mode === "cycle" && s.set_index
