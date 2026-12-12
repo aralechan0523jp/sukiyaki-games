@@ -1,1 +1,1 @@
-{"background_color":"#d5eccf","display":"standalone","icons":[{"sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"name":"監視でサボり防止⁉︎みまもる集中タイマー","short_name":"みまもる集中タイマー","start_url":".","theme_color":"#d5eccf"}
+{"background_color":"#d5eccf","display":"standalone","icons":[{"sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"name":"見守りでサボり防止⁉︎サボらん監視タイマー","short_name":"サボらん","start_url":".","theme_color":"#d5eccf"}

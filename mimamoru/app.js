@@ -743,7 +743,7 @@ $("btn-invite-link").addEventListener("click", async () => {
     await loadPerformer();
   }
   const url = `${location.origin}${location.pathname}?invite=${inviteCode}`;
-  const text = `みまもる集中タイマーの招待リンクです。開いて名前を入れると、見守りペアが成立します。\n${url}`;
+  const text = `サボらん監視タイマーの招待リンクです。開いて名前を入れると、見守りペアが成立します。\n${url}`;
   if (navigator.share) {
     try { await navigator.share({ text }); } catch (e) { /* キャンセル時は何もしない */ }
   } else if (navigator.clipboard) {
