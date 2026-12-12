@@ -656,7 +656,7 @@ body.dark .live-view-toggle button { border-color: #3a3a44; color: #9ca3af; }
 body.dark .live-view-toggle button.active { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
 .live-row { padding: 10px 14px; margin-bottom: 10px; }
 .live-row-main { display: flex; align-items: center; gap: 12px; }
-.live-row-ring { flex: none; }
+.live-row-ring { flex: none; width: 64px; height: 64px; }
 .live-row-meta { flex: 1; min-width: 0; }
 .live-row-name { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-row-sub { font-size: 11px; color: #6b7280; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
