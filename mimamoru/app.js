@@ -1503,14 +1503,6 @@ async function loadSupervisor() {
       .join("<br>");
     return `<div class="row"><span class="leave-details">${html}</span></div>`;
   };
-  const leaveNote = (s) => {
-    const c = leaveCounts[s.id];
-    if (!c) return "";
-    let out = "";
-    if (c.hidden > 0) out += ` <span class="badge warn">画面離脱 ${c.hidden}回・${fmtDur(c.hiddenSec)}</span>`;
-    if (c.gap > 0) out += ` <span class="badge bad">完全離脱 ${c.gap}回・${fmtDur(c.gapSec)}</span>`;
-    return out;
-  };
   const gapNote = (s) => {
     // ハートビートの空白は events 側に gap_detected として残る。
     // 一覧では最終ハートビートからの経過で簡易表示する。
@@ -1521,7 +1513,7 @@ async function loadSupervisor() {
     return "";
   };
   const rowHtml = (s, withActions) => {
-    const notes = `${gapNote(s)}${leaveNote(s)}`.trim();
+    const notes = gapNote(s).trim();
     return `
     <div class="row tinted oneline"${colorTint(s)}>
       <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>

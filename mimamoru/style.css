@@ -225,7 +225,7 @@ body.dark button.sound-chip { background: transparent; color: #9ca3af; border: n
   background: color-mix(in srgb, var(--tint, transparent) 10%, transparent);
 }
 body.dark .tinted {
-  background: color-mix(in srgb, var(--tint, transparent) 30%, transparent);
+  background: color-mix(in srgb, var(--tint, transparent) 15%, transparent);
 }
 .cdot {
   display: inline-block;
@@ -448,7 +448,7 @@ body.flashing { animation: flashbw 1s steps(1, end) infinite; }
 body.dark .timer-ring .prog.break { stroke: #9ca3af; }
 
 /* 離脱の内訳（種類ごとに色分け） */
-.leave-details { font-size: 10px; line-height: 1.9; }
+.leave-details { font-size: 10px; line-height: 1.6; }
 .ld-screen { color: #b45309; }
 .ld-full { color: #b91c1c; font-weight: 700; }
 .ld-pause { color: #16a34a; }
