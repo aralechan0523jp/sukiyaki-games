@@ -417,7 +417,7 @@ async function refresh() {
   if (!sb) return;
   if (!currentUser) {
     myProfile = null;
-    showOnly("view-start");
+    showOnly(window.__preferLogin ? "view-auth" : "view-start");
     return;
   }
   const { data, error } = await sb.from("profiles")
@@ -447,6 +447,7 @@ async function refresh() {
   $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
   // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
   $("btn-signout").classList.toggle("hidden", !!currentUser.is_anonymous);
+  $("btn-switch-account").classList.toggle("hidden", !currentUser.is_anonymous);
   if (!myProfile) {
     showOnly("view-profile");
     return;
@@ -516,6 +517,17 @@ $("btn-link-email").addEventListener("click", async () => {
   const { error } = await sb.auth.updateUser({ email: email.trim(), password });
   if (error) { alert(`設定できませんでした: ${error.message}`); return; }
   alert("設定しました。確認メールが届いた場合はリンクを開いてください。次からはそのメールとパスワードでログインできます。");
+});
+
+/* 既存アカウントへの切替（匿名アカウントを離れてメールログインへ） */
+$("btn-switch-account").addEventListener("click", async () => {
+  const ok = window.confirm(
+    "このアカウントには戻れなくなります。\nアカウントを切り替えますか？"
+  );
+  if (!ok) return;
+  window.__preferLogin = true;
+  await sb.auth.signOut();
+  showOnly("view-auth");
 });
 
 $("btn-signin").addEventListener("click", async () => {
