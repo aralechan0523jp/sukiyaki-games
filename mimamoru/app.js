@@ -1124,9 +1124,9 @@ $("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(
 /* プリセット: 進め方・時間・音を一括で入れる（タスク名・色はそのまま）。
    長押しで今の設定を上書き、設定タブでも編集できる。端末に保存。 */
 const PRESET_DEFAULTS = [
-  { name: "🍓ﾌﾟﾘｾｯﾄ", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime" },
-  { name: "🍅ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "" },
-  { name: "🍎ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "melody" },
+  { name: "🍓ﾌﾟﾘｾｯﾄ", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime", task: "" },
+  { name: "🍅ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "", task: "" },
+  { name: "🍎ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "melody", task: "" },
 ];
 function loadPresets() {
   try {
@@ -1144,6 +1144,7 @@ function savePresets() {
 function presetMatches(p) {
   let on = $("task-mode").value === p.mode && $("task-longbreak").value === p.longBreak;
   if (on && p.sound) on = (localStorage.getItem("pomodoro-sound") || "chime") === p.sound;
+  if (on && p.task) on = $("task-name").value.trim() === p.task;
   if (on && p.mode === "single") on = $("task-minutes").value === p.minutes;
   if (on && p.mode === "cycle") {
     on = $("task-sets").value === p.sets
@@ -1158,6 +1159,7 @@ function syncPresetChips() {
   });
 }
 function applyPreset(p) {
+  if (p.task) $("task-name").value = p.task;
   $("task-mode").value = p.mode;
   $("task-longbreak").value = p.longBreak;
   $("task-minutes").value = p.minutes;
@@ -1185,6 +1187,7 @@ function currentSettingsAsPreset(name) {
     breakMin: $("task-break-minutes").value,
     longBreak: $("task-longbreak").value,
     sound: localStorage.getItem("pomodoro-sound") || "chime",
+    task: $("task-name").value.trim(),
   };
 }
 function renderPresetChips() {
@@ -1253,6 +1256,19 @@ function renderPresetEditor() {
     });
     wrap.appendChild(nameLabel);
     wrap.appendChild(nameInput);
+    const taskLabel = document.createElement("label");
+    taskLabel.textContent = "タスク名（空なら変えない）";
+    const taskInput = document.createElement("input");
+    taskInput.type = "text";
+    taskInput.value = p.task || "";
+    taskInput.placeholder = "例: 勉強";
+    taskInput.addEventListener("change", () => {
+      presets[i].task = taskInput.value.trim();
+      savePresets();
+      syncPresetChips();
+    });
+    wrap.appendChild(taskLabel);
+    wrap.appendChild(taskInput);
     const grid = document.createElement("div");
     grid.className = "form-grid";
     for (const [key, label, options] of PRESET_SELECTS) {
@@ -1357,7 +1373,7 @@ function restoreFormState() {
   syncModeRows();
   syncCustomInputs();
 }
-$("task-name").addEventListener("input", saveFormState);
+$("task-name").addEventListener("input", () => { saveFormState(); syncPresetChips(); });
 $("task-sets").addEventListener("change", () => { saveFormState(); syncPresetChips(); });
 restoreFormState();
 updatePreview();
