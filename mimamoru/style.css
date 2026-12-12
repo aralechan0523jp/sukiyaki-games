@@ -22,7 +22,7 @@ body.locked { overflow: hidden; }
 main {
   max-width: 520px;
   margin: 0 auto;
-  padding: 20px 8px calc(80px + env(safe-area-inset-bottom));
+  padding: calc(20px + env(safe-area-inset-top)) 8px calc(84px + env(safe-area-inset-bottom));
 }
 
 h1 { font-size: 20px; text-align: center; margin: 8px 0 20px; }
@@ -600,7 +600,7 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 
 /* 横画面でもタブバーの下にコンテンツが隠れないように */
 @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
-  main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 
 /* 履歴の1行表示（日付 タスク 進み具合 … バッジ・ランク） */
@@ -686,3 +686,6 @@ body.dark .recent-toggle { border-top-color: #2a2a33; }
 body.dark .recent-when { color: #9ca3af; }
 .recent-task { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .recent-right { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+
+/* 最後のカードの下余白は付けない（下の20pxはmain側で確保） */
+.tab-panel > .card:last-child, #live-list > .live-card:last-child { margin-bottom: 0; }
