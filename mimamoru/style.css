@@ -899,3 +899,5 @@ body.dark.role-sup #motibe-body .card { background: rgba(14,165,233,.13); border
 .record-card h2 { font-size: 14px; }
 .record-card .motibe-row { font-size: 12px; padding: 3px 0; line-height: 1.4; }
 .perfect-sub { font-size: 10px; }
+
+.perfect-row { padding: 3px 0; margin: 0; }
