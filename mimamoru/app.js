@@ -52,7 +52,7 @@ function applyTab() {
   if (!settings) {
     $("preset-edit-card").classList.add("hidden");
     $("eval-edit-card").classList.add("hidden");
-    $("goal-edit-card").classList.add("hidden");
+    $("goal-edit-card")?.classList.add("hidden");
     $("btn-preset-edit").closest(".card").classList.remove("hidden");
   }
   $("view-performer").classList.toggle("hidden", settings || currentTab === "motibe" || !performer);
@@ -520,7 +520,7 @@ async function refresh() {
     evalSettings = normalizeEval(myProfile.eval_settings);
     $("btn-eval-edit").classList.toggle("hidden", myProfile.role !== "supervisor");
     $("btn-preset-edit").classList.toggle("hidden", myProfile.role !== "performer");
-    $("btn-goal-edit").classList.toggle("hidden", myProfile.role !== "performer");
+    $("btn-goal-edit")?.classList.toggle("hidden", myProfile.role !== "performer");
   }
   $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
   // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
@@ -2863,7 +2863,7 @@ async function toggleWeekStart() {
   renderCalendar("perf");
   renderCalendar("sup");
 }
-$("btn-week-start").addEventListener("click", toggleWeekStart);
+$("btn-week-start")?.addEventListener("click", toggleWeekStart);
 syncWeekStartNote();
 
 function loadGoals() {
@@ -2906,11 +2906,11 @@ function syncGoalDraft() {
     if (hEl && mEl) goalDraft[d.key].min = (parseInt(hEl.value, 10) || 0) * 60 + (parseInt(mEl.value, 10) || 0);
   }
 }
-$("btn-goal-edit").addEventListener("click", () => {
+$("btn-goal-edit")?.addEventListener("click", () => {
   goalDraft = loadGoals();
   renderGoalEditor();
-  $("goal-edit-card").classList.remove("hidden");
-  $("btn-goal-edit").closest(".card").classList.add("hidden");
+  $("goal-edit-card")?.classList.remove("hidden");
+  $("btn-goal-edit")?.closest(".card").classList.add("hidden");
   window.scrollTo({ top: 0 });
 });
 $("btn-goal-save").addEventListener("click", () => {
@@ -2925,8 +2925,8 @@ $("btn-goal-save").addEventListener("click", () => {
   localStorage.setItem("mimamoru-goals", JSON.stringify(goalDraft));
   goalDraft = null;
   showToast("保存しました");
-  $("goal-edit-card").classList.add("hidden");
-  $("btn-goal-edit").closest(".card").classList.remove("hidden");
+  $("goal-edit-card")?.classList.add("hidden");
+  $("btn-goal-edit")?.closest(".card").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 });
 $("btn-goal-back").addEventListener("click", () => {
@@ -2935,8 +2935,8 @@ $("btn-goal-back").addEventListener("click", () => {
     if (!window.confirm("保存されていません。変更を破棄して戻りますか？")) return;
   }
   goalDraft = null;
-  $("goal-edit-card").classList.add("hidden");
-  $("btn-goal-edit").closest(".card").classList.remove("hidden");
+  $("goal-edit-card")?.classList.add("hidden");
+  $("btn-goal-edit")?.closest(".card").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 });
 
@@ -2948,7 +2948,7 @@ function fmtHMS(sec) {
   return `${s}秒`;
 }
 
-$("btn-delete-account").addEventListener("click", async () => {
+$("btn-delete-account")?.addEventListener("click", async () => {
   if (!window.confirm("アカウントと記録・ペアが全部消えます。\n戻れませんが、リセットしますか？")) return;
   if (!window.confirm("本当に削除しますか？")) return;
   const { error } = await sb.rpc("delete_my_account");
