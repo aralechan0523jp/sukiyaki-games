@@ -951,3 +951,5 @@ body.dark .gap-hours-v { color: #9ca3af; }
 
 .legend-focus { color: #38bdf8; }
 .legend-gap { color: #ec4899; }
+
+.gap-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

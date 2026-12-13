@@ -2794,11 +2794,12 @@ async function loadMotibe() {
       if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += workedSec(s) / 60;
     }
     const focusMax = Math.max(1, ...focusByHour);
-    const focusPts = focusByHour.map((v, h) => `${(h / 47 * 300).toFixed(1)},${(70 - v / focusMax * 62).toFixed(1)}`).join(" ");
-    const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 300).toFixed(1)}" cy="${(70 - v / focusMax * 62).toFixed(1)}" r="2.5" fill="#38bdf8"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
+    const focusPts = focusByHour.map((v, h) => `${(h / 47 * 880).toFixed(1)},${(70 - v / focusMax * 62).toFixed(1)}`).join(" ");
+    const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(70 - v / focusMax * 62).toFixed(1)}" r="1.5" fill="#38bdf8"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
+    const gridLines = Array.from({length: 25}, (_, hr) => { const x = (hr * 2 / 47 * 880).toFixed(1); return `<line x1="${x}" y1="0" x2="${x}" y2="78" stroke="rgba(128,128,128,.25)" stroke-width="1"/><text x="${x}" y="90" font-size="9" fill="#9ca3af" text-anchor="middle">${hr}時</text>`; }).join("");
     const gapMax = Math.max(1, ...gapByHour);
-    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 300).toFixed(1)},${(8 + v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 300).toFixed(1)}" cy="${(8 + v / gapMax * 62).toFixed(1)}" r="2.5" fill="#ec4899"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
+    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 880).toFixed(1)},${(8 + v / gapMax * 62).toFixed(1)}`).join(" ");
+    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(8 + v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
@@ -2861,14 +2862,33 @@ async function loadMotibe() {
       </div>
       <div class="card record-card">
         <h2>時間帯グラフ</h2>
-        <svg viewBox="0 0 300 78" style="width:100%;height:auto;display:block">
+        <div class="gap-scroll"><svg viewBox="0 0 880 94" style="width:880px;height:auto;display:block">${gridLines}
           <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
           ${focusDots}${gapDots}
-        </svg>
-        <div class="gap-hours"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div>
+        </svg></div>
         <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
       </div>`;
+    const gapScroll = document.querySelector(".gap-scroll");
+    if (gapScroll && !localStorage.getItem("mimamoru-gap-hint")) {
+      let hintStop = false;
+      const stopHint = () => { hintStop = true; localStorage.setItem("mimamoru-gap-hint", "1"); };
+      gapScroll.addEventListener("touchstart", stopHint, { once: true, passive: true });
+      gapScroll.addEventListener("pointerdown", stopHint, { once: true });
+      setTimeout(() => {
+        if (hintStop) return;
+        const max = gapScroll.scrollWidth - gapScroll.clientWidth;
+        const start = performance.now();
+        const step = (t) => {
+          if (hintStop) return;
+          const p = Math.min(1, (t - start) / 4000);
+          gapScroll.scrollLeft = max * (p < 0.5 ? p * 2 : (1 - p) * 2) * 0.6;
+          if (p < 1) requestAnimationFrame(step);
+          else localStorage.setItem("mimamoru-gap-hint", "1");
+        };
+        requestAnimationFrame(step);
+      }, 600);
+    }
     const wsBtn = $("btn-week-start-motibe");
     if (wsBtn) wsBtn.addEventListener("click", () => { toggleWeekStart(); loadMotibe(); });
     const personSel = $("motibe-person");
