@@ -924,3 +924,13 @@ body.dark .live-row-target { color: #9ca3af; }
 
 #motibe-body .card { margin-bottom: 12px; }
 .motibe-grid { gap: 12px; }
+
+body.dark .cal-cell { border-color: transparent; }
+body.dark .cal-cell.selected { border-color: rgba(236,72,153,.55); }
+body.dark.role-sup .cal-cell.selected { border-color: rgba(14,165,233,.55); }
+
+.week-label { font-size: 16px; }
+.week-time { font-size: 14px; }
+
+.gap-hours { display: flex; justify-content: space-between; font-size: 10px; color: #6b7280; margin-top: 2px; }
+body.dark .gap-hours { color: #9ca3af; }
