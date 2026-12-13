@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261214k">
+<link rel="stylesheet" href="style.css?v=20261214l">
 </head>
 <body>
 <main>
@@ -335,6 +335,13 @@
       <button type="button" id="btn-delete-account" class="set-row logout"><span>アカウントのリセット</span><span class="set-note">記録も全部削除</span></button>
       <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
     </div>
+    <div class="card hidden" id="preset-edit-card">
+      <h2>プリセット編集</h2>
+      <div id="preset-editor"></div>
+      <button type="button" id="btn-preset-save" class="save-btn">保存する</button>
+      <button type="button" id="btn-preset-reset" class="set-row"><span>プリセットを初期値に戻す</span><span class="set-note">🍓🍅🍎</span></button>
+      <button type="button" id="btn-preset-back" class="set-row"><span>設定に戻る</span><span class="set-note">‹</span></button>
+    </div>
     <div class="card hidden" id="goal-edit-card">
       <h2>目標設定</h2>
       <div id="goal-editor"></div>
@@ -363,6 +370,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261214k"></script>
+<script src="app.js?v=20261214l"></script>
 </body>
 </html>
