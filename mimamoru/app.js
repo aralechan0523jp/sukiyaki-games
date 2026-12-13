@@ -45,7 +45,7 @@ function applyTab() {
   document.body.classList.toggle("role-sup", !performer);
   $("tab-first-label").textContent = performer ? "タイマー" : "監視";
   $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
-  $("role-switch-note").textContent = (performer ? "見守る人になる" : "作業する人になる") + " ›";
+  $("role-switch-note").textContent = (performer ? "見守る人になる" : "サボらん人になる") + " ›";
   $("rename-note").textContent = myProfile.display_name + " ›";
   const settings = currentTab === "settings";
   $("view-settings").classList.toggle("hidden", !settings);
@@ -92,7 +92,7 @@ function fmtDateTime(iso) {
 }
 
 const STATUS_LABEL = {
-  running: "作業中",
+  running: "サボらん中",
   paused: "一時停止中",
   pending_approval: "承認待ち",
   approved: "完了",
@@ -463,7 +463,7 @@ async function refresh() {
     showOnly("view-profile");
     return;
   }
-  $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "作業" : "見守り"}`;
+  $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "サボらん" : "見守り"}`;
   $("account-label").classList.toggle("role-perf", myProfile.role === "performer");
   $("account-label").classList.toggle("role-sup", myProfile.role !== "performer");
   if (myProfile.role === "performer") {
@@ -567,7 +567,7 @@ $("btn-role").addEventListener("click", async (e) => {
   e.preventDefault();
   if (!myProfile) return;
   const next = myProfile.role === "performer" ? "supervisor" : "performer";
-  const nextLabel = next === "performer" ? "作業する人" : "見守る人";
+  const nextLabel = next === "performer" ? "サボらん人" : "見守る人";
   if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペアは解除されず休止状態になります。役割を戻すと自動で復活します。`)) return;
   const { error } = await sb.rpc("change_role", { p_new_role: next });
   if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
@@ -611,7 +611,7 @@ $("btn-save-profile").addEventListener("click", async () => {
   await refresh();
 });
 
-/* ---------- 作業する人: ペア・履歴 ---------- */
+/* ---------- サボらん人: ペア・履歴 ---------- */
 
 function attachRemovePairButtons(box) {
   box.querySelectorAll("[data-remove-pair]").forEach((b) => {
@@ -656,21 +656,21 @@ async function loadPerformer() {
         watched = true;
         if (p.is_main) watcherNames.unshift(name);
         else watcherNames.push(name);
-        const mainBadge = p.is_main ? '<span class="badge main">ﾒｲﾝ</span> ' : "";
-        listHtml += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span>見守る人: ${esc(name)}</span><span>${mainBadge}<span class="badge good">接続</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
+        listHtml += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span class="pair-name">${esc(name)}</span><span class="pair-badges">${mainBadge}<span class="badge good">接続</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
         if (p.is_main) {
           const { data: mp } = await sb.from("profiles").select("eval_settings").eq("id", p.supervisor_id).maybeSingle();
           evalSettings = normalizeEval(mp && mp.eval_settings);
         }
       } else {
-        listHtml += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        listHtml += `<div class="row"><span class="pair-name">${esc(name)}</span><span class="pair-badges"><span class="badge warn">休止</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
       }
     } else {
       if (!pendingCode) pendingCode = p.invite_code;
       listHtml += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
     }
   }
-  list.innerHTML = listHtml;
+  list.innerHTML = listHtml ? `<h3 class="pair-head">見守る人</h3>${listHtml}` : "";
   inviteCode = pendingCode;
   renderInvite();
   attachRemovePairButtons(list);
@@ -777,7 +777,7 @@ $("btn-invite-link").addEventListener("click", async () => {
   }
 });
 
-/* ---------- 作業する人: タイマー ---------- */
+/* ---------- サボらん人: タイマー ---------- */
 
 /* 終了時の音（Web Audioで合成、音源ファイルなし。種類は端末に保存） */
 let audioCtx = null;
@@ -1297,8 +1297,8 @@ function renderPresetChips() {
 const PRESET_SELECTS = [
   ["mode", "進め方", [["single", "単発"], ["cycle", "サイクル"]]],
   ["sets", "セット数", [["1", "1セット"], ["2", "2セット"], ["3", "3セット"], ["4", "4セット"], ["5", "5セット"], ["6", "6セット"]]],
-  ["focus", "作業の時間", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
-  ["minutes", "作業の時間", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
+  ["focus", "サボらん時間", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
+  ["minutes", "サボらん時間", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
   ["breakMin", "休憩の時間", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
   ["longBreak", "長休憩", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"]]],
   ["sound", "終了時の音", [["", "変えない"], ["off", "無音"], ["chime", "チャイム"], ["bell", "ベル"], ["alert", "アラート"], ["bird", "鳥のさえずり"], ["micro", "電子音"], ["melody", "メロディ"]]],
@@ -1741,7 +1741,7 @@ $("btn-abandon").addEventListener("click", async () => {
   await loadPerformer();
 });
 
-/* ---------- 作業する人: 休憩（サイクル用、端末側タイマー） ---------- */
+/* ---------- サボらん人: 休憩（サイクル用、端末側タイマー） ---------- */
 
 let breakTimer = null;
 
@@ -1957,10 +1957,10 @@ async function loadSupervisor() {
     const badge = role === "performer"
       ? '<span class="badge good">接続</span>'
       : '<span class="badge warn">休止</span>';
-    const mainBadge = p.is_main ? '<span class="badge main">ﾒｲﾝ</span> ' : "";
-    pairHtml += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${mainBadge}${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+    const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
+    pairHtml += `<div class="row"><span class="pair-name">${esc(name)}</span><span class="pair-badges">${mainBadge}${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
   }
-  pairBox.innerHTML = pairHtml;
+  pairBox.innerHTML = pairHtml ? `<h3 class="pair-head">サボらん人</h3>${pairHtml}` : "";
   attachRemovePairButtons(pairBox);
 
   // 履歴の人ごと切替（見守ってる人が2人以上のときだけ）
@@ -2242,7 +2242,7 @@ async function loadSupervisor() {
 
 
 
-  // 見守る側の履歴はペア相手の分だけ（自分の作業記録は作業する人側の履歴に出る）
+  // 見守る側の履歴はペア相手の分だけ（自分の記録はサボらん人側の履歴に出る）
   let done = histDone || rows.filter((s) => s.performer_id !== currentUser.id && ["approved", "rejected", "abandoned"].includes(s.status));
   if (supFilterPerformer) done = done.filter((s) => s.performer_id === supFilterPerformer);
   renderSupHistory(done, rowHtml);
@@ -2339,7 +2339,7 @@ function renderSupHistory(done, rowHtml) {
   const bulk = $("btn-del-abandoned");
   if (bulk) {
     bulk.addEventListener("click", async () => {
-      if (!window.confirm("中断の記録を全部消しますか？（自分の作業記録は自分の画面から隠すだけです）")) return;
+      if (!window.confirm("中断の記録を全部消しますか？（自分の記録は自分の画面から隠すだけです）")) return;
       const { error } = await sb.rpc("delete_abandoned_sessions");
       if (error) { alert(`削除できませんでした: ${error.message}`); return; }
       const { error: herr } = await sb.rpc("hide_abandoned_sessions_as_performer");
@@ -2385,7 +2385,7 @@ function attachLongPressDelete(box) {
   }
 }
 
-/* 作業する人の履歴: 長押しで「自分の画面から隠す」（実削除はしない） */
+/* サボらん人の履歴: 長押しで「自分の画面から隠す」（実削除はしない） */
 function attachLongPressHide(box) {
   for (const el of box.querySelectorAll("[data-hist-perf]")) {
     let timer = null;

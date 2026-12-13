@@ -797,3 +797,9 @@ body.dark.role-sup .cal-sum { color: #0284c7; }
   background: transparent; font-weight: 700;
 }
 body.dark #sup-person-filter .person-select { color: #38bdf8; }
+
+/* ペア一覧: 見出し＋名前は1行省略 */
+.pair-head { font-size: 13px; color: #6b7280; margin: 14px 0 2px; }
+body.dark .pair-head { color: #9ca3af; }
+.pair-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pair-badges { flex-shrink: 0; white-space: nowrap; }

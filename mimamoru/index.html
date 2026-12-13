@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#d5eccf">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261213w">
+<link rel="stylesheet" href="style.css?v=20261213x">
 </head>
 <body>
 <main>
@@ -33,7 +33,7 @@
     <input id="start-name" type="text" placeholder="例: たろう" autocomplete="nickname">
     <label>役割</label>
     <div class="start-role">
-      <button type="button" data-startrole="performer" class="active">作業する人</button>
+      <button type="button" data-startrole="performer" class="active">サボらん人</button>
       <button type="button" data-startrole="supervisor">見守る人</button>
     </div>
     <p class="muted">役割はあとから設定で変更できます。</p>
@@ -63,14 +63,14 @@
     <input id="profile-name" type="text" placeholder="例: たろう">
     <label for="profile-role">役割</label>
     <select id="profile-role">
-      <option value="performer">作業する人</option>
+      <option value="performer">サボらん人</option>
       <option value="supervisor">見守る人</option>
     </select>
     <p id="profile-error" class="error"></p>
     <button id="btn-save-profile" type="button">登録する</button>
   </section>
 
-  <!-- 作業する人画面（タブ: タイマー / 履歴 / 登録） -->
+  <!-- サボらん人画面（タブ: タイマー / 履歴 / 登録） -->
   <section id="view-performer" class="hidden">
     <div class="tab-panel" id="panel-perf-timer">
       <div class="card timer-card">
@@ -133,7 +133,7 @@
                 </select>
               </div>
               <div class="cell">
-                <label for="task-focus-minutes">作業の時間</label>
+                <label for="task-focus-minutes">サボらん時間</label>
                 <select id="task-focus-minutes">
                   <option value="15">15分</option>
                   <option value="20">20分</option>
@@ -158,7 +158,7 @@
               </div>
             </div>
             <div class="cell" id="single-minutes-row">
-              <label for="task-minutes">作業の時間</label>
+              <label for="task-minutes">サボらん時間</label>
               <select id="task-minutes">
                 <option value="15">15分</option>
                 <option value="25" selected>25分</option>
@@ -192,7 +192,7 @@
             </div>
           </div>
           <p id="start-error" class="error"></p>
-          <button id="btn-start" type="button">作業をはじめる</button>
+          <button id="btn-start" type="button">サボらんをはじめる</button>
         </div>
 
         <div id="timer-active" class="hidden">
@@ -235,7 +235,7 @@
             </div>
           </div>
           <p id="break-status" class="center muted"></p>
-          <button id="btn-break-next" type="button" class="big">次の集中をはじめる</button>
+          <button id="btn-break-next" type="button" class="big">次のサボらんをはじめる</button>
           <button id="btn-break-repeat" type="button" class="secondary hidden">もう一度同じ内容ではじめる</button>
           <button id="btn-break-end" type="button" class="secondary">サイクルをやめる</button>
         </div>
@@ -302,7 +302,7 @@
     <div class="tab-panel hidden" id="panel-sup-pair">
       <div class="card">
         <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg>ペア登録</h2>
-        <label for="join-code">作業する人から受け取った招待コード</label>
+        <label for="join-code">サボらん人から受け取った招待コード</label>
         <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
         <p id="join-error" class="error"></p>
         <p id="join-ok" class="ok"></p>
@@ -352,6 +352,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261213ad"></script>
+<script src="app.js?v=20261213ae"></script>
 </body>
 </html>
