@@ -803,3 +803,11 @@ body.dark #sup-person-filter .person-select { color: #38bdf8; }
 body.dark .pair-head { color: #9ca3af; }
 .pair-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pair-badges { flex-shrink: 0; white-space: nowrap; }
+
+/* 文字数オーバー警告 */
+input.over-limit { border-color: #dc2626 !important; }
+.limit-warn { display: block; font-size: 11px; color: #dc2626; margin-top: 2px; }
+.limit-warn.hidden { display: none; }
+.watch-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#watch-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-line .dot { flex-shrink: 0; margin-right: 0; }

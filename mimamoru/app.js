@@ -495,12 +495,34 @@ document.querySelectorAll("[data-startrole]").forEach((b) => {
       x.classList.toggle("active", x === b));
   });
 });
+
+/* 文字数制限: オーバーした時だけ赤枠＋小さな警告（説明文は増やさない） */
+function charLen(s) { return [...s].length; }
+function attachLimit(input, max) {
+  const warn = document.createElement("span");
+  warn.className = "limit-warn hidden";
+  warn.textContent = `${max}文字までです`;
+  input.after(warn);
+  const check = () => {
+    const over = charLen(input.value.trim()) > max;
+    input.classList.toggle("over-limit", over);
+    warn.classList.toggle("hidden", !over);
+    return !over;
+  };
+  input.addEventListener("input", check);
+  check();
+  return check;
+}
+attachLimit($("start-name"), 10);
+attachLimit($("profile-name"), 10);
+attachLimit($("task-name"), 20);
 $("btn-show-login").addEventListener("click", () => showOnly("view-auth"));
 $("btn-show-start").addEventListener("click", () => showOnly("view-start"));
 $("btn-start-anon").addEventListener("click", async () => {
   $("anon-error").textContent = "";
   const name = $("start-name").value.trim();
   if (!name) { $("anon-error").textContent = "名前を入力してください。"; return; }
+  if (charLen(name) > 10) { $("anon-error").textContent = "名前は10文字までです。"; return; }
   $("btn-start-anon").disabled = true;
   try {
     const { data, error } = await sb.auth.signInAnonymously();
@@ -581,6 +603,7 @@ $("account-label").addEventListener("click", async () => {
   if (name === null) return;
   const trimmed = name.trim();
   if (!trimmed) { alert("表示名を入力してください。"); return; }
+  if (charLen(trimmed) > 10) { alert("名前は10文字までです。"); return; }
   if (trimmed === myProfile.display_name) return;
   const { error } = await sb.from("profiles").update({ display_name: trimmed }).eq("id", currentUser.id);
   if (error) { alert(`名前を変更できませんでした: ${error.message}`); return; }
@@ -603,6 +626,7 @@ $("btn-save-profile").addEventListener("click", async () => {
   $("profile-error").textContent = "";
   const name = $("profile-name").value.trim();
   if (!name) { $("profile-error").textContent = "表示名を入力してください。"; return; }
+  if (charLen(name) > 10) { $("profile-error").textContent = "表示名は10文字までです。"; return; }
   const { error } = await sb.from("profiles").insert({
     id: currentUser.id,
     display_name: name,
@@ -1274,6 +1298,7 @@ function renderPresetChips() {
         longPressed = true;
         const name = window.prompt("プリセットの名前（今の設定で上書きします）", presets[i].name);
         if (name === null) return;
+        if (charLen(name.trim()) > 8) { alert("プリセットの名前は8文字までです。"); return; }
         presets[i] = currentSettingsAsPreset(name.trim() || presets[i].name);
         savePresets();
         renderPresetChips();
@@ -1323,6 +1348,7 @@ function renderPresetEditor() {
     });
     wrap.appendChild(nameLabel);
     wrap.appendChild(nameInput);
+    attachLimit(nameInput, 8);
     const taskLabel = document.createElement("label");
     taskLabel.textContent = "タスク名（空なら変えない）";
     const taskInput = document.createElement("input");
@@ -1334,6 +1360,7 @@ function renderPresetEditor() {
     });
     wrap.appendChild(taskLabel);
     wrap.appendChild(taskInput);
+    attachLimit(taskInput, 20);
     const grid = document.createElement("div");
     grid.className = "form-grid";
     for (const [key, label, options] of PRESET_SELECTS) {
@@ -1394,6 +1421,14 @@ function showToast(msg) {
 $("btn-preset-save").addEventListener("click", () => {
   if (presetDraft && presetDraft.some((p) => !p.name.trim())) {
     alert("プリセットの名前が空のものがあります。名前を入れてください。");
+    return;
+  }
+  if (presetDraft && presetDraft.some((p) => charLen(p.name.trim()) > 8)) {
+    alert("プリセットの名前は8文字までです。");
+    return;
+  }
+  if (presetDraft && presetDraft.some((p) => charLen((p.task || "").trim()) > 20)) {
+    alert("プリセットのタスク名は20文字までです。");
     return;
   }
   if (presetDraft) {
@@ -1650,6 +1685,7 @@ $("btn-start").addEventListener("click", async () => {
   primeAudio();
   $("start-error").textContent = "";
   const task = $("task-name").value.trim() || "勉強";
+  if (charLen(task) > 20) { $("start-error").textContent = "タスク名は20文字までです。"; return; }
   const cycle = $("task-mode").value === "cycle";
   const minutes = cycle
     ? readMinutes("task-focus-minutes", "task-focus-custom")
@@ -1690,7 +1726,8 @@ $("btn-start").addEventListener("click", async () => {
 });
 
 $("btn-pause").addEventListener("click", async () => {
-  const reason = window.prompt("一時停止の理由を入力してください", "電話");
+  let reason = window.prompt("一時停止の理由を入力してください（20文字まで）", "電話");
+  if (reason !== null && charLen(reason.trim()) > 20) reason = [...reason.trim()].slice(0, 20).join("");
   if (!reason) return;
   const { error } = await sb.rpc("pause_session", {
     p_session_id: currentSession.id, p_reason: reason,
