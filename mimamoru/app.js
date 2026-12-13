@@ -45,7 +45,7 @@ function applyTab() {
   document.body.classList.toggle("role-sup", !performer);
   $("tab-first-label").textContent = performer ? "タイマー" : "監視";
   $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
-  $("role-switch-note").textContent = (performer ? "見守る人になる" : "サボらん人になる") + " ›";
+  $("role-switch-note").textContent = (performer ? "見守り側になる" : "サボらん側になる") + " ›";
   $("rename-note").textContent = myProfile.display_name + " ›";
   const settings = currentTab === "settings";
   $("view-settings").classList.toggle("hidden", !settings);
@@ -454,6 +454,7 @@ async function refresh() {
   if (myProfile) {
     evalSettings = normalizeEval(myProfile.eval_settings);
     $("btn-eval-edit").classList.toggle("hidden", myProfile.role !== "supervisor");
+    $("btn-preset-edit").classList.toggle("hidden", myProfile.role !== "performer");
   }
   $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
   // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
@@ -567,7 +568,7 @@ $("btn-role").addEventListener("click", async (e) => {
   e.preventDefault();
   if (!myProfile) return;
   const next = myProfile.role === "performer" ? "supervisor" : "performer";
-  const nextLabel = next === "performer" ? "サボらん人" : "見守る人";
+  const nextLabel = next === "performer" ? "サボらん側" : "見守り側";
   if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペアは解除されず休止状態になります。役割を戻すと自動で復活します。`)) return;
   const { error } = await sb.rpc("change_role", { p_new_role: next });
   if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
