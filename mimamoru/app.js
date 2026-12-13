@@ -93,7 +93,7 @@ function fmtDateTime(iso) {
 
 const STATUS_LABEL = {
   running: "サボらん中",
-  paused: "一時停止中",
+  paused: "停止中",
   pending_approval: "承認待ち",
   approved: "完了",
   rejected: "差し戻し",
@@ -176,10 +176,10 @@ function scoreToRank(score) {
 function scoreBreakdownText(c) {
   const parts = [];
   if (c) {
-    if (c.hidden > 0) parts.push(`画面離脱${c.hidden}回 −${evalSettings.hidden * c.hidden}`);
-    if (c.gap > 0) parts.push(`完全離脱${c.gap}回 −${evalSettings.gap * c.gap}`);
-    if (c.pauses > 0) parts.push(`一時停止${c.pauses}回 −${evalSettings.pause * c.pauses}`);
-    if (c.longPauses > 0) parts.push(`長い一時停止${c.longPauses}回 −${evalSettings.longPause * c.longPauses}`);
+    if (c.hidden > 0) parts.push(`離脱${c.hidden}回 −${evalSettings.hidden * c.hidden}`);
+    if (c.gap > 0) parts.push(`サボり${c.gap}回 −${evalSettings.gap * c.gap}`);
+    if (c.pauses > 0) parts.push(`停止${c.pauses}回 −${evalSettings.pause * c.pauses}`);
+    if (c.longPauses > 0) parts.push(`長い停止${c.longPauses}回 −${evalSettings.longPause * c.longPauses}`);
   }
   return parts.length ? `（${parts.join("・")}）` : "（減点なし）";
 }
@@ -210,9 +210,9 @@ function fmtDurSec(sec) {
 function leaveSummaryHtml(c) {
   if (!c) return "";
   const parts = [];
-  if (c.hidden > 0) parts.push(`<span class="ld-screen">画面離脱 ${c.hidden}回・${fmtDurSec(c.hiddenSec || 0)}</span>`);
-  if (c.gap > 0) parts.push(`<span class="ld-full">完全離脱 ${c.gap}回・${fmtDurSec(c.gapSec || 0)}</span>`);
-  if (c.pauses > 0) parts.push(`<span class="ld-pause">一時停止 ${c.pauses}回</span>`);
+  if (c.hidden > 0) parts.push(`<span class="ld-screen">離脱 ${c.hidden}回・${fmtDurSec(c.hiddenSec || 0)}</span>`);
+  if (c.gap > 0) parts.push(`<span class="ld-full">サボり ${c.gap}回・${fmtDurSec(c.gapSec || 0)}</span>`);
+  if (c.pauses > 0) parts.push(`<span class="ld-pause">停止 ${c.pauses}回</span>`);
   if (parts.length === 0) return "";
   return `<div class="row-leave">${parts.join("　")}</div>`;
 }
@@ -233,10 +233,19 @@ async function fetchLeaveStats(sessionIds) {
       if (!hiddenSince[e.session_id]) { c.hidden += 1; hiddenSince[e.session_id] = new Date(e.created_at).getTime(); }
     } else if (e.type === "visibility_visible") {
       if (hiddenSince[e.session_id]) {
-        c.hiddenSec += (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+        const sec = (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
+        if (sec > 30) {
+          // 30秒超の離脱はサボり扱い（離脱からは移す）
+          c.hidden -= 1; c.gap += 1; c.gapSec += sec;
+          c.lastSabotageAt = new Date(e.created_at).getTime();
+        } else {
+          c.hiddenSec += sec;
+        }
         delete hiddenSince[e.session_id];
       }
     } else if (e.type === "gap_detected") {
+      // 直前の離脱をサボりに数え済みなら二重に数えない
+      if (c.lastSabotageAt && new Date(e.created_at).getTime() - c.lastSabotageAt < 180000) continue;
       c.gap += 1;
       const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
       if (m) c.gapSec += parseInt(m[1], 10);
@@ -1169,7 +1178,7 @@ function renderTimer() {
   $("btn-resume").classList.toggle("hidden", s.status !== "paused");
   $("btn-finish").disabled = remaining > 0;
   $("timer-status").textContent =
-    s.status === "paused" ? `一時停止中（これまで ${s.pause_count} 回）`
+    s.status === "paused" ? `停止中（これまで ${s.pause_count} 回）`
     : remaining > 0 ? ""
     : "目標時間に到達しました。完了できます";
 
@@ -1521,10 +1530,10 @@ function attachLongPressMain(box) {
 }
 
 const EVAL_FIELDS = [
-  ["hidden", "画面離脱の減点（1回）"],
-  ["gap", "完全離脱の減点（1回）"],
-  ["pause", "一時停止の減点（1回）"],
-  ["longPause", "長い一時停止の減点（3分超・1回）"],
+  ["hidden", "離脱の減点（1回）"],
+  ["gap", "サボりの減点（1回）"],
+  ["pause", "停止の減点（1回）"],
+  ["longPause", "長い停止の減点（3分超・1回）"],
   ["rankS", "Sランク（点以上）"],
   ["rankA", "Aランク（点以上）"],
   ["rankB", "Bランク（点以上）"],
@@ -2131,16 +2140,23 @@ async function loadSupervisor() {
       } else if (e.type === "visibility_visible") {
         if (hiddenSince[e.session_id]) {
           const sec = (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
-          c.hiddenSec += sec;
-          c.details.push({ kind: "screen", text: `画面離脱 ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）` });
+          if (sec > 30) {
+            c.hidden -= 1; c.gap += 1; c.gapSec += sec;
+            c.lastSabotageAt = new Date(e.created_at).getTime();
+            c.details.push({ kind: "full", text: `サボり ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）` });
+          } else {
+            c.hiddenSec += sec;
+            c.details.push({ kind: "screen", text: `離脱 ${fmtHM(hiddenSince[e.session_id])}〜${fmtHM(e.created_at)}（${fmtDur(sec)}）` });
+          }
           delete hiddenSince[e.session_id];
         }
       } else if (e.type === "gap_detected") {
+        if (c.lastSabotageAt && new Date(e.created_at).getTime() - c.lastSabotageAt < 180000) continue;
         c.gap += 1;
         const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
         const sec = m ? parseInt(m[1], 10) : 0;
         if (m) c.gapSec += sec;
-        c.details.push({ kind: "full", text: `完全離脱 ${fmtHM(e.created_at)}（約${fmtDur(sec)}）` });
+        c.details.push({ kind: "full", text: `サボり ${fmtHM(e.created_at)}（約${fmtDur(sec)}）` });
       } else if (e.type === "paused") {
         c.pauses += 1;
         pauseSince[e.session_id] = { at: e.created_at, reason: e.detail || "" };
@@ -2148,7 +2164,7 @@ async function loadSupervisor() {
         const p = pauseSince[e.session_id];
         if (p) {
           if ((new Date(e.created_at).getTime() - new Date(p.at).getTime()) / 1000 > 180) c.longPauses += 1;
-          c.details.push({ kind: "pause", text: `一時停止 ${fmtHM(p.at)}〜${fmtHM(e.created_at)}（理由：${p.reason}）` });
+          c.details.push({ kind: "pause", text: `停止 ${fmtHM(p.at)}〜${fmtHM(e.created_at)}（理由：${p.reason}）` });
           delete pauseSince[e.session_id];
         }
       }

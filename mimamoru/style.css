@@ -822,3 +822,6 @@ body.dark .modal-box { background: #1f2937; color: #f9fafb; }
 .modal-btns button { background: none; border: none; font-size: 15px; color: #0284c7; padding: 4px 2px; }
 .modal-btns button:disabled { color: #9ca3af; }
 body.dark .modal-btns button { background: none; }
+
+/* 離脱チップは左揃えで折り返す */
+.row-leave { display: flex; flex-wrap: wrap; gap: 3px 4px; }
