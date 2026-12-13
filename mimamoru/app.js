@@ -303,12 +303,21 @@ const calState = {
 async function fetchMonthTotals(kind) {
   const st = calState[kind];
   const totals = {};
+  const recent = {};
+  const monthFrom = new Date(st.y, st.m, 1);
+  const monthTo = new Date(st.y, st.m + 1, 1);
+  // 今週の合計と連続日数のため、表示月と直近92日を1回の取得でまかなう
+  const now = new Date();
+  const recentFrom = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 92);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const accumulate = (rows) => {
     for (const s of rows || []) {
       if (kind === "sup" && s.performer_id === currentUser.id) continue;
       if (kind === "sup" && supFilterPerformer && s.performer_id !== supFilterPerformer) continue;
       const k = dayKeyLocal(s.started_at);
-      totals[k] = (totals[k] || 0) + workedSec(s);
+      const t = new Date(s.started_at).getTime();
+      if (t >= monthFrom.getTime() && t < monthTo.getTime()) totals[k] = (totals[k] || 0) + workedSec(s);
+      if (t >= recentFrom.getTime()) recent[k] = (recent[k] || 0) + workedSec(s);
     }
   };
   const base = () => {
@@ -318,12 +327,34 @@ async function fetchMonthTotals(kind) {
     if (kind === "perf") q = q.eq("performer_id", currentUser.id).is("performer_hidden_at", null);
     return q;
   };
-  const from = new Date(st.y, st.m, 1);
-  const to = new Date(st.y, st.m + 1, 1);
-  const { data } = await base().gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).limit(500);
+  const from = monthFrom < recentFrom ? monthFrom : recentFrom;
+  const to = monthTo > tomorrow ? monthTo : tomorrow;
+  const { data } = await base().gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).limit(1500);
   accumulate(data);
   st.totals = totals;
-  st.all = Object.assign({}, st.all, totals);
+  st.recent = recent;
+  st.all = Object.assign({}, st.all, totals, recent);
+}
+/* 今週（日曜はじまり、カレンダーの並びに合わせる）の合計と連続日数。
+   今日まだ記録がなくても昨日まで続いていれば連続は途切れない扱い。 */
+function weekAndStreak(st) {
+  const recent = st.recent || {};
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let weekSec = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + i);
+    weekSec += recent[dayKeyLocal(d.toISOString())] || 0;
+  }
+  let streak = 0;
+  let cursor = (recent[dayKeyLocal(today.toISOString())] || 0) > 0
+    ? today
+    : new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  while ((recent[dayKeyLocal(cursor.toISOString())] || 0) > 0 && streak < 92) {
+    streak += 1;
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+  }
+  return { weekSec, streak };
 }
 function renderCalendar(kind) {
   const st = calState[kind];
@@ -346,6 +377,11 @@ function renderCalendar(kind) {
   } else {
     const monthSec = Object.values(st.totals || {}).reduce((sum, v) => sum + v, 0);
     $("cal-today-" + kind).textContent = `${st.m + 1}月の合計: ${fmtTotal(monthSec) || "0分"}`;
+  }
+  const weekEl = $("cal-week-" + kind);
+  if (weekEl) {
+    const { weekSec, streak } = weekAndStreak(st);
+    weekEl.textContent = `今週の合計: ${fmtTotal(weekSec) || "0分"}${streak >= 1 ? `・${streak}日連続` : ""}`;
   }
   document.querySelectorAll(`[data-calday-${kind}]`).forEach((el) => {
     el.addEventListener("click", async () => {
@@ -2168,6 +2204,11 @@ async function loadSupervisor() {
           delete pauseSince[e.session_id];
         }
       }
+    }
+    // 戻りの記録がない離脱（画面を離れたまま終了など）もチップに出す
+    for (const [sid, since] of Object.entries(hiddenSince)) {
+      const c = leaveCounts[sid];
+      if (c) c.details.push({ kind: "screen", text: `離脱 ${fmtHM(since)}〜（戻り未記録）` });
     }
   }
   const leaveDetail = (s) => {
