@@ -445,12 +445,16 @@ body.dark .timer-ring .prog.break { stroke: #9ca3af; }
 
 /* 離脱の内訳（種類ごとに色分け） */
 .leave-details { font-size: 10px; line-height: 1.6; }
-.ld-screen { color: #ea580c; }
-.ld-full { color: #b91c1c; font-weight: 700; }
-.ld-pause { color: #16a34a; }
-body.dark .ld-screen { color: #fb923c; }
-body.dark .ld-full { color: #f87171; }
-body.dark .ld-pause { color: #4ade80; }
+.ld-screen, .ld-full, .ld-pause {
+  display: inline-block; border-radius: 999px; padding: 1px 7px; margin: 1px 2px 1px 0;
+  line-height: 1.5; white-space: nowrap;
+}
+.ld-screen { color: #c2410c; background: rgba(249,115,22,.14); }
+.ld-full { color: #b91c1c; font-weight: 700; background: rgba(220,38,38,.13); }
+.ld-pause { color: #15803d; background: rgba(22,163,74,.13); }
+body.dark .ld-screen { color: #fdba74; background: rgba(249,115,22,.22); }
+body.dark .ld-full { color: #fca5a5; background: rgba(220,38,38,.22); }
+body.dark .ld-pause { color: #86efac; background: rgba(22,163,74,.22); }
 
 .hidden { display: none !important; }
 code.invite {
