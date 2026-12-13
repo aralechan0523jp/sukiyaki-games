@@ -940,3 +940,7 @@ body.dark .gap-hours { color: #9ca3af; }
 body.dark button.linklike { color: #38bdf8; border-color: transparent; }
 
 .start-role .role-sub { display: block; font-size: 11px; font-weight: 400; margin-top: 2px; }
+
+.gap-legend { display: flex; gap: 16px; font-size: 11px; margin-top: 8px; }
+.legend-focus { color: #22c55e; }
+.legend-gap { color: #ef4444; }

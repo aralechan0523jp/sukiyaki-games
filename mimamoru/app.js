@@ -221,6 +221,7 @@ function leaveSummaryHtml(c) {
   return `<div class="row-leave">${parts.join("")}</div>`;
 }
 /* ランク計算用に events を集計する（作業側の履歴用）。離脱の合計秒数も数える */
+function slot30(t) { const d = new Date(t); return d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0); }
 async function fetchLeaveStats(sessionIds) {
   const stats = {};
   if (!sessionIds || sessionIds.length === 0) return stats;
@@ -240,11 +241,11 @@ async function fetchLeaveStats(sessionIds) {
         const sec = (new Date(e.created_at).getTime() - hiddenSince[e.session_id]) / 1000;
         if (sec > 30) {
           // 30秒超の離脱はサボり扱い（離脱からは移す）
-          c.hidden -= 1; c.gap += 1; c.gapSec += sec; (c.gapHours = c.gapHours || []).push(new Date(hiddenSince[e.session_id]).getHours());
+          c.hidden -= 1; c.gap += 1; c.gapSec += sec; (c.gapHours = c.gapHours || []).push(slot30(hiddenSince[e.session_id]));
           c.lastSabotageAt = new Date(e.created_at).getTime();
         } else {
           c.hiddenSec += sec;
-          (c.hiddenHours = c.hiddenHours || []).push(new Date(hiddenSince[e.session_id]).getHours());
+          (c.hiddenHours = c.hiddenHours || []).push(slot30(hiddenSince[e.session_id]));
         }
         delete hiddenSince[e.session_id];
       }
@@ -252,17 +253,17 @@ async function fetchLeaveStats(sessionIds) {
       // 直前の離脱をサボりに数え済みなら二重に数えない
       if (c.lastSabotageAt && new Date(e.created_at).getTime() - c.lastSabotageAt < 180000) continue;
       c.gap += 1;
-      (c.gapHours = c.gapHours || []).push(new Date(e.created_at).getHours());
+      (c.gapHours = c.gapHours || []).push(slot30(e.created_at));
       const m = /約\s*(\d+)\s*秒/.exec(e.detail || "");
       if (m) c.gapSec += parseInt(m[1], 10);
     } else if (e.type === "paused") {
       c.pauses += 1;
-      (c.pauseHours = c.pauseHours || []).push(new Date(e.created_at).getHours());
+      (c.pauseHours = c.pauseHours || []).push(slot30(e.created_at));
       pauseSince[e.session_id] = new Date(e.created_at).getTime();
     } else if (e.type === "resumed") {
       const p = pauseSince[e.session_id];
       if (p) {
-        if ((new Date(e.created_at).getTime() - p) / 1000 > 180) { c.longPauses += 1; (c.longPauseHours = c.longPauseHours || []).push(new Date(p).getHours()); }
+        if ((new Date(e.created_at).getTime() - p) / 1000 > 180) { c.longPauses += 1; (c.longPauseHours = c.longPauseHours || []).push(slot30(p)); }
         delete pauseSince[e.session_id];
       }
     }
@@ -2778,7 +2779,7 @@ async function loadMotibe() {
         monthStat.pauseSec += s.pause_total_sec || 0;
       }
     }
-    const gapByHour = new Array(24).fill(0);
+    const gapByHour = new Array(48).fill(0);
     for (const id of Object.keys(stats)) {
       const c = stats[id];
       for (const h of (c.gapHours || [])) gapByHour[h] += 15;
@@ -2786,9 +2787,18 @@ async function loadMotibe() {
       for (const h of (c.pauseHours || [])) gapByHour[h] += 3;
       for (const h of (c.longPauseHours || [])) gapByHour[h] += 2;
     }
+    const focusByHour = new Array(48).fill(0);
+    for (const s of rows) {
+      if (s.status !== "approved") continue;
+      const c = stats[s.id] || {};
+      if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += workedSec(s) / 60;
+    }
+    const focusMax = Math.max(1, ...focusByHour);
+    const focusPts = focusByHour.map((v, h) => `${(h / 47 * 300).toFixed(1)},${(70 - v / focusMax * 62).toFixed(1)}`).join(" ");
+    const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 300).toFixed(1)}" cy="${(70 - v / focusMax * 62).toFixed(1)}" r="2.5" fill="#22c55e"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
     const gapMax = Math.max(1, ...gapByHour);
-    const gapPts = gapByHour.map((v, h) => `${(h / 23 * 300).toFixed(1)},${(70 - v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 23 * 300).toFixed(1)}" cy="${(70 - v / gapMax * 62).toFixed(1)}" r="2.5" fill="#dc2626"><title>${h}時 ${v}点</title></circle>` : "").join("");
+    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 300).toFixed(1)},${(70 - v / gapMax * 62).toFixed(1)}`).join(" ");
+    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 300).toFixed(1)}" cy="${(70 - v / gapMax * 62).toFixed(1)}" r="2.5" fill="#dc2626"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
@@ -2850,12 +2860,14 @@ async function loadMotibe() {
         <div class="motibe-row"><span>サボり</span><span>${allStat.gap}回</span></div>
       </div>
       <div class="card record-card">
-        <h2>サボりやすい時間帯</h2>
+        <h2>時間帯グラフ</h2>
         <svg viewBox="0 0 300 78" style="width:100%;height:auto;display:block">
+          <polyline points="${focusPts}" fill="none" stroke="#22c55e" stroke-width="2" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
-          ${gapDots}
+          ${focusDots}${gapDots}
         </svg>
         <div class="gap-hours"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div>
+        <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
       </div>`;
     const wsBtn = $("btn-week-start-motibe");
     if (wsBtn) wsBtn.addEventListener("click", () => { toggleWeekStart(); loadMotibe(); });
