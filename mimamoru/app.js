@@ -2734,13 +2734,40 @@ async function loadMotibe() {
       if (run > longest) longest = run;
       prev = t;
     }
-    // Sランク回数（完了記録のうち直近500件で集計）
+    // 減点なし回数（完了記録のうち直近500件）と今月の離脱・停止・サボり
     const doneIds = rows.filter((s) => s.status === "approved").slice(0, 500).map((s) => s.id);
-    let sCount = 0;
-    if (doneIds.length > 0) {
-      const stats = await fetchLeaveStats(doneIds);
+    const monthRows = rows.filter((s) => {
+      const d = new Date(s.started_at);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    });
+    const statIds = rows.map((s) => s.id);
+    let perfectCount = 0;
+    const monthStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
+    const allStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
+    if (statIds.length > 0) {
+      const stats = {};
+      for (let i = 0; i < statIds.length; i += 200) {
+        Object.assign(stats, await fetchLeaveStats(statIds.slice(i, i + 200)));
+      }
       for (const id of doneIds) {
-        if (sessionScore(stats[id]) >= evalSettings.rankS) sCount += 1;
+        const c = stats[id] || {};
+        if (!c.hidden && !c.gap && !c.pauses) perfectCount += 1;
+      }
+      for (const s of rows) {
+        const c = stats[s.id] || {};
+        allStat.hidden += c.hidden || 0;
+        allStat.hiddenSec += c.hiddenSec || 0;
+        allStat.gap += c.gap || 0;
+        allStat.pauses += c.pauses || 0;
+        allStat.pauseSec += s.pause_total_sec || 0;
+      }
+      for (const s of monthRows) {
+        const c = stats[s.id] || {};
+        monthStat.hidden += c.hidden || 0;
+        monthStat.hiddenSec += c.hiddenSec || 0;
+        monthStat.gap += c.gap || 0;
+        monthStat.pauses += c.pauses || 0;
+        monthStat.pauseSec += s.pause_total_sec || 0;
       }
     }
     const monthSec = rows.reduce((sum, s) => {
@@ -2787,11 +2814,20 @@ async function loadMotibe() {
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card">
+        <h2>今月の記録</h2>
+        <div class="motibe-row"><span>合計</span><span>${fmtTotal(monthSec) || "0分"}・${monthRows.length}回</span></div>
+        <div class="motibe-row"><span>離脱</span><span>${monthStat.hidden}回・${fmtTotal(monthStat.hiddenSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>停止</span><span>${monthStat.pauses}回・${fmtTotal(monthStat.pauseSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>サボり</span><span>${monthStat.gap}回</span></div>
+      </div>
+      <div class="card">
         <h2>これまでの記録</h2>
         <div class="motibe-row"><span>累計</span><span>${fmtTotal(totalSec) || "0分"}・${rows.length}回</span></div>
-        <div class="motibe-row"><span>Sランク</span><span>🌈 ${sCount}回</span></div>
+        <div class="motibe-row"><span>🌵サボらんかった（減点なし）</span><span>${perfectCount}回</span></div>
         <div class="motibe-row"><span>最長連続</span><span>${longest}日</span></div>
-        <div class="motibe-row"><span>今月の合計</span><span>${fmtTotal(monthSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>離脱</span><span>${allStat.hidden}回・${fmtTotal(allStat.hiddenSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>停止</span><span>${allStat.pauses}回・${fmtTotal(allStat.pauseSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>サボり</span><span>${allStat.gap}回</span></div>
       </div>`;
     const wsBtn = $("btn-week-start-motibe");
     if (wsBtn) wsBtn.addEventListener("click", () => { toggleWeekStart(); loadMotibe(); });
