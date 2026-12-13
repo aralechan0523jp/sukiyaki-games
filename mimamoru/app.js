@@ -31,7 +31,7 @@ function showOnly(id) {
   }
   $("account-label").classList.toggle("hidden", !(currentUser && myProfile));
   $("tabbar").classList.toggle("hidden", !(currentUser && myProfile));
-  if (!(currentUser && myProfile)) $("view-settings").classList.add("hidden");
+  if (!(currentUser && myProfile)) { $("view-settings").classList.add("hidden"); $("view-motibe").classList.add("hidden"); }
 }
 
 /* ---------- 下部タブメニュー（タイマー/状態・履歴・登録・設定） ---------- */
@@ -54,8 +54,10 @@ function applyTab() {
     $("eval-edit-card").classList.add("hidden");
     $("btn-preset-edit").closest(".card").classList.remove("hidden");
   }
-  $("view-performer").classList.toggle("hidden", settings || !performer);
-  $("view-supervisor").classList.toggle("hidden", settings || performer);
+  $("view-performer").classList.toggle("hidden", settings || currentTab === "motibe" || !performer);
+  $("view-supervisor").classList.toggle("hidden", settings || currentTab === "motibe" || performer);
+  $("view-motibe").classList.toggle("hidden", currentTab !== "motibe");
+  if (currentTab === "motibe") loadMotibe();
   const panels = performer
     ? { timer: "panel-perf-timer", history: "panel-perf-history", pair: "panel-perf-pair" }
     : { timer: "panel-sup-live", history: "panel-sup-history", pair: "panel-sup-pair" };
@@ -115,6 +117,7 @@ function colorTint(s) {
 }
 
 function badgeFor(status) {
+  if (status === "running") return ""; // サボらん中バッジは出さない（停止中だけ）
   const cls = status === "approved" || status === "running" ? "good"
     : status === "rejected" || status === "abandoned" ? "bad" : "warn";
   return `<span class="badge ${cls}">${esc(STATUS_LABEL[status] || status)}</span>`;
@@ -2094,6 +2097,7 @@ async function loadSupervisor() {
     supFilterPerformer = "";
     localStorage.removeItem("mimamoru-sup-filter");
   }
+  supPartners = partners;
   filterBox.classList.toggle("hidden", partners.length < 2);
   filterBox.innerHTML = "";
   if (partners.length >= 2) {
@@ -2343,7 +2347,7 @@ async function loadSupervisor() {
           <circle class="prog live-prog" cx="90" cy="90" r="80" fill="none" stroke-width="10" stroke-linecap="butt" stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
         </svg>
         <div class="live-row-meta">
-          <div class="live-row-name">${esc(names[s.performer_id])} ${cycleBadge(s)}${badgeFor(s.status)}</div>
+          <div class="live-row-name"><span class="live-row-name-text">${esc(names[s.performer_id])}</span><span class="live-row-badges">${cycleBadge(s)}${badgeFor(s.status)}</span></div>
           <div class="live-row-sub">${esc(s.task_name)} ・ ${cycle}目標 ${s.target_minutes}分</div>
         </div>
         <span class="live-remain live-row-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span>
@@ -2438,6 +2442,7 @@ function ensureLiveTicker() {
 let supHistPage = 0;
 let mainPerformerIds = new Set();
 let supFilterPerformer = localStorage.getItem("mimamoru-sup-filter") || "";
+let supPartners = [];
 
 function renderSupHistory(done, rowHtml) {
   const box = $("history-supervisor");
@@ -2653,3 +2658,146 @@ if (soundSelect) {
 renderSoundChip();
 
 init();
+
+/* ---------- モチベタブ ---------- */
+let motibeLoading = false;
+async function loadMotibe() {
+  if (!currentUser || !myProfile || motibeLoading) return;
+  motibeLoading = true;
+  try {
+    const performer = myProfile.role === "performer";
+    let q = sb.from("sessions")
+      .select("id, performer_id, started_at, ended_at, paused_at, status, pause_total_sec, performer_hidden_at")
+      .in("status", COUNTED_STATUSES)
+      .order("started_at", { ascending: false }).limit(3000);
+    if (performer) q = q.eq("performer_id", currentUser.id).is("performer_hidden_at", null);
+    const { data } = await q;
+    let rows = data || [];
+    if (!performer) {
+      rows = rows.filter((s) => s.performer_id !== currentUser.id);
+      if (supFilterPerformer) rows = rows.filter((s) => s.performer_id === supFilterPerformer);
+    }
+    const byDay = {};
+    let totalSec = 0;
+    for (const s of rows) {
+      const sec = workedSec(s);
+      totalSec += sec;
+      const k = dayKeyLocal(s.started_at);
+      byDay[k] = (byDay[k] || 0) + sec;
+    }
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const keyOf = (d) => dayKeyLocal(d.toISOString());
+    const todaySec = byDay[keyOf(today)] || 0;
+    // 今週（日曜はじまり）と先週
+    const sunday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+    const weekDays = [];
+    let weekSec = 0, lastWeekSec = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + i);
+      const sec = byDay[keyOf(d)] || 0;
+      weekDays.push({ d, sec });
+      weekSec += sec;
+      const ld = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7);
+      lastWeekSec += byDay[keyOf(ld)] || 0;
+    }
+    // 連続日数（現在と最長）
+    let streak = 0;
+    let cursor = todaySec > 0 ? today : new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    while ((byDay[keyOf(cursor)] || 0) > 0) {
+      streak += 1;
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+    }
+    const dayKeys = Object.keys(byDay).filter((k) => byDay[k] > 0).sort();
+    let longest = 0, run = 0, prev = null;
+    for (const k of dayKeys) {
+      const t = new Date(k + "T00:00:00").getTime();
+      run = prev !== null && t - prev === 86400000 ? run + 1 : 1;
+      if (run > longest) longest = run;
+      prev = t;
+    }
+    // Sランク回数（完了記録のうち直近500件で集計）
+    const doneIds = rows.filter((s) => s.status === "approved").slice(0, 500).map((s) => s.id);
+    let sCount = 0;
+    if (doneIds.length > 0) {
+      const stats = await fetchLeaveStats(doneIds);
+      for (const id of doneIds) {
+        if (sessionScore(stats[id]) >= evalSettings.rankS) sCount += 1;
+      }
+    }
+    const goalMin = parseInt(localStorage.getItem("mimamoru-goal-min") || "60", 10) || 60;
+    const weekGoalMin = parseInt(localStorage.getItem("mimamoru-goal-week-min") || "300", 10) || 300;
+    const monthSec = rows.reduce((sum, s) => {
+      const d = new Date(s.started_at);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
+    }, 0);
+    const goalSec = goalMin * 60;
+    const pct = Math.min(100, Math.round(todaySec / goalSec * 100));
+    const maxBar = Math.max(goalSec, ...weekDays.map((w) => w.sec), 1);
+    const dowLabel = ["日", "月", "火", "水", "木", "金", "土"];
+    const diffMin = Math.round((weekSec - lastWeekSec) / 60);
+    const diffText = diffMin === 0 ? "先週と同じ" : `先週より ${diffMin > 0 ? "+" : ""}${diffMin}分`;
+    const goalHtml = performer ? `
+      <div class="card">
+        <h2>今日の目標 <button type="button" id="btn-goal" class="mini">変更</button></h2>
+        <div class="motibe-big">${fmtTotal(todaySec) || "0分"} <span class="muted">/ ${goalMin}分</span></div>
+        <div class="motibe-bar"><i style="width:${pct}%"></i></div>
+        <p class="note">${todaySec >= goalSec ? "達成！🎉" : `あと${fmtTotal(goalSec - todaySec)}で達成`}</p>
+      </div>` : `
+      <div class="card">
+        <h2>今日の合計</h2>
+        <div class="motibe-big">${fmtTotal(todaySec) || "0分"}</div>
+      </div>`;
+    $("motibe-body").innerHTML = `
+      ${!performer && supPartners.length >= 2 ? `<div class="motibe-filter"><select id="motibe-person" class="person-select" aria-label="表示する人を選ぶ">${[...supPartners, { id: "", name: "全員" }].map((p) => `<option value="${p.id}"${p.id === (supFilterPerformer || "") ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>` : ""}
+      ${goalHtml}
+      ${performer ? `<div class="card">
+        <h2>今週の目標 <button type="button" id="btn-goal-week" class="mini">変更</button></h2>
+        <div class="motibe-big">${fmtTotal(weekSec) || "0分"} <span class="muted">/ ${weekGoalMin}分</span></div>
+        <div class="motibe-bar"><i style="width:${Math.min(100, Math.round(weekSec / (weekGoalMin * 60) * 100))}%"></i></div>
+        <p class="note">${weekSec >= weekGoalMin * 60 ? "達成！🎉" : `あと${fmtTotal(weekGoalMin * 60 - weekSec)}で達成`}</p>
+      </div>` : ""}
+      <div class="motibe-grid">
+        <div class="card motibe-stat"><div class="motibe-big">🔥 ${streak}日</div><div class="muted">連続</div></div>
+        <div class="card motibe-stat"><div class="motibe-big">今週 ${fmtTotal(weekSec) || "0分"}</div><div class="muted">${diffText}</div></div>
+      </div>
+      <div class="card">
+        <h2>今週の記録</h2>
+        <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
+      </div>
+      <div class="card">
+        <h2>これまでの記録</h2>
+        <div class="motibe-row"><span>累計</span><span>${fmtTotal(totalSec) || "0分"}・${rows.length}回</span></div>
+        <div class="motibe-row"><span>Sランク</span><span>🌈 ${sCount}回</span></div>
+        <div class="motibe-row"><span>最長連続</span><span>${longest}日</span></div>
+        <div class="motibe-row"><span>今月の合計</span><span>${fmtTotal(monthSec) || "0分"}</span></div>
+      </div>`;
+    const personSel = $("motibe-person");
+    if (personSel) personSel.addEventListener("change", () => {
+      supFilterPerformer = personSel.value;
+      if (personSel.value) localStorage.setItem("mimamoru-sup-filter", personSel.value);
+      else localStorage.removeItem("mimamoru-sup-filter");
+      loadMotibe();
+    });
+    const weekGoalBtn = $("btn-goal-week");
+    if (weekGoalBtn) weekGoalBtn.addEventListener("click", async () => {
+      const v = await promptModal("1週間の目標（分）", String(weekGoalMin), 5);
+      if (v === null) return;
+      const n = parseInt(v, 10);
+      if (!Number.isFinite(n) || n < 1 || n > 10080) { alert("1〜10080分の数字で入力してください。"); return; }
+      localStorage.setItem("mimamoru-goal-week-min", String(n));
+      loadMotibe();
+    });
+    const goalBtn = $("btn-goal");
+    if (goalBtn) goalBtn.addEventListener("click", async () => {
+      const v = await promptModal("1日の目標（分）", String(goalMin), 4);
+      if (v === null) return;
+      const n = parseInt(v, 10);
+      if (!Number.isFinite(n) || n < 1 || n > 1440) { alert("1〜1440分の数字で入力してください。"); return; }
+      localStorage.setItem("mimamoru-goal-min", String(n));
+      loadMotibe();
+    });
+  } finally {
+    motibeLoading = false;
+  }
+}

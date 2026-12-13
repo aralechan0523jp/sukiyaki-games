@@ -829,3 +829,28 @@ body.dark .modal-btns button { background: none; }
 .row-leave { display: flex; flex-wrap: wrap; gap: 3px 4px; }
 body.dark .modal-btns button { color: #38bdf8; }
 body.dark .modal-btns button:disabled { color: #6b7280; }
+
+.live-row-name { display: flex; align-items: center; gap: 4px; }
+.live-row-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-row-badges { flex-shrink: 0; white-space: nowrap; }
+
+/* モチベタブ */
+.motibe-big { font-size: 22px; font-weight: 800; margin: 4px 0; }
+.motibe-bar { height: 10px; background: rgba(128,128,128,.25); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+.motibe-bar i { display: block; height: 100%; background: #ec4899; border-radius: 999px; }
+body.role-sup .motibe-bar i { background: #0ea5e9; }
+.motibe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.motibe-stat { text-align: center; }
+.motibe-bars { display: flex; gap: 8px; height: 110px; align-items: stretch; }
+.motibe-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.motibe-val { font-size: 9px; color: #6b7280; white-space: nowrap; }
+body.dark .motibe-val { color: #9ca3af; }
+.motibe-barv { width: 100%; background: rgba(236,72,153,.45); border-radius: 6px 6px 0 0; min-height: 2px; }
+.motibe-barv.today { background: #ec4899; }
+body.role-sup .motibe-barv { background: rgba(14,165,233,.45); }
+body.role-sup .motibe-barv.today { background: #0ea5e9; }
+.motibe-dow { font-size: 10px; color: #6b7280; }
+body.dark .motibe-dow { color: #9ca3af; }
+.motibe-row { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; }
+
+.motibe-filter { margin: 0 0 16px; text-align: left; }
