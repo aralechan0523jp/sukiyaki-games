@@ -2779,8 +2779,17 @@ async function loadMotibe() {
         monthStat.pauseSec += s.pause_total_sec || 0;
       }
     }
+    const saboPeriod = localStorage.getItem("mimamoru-sabo-period") || "all";
+    const inPeriod = (s) => {
+      if (saboPeriod === "all") return true;
+      const d = new Date(s.started_at);
+      if (saboPeriod === "year") return d.getFullYear() === today.getFullYear();
+      return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
+    };
+    const periodIds = new Set(rows.filter(inPeriod).map((s) => s.id));
     const gapByHour = new Array(48).fill(0);
     for (const id of Object.keys(stats)) {
+      if (!periodIds.has(id)) continue;
       const c = stats[id];
       for (const h of (c.gapHours || [])) gapByHour[h] += 15;
       for (const h of (c.hiddenHours || [])) gapByHour[h] += 5;
@@ -2789,7 +2798,7 @@ async function loadMotibe() {
     }
     const focusByHour = new Array(48).fill(0);
     for (const s of rows) {
-      if (s.status !== "approved") continue;
+      if (s.status !== "approved" || !inPeriod(s)) continue;
       const c = stats[s.id] || {};
       if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += workedSec(s) / 60;
     }
@@ -2848,10 +2857,10 @@ async function loadMotibe() {
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card record-card">
-        <h2>サボリズム</h2>
+        <h2 class="motibe-head">サボリズム <span class="sabo-period">${[["month","月"],["year","年"],["all","全部"]].map(([v,l]) => `<button type="button" class="mini sabo-period-btn${saboPeriod === v ? " on" : ""}" data-period="${v}">${l}</button>`).join("")}</span></h2>
         <div class="gap-scroll"><svg viewBox="0 0 880 114" style="width:880px;height:auto;display:block">${gridLines}
-          <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
-          <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
+          <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
+          <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
           ${focusDots}${gapDots}${gapPeakMark}
         </svg></div>
         <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
@@ -2874,6 +2883,7 @@ async function loadMotibe() {
         <div class="motibe-row"><span>サボり</span><span>${allStat.gap}回</span></div>
       </div>
 `;
+    document.querySelectorAll(".sabo-period-btn").forEach((b) => b.addEventListener("click", () => { localStorage.setItem("mimamoru-sabo-period", b.dataset.period); loadMotibe(); }));
     const gapScroll = document.querySelector(".gap-scroll");
     if (gapScroll) {
       let hintStop = false;
