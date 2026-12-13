@@ -656,14 +656,14 @@ async function loadPerformer() {
         watched = true;
         if (p.is_main) watcherNames.unshift(name);
         else watcherNames.push(name);
-        const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
-        listHtml += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span>見守る人: ${esc(name)}</span><span>${mainBadge}<span class="badge good">接続済み</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        const mainBadge = p.is_main ? '<span class="badge main">ﾒｲﾝ</span> ' : "";
+        listHtml += `<div class="row" data-main-pair="${p.id}" data-name="${esc(name)}" data-is-main="${p.is_main ? 1 : 0}"><span>見守る人: ${esc(name)}</span><span>${mainBadge}<span class="badge good">接続</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
         if (p.is_main) {
           const { data: mp } = await sb.from("profiles").select("eval_settings").eq("id", p.supervisor_id).maybeSingle();
           evalSettings = normalizeEval(mp && mp.eval_settings);
         }
       } else {
-        listHtml += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止中</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
+        listHtml += `<div class="row"><span>見守る人: ${esc(name)}</span><span><span class="badge warn">休止</span> <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
       }
     } else {
       if (!pendingCode) pendingCode = p.invite_code;
@@ -1955,9 +1955,9 @@ async function loadSupervisor() {
     const name = await profileName(p.performer_id);
     const role = await profileRole(p.performer_id);
     const badge = role === "performer"
-      ? '<span class="badge good">接続済み</span>'
-      : '<span class="badge warn">休止中</span>';
-    const mainBadge = p.is_main ? '<span class="badge main">メイン</span> ' : "";
+      ? '<span class="badge good">接続</span>'
+      : '<span class="badge warn">休止</span>';
+    const mainBadge = p.is_main ? '<span class="badge main">ﾒｲﾝ</span> ' : "";
     pairHtml += `<div class="row"><span>作業する人: ${esc(name)}</span><span>${mainBadge}${badge} <button type="button" class="mini" data-remove-pair="${p.id}" data-name="${esc(name)}">解除</button></span></div>`;
   }
   pairBox.innerHTML = pairHtml;
