@@ -516,6 +516,41 @@ function attachLimit(input, max) {
 attachLimit($("start-name"), 10);
 attachLimit($("profile-name"), 10);
 attachLimit($("task-name"), 20);
+/* 自前モーダル入力（入力中に文字数警告を出すため。標準promptでは出せない） */
+function promptModal(title, initial, max) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.innerHTML = `
+      <div class="modal-box" role="dialog" aria-modal="true">
+        <p class="modal-title"></p>
+        <input type="text" class="modal-input">
+        <div class="modal-btns">
+          <button type="button" class="modal-cancel">キャンセル</button>
+          <button type="button" class="modal-ok">OK</button>
+        </div>
+      </div>`;
+    overlay.querySelector(".modal-title").textContent = title;
+    const input = overlay.querySelector(".modal-input");
+    const okBtn = overlay.querySelector(".modal-ok");
+    input.value = initial || "";
+    document.body.appendChild(overlay);
+    const check = attachLimit(input, max);
+    const sync = () => { okBtn.disabled = !check(); };
+    input.addEventListener("input", sync);
+    sync();
+    const close = (v) => { overlay.remove(); resolve(v); };
+    okBtn.addEventListener("click", () => close(input.value));
+    overlay.querySelector(".modal-cancel").addEventListener("click", () => close(null));
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(null); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !okBtn.disabled) close(input.value);
+      if (e.key === "Escape") close(null);
+    });
+    setTimeout(() => { input.focus(); input.select(); }, 50);
+  });
+}
+
 $("btn-show-login").addEventListener("click", () => showOnly("view-auth"));
 $("btn-show-start").addEventListener("click", () => showOnly("view-start"));
 $("btn-start-anon").addEventListener("click", async () => {
@@ -599,7 +634,7 @@ $("btn-role").addEventListener("click", async (e) => {
 
 $("account-label").addEventListener("click", async () => {
   if (!currentUser || !myProfile) return;
-  const name = window.prompt("新しい表示名を入力してください", myProfile.display_name);
+  const name = await promptModal("新しい表示名を入力してください", myProfile.display_name, 10);
   if (name === null) return;
   const trimmed = name.trim();
   if (!trimmed) { alert("表示名を入力してください。"); return; }
@@ -1294,11 +1329,10 @@ function renderPresetChips() {
     let longPressed = false;
     chip.addEventListener("pointerdown", () => {
       longPressed = false;
-      pressTimer = setTimeout(() => {
+      pressTimer = setTimeout(async () => {
         longPressed = true;
-        const name = window.prompt("プリセットの名前（今の設定で上書きします）", presets[i].name);
+        const name = await promptModal("プリセットの名前（今の設定で上書きします）", presets[i].name, 8);
         if (name === null) return;
-        if (charLen(name.trim()) > 8) { alert("プリセットの名前は8文字までです。"); return; }
         presets[i] = currentSettingsAsPreset(name.trim() || presets[i].name);
         savePresets();
         renderPresetChips();
@@ -1726,8 +1760,7 @@ $("btn-start").addEventListener("click", async () => {
 });
 
 $("btn-pause").addEventListener("click", async () => {
-  let reason = window.prompt("一時停止の理由を入力してください（20文字まで）", "電話");
-  if (reason !== null && charLen(reason.trim()) > 20) reason = [...reason.trim()].slice(0, 20).join("");
+  const reason = await promptModal("一時停止の理由を入力してください", "電話", 20);
   if (!reason) return;
   const { error } = await sb.rpc("pause_session", {
     p_session_id: currentSession.id, p_reason: reason,

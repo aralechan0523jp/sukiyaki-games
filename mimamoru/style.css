@@ -811,3 +811,14 @@ input.over-limit { border-color: #dc2626 !important; }
 .watch-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 #watch-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .watch-line .dot { flex-shrink: 0; margin-right: 0; }
+
+/* 自前モーダル */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; padding: 18vh 20px 20px; z-index: 100; }
+.modal-box { background: #fff; color: #111827; border-radius: 16px; padding: 18px; width: 100%; max-width: 340px; }
+body.dark .modal-box { background: #1f2937; color: #f9fafb; }
+.modal-title { margin: 0 0 12px; font-size: 15px; }
+.modal-input { width: 100%; box-sizing: border-box; }
+.modal-btns { display: flex; justify-content: flex-end; gap: 18px; margin-top: 16px; }
+.modal-btns button { background: none; border: none; font-size: 15px; color: #0284c7; padding: 4px 2px; }
+.modal-btns button:disabled { color: #9ca3af; }
+body.dark .modal-btns button { background: none; }
