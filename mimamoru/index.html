@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261214o">
+<link rel="stylesheet" href="style.css?v=20261214p">
 </head>
 <body>
 <main>
@@ -114,9 +114,9 @@
               <input id="task-name" type="text" placeholder="例: 勉強">
             </div>
             <div class="cell">
-              <label for="task-mode">進め方</label>
+              <label for="task-mode">タイプ</label>
               <select id="task-mode">
-                <option value="single">単発</option>
+                <option value="single">1回</option>
                 <option value="cycle">サイクル</option>
               </select>
             </div>
@@ -133,7 +133,7 @@
                 </select>
               </div>
               <div class="cell">
-                <label for="task-focus-minutes">サボらん時間</label>
+                <label for="task-focus-minutes">タスク時間</label>
                 <select id="task-focus-minutes">
                   <option value="15">15分</option>
                   <option value="20">20分</option>
@@ -143,10 +143,10 @@
                   <option value="50">50分</option>
                   <option value="custom">カスタム</option>
                 </select>
-                <input id="task-focus-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+                <input id="task-focus-custom" type="number" class="custom-min hidden" min="1" max="180" inputmode="numeric" placeholder="分数を入力（1〜180）">
               </div>
               <div class="cell">
-                <label for="task-break-minutes">休憩の時間</label>
+                <label for="task-break-minutes">間休憩</label>
                 <select id="task-break-minutes">
                   <option value="3">3分</option>
                   <option value="5" selected>5分</option>
@@ -154,18 +154,18 @@
                   <option value="15">15分</option>
                   <option value="custom">カスタム</option>
                 </select>
-                <input id="task-break-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+                <input id="task-break-custom" type="number" class="custom-min hidden" min="1" max="180" inputmode="numeric" placeholder="分数を入力（1〜180）">
               </div>
             </div>
             <div class="cell" id="single-minutes-row">
-              <label for="task-minutes">サボらん時間</label>
+              <label for="task-minutes">タスク時間</label>
               <select id="task-minutes">
                 <option value="15">15分</option>
                 <option value="25" selected>25分</option>
                 <option value="50">50分</option>
                 <option value="custom">カスタム</option>
               </select>
-              <input id="task-minutes-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+              <input id="task-minutes-custom" type="number" class="custom-min hidden" min="1" max="180" inputmode="numeric" placeholder="分数を入力（1〜180）">
             </div>
           <div class="cell" id="longbreak-row">
               <label for="task-longbreak">長休憩</label>
@@ -176,7 +176,7 @@
                 <option value="30">30分</option>
                 <option value="custom">カスタム</option>
               </select>
-              <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="120" inputmode="numeric" placeholder="分数を入力（1〜120）">
+              <input id="task-longbreak-custom" type="number" class="custom-min hidden" min="1" max="180" inputmode="numeric" placeholder="分数を入力（1〜180）">
             </div>
             <div class="cell" id="sound-row">
               <label for="sound-select">終了時の音</label>
@@ -370,6 +370,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261214o"></script>
+<script src="app.js?v=20261214p"></script>
 </body>
 </html>

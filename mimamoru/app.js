@@ -1421,11 +1421,11 @@ function renderPresetChips() {
 
 /* 設定タブのプリセット編集 */
 const PRESET_SELECTS = [
-  ["mode", "進め方", [["single", "単発"], ["cycle", "サイクル"]]],
+  ["mode", "タイプ", [["single", "1回"], ["cycle", "サイクル"]]],
   ["sets", "セット数", [["1", "1セット"], ["2", "2セット"], ["3", "3セット"], ["4", "4セット"], ["5", "5セット"], ["6", "6セット"]]],
-  ["focus", "サボらん時間", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
-  ["minutes", "サボらん時間", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
-  ["breakMin", "休憩の時間", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
+  ["focus", "タスク時間", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
+  ["minutes", "タスク時間", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
+  ["breakMin", "間休憩", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
   ["longBreak", "長休憩", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"]]],
   ["sound", "終了時の音", [["", "変えない"], ["off", "無音"], ["chime", "チャイム"], ["bell", "ベル"], ["alert", "アラート"], ["bird", "鳥のさえずり"], ["micro", "電子音"], ["melody", "メロディ"]]],
 ];
@@ -1710,7 +1710,7 @@ function readMinutes(selectId, customId) {
   if ($(selectId).value === "custom") return parseInt($(customId).value, 10);
   return parseInt($(selectId).value, 10);
 }
-function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 120; }
+function validMinutes(v) { return Number.isFinite(v) && v >= 1 && v <= 180; }
 for (const [s, c] of CUSTOM_PAIRS) {
   $(s).addEventListener("change", () => { syncCustomInputs(); saveFormState(); updatePreview(); syncPresetChips(); });
   $(c).addEventListener("input", () => { saveFormState(); updatePreview(); });
@@ -1796,7 +1796,7 @@ $("btn-start").addEventListener("click", async () => {
   const breakMin = readMinutes("task-break-minutes", "task-break-custom");
   const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
   if (!validMinutes(minutes) || !validMinutes(longBreakMin) || (cycle && !validMinutes(breakMin))) {
-    $("start-error").textContent = "時間は1〜120分の数字で入力してください。";
+    $("start-error").textContent = "時間は1〜180分の数字で入力してください。";
     return;
   }
   saveFormState();
@@ -2366,9 +2366,9 @@ async function loadSupervisor() {
         </svg>
         <div class="live-row-meta">
           <div class="live-row-name"><span class="live-row-name-text">${esc(names[s.performer_id])}</span><span class="live-row-badges">${cycleBadge(s)}${badgeFor(s.status)}</span></div>
-          <div class="live-row-sub">${esc(s.task_name)} ・ ${cycle}目標 ${s.target_minutes}分</div>
+          <div class="live-row-sub">${esc(s.task_name)}</div>
         </div>
-        <span class="live-remain live-row-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span>
+        <span class="live-row-time"><span class="live-remain live-row-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span><span class="live-row-target">目標 ${s.target_minutes}分</span></span>
       </div>
       ${detailHtml}
       ${recentHtml(s.performer_id)}

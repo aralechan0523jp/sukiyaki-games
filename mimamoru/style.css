@@ -901,3 +901,26 @@ body.dark.role-sup #motibe-body .card { background: rgba(14,165,233,.13); border
 .perfect-sub { font-size: 10px; }
 
 .perfect-row { padding: 3px 0; margin: 0; }
+
+#timer-idle .form-grid .cell input,
+#timer-idle .form-grid .cell select { font-size: 14px; }
+
+/* カレンダーの日付背景（サボらん=薄ピンク、見守り=薄青） */
+.cal-cell { background: rgba(236,72,153,.10); }
+body.role-sup .cal-cell { background: rgba(14,165,233,.10); }
+body.dark .cal-cell { background: rgba(236,72,153,.22); color: #fff; }
+body.dark.role-sup .cal-cell { background: rgba(14,165,233,.22); color: #fff; }
+.cal-cell.empty, body.dark .cal-cell.empty { background: transparent; }
+
+.live-row-badges { margin-left: auto; }
+
+.live-row-name { font-size: 12px; }
+
+.live-row-time { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.live-row-target { font-size: 10px; color: #6b7280; }
+body.dark .live-row-target { color: #9ca3af; }
+
+.live-row-time { margin-bottom: 10px; }
+
+#motibe-body .card { margin-bottom: 12px; }
+.motibe-grid { gap: 12px; }
