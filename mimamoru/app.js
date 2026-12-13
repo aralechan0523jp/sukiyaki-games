@@ -2743,6 +2743,8 @@ async function loadMotibe() {
     const statIds = rows.map((s) => s.id);
     let perfectCount = 0;
     let monthPerfect = 0;
+    let perfectSec = 0;
+    let monthPerfectSec = 0;
     const monthStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
     const allStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
     if (statIds.length > 0) {
@@ -2750,9 +2752,10 @@ async function loadMotibe() {
       for (let i = 0; i < statIds.length; i += 200) {
         Object.assign(stats, await fetchLeaveStats(statIds.slice(i, i + 200)));
       }
-      for (const id of doneIds) {
-        const c = stats[id] || {};
-        if (!c.hidden && !c.gap && !c.pauses) perfectCount += 1;
+      for (const s of rows) {
+        if (s.status !== "approved") continue;
+        const c = stats[s.id] || {};
+        if (!c.hidden && !c.gap && !c.pauses) { perfectCount += 1; perfectSec += workedSec(s); }
       }
       for (const s of rows) {
         const c = stats[s.id] || {};
@@ -2764,7 +2767,7 @@ async function loadMotibe() {
       }
       for (const s of monthRows) {
         const c = stats[s.id] || {};
-        if (s.status === "approved" && !c.hidden && !c.gap && !c.pauses) monthPerfect += 1;
+        if (s.status === "approved" && !c.hidden && !c.gap && !c.pauses) { monthPerfect += 1; monthPerfectSec += workedSec(s); }
         monthStat.hidden += c.hidden || 0;
         monthStat.hiddenSec += c.hiddenSec || 0;
         monthStat.gap += c.gap || 0;
@@ -2818,7 +2821,7 @@ async function loadMotibe() {
       <div class="card">
         <h2>今月の記録</h2>
         <div class="motibe-row"><span>合計</span><span>${fmtHMS(monthSec)} / ${monthRows.length}回</span></div>
-        <div class="motibe-row perfect-row"><span>🌵サボらんかった（減点なし）</span><span>${monthPerfect}回</span></div>
+        <div class="motibe-row perfect-row"><span>🌵完璧サボらん（集中したタスク）</span><span>${fmtHMS(monthPerfectSec)} / ${monthPerfect}回</span></div>
         <div class="motibe-row"><span>離脱</span><span>${fmtHMS(monthStat.hiddenSec)} / ${monthStat.hidden}回</span></div>
         <div class="motibe-row"><span>停止</span><span>${fmtHMS(monthStat.pauseSec)} / ${monthStat.pauses}回</span></div>
         <div class="motibe-row"><span>サボり</span><span>${monthStat.gap}回</span></div>
@@ -2826,7 +2829,7 @@ async function loadMotibe() {
       <div class="card">
         <h2>これまでの記録</h2>
         <div class="motibe-row"><span>累計</span><span>${fmtHMS(totalSec)} / ${rows.length}回</span></div>
-        <div class="motibe-row perfect-row"><span>🌵サボらんかった（減点なし）</span><span>${perfectCount}回</span></div>
+        <div class="motibe-row perfect-row"><span>🌵完璧サボらん（集中したタスク）</span><span>${fmtHMS(perfectSec)} / ${perfectCount}回</span></div>
         <div class="motibe-row"><span>最長連続</span><span>${longest}日</span></div>
         <div class="motibe-row"><span>離脱</span><span>${fmtHMS(allStat.hiddenSec)} / ${allStat.hidden}回</span></div>
         <div class="motibe-row"><span>停止</span><span>${fmtHMS(allStat.pauseSec)} / ${allStat.pauses}回</span></div>
