@@ -609,6 +609,7 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 /* 履歴の1行表示（日付 タスク 進み具合 … バッジ・ランク） */
 #history-performer .row.oneline,
 #history-supervisor .row.oneline {
+  border-bottom: none;
   display: flex;
   align-items: center;
   gap: 8px;
