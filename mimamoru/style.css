@@ -948,3 +948,6 @@ body.dark button.linklike { color: #38bdf8; border-color: transparent; }
 .gap-vertical { display: flex; gap: 8px; }
 .gap-hours-v { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: #6b7280; padding: 2px 0; }
 body.dark .gap-hours-v { color: #9ca3af; }
+
+.legend-focus { color: #38bdf8; }
+.legend-gap { color: #ec4899; }
