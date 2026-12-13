@@ -214,7 +214,7 @@ function leaveSummaryHtml(c) {
   if (c.gap > 0) parts.push(`<span class="ld-full">サボり ${c.gap}回・${fmtDurSec(c.gapSec || 0)}</span>`);
   if (c.pauses > 0) parts.push(`<span class="ld-pause">停止 ${c.pauses}回</span>`);
   if (parts.length === 0) return "";
-  return `<div class="row-leave">${parts.join("　")}</div>`;
+  return `<div class="row-leave">${parts.join("")}</div>`;
 }
 /* ランク計算用に events を集計する（作業側の履歴用）。離脱の合計秒数も数える */
 async function fetchLeaveStats(sessionIds) {
@@ -2216,7 +2216,7 @@ async function loadSupervisor() {
     if (!c || !c.details || c.details.length === 0) return "";
     const html = c.details
       .map((d) => `<span class="ld ld-${d.kind}">${esc(d.text)}</span>`)
-      .join("　");
+      .join("");
     return `<div class="row-leave leave-details">${html}</div>`;
   };
   const gapNote = (s) => {
