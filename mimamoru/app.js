@@ -2749,20 +2749,9 @@ async function loadMotibe() {
     let perfectSec = 0;
     let monthPerfectSec = 0;
     const monthStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
-    const gapByHour = new Array(24).fill(0);
-    for (const id of Object.keys(stats)) {
-      const c = stats[id];
-      for (const h of (c.gapHours || [])) gapByHour[h] += 15;
-      for (const h of (c.hiddenHours || [])) gapByHour[h] += 5;
-      for (const h of (c.pauseHours || [])) gapByHour[h] += 3;
-      for (const h of (c.longPauseHours || [])) gapByHour[h] += 2;
-    }
-    const gapMax = Math.max(1, ...gapByHour);
-    const gapPts = gapByHour.map((v, h) => `${(h / 23 * 300).toFixed(1)},${(70 - v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 23 * 300).toFixed(1)}" cy="${(70 - v / gapMax * 62).toFixed(1)}" r="2.5" fill="#dc2626"><title>${h}時 ${v}点</title></circle>` : "").join("");
     const allStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
+    const stats = {};
     if (statIds.length > 0) {
-      const stats = {};
       for (let i = 0; i < statIds.length; i += 200) {
         Object.assign(stats, await fetchLeaveStats(statIds.slice(i, i + 200)));
       }
@@ -2789,6 +2778,17 @@ async function loadMotibe() {
         monthStat.pauseSec += s.pause_total_sec || 0;
       }
     }
+    const gapByHour = new Array(24).fill(0);
+    for (const id of Object.keys(stats)) {
+      const c = stats[id];
+      for (const h of (c.gapHours || [])) gapByHour[h] += 15;
+      for (const h of (c.hiddenHours || [])) gapByHour[h] += 5;
+      for (const h of (c.pauseHours || [])) gapByHour[h] += 3;
+      for (const h of (c.longPauseHours || [])) gapByHour[h] += 2;
+    }
+    const gapMax = Math.max(1, ...gapByHour);
+    const gapPts = gapByHour.map((v, h) => `${(h / 23 * 300).toFixed(1)},${(70 - v / gapMax * 62).toFixed(1)}`).join(" ");
+    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 23 * 300).toFixed(1)}" cy="${(70 - v / gapMax * 62).toFixed(1)}" r="2.5" fill="#dc2626"><title>${h}時 ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
