@@ -2798,8 +2798,12 @@ async function loadMotibe() {
     const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(70 - v / focusMax * 62).toFixed(1)}" r="1.5" fill="#38bdf8"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
     const gridLines = Array.from({length: 25}, (_, hr) => { const x = (hr * 2 / 47 * 880).toFixed(1); return `<line x1="${x}" y1="0" x2="${x}" y2="78" stroke="rgba(128,128,128,.25)" stroke-width="1"/><text x="${x}" y="90" font-size="9" fill="#9ca3af" text-anchor="middle">${hr}時</text>`; }).join("");
     const gapMax = Math.max(1, ...gapByHour);
-    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 880).toFixed(1)},${(8 + v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(8 + v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
+    const gapPeak = gapByHour.indexOf(Math.max(...gapByHour));
+    const gapPeakX = gapPeak / 47 * 880;
+    const bubbleX = Math.min(Math.max(gapPeakX, 52), 828);
+    const gapPeakMark = Math.max(...gapByHour) > 0 ? `<g><rect x="${(bubbleX - 48).toFixed(1)}" y="0" width="96" height="18" rx="9" fill="#ec4899"/><text x="${bubbleX.toFixed(1)}" y="13" font-size="11" fill="#fff" text-anchor="middle">🌵サボりやすい</text><polygon points="${(gapPeakX - 5).toFixed(1)},18 ${(gapPeakX + 5).toFixed(1)},18 ${gapPeakX.toFixed(1)},26" fill="#ec4899"/></g>` : "";
+    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 880).toFixed(1)},${(70 - v / gapMax * 62).toFixed(1)}`).join(" ");
+    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(70 - v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
@@ -2844,11 +2848,11 @@ async function loadMotibe() {
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card record-card">
-        <h2>時間帯グラフ</h2>
+        <h2>サボリズム</h2>
         <div class="gap-scroll"><svg viewBox="0 0 880 94" style="width:880px;height:auto;display:block">${gridLines}
           <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
-          ${focusDots}${gapDots}
+          ${focusDots}${gapDots}${gapPeakMark}
         </svg></div>
         <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
       </div>
