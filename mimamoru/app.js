@@ -2844,6 +2844,15 @@ async function loadMotibe() {
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card record-card">
+        <h2>時間帯グラフ</h2>
+        <div class="gap-scroll"><svg viewBox="0 0 880 94" style="width:880px;height:auto;display:block">${gridLines}
+          <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
+          <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
+          ${focusDots}${gapDots}
+        </svg></div>
+        <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
+      </div>
+      <div class="card record-card">
         <h2>今月の記録</h2>
         <div class="motibe-row"><span>合計</span><span>${fmtHMS(monthSec)} / ${monthRows.length}回</span></div>
         <div class="motibe-row perfect-row"><span>🌵完璧サボらん<span class="perfect-sub">（集中したタスク）</span></span><span>${fmtHMS(monthPerfectSec)} / ${monthPerfect}回</span></div>
@@ -2860,19 +2869,11 @@ async function loadMotibe() {
         <div class="motibe-row"><span>停止</span><span>${fmtHMS(allStat.pauseSec)} / ${allStat.pauses}回</span></div>
         <div class="motibe-row"><span>サボり</span><span>${allStat.gap}回</span></div>
       </div>
-      <div class="card record-card">
-        <h2>時間帯グラフ</h2>
-        <div class="gap-scroll"><svg viewBox="0 0 880 94" style="width:880px;height:auto;display:block">${gridLines}
-          <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
-          <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.7" stroke-linejoin="round"/>
-          ${focusDots}${gapDots}
-        </svg></div>
-        <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
-      </div>`;
+`;
     const gapScroll = document.querySelector(".gap-scroll");
-    if (gapScroll && !localStorage.getItem("mimamoru-gap-hint")) {
+    if (gapScroll) {
       let hintStop = false;
-      const stopHint = () => { hintStop = true; localStorage.setItem("mimamoru-gap-hint", "1"); };
+      const stopHint = () => { hintStop = true; };
       gapScroll.addEventListener("touchstart", stopHint, { once: true, passive: true });
       gapScroll.addEventListener("pointerdown", stopHint, { once: true });
       setTimeout(() => {
@@ -2881,10 +2882,10 @@ async function loadMotibe() {
         const start = performance.now();
         const step = (t) => {
           if (hintStop) return;
-          const p = Math.min(1, (t - start) / 4000);
+          const p = Math.min(1, (t - start) / 16000);
           gapScroll.scrollLeft = max * (p < 0.5 ? p * 2 : (1 - p) * 2) * 0.6;
           if (p < 1) requestAnimationFrame(step);
-          else localStorage.setItem("mimamoru-gap-hint", "1");
+          
         };
         requestAnimationFrame(step);
       }, 600);
