@@ -870,3 +870,5 @@ body.dark .goal-toggle.on { background: #ec4899; color: #fff; }
 .goal-toggle { width: auto; flex-shrink: 0; }
 .goal-input { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .goal-input input { width: 72px; text-align: right; }
+
+.streak-cactus { height: 34px; vertical-align: -8px; }
