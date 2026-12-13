@@ -2794,11 +2794,11 @@ async function loadMotibe() {
       if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += workedSec(s) / 60;
     }
     const focusMax = Math.max(1, ...focusByHour);
-    const focusPts = focusByHour.map((v, h) => `${(h / 47 * 300).toFixed(1)},${(70 - v / focusMax * 62).toFixed(1)}`).join(" ");
-    const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 300).toFixed(1)}" cy="${(70 - v / focusMax * 62).toFixed(1)}" r="2.5" fill="#22c55e"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
+    const focusPts = focusByHour.map((v, h) => `${(10 + v / focusMax * 260).toFixed(1)},${(h / 47 * 300).toFixed(1)}`).join(" ");
+    const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(10 + v / focusMax * 260).toFixed(1)}" cy="${(h / 47 * 300).toFixed(1)}" r="2.5" fill="#22c55e"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
     const gapMax = Math.max(1, ...gapByHour);
-    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 300).toFixed(1)},${(70 - v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 300).toFixed(1)}" cy="${(70 - v / gapMax * 62).toFixed(1)}" r="2.5" fill="#dc2626"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
+    const gapPts = gapByHour.map((v, h) => `${(270 - v / gapMax * 260).toFixed(1)},${(h / 47 * 300).toFixed(1)}`).join(" ");
+    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(270 - v / gapMax * 260).toFixed(1)}" cy="${(h / 47 * 300).toFixed(1)}" r="2.5" fill="#dc2626"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
@@ -2861,12 +2861,11 @@ async function loadMotibe() {
       </div>
       <div class="card record-card">
         <h2>時間帯グラフ</h2>
-        <svg viewBox="0 0 300 78" style="width:100%;height:auto;display:block">
+        <div class="gap-vertical"><div class="gap-hours-v"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div><svg viewBox="0 0 280 300" style="flex:1;height:auto;display:block">
           <polyline points="${focusPts}" fill="none" stroke="#22c55e" stroke-width="2" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
           ${focusDots}${gapDots}
-        </svg>
-        <div class="gap-hours"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div>
+        </svg></div>
         <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
       </div>`;
     const wsBtn = $("btn-week-start-motibe");

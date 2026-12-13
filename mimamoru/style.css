@@ -944,3 +944,7 @@ body.dark button.linklike { color: #38bdf8; border-color: transparent; }
 .gap-legend { display: flex; gap: 16px; font-size: 11px; margin-top: 8px; }
 .legend-focus { color: #22c55e; }
 .legend-gap { color: #ef4444; }
+
+.gap-vertical { display: flex; gap: 8px; }
+.gap-hours-v { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: #6b7280; padding: 2px 0; }
+body.dark .gap-hours-v { color: #9ca3af; }
