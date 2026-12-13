@@ -2818,18 +2818,18 @@ async function loadMotibe() {
         <h2 class="motibe-head">今週の記録 <button type="button" id="btn-week-start-motibe" class="mini">${weekStartDow() === 1 ? "月曜始まり" : "日曜始まり"}</button></h2>
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
-      <div class="card">
+      <div class="card record-card">
         <h2>今月の記録</h2>
         <div class="motibe-row"><span>合計</span><span>${fmtHMS(monthSec)} / ${monthRows.length}回</span></div>
-        <div class="motibe-row perfect-row"><span>🌵完璧サボらん（集中したタスク）</span><span>${fmtHMS(monthPerfectSec)} / ${monthPerfect}回</span></div>
+        <div class="motibe-row perfect-row"><span>🌵完璧サボらん<span class="perfect-sub">（集中したタスク）</span></span><span>${fmtHMS(monthPerfectSec)} / ${monthPerfect}回</span></div>
         <div class="motibe-row"><span>離脱</span><span>${fmtHMS(monthStat.hiddenSec)} / ${monthStat.hidden}回</span></div>
         <div class="motibe-row"><span>停止</span><span>${fmtHMS(monthStat.pauseSec)} / ${monthStat.pauses}回</span></div>
         <div class="motibe-row"><span>サボり</span><span>${monthStat.gap}回</span></div>
       </div>
-      <div class="card">
+      <div class="card record-card">
         <h2>これまでの記録</h2>
         <div class="motibe-row"><span>累計</span><span>${fmtHMS(totalSec)} / ${rows.length}回</span></div>
-        <div class="motibe-row perfect-row"><span>🌵完璧サボらん（集中したタスク）</span><span>${fmtHMS(perfectSec)} / ${perfectCount}回</span></div>
+        <div class="motibe-row perfect-row"><span>🌵完璧サボらん<span class="perfect-sub">（集中したタスク）</span></span><span>${fmtHMS(perfectSec)} / ${perfectCount}回</span></div>
         <div class="motibe-row"><span>最長連続</span><span>${longest}日</span></div>
         <div class="motibe-row"><span>離脱</span><span>${fmtHMS(allStat.hiddenSec)} / ${allStat.hidden}回</span></div>
         <div class="motibe-row"><span>停止</span><span>${fmtHMS(allStat.pauseSec)} / ${allStat.pauses}回</span></div>
