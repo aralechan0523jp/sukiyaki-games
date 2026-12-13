@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261214b">
+<link rel="stylesheet" href="style.css?v=20261214c">
 </head>
 <body>
 <main>
@@ -329,6 +329,7 @@
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span><span class="set-note">機種変更に備える</span></button>
       <button type="button" id="btn-switch-account" class="set-row hidden"><span>既存アカウントに切り替える</span><span class="set-note">メールでログイン</span></button>
       <button type="button" id="btn-week-start" class="set-row"><span>週の始まり</span><span class="set-note" id="week-start-note">日曜 ›</span></button>
+      <button type="button" id="btn-goal-edit" class="set-row"><span>目標設定</span><span class="set-note">今日・今週・今月 ›</span></button>
       <button type="button" id="btn-preset-edit" class="set-row"><span>プリセット編集</span><span class="set-note">🍓🍅🍎 ›</span></button>
       <button type="button" id="btn-eval-edit" class="set-row hidden"><span>評価設定</span><span class="set-note">ランク ›</span></button>
       <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
@@ -339,6 +340,12 @@
       <button type="button" id="btn-preset-save" class="save-btn">保存する</button>
       <button type="button" id="btn-preset-reset" class="set-row"><span>プリセットを初期値に戻す</span><span class="set-note">🍓🍅🍎</span></button>
       <button type="button" id="btn-preset-back" class="set-row"><span>設定に戻る</span><span class="set-note">‹</span></button>
+    </div>
+    <div class="card hidden" id="goal-edit-card">
+      <h2>目標設定</h2>
+      <div id="goal-editor"></div>
+      <button type="button" id="btn-goal-save" class="save-btn">保存する</button>
+      <button type="button" id="btn-goal-back" class="set-row"><span>設定に戻る</span><span class="set-note">‹</span></button>
     </div>
     <div class="card hidden" id="eval-edit-card">
       <h2>評価設定</h2>
@@ -362,6 +369,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261214b"></script>
+<script src="app.js?v=20261214c"></script>
 </body>
 </html>

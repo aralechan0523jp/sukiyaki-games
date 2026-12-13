@@ -52,6 +52,7 @@ function applyTab() {
   if (!settings) {
     $("preset-edit-card").classList.add("hidden");
     $("eval-edit-card").classList.add("hidden");
+    $("goal-edit-card").classList.add("hidden");
     $("btn-preset-edit").closest(".card").classList.remove("hidden");
   }
   $("view-performer").classList.toggle("hidden", settings || currentTab === "motibe" || !performer);
@@ -519,6 +520,7 @@ async function refresh() {
     evalSettings = normalizeEval(myProfile.eval_settings);
     $("btn-eval-edit").classList.toggle("hidden", myProfile.role !== "supervisor");
     $("btn-preset-edit").classList.toggle("hidden", myProfile.role !== "performer");
+    $("btn-goal-edit").classList.toggle("hidden", myProfile.role !== "performer");
   }
   $("btn-link-email").classList.toggle("hidden", !currentUser.is_anonymous);
   // ログインなし（匿名）はログアウトすると戻れないので、ボタン自体を出さない
@@ -2755,21 +2757,23 @@ async function loadMotibe() {
     const dowLabel = ["日", "月", "火", "水", "木", "金", "土"];
     const diffMin = Math.round((weekSec - lastWeekSec) / 60);
     const diffText = diffMin === 0 ? "先週と同じ" : `先週より ${diffMin > 0 ? "+" : ""}${diffMin}分`;
-    const goalHtml = performer ? `
-      <div class="card">
-        <h2>目標</h2>
-        ${goalRows.map((r) => {
-          const g = goals[r.key];
-          const pct = Math.min(100, Math.round(r.sec / (g.min * 60) * 100));
-          return `<div class="goal-row${g.on ? "" : " off"}">
-            <div class="goal-head"><span>${r.label}${g.on ? `　<button type="button" class="goal-val" data-goal-edit="${r.key}">${fmtTotal(r.sec) || "0分"} / ${fmtTotal(g.min * 60)}</button>` : ""}</span><button type="button" class="goal-toggle${g.on ? " on" : ""}" data-goal-toggle="${r.key}">${g.on ? "ON" : "OFF"}</button></div>
-            ${g.on ? `<div class="motibe-bar"><i style="width:${pct}%"></i></div><p class="note">${r.sec >= g.min * 60 ? "達成！🎉" : `あと${fmtTotal(g.min * 60 - r.sec)}で達成`}</p>` : ""}
-          </div>`;
-        }).join("")}
-      </div>` : `
+    const onGoals = goalRows.filter((r) => goals[r.key].on);
+    const goalHtml = !performer ? `
       <div class="card">
         <h2>今日の合計</h2>
         <div class="motibe-big">${fmtTotal(todaySec) || "0分"}</div>
+      </div>` : onGoals.length === 0 ? "" : `
+      <div class="card">
+        <h2>目標</h2>
+        ${onGoals.map((r) => {
+          const g = goals[r.key];
+          const pct = Math.min(100, Math.round(r.sec / (g.min * 60) * 100));
+          return `<div class="goal-row">
+            <div class="goal-head"><span>${r.label}</span><span>${fmtTotal(r.sec) || "0分"} / ${fmtTotal(g.min * 60)}</span></div>
+            <div class="motibe-bar"><i style="width:${pct}%"></i></div>
+            <p class="note">${r.sec >= g.min * 60 ? "達成！🎉" : `あと${fmtTotal(g.min * 60 - r.sec)}で達成`}</p>
+          </div>`;
+        }).join("")}
       </div>`;
     $("motibe-body").innerHTML = `
       ${!performer && supPartners.length >= 2 ? `<div class="motibe-filter"><select id="motibe-person" class="person-select" aria-label="表示する人を選ぶ">${[...supPartners, { id: "", name: "全員" }].map((p) => `<option value="${p.id}"${p.id === (supFilterPerformer || "") ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>` : ""}
@@ -2802,23 +2806,6 @@ async function loadMotibe() {
       await refreshCalendar("sup");
       await loadSupervisor();
     });
-    document.querySelectorAll("[data-goal-toggle]").forEach((b) => b.addEventListener("click", () => {
-      const g = loadGoals();
-      g[b.dataset.goalToggle].on = !g[b.dataset.goalToggle].on;
-      localStorage.setItem("mimamoru-goals", JSON.stringify(g));
-      loadMotibe();
-    }));
-    document.querySelectorAll("[data-goal-edit]").forEach((b) => b.addEventListener("click", async () => {
-      const row = goalRows.find((r) => r.key === b.dataset.goalEdit);
-      const g = loadGoals();
-      const v = await promptModal(`${row.label}の目標（分）`, String(g[row.key].min), 5);
-      if (v === null) return;
-      const n = parseInt(v, 10);
-      if (!Number.isFinite(n) || n < 1 || n > row.max) { alert(`1〜${row.max}分の数字で入力してください。`); return; }
-      g[row.key].min = n;
-      localStorage.setItem("mimamoru-goals", JSON.stringify(g));
-      loadMotibe();
-    }));
   } finally {
     motibeLoading = false;
   }
@@ -2845,3 +2832,68 @@ function loadGoals() {
   } catch (e) { /* 壊れていたら初期値 */ }
   return def;
 }
+
+/* 目標設定（設定タブ、サボらん側のみ） */
+let goalDraft = null;
+const GOAL_DEFS = [
+  { key: "day", label: "今日の目標", max: 1440 },
+  { key: "week", label: "今週の目標", max: 10080 },
+  { key: "month", label: "今月の目標", max: 44640 },
+];
+function renderGoalEditor() {
+  const g = goalDraft || loadGoals();
+  $("goal-editor").innerHTML = GOAL_DEFS.map((d) => {
+    const v = g[d.key];
+    const hh = Math.floor(v.min / 60), mm = v.min % 60;
+    return `<div class="goal-row${v.on ? "" : " off"}">
+      <div class="goal-head"><span>${d.label}</span><button type="button" class="goal-toggle${v.on ? " on" : ""}" data-goal-draft-toggle="${d.key}">${v.on ? "ON" : "OFF"}</button></div>
+      ${v.on ? `<div class="goal-input"><input type="number" min="0" inputmode="numeric" data-goal-h="${d.key}" value="${hh}"><span>時間</span><input type="number" min="0" max="59" inputmode="numeric" data-goal-m="${d.key}" value="${mm}"><span>分</span></div>` : ""}
+    </div>`;
+  }).join("");
+  document.querySelectorAll("[data-goal-draft-toggle]").forEach((b) => b.addEventListener("click", () => {
+    syncGoalDraft();
+    goalDraft[b.dataset.goalDraftToggle].on = !goalDraft[b.dataset.goalDraftToggle].on;
+    renderGoalEditor();
+  }));
+}
+function syncGoalDraft() {
+  if (!goalDraft) goalDraft = loadGoals();
+  for (const d of GOAL_DEFS) {
+    const hEl = document.querySelector(`[data-goal-h="${d.key}"]`);
+    const mEl = document.querySelector(`[data-goal-m="${d.key}"]`);
+    if (hEl && mEl) goalDraft[d.key].min = (parseInt(hEl.value, 10) || 0) * 60 + (parseInt(mEl.value, 10) || 0);
+  }
+}
+$("btn-goal-edit").addEventListener("click", () => {
+  goalDraft = loadGoals();
+  renderGoalEditor();
+  $("goal-edit-card").classList.remove("hidden");
+  $("btn-goal-edit").closest(".card").classList.add("hidden");
+  window.scrollTo({ top: 0 });
+});
+$("btn-goal-save").addEventListener("click", () => {
+  syncGoalDraft();
+  for (const d of GOAL_DEFS) {
+    const v = goalDraft[d.key];
+    if (v.on && (v.min < 1 || v.min > d.max)) {
+      alert(`${d.label}は1分〜${fmtTotal(d.max * 60)}の範囲で入力してください。`);
+      return;
+    }
+  }
+  localStorage.setItem("mimamoru-goals", JSON.stringify(goalDraft));
+  goalDraft = null;
+  showToast("保存しました");
+  $("goal-edit-card").classList.add("hidden");
+  $("btn-goal-edit").closest(".card").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+});
+$("btn-goal-back").addEventListener("click", () => {
+  syncGoalDraft();
+  if (goalDraft && JSON.stringify(goalDraft) !== JSON.stringify(loadGoals())) {
+    if (!window.confirm("保存されていません。変更を破棄して戻りますか？")) return;
+  }
+  goalDraft = null;
+  $("goal-edit-card").classList.add("hidden");
+  $("btn-goal-edit").closest(".card").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+});
