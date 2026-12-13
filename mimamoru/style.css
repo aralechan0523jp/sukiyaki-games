@@ -936,3 +936,7 @@ body.dark.role-sup .cal-cell.selected { border-color: rgba(14,165,233,.55); }
 body.dark .gap-hours { color: #9ca3af; }
 
 .perfect-row { color: #111; }
+
+body.dark button.linklike { color: #38bdf8; border-color: transparent; }
+
+.start-role .role-sub { display: block; font-size: 11px; font-weight: 400; margin-top: 2px; }

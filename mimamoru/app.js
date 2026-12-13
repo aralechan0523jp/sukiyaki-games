@@ -45,7 +45,7 @@ function applyTab() {
   document.body.classList.toggle("role-sup", !performer);
   $("tab-first-label").textContent = performer ? "タイマー" : "監視";
   $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
-  $("role-switch-note").textContent = (performer ? "見守り側になる" : "サボらん側になる") + " ›";
+  $("role-switch-note").textContent = (performer ? "みまもりになる" : "サボらんになる") + " ›";
   $("rename-note").textContent = myProfile.display_name + " ›";
   const settings = currentTab === "settings";
   $("view-settings").classList.toggle("hidden", !settings);
@@ -508,7 +508,7 @@ async function refresh() {
     return;
   }
   myProfile = data;
-  // 招待リンクのコードがあれば、見守る人として自動でペア登録する
+  // 招待リンクのコードがあれば、みまもる人として自動でペア登録する
   const pendingInvite = sessionStorage.getItem("mimamoru-invite");
   if (pendingInvite && myProfile) {
     sessionStorage.removeItem("mimamoru-invite");
@@ -516,7 +516,7 @@ async function refresh() {
       const { error: cErr } = await sb.rpc("claim_pair_invite", { p_invite_code: pendingInvite });
       alert(cErr ? `ペア登録できませんでした: ${cErr.message}` : "ペア登録しました。");
     } else {
-      alert("この招待リンクは見守る人用です。役割を見守る人に変更すると使えます（リンクはもう一度開いてください）。");
+      alert("この招待リンクはみまもる人用です。役割をみまもる人に変更すると使えます（リンクはもう一度開いてください）。");
     }
   }
   if (myProfile) {
@@ -533,7 +533,7 @@ async function refresh() {
     showOnly("view-profile");
     return;
   }
-  $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "サボらん" : "見守り"}`;
+  $("account-label").textContent = `${myProfile.display_name} - ${myProfile.role === "performer" ? "サボらん" : "みまもり"}`;
   $("account-label").classList.toggle("role-perf", myProfile.role === "performer");
   $("account-label").classList.toggle("role-sup", myProfile.role !== "performer");
   if (myProfile.role === "performer") {
@@ -694,7 +694,7 @@ $("btn-role").addEventListener("click", async (e) => {
   e.preventDefault();
   if (!myProfile) return;
   const next = myProfile.role === "performer" ? "supervisor" : "performer";
-  const nextLabel = next === "performer" ? "サボらん側" : "見守り側";
+  const nextLabel = next === "performer" ? "サボらん" : "みまもり";
   if (!window.confirm(`役割を「${nextLabel}」に変更しますか？\nペアは解除されず休止状態になります。役割を戻すと自動で復活します。`)) return;
   const { error } = await sb.rpc("change_role", { p_new_role: next });
   if (error) { alert(`役割を変更できませんでした: ${error.message}`); return; }
@@ -796,16 +796,16 @@ async function loadPerformer() {
       }
     } else {
       if (!pendingCode) pendingCode = p.invite_code;
-      listHtml += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">見守る人の参加待ち</span></div>`;
+      listHtml += `<div class="row"><span>招待コード発行済み</span><span class="badge warn">みまもる人の参加待ち</span></div>`;
     }
   }
-  list.innerHTML = listHtml ? `<h3 class="pair-head">見守る人</h3>${listHtml}` : "";
+  list.innerHTML = listHtml ? `<h3 class="pair-head">みまもる人</h3>${listHtml}` : "";
   inviteCode = pendingCode;
   renderInvite();
   attachRemovePairButtons(list);
   attachLongPressMain(list);
   $("watch-dot").classList.toggle("on", watched);
-  $("watch-text").textContent = watched ? `${watcherNames.join(" & ")}見守り中` : "見守り: 未接続";
+  $("watch-text").textContent = watched ? `${watcherNames.join(" & ")}みまもり中` : "みまもり: 未接続";
 
   // 進行中セッションの復元（ページを開き直したとき）
   if (!currentSession) {
@@ -822,7 +822,7 @@ async function loadPerformer() {
     if (cyc && cyc.phase === "break") showBreak();
   }
 
-  // 履歴（「隠す」にした記録は出さない。記録自体はサーバーに残り、見守る人には見える）
+  // 履歴（「隠す」にした記録は出さない。記録自体はサーバーに残り、みまもる人には見える）
   let hq = sb.from("sessions")
     .select("*").eq("performer_id", currentUser.id)
     .is("performer_hidden_at", null)
@@ -850,7 +850,7 @@ async function loadPerformer() {
     if (abandonedCount > 0) {
       box.innerHTML += `<div class="pager"><span class="muted">中断の記録 ${abandonedCount}件</span><button type="button" class="mini" id="btn-hide-abandoned-perf">中断を全部隠す</button></div>`;
       $("btn-hide-abandoned-perf").addEventListener("click", async () => {
-        if (!window.confirm("中断の記録を全部隠しますか？（見守る人の画面には残ります）")) return;
+        if (!window.confirm("中断の記録を全部隠しますか？（みまもる人の画面には残ります）")) return;
         const { error } = await sb.rpc("hide_abandoned_sessions_as_performer");
         if (error) { alert(`隠せませんでした: ${error.message}`); return; }
         await loadPerformer();
@@ -895,7 +895,7 @@ $("btn-invite-link").addEventListener("click", async () => {
     await loadPerformer();
   }
   const url = `${location.origin}${location.pathname}?invite=${inviteCode}`;
-  const text = `みまもりサボらんタイマーの招待リンクです。開いて名前を入れると、見守りペアが成立します。\n${url}`;
+  const text = `みまもりサボらんタイマーの招待リンクです。開いて名前を入れると、みまもりペアが成立します。\n${url}`;
   if (navigator.share) {
     try { await navigator.share({ text }); } catch (e) { /* キャンセル時は何もしない */ }
   } else if (navigator.clipboard) {
@@ -1573,7 +1573,7 @@ function attachLongPressMain(box) {
       cancel();
       timer = setTimeout(async () => {
         timer = null;
-        if (!window.confirm(`${el.dataset.name}さんをメインの見守りにしますか？\n評価設定と記録の削除はメインの見守りが担当します。`)) return;
+        if (!window.confirm(`${el.dataset.name}さんをメインのみまもりにしますか？\n評価設定と記録の削除はメインのみまもりが担当します。`)) return;
         const { error } = await sb.rpc("set_main_supervisor", { p_pair_id: el.dataset.mainPair });
         if (error) { alert(`変更できませんでした: ${error.message}`); return; }
         await refresh();
@@ -1896,7 +1896,7 @@ function startBreak(minutes, isLong, cyc, sessionId) {
   cyc.lastSessionId = sessionId || null;
   cyc.breakEndLogged = false;
   saveCycle(cyc);
-  // 見守り画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
+  // みまもり画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
   if (sessionId) {
     const send = () => sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
     send().then(({ error }) => { if (error) setTimeout(send, 2000); });
@@ -2106,7 +2106,7 @@ async function loadSupervisor() {
   pairBox.innerHTML = pairHtml ? `<h3 class="pair-head">サボらん人</h3>${pairHtml}` : "";
   attachRemovePairButtons(pairBox);
 
-  // 履歴の人ごと切替（見守ってる人が2人以上のときだけ）
+  // 履歴の人ごと切替（みまもってる人が2人以上のときだけ）
   const filterBox = $("sup-person-filter");
   const partners = [];
   for (const p of pairs || []) {
@@ -2398,14 +2398,14 @@ async function loadSupervisor() {
 
 
 
-  // 見守る側の履歴はペア相手の分だけ（自分の記録はサボらん人側の履歴に出る）
+  // みまもりの履歴はペア相手の分だけ（自分の記録はサボらん人側の履歴に出る）
   let done = histDone || rows.filter((s) => s.performer_id !== currentUser.id && ["approved", "rejected", "abandoned"].includes(s.status));
   if (supFilterPerformer) done = done.filter((s) => s.performer_id === supFilterPerformer);
   renderSupHistory(done, rowHtml);
   await refreshCalendar("sup");
 }
 
-/* 見守る人: 状態タブの表示切替（カード / リスト）。端末に記憶する */
+/* みまもる人: 状態タブの表示切替（カード / リスト）。端末に記憶する */
 let liveViewMode = localStorage.getItem("mimamoru-live-view") === "list" ? "list" : "card";
 function syncLiveViewToggle() {
   document.querySelectorAll("[data-liveview]").forEach((b) => {
@@ -2438,7 +2438,7 @@ $("live-list").addEventListener("click", (e) => {
   btn.textContent = `最近の記録 ${nowOpen ? "▾" : "▸"}`;
 });
 
-/* 見守る人: 状態タブの円と残り時間を1秒ごとに更新する */
+/* みまもる人: 状態タブの円と残り時間を1秒ごとに更新する */
 let liveTicker = null;
 function tickLiveRings() {
   document.querySelectorAll(".live-remain").forEach((el) => {
@@ -2459,7 +2459,7 @@ function ensureLiveTicker() {
   if (!liveTicker) liveTicker = setInterval(tickLiveRings, 1000);
 }
 
-/* 見守る人の実績: 10件ごとのページ送り＋長押し削除（見守る人だけ） */
+/* みまもる人の実績: 10件ごとのページ送り＋長押し削除（みまもる人だけ） */
 let supHistPage = 0;
 let mainPerformerIds = new Set();
 let supFilterPerformer = localStorage.getItem("mimamoru-sup-filter") || "";
@@ -2520,7 +2520,7 @@ function attachLongPressDelete(box) {
         timer = null;
         if (el.dataset.perf === currentUser.id) {
           // 自分が作業した記録は実削除できないので「自分の画面から隠す」だけ
-          if (!window.confirm("この記録を自分の画面から隠しますか？（見守る人の画面には残ります）")) return;
+          if (!window.confirm("この記録を自分の画面から隠しますか？（みまもる人の画面には残ります）")) return;
           const { error } = await sb.rpc("hide_session_as_performer", { p_session_id: el.dataset.hist });
           if (error) { alert(`隠せませんでした: ${error.message}`); return; }
         } else {
@@ -2553,7 +2553,7 @@ function attachLongPressHide(box) {
       cancel();
       timer = setTimeout(async () => {
         timer = null;
-        if (!window.confirm("この記録を自分の画面から隠しますか？（見守る人の画面には残ります）")) return;
+        if (!window.confirm("この記録を自分の画面から隠しますか？（みまもる人の画面には残ります）")) return;
         const { error } = await sb.rpc("hide_session_as_performer", { p_session_id: el.dataset.histPerf });
         if (error) { alert(`隠せませんでした: ${error.message}`); return; }
         await loadPerformer();
@@ -2897,7 +2897,7 @@ function loadGoals() {
   return def;
 }
 
-/* 目標設定（設定タブ、サボらん側のみ） */
+/* 目標設定（設定タブ、サボらんのみ） */
 let goalDraft = null;
 const GOAL_DEFS = [
   { key: "day", label: "今日の目標", max: 1440 },
