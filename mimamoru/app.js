@@ -1285,7 +1285,7 @@ function syncPresetChips() {
   });
 }
 function applyPreset(p) {
-  if (p.task) $("task-name").value = p.task;
+  if (p.task) { $("task-name").value = p.task; $("task-name").dispatchEvent(new Event("input")); }
   $("task-mode").value = p.mode;
   $("task-longbreak").value = p.longBreak;
   $("task-minutes").value = p.minutes;
@@ -1676,7 +1676,10 @@ function restoreFormState() {
   syncModeRows();
   syncCustomInputs();
 }
-$("task-name").addEventListener("input", () => { saveFormState(); syncPresetChips(); });
+$("task-name").addEventListener("input", () => {
+  saveFormState(); syncPresetChips();
+  if (charLen($("task-name").value.trim()) <= 20) $("start-error").textContent = "";
+});
 $("task-sets").addEventListener("change", () => { saveFormState(); syncPresetChips(); });
 restoreFormState();
 updatePreview();
