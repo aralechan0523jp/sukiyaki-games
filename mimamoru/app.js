@@ -2812,7 +2812,7 @@ async function loadMotibe() {
         <div class="card motibe-stat"><div class="motibe-big">今週 ${fmtTotal(weekSec) || "0分"}</div><div class="muted">${diffText}</div></div>
       </div>
       <div class="card">
-        <h2>今週の記録 <button type="button" id="btn-week-start-motibe" class="mini">${weekStartDow() === 1 ? "月曜始まり" : "日曜始まり"}</button></h2>
+        <h2 class="motibe-head">今週の記録 <button type="button" id="btn-week-start-motibe" class="mini">${weekStartDow() === 1 ? "月曜始まり" : "日曜始まり"}</button></h2>
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card">

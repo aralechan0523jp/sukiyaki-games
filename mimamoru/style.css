@@ -872,3 +872,6 @@ body.dark .goal-toggle.on { background: #ec4899; color: #fff; }
 .goal-input input { width: 72px; text-align: right; }
 
 .streak-cactus { height: 34px; vertical-align: -8px; }
+
+.motibe-head { display: flex; justify-content: space-between; align-items: center; }
+.motibe-head .mini { width: auto; }
