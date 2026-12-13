@@ -263,13 +263,13 @@ body.dark .tinted {
 .cal-title { font-weight: 700; font-size: 15px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .cal-week { text-align: center; font-size: 11px; color: #6b7280; margin-bottom: 2px; }
-.cal-week .sun { color: #dc2626; }
-.cal-week .sat { color: #2563eb; }
+.cal-week .sun { color: #38bdf8; }
+.cal-week .sat { color: #ec4899; }
 .cal-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 46px; padding: 4px 1px; background: #f3f4f6; border: 1px solid transparent; border-radius: 9px; color: inherit; font: inherit; cursor: pointer; margin: 0; width: auto; }
 .cal-cell.empty { pointer-events: none; background: transparent; }
 .cal-num { font-size: 14px; font-weight: 600; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center; }
-.cal-num.sun { color: #dc2626; }
-.cal-num.sat { color: #2563eb; }
+.cal-num.sun { color: #38bdf8; }
+.cal-num.sat { color: #ec4899; }
 .cal-cell.today .cal-num { background: #ec4899; color: #fff; }
 .cal-cell.selected { background: rgba(236, 72, 153, .14); border-color: rgba(236, 72, 153, .55); }
 .cal-sum { font-size: 9px; color: #db2777; min-height: 11px; white-space: nowrap; }
