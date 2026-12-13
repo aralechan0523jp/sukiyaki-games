@@ -2816,8 +2816,8 @@ async function loadMotibe() {
       <div class="card">
         <h2>今月の記録</h2>
         <div class="motibe-row"><span>合計</span><span>${fmtTotal(monthSec) || "0分"}・${monthRows.length}回</span></div>
-        <div class="motibe-row"><span>離脱</span><span>${monthStat.hidden}回・${fmtTotal(monthStat.hiddenSec) || "0分"}</span></div>
-        <div class="motibe-row"><span>停止</span><span>${monthStat.pauses}回・${fmtTotal(monthStat.pauseSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>離脱</span><span>${monthStat.hidden}回・${fmtHMS(monthStat.hiddenSec)}</span></div>
+        <div class="motibe-row"><span>停止</span><span>${monthStat.pauses}回・${fmtHMS(monthStat.pauseSec)}</span></div>
         <div class="motibe-row"><span>サボり</span><span>${monthStat.gap}回</span></div>
       </div>
       <div class="card">
@@ -2825,8 +2825,8 @@ async function loadMotibe() {
         <div class="motibe-row"><span>累計</span><span>${fmtTotal(totalSec) || "0分"}・${rows.length}回</span></div>
         <div class="motibe-row"><span>🌵サボらんかった（減点なし）</span><span>${perfectCount}回</span></div>
         <div class="motibe-row"><span>最長連続</span><span>${longest}日</span></div>
-        <div class="motibe-row"><span>離脱</span><span>${allStat.hidden}回・${fmtTotal(allStat.hiddenSec) || "0分"}</span></div>
-        <div class="motibe-row"><span>停止</span><span>${allStat.pauses}回・${fmtTotal(allStat.pauseSec) || "0分"}</span></div>
+        <div class="motibe-row"><span>離脱</span><span>${allStat.hidden}回・${fmtHMS(allStat.hiddenSec)}</span></div>
+        <div class="motibe-row"><span>停止</span><span>${allStat.pauses}回・${fmtHMS(allStat.pauseSec)}</span></div>
         <div class="motibe-row"><span>サボり</span><span>${allStat.gap}回</span></div>
       </div>`;
     const wsBtn = $("btn-week-start-motibe");
@@ -2933,3 +2933,11 @@ $("btn-goal-back").addEventListener("click", () => {
   $("btn-goal-edit").closest(".card").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 });
+
+function fmtHMS(sec) {
+  sec = Math.round(sec || 0);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  if (h > 0) return `${h}時間${m}分${s}秒`;
+  if (m > 0) return `${m}分${s}秒`;
+  return `${s}秒`;
+}
