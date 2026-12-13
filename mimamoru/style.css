@@ -279,6 +279,8 @@ body.dark .cal-sum { color: #db2777; }
 body.dark .cal-cell.selected { background: rgba(236, 72, 153, .35); }
 .cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
 .cal-today { font-weight: 700; font-size: 14px; }
+.cal-week-summary { font-size: 12px; color: #6b7280; margin-top: 4px; }
+body.dark .cal-week-summary { color: #9ca3af; }
 .cal-foot button { width: auto; margin: 0; padding: 1px 8px; font-size: 11px; border-radius: 999px; line-height: 1.5; }
 .row-leave { font-size: 10px; margin-top: -2px; line-height: 1.5; }
 .hist-filter input[type="date"] { width: 100%; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
@@ -825,3 +827,5 @@ body.dark .modal-btns button { background: none; }
 
 /* 離脱チップは左揃えで折り返す */
 .row-leave { display: flex; flex-wrap: wrap; gap: 3px 4px; }
+body.dark .modal-btns button { color: #38bdf8; }
+body.dark .modal-btns button:disabled { color: #6b7280; }
