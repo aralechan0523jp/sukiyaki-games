@@ -875,3 +875,23 @@ body.dark .goal-toggle.on { background: #ec4899; color: #fff; }
 
 .motibe-head { display: flex; justify-content: space-between; align-items: center; }
 .motibe-head .mini { width: auto; }
+
+.perfect-row { background: rgba(236,72,153,.14); border-radius: 999px; padding: 6px 12px; margin: 4px -12px; font-weight: 800; }
+body.role-sup .perfect-row { background: rgba(14,165,233,.16); }
+body.dark .perfect-row { background: rgba(236,72,153,.22); }
+body.dark.role-sup .perfect-row { background: rgba(14,165,233,.24); }
+
+.perfect-row { background: transparent; color: #15803d; text-shadow: 0 0 8px rgba(34,197,94,.55); }
+body.role-sup .perfect-row { background: transparent; }
+body.dark .perfect-row { background: transparent; color: #bbf7d0; text-shadow: 0 0 8px rgba(34,197,94,.95), 0 0 20px rgba(34,197,94,.65); }
+body.dark.role-sup .perfect-row { background: transparent; }
+
+.streak-cactus { margin-right: 10px; }
+.streak-num { color: #dc2626; text-shadow: 0 0 8px rgba(239,68,68,.55); }
+body.dark .streak-num { color: #fecaca; text-shadow: 0 0 8px rgba(239,68,68,.95), 0 0 20px rgba(239,68,68,.65); }
+
+/* 統計カードの色（サボらん=ピンク、見守り=青） */
+#motibe-body .card { background: rgba(236,72,153,.08); border-color: rgba(236,72,153,.35); }
+body.role-sup #motibe-body .card { background: rgba(14,165,233,.08); border-color: rgba(14,165,233,.35); }
+body.dark #motibe-body .card { background: rgba(236,72,153,.13); border-color: rgba(236,72,153,.45); }
+body.dark.role-sup #motibe-body .card { background: rgba(14,165,233,.13); border-color: rgba(14,165,233,.45); }
