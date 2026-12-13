@@ -2944,3 +2944,16 @@ function fmtHMS(sec) {
   if (m > 0) return `${m}分${s}秒`;
   return `${s}秒`;
 }
+
+$("btn-delete-account").addEventListener("click", async () => {
+  if (!window.confirm("アカウントと記録・ペアが全部消えます。\n戻れませんが、リセットしますか？")) return;
+  if (!window.confirm("本当に削除しますか？")) return;
+  const { error } = await sb.rpc("delete_my_account");
+  if (error) { alert(`削除できませんでした: ${error.message}`); return; }
+  currentTab = "timer";
+  stopTimers();
+  await releaseWakeLock();
+  if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+  await sb.auth.signOut();
+  alert("アカウントを削除しました。");
+});
