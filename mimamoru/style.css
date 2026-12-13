@@ -16,7 +16,7 @@ body {
   touch-action: manipulation;
 }
 input, textarea { -webkit-user-select: text; user-select: text; }
-html, body { overscroll-behavior: none; }
+html, body { overscroll-behavior: none; overflow-x: hidden; }
 body.locked { overflow: hidden; }
 
 main {
@@ -40,9 +40,10 @@ h2 { font-size: 15px; margin: 24px 0 8px; }
 p, li { font-size: 14px; }
 
 .card {
+  min-width: 0;
   border: 1px solid #e5e7eb;
   border-radius: 16px;
-  padding: 16px 8px;
+  padding: 16px;
   margin-bottom: 16px;
 }
 
@@ -215,10 +216,10 @@ body.dark button.sound-chip { background: transparent; color: #9ca3af; border: n
 .hist-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tinted {
   /* カードの枠いっぱいまで横に伸ばす（角は四角） */
-  margin-left: -8px;
-  margin-right: -8px;
-  padding-left: 8px;
-  padding-right: 8px;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding-left: 16px;
+  padding-right: 16px;
   background: color-mix(in srgb, var(--tint, transparent) 10%, transparent);
 }
 body.dark .tinted {
@@ -256,6 +257,7 @@ body.dark .tinted {
 .custom-min { margin-top: 6px; }
 .hist-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 /* 履歴カレンダー */
+.cal { margin-left: -8px; margin-right: -8px; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .cal-head button { margin: 0; }
 .cal-title { font-weight: 700; font-size: 15px; }
@@ -358,7 +360,7 @@ body.working #account-label { pointer-events: none; opacity: .45; }
 /* 横画面（高さの低い画面／タブレットの横向き）: タイマーを左・操作ボタンを右に並べ、リングは画面の高さに合わせて縮める */
 @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
   main { max-width: 860px; display: flex; flex-wrap: wrap; align-items: center; padding-top: 10px; padding-bottom: 16px; }
-  main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; }
+  main > :not(h1.logo):not(.theme-row) { flex-basis: 100%; min-width: 0; }
   h1.logo { margin: 0; }
   h1.logo .logo-banner { width: auto; height: 52px; }
   .theme-row { flex: 1; margin: 0 0 0 14px; }
@@ -577,7 +579,7 @@ body.dark button.set-row.logout { color: #f87171; }
 .live-card {
   border: 1px solid #e5e7eb;
   border-radius: 20px;
-  padding: 16px 8px;
+  padding: 16px;
   margin-bottom: 12px;
 }
 body.dark .live-card { border-color: #2a2a33; background: #14141b; }
@@ -635,9 +637,8 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 #history-performer .row-leave,
 #history-supervisor .row-leave { padding-bottom: 7px; }
 #history-performer .hist-item,
-#history-supervisor .tinted { border-bottom: 1px solid rgba(128,128,128,.18); }
-#history-performer .hist-item:last-child,
-#history-supervisor .tinted:last-child { border-bottom: none; }
+#history-supervisor .hist-item { border-bottom: 1px solid rgba(128,128,128,.18); }
+#history-performer .hist-item:last-child { border-bottom: none; }
 
 /* サイクルバッジのピクトグラム */
 .badge.cycle {
