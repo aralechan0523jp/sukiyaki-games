@@ -340,13 +340,21 @@ async function fetchMonthTotals(kind) {
 }
 /* 今週（日曜はじまり、カレンダーの並びに合わせる）の合計と連続日数。
    今日まだ記録がなくても昨日まで続いていれば連続は途切れない扱い。 */
+function weekStartDow() {
+  return localStorage.getItem("mimamoru-week-start") === "1" ? 1 : 0;
+}
+function weekStartDate(today) {
+  const diff = (today.getDay() - weekStartDow() + 7) % 7;
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate() - diff);
+}
 function weekAndStreak(st) {
   const recent = st.recent || {};
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let weekSec = 0;
   for (let i = 0; i < 7; i++) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + i);
+    const ws = weekStartDate(today);
+    const d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i);
     weekSec += recent[dayKeyLocal(d.toISOString())] || 0;
   }
   let streak = 0;
@@ -363,7 +371,15 @@ function renderCalendar(kind) {
   const st = calState[kind];
   const selected = kind === "perf" ? perfHistDate : supHistDate;
   $("cal-title-" + kind).textContent = `${st.y}年${st.m + 1}月`;
-  const firstDow = new Date(st.y, st.m, 1).getDay();
+  const dowNames = ["日", "月", "火", "水", "木", "金", "土"];
+  const headEl = $("cal-weekhead-" + kind);
+  if (headEl) {
+    headEl.innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const dow = (weekStartDow() + i) % 7;
+      return `<span class="${dow === 0 ? "sun" : dow === 6 ? "sat" : ""}">${dowNames[dow]}</span>`;
+    }).join("");
+  }
+  const firstDow = (new Date(st.y, st.m, 1).getDay() - weekStartDow() + 7) % 7;
   const daysInMonth = new Date(st.y, st.m + 1, 0).getDate();
   const todayKey = dayKeyLocal(new Date().toISOString());
   let html = "";
@@ -2690,7 +2706,7 @@ async function loadMotibe() {
     const keyOf = (d) => dayKeyLocal(d.toISOString());
     const todaySec = byDay[keyOf(today)] || 0;
     // 今週（日曜はじまり）と先週
-    const sunday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+    const sunday = weekStartDate(today);
     const weekDays = [];
     let weekSec = 0, lastWeekSec = 0;
     for (let i = 0; i < 7; i++) {
@@ -2725,24 +2741,31 @@ async function loadMotibe() {
         if (sessionScore(stats[id]) >= evalSettings.rankS) sCount += 1;
       }
     }
-    const goalMin = parseInt(localStorage.getItem("mimamoru-goal-min") || "60", 10) || 60;
-    const weekGoalMin = parseInt(localStorage.getItem("mimamoru-goal-week-min") || "300", 10) || 300;
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
     }, 0);
-    const goalSec = goalMin * 60;
-    const pct = Math.min(100, Math.round(todaySec / goalSec * 100));
-    const maxBar = Math.max(goalSec, ...weekDays.map((w) => w.sec), 1);
+    const goals = loadGoals();
+    const goalRows = [
+      { key: "day", label: "今日", sec: todaySec, max: 1440 },
+      { key: "week", label: "今週", sec: weekSec, max: 10080 },
+      { key: "month", label: "今月", sec: monthSec, max: 44640 },
+    ];
+    const maxBar = Math.max(goals.day.min * 60, ...weekDays.map((w) => w.sec), 1);
     const dowLabel = ["日", "月", "火", "水", "木", "金", "土"];
     const diffMin = Math.round((weekSec - lastWeekSec) / 60);
     const diffText = diffMin === 0 ? "先週と同じ" : `先週より ${diffMin > 0 ? "+" : ""}${diffMin}分`;
     const goalHtml = performer ? `
       <div class="card">
-        <h2>今日の目標 <button type="button" id="btn-goal" class="mini">変更</button></h2>
-        <div class="motibe-big">${fmtTotal(todaySec) || "0分"} <span class="muted">/ ${goalMin}分</span></div>
-        <div class="motibe-bar"><i style="width:${pct}%"></i></div>
-        <p class="note">${todaySec >= goalSec ? "達成！🎉" : `あと${fmtTotal(goalSec - todaySec)}で達成`}</p>
+        <h2>目標</h2>
+        ${goalRows.map((r) => {
+          const g = goals[r.key];
+          const pct = Math.min(100, Math.round(r.sec / (g.min * 60) * 100));
+          return `<div class="goal-row${g.on ? "" : " off"}">
+            <div class="goal-head"><span>${r.label}${g.on ? `　<button type="button" class="goal-val" data-goal-edit="${r.key}">${fmtTotal(r.sec) || "0分"} / ${fmtTotal(g.min * 60)}</button>` : ""}</span><button type="button" class="goal-toggle${g.on ? " on" : ""}" data-goal-toggle="${r.key}">${g.on ? "ON" : "OFF"}</button></div>
+            ${g.on ? `<div class="motibe-bar"><i style="width:${pct}%"></i></div><p class="note">${r.sec >= g.min * 60 ? "達成！🎉" : `あと${fmtTotal(g.min * 60 - r.sec)}で達成`}</p>` : ""}
+          </div>`;
+        }).join("")}
       </div>` : `
       <div class="card">
         <h2>今日の合計</h2>
@@ -2751,18 +2774,12 @@ async function loadMotibe() {
     $("motibe-body").innerHTML = `
       ${!performer && supPartners.length >= 2 ? `<div class="motibe-filter"><select id="motibe-person" class="person-select" aria-label="表示する人を選ぶ">${[...supPartners, { id: "", name: "全員" }].map((p) => `<option value="${p.id}"${p.id === (supFilterPerformer || "") ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>` : ""}
       ${goalHtml}
-      ${performer ? `<div class="card">
-        <h2>今週の目標 <button type="button" id="btn-goal-week" class="mini">変更</button></h2>
-        <div class="motibe-big">${fmtTotal(weekSec) || "0分"} <span class="muted">/ ${weekGoalMin}分</span></div>
-        <div class="motibe-bar"><i style="width:${Math.min(100, Math.round(weekSec / (weekGoalMin * 60) * 100))}%"></i></div>
-        <p class="note">${weekSec >= weekGoalMin * 60 ? "達成！🎉" : `あと${fmtTotal(weekGoalMin * 60 - weekSec)}で達成`}</p>
-      </div>` : ""}
       <div class="motibe-grid">
         <div class="card motibe-stat"><div class="motibe-big">🔥 ${streak}日</div><div class="muted">連続</div></div>
         <div class="card motibe-stat"><div class="motibe-big">今週 ${fmtTotal(weekSec) || "0分"}</div><div class="muted">${diffText}</div></div>
       </div>
       <div class="card">
-        <h2>今週の記録</h2>
+        <h2>今週の記録 <button type="button" id="btn-week-start-motibe" class="mini">${weekStartDow() === 1 ? "月曜始まり" : "日曜始まり"}</button></h2>
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card">
@@ -2772,32 +2789,59 @@ async function loadMotibe() {
         <div class="motibe-row"><span>最長連続</span><span>${longest}日</span></div>
         <div class="motibe-row"><span>今月の合計</span><span>${fmtTotal(monthSec) || "0分"}</span></div>
       </div>`;
+    const wsBtn = $("btn-week-start-motibe");
+    if (wsBtn) wsBtn.addEventListener("click", () => { toggleWeekStart(); loadMotibe(); });
     const personSel = $("motibe-person");
-    if (personSel) personSel.addEventListener("change", () => {
+    if (personSel) personSel.addEventListener("change", async () => {
       supFilterPerformer = personSel.value;
       if (personSel.value) localStorage.setItem("mimamoru-sup-filter", personSel.value);
       else localStorage.removeItem("mimamoru-sup-filter");
+      supHistPage = 0;
+      calState.sup.all = {};
       loadMotibe();
+      await refreshCalendar("sup");
+      await loadSupervisor();
     });
-    const weekGoalBtn = $("btn-goal-week");
-    if (weekGoalBtn) weekGoalBtn.addEventListener("click", async () => {
-      const v = await promptModal("1週間の目標（分）", String(weekGoalMin), 5);
+    document.querySelectorAll("[data-goal-toggle]").forEach((b) => b.addEventListener("click", () => {
+      const g = loadGoals();
+      g[b.dataset.goalToggle].on = !g[b.dataset.goalToggle].on;
+      localStorage.setItem("mimamoru-goals", JSON.stringify(g));
+      loadMotibe();
+    }));
+    document.querySelectorAll("[data-goal-edit]").forEach((b) => b.addEventListener("click", async () => {
+      const row = goalRows.find((r) => r.key === b.dataset.goalEdit);
+      const g = loadGoals();
+      const v = await promptModal(`${row.label}の目標（分）`, String(g[row.key].min), 5);
       if (v === null) return;
       const n = parseInt(v, 10);
-      if (!Number.isFinite(n) || n < 1 || n > 10080) { alert("1〜10080分の数字で入力してください。"); return; }
-      localStorage.setItem("mimamoru-goal-week-min", String(n));
+      if (!Number.isFinite(n) || n < 1 || n > row.max) { alert(`1〜${row.max}分の数字で入力してください。`); return; }
+      g[row.key].min = n;
+      localStorage.setItem("mimamoru-goals", JSON.stringify(g));
       loadMotibe();
-    });
-    const goalBtn = $("btn-goal");
-    if (goalBtn) goalBtn.addEventListener("click", async () => {
-      const v = await promptModal("1日の目標（分）", String(goalMin), 4);
-      if (v === null) return;
-      const n = parseInt(v, 10);
-      if (!Number.isFinite(n) || n < 1 || n > 1440) { alert("1〜1440分の数字で入力してください。"); return; }
-      localStorage.setItem("mimamoru-goal-min", String(n));
-      loadMotibe();
-    });
+    }));
   } finally {
     motibeLoading = false;
   }
+}
+
+function syncWeekStartNote() {
+  const el = $("week-start-note");
+  if (el) el.textContent = (weekStartDow() === 1 ? "月曜" : "日曜") + " ›";
+}
+async function toggleWeekStart() {
+  localStorage.setItem("mimamoru-week-start", weekStartDow() === 1 ? "0" : "1");
+  syncWeekStartNote();
+  renderCalendar("perf");
+  renderCalendar("sup");
+}
+$("btn-week-start").addEventListener("click", toggleWeekStart);
+syncWeekStartNote();
+
+function loadGoals() {
+  const def = { day: { on: true, min: 60 }, week: { on: true, min: 300 }, month: { on: false, min: 1200 } };
+  try {
+    const saved = JSON.parse(localStorage.getItem("mimamoru-goals") || "null");
+    if (saved) for (const k of Object.keys(def)) if (saved[k]) def[k] = { on: !!saved[k].on, min: saved[k].min || def[k].min };
+  } catch (e) { /* 壊れていたら初期値 */ }
+  return def;
 }

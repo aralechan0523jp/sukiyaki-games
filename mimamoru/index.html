@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261214a">
+<link rel="stylesheet" href="style.css?v=20261214b">
 </head>
 <body>
 <main>
@@ -250,7 +250,7 @@
             <span class="cal-title" id="cal-title-perf"></span>
             <button type="button" class="mini" data-calnav-perf="1">＞</button>
           </div>
-          <div class="cal-grid cal-week"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+          <div class="cal-grid cal-week" id="cal-weekhead-perf"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
           <div class="cal-grid" id="cal-days-perf"></div>
           <div class="cal-foot">
             <span class="cal-today" id="cal-today-perf"></span>
@@ -281,15 +281,15 @@
     </div>
 
     <div class="tab-panel hidden" id="panel-sup-history">
+      <div id="sup-person-filter" class="person-filter hidden"></div>
       <div class="card">
-        <div id="sup-person-filter" class="eval-mode-seg hidden"></div>
         <div class="cal">
           <div class="cal-head">
             <button type="button" class="mini" data-calnav-sup="-1">＜</button>
             <span class="cal-title" id="cal-title-sup"></span>
             <button type="button" class="mini" data-calnav-sup="1">＞</button>
           </div>
-          <div class="cal-grid cal-week"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+          <div class="cal-grid cal-week" id="cal-weekhead-sup"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
           <div class="cal-grid" id="cal-days-sup"></div>
           <div class="cal-foot">
             <span class="cal-today" id="cal-today-sup"></span>
@@ -328,6 +328,7 @@
       <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span><span class="set-note">機種変更に備える</span></button>
       <button type="button" id="btn-switch-account" class="set-row hidden"><span>既存アカウントに切り替える</span><span class="set-note">メールでログイン</span></button>
+      <button type="button" id="btn-week-start" class="set-row"><span>週の始まり</span><span class="set-note" id="week-start-note">日曜 ›</span></button>
       <button type="button" id="btn-preset-edit" class="set-row"><span>プリセット編集</span><span class="set-note">🍓🍅🍎 ›</span></button>
       <button type="button" id="btn-eval-edit" class="set-row hidden"><span>評価設定</span><span class="set-note">ランク ›</span></button>
       <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
@@ -361,6 +362,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261214a"></script>
+<script src="app.js?v=20261214b"></script>
 </body>
 </html>

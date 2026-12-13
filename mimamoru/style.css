@@ -792,13 +792,13 @@ body.role-sup .cal-sum { color: #0284c7; }
 body.dark.role-sup .cal-sum { color: #0284c7; }
 
 /* 見守り履歴の人切替（プルダウン） */
-#sup-person-filter { margin: 2px 0 8px; }
-#sup-person-filter .person-select {
-  width: auto; max-width: 100%; padding: 5px 28px 5px 12px; border-radius: 999px;
-  font-size: 13px; line-height: 1.4; border: 1px solid #0ea5e9; color: #0284c7;
+.person-filter { margin: 0 0 16px; }
+.person-select {
+  width: 100%; padding: 8px 32px 8px 14px; border-radius: 999px;
+  font-size: 14px; line-height: 1.4; border: 1px solid #0ea5e9; color: #0284c7;
   background: transparent; font-weight: 700;
 }
-body.dark #sup-person-filter .person-select { color: #38bdf8; }
+body.dark .person-select { color: #38bdf8; }
 
 /* ペア一覧: 見出し＋名前は1行省略 */
 .pair-head { font-size: 13px; color: #6b7280; margin: 14px 0 2px; }
@@ -853,4 +853,16 @@ body.role-sup .motibe-barv.today { background: #0ea5e9; }
 body.dark .motibe-dow { color: #9ca3af; }
 .motibe-row { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; }
 
-.motibe-filter { margin: 0 0 16px; text-align: left; }
+.motibe-filter { margin: 0 0 16px; }
+
+.goal-row { padding: 8px 0; border-bottom: 1px solid rgba(128,128,128,.18); }
+.goal-row:last-child { border-bottom: none; }
+.goal-row.off { color: #6b7280; }
+body.dark .goal-row.off { color: #9ca3af; }
+.goal-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 700; }
+.goal-val { font: inherit; background: none; border: none; padding: 0; color: inherit; text-decoration: underline dotted; }
+body.dark .goal-val { background: none; color: inherit; }
+.goal-toggle { border: 1px solid rgba(128,128,128,.4); background: transparent; color: #6b7280; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-weight: 700; }
+.goal-toggle.on { background: #ec4899; border-color: #ec4899; color: #fff; }
+body.dark .goal-toggle { background: transparent; color: #9ca3af; }
+body.dark .goal-toggle.on { background: #ec4899; color: #fff; }
