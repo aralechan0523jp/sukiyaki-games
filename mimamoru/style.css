@@ -16,7 +16,7 @@ body {
   touch-action: manipulation;
 }
 input, textarea { -webkit-user-select: text; user-select: text; }
-html, body { overscroll-behavior: none; overflow-x: hidden; }
+html, body { overscroll-behavior: none; overflow-x: clip; }
 body.locked { overflow: hidden; }
 
 main {
