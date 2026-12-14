@@ -1006,3 +1006,5 @@ body.dark .done-card{background:#1f2937;color:#fff}
 .done-cactus{font-size:44px}
 .done-title{font-size:22px;font-weight:800;margin:10px 0 18px}
 #btn-done-ok{background:#ec4899;color:#fff;border:none;border-radius:999px;padding:10px 0;width:100%;font-weight:700}
+
+.auto-advance-row .goal-switch{margin-top:0}
