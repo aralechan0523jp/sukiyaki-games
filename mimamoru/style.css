@@ -969,3 +969,5 @@ body.dark .topbar{background:rgba(0,0,0,.25)}
 body.flashing .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 .person-filter,.motibe-filter{position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:39;padding:6px 0;background:rgba(255,255,255,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body.dark .person-filter,body.dark .motibe-filter{background:rgba(0,0,0,.25)}
+
+.auto-advance-row{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px;font-size:14px;font-weight:700}

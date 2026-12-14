@@ -1250,7 +1250,7 @@ function renderTimer() {
   $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
   if (remaining > 0) flashDismissed = false;
-  if (remaining <= 0 && s.status === "running") startFlash();
+  if (remaining <= 0 && s.status === "running") { startFlash(); scheduleAutoAdvance("btn-finish"); }
   else if (s.status !== "running") stopFlash();
   // 画面を暗くしない仕組み（Wake Lock）が外れていたら取り直す
   // ※ここの else で stopFlash() を呼ぶと、開始したばかりの点滅・音が即止まってしまう
@@ -1788,6 +1788,19 @@ async function startFocusSession(task, minutes) {
   return { row };
 }
 
+function autoAdvanceOn() { return localStorage.getItem("mimamoru-auto-advance") === "1"; }
+function renderAutoAdvance() { document.querySelectorAll(".btn-auto-advance").forEach((b) => b.classList.toggle("on", autoAdvanceOn())); }
+document.querySelectorAll(".btn-auto-advance").forEach((b) => b.addEventListener("click", () => {
+  localStorage.setItem("mimamoru-auto-advance", autoAdvanceOn() ? "0" : "1");
+  if (!autoAdvanceOn() && autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
+  renderAutoAdvance();
+}));
+renderAutoAdvance();
+let autoAdvanceTimer = null;
+function scheduleAutoAdvance(btnId) {
+  if (!autoAdvanceOn() || autoAdvanceTimer) return;
+  autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; $(btnId).click(); }, 5000);
+}
 $("btn-start").addEventListener("click", async () => {
   primeAudio();
   $("start-error").textContent = "";
@@ -1852,6 +1865,8 @@ $("btn-resume").addEventListener("click", async () => {
 });
 
 $("btn-finish").addEventListener("click", async () => {
+  if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
+  if (!currentSession) return;
   $("timer-error").textContent = "";
   const finishedSessionId = currentSession.id;
   const { error } = await sb.rpc("finish_session", { p_session_id: currentSession.id });
@@ -1950,6 +1965,7 @@ function renderBreak() {
     $("break-status").textContent = "休憩が終わりました。ボタンを押して次へ進んでください。";
     markBreakEnded();
     startFlash();
+    scheduleAutoAdvance("btn-break-next");
   } else {
     flashDismissed = false;
     $("break-status").textContent = "";
@@ -1963,6 +1979,7 @@ function endBreakView() {
 }
 
 $("btn-break-next").addEventListener("click", async () => {
+  if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   primeAudio();
   markBreakEnded();
   const cyc = loadCycle();
@@ -1971,7 +1988,7 @@ $("btn-break-next").addEventListener("click", async () => {
   if (cyc.breakIsLong) {
     saveCycle(null);
     $("timer-idle").classList.remove("hidden");
-    alert(cyc.single ? "完了です。おつかれさまでした。" : "サイクル完了です。おつかれさまでした。");
+    if (!autoAdvanceOn()) alert(cyc.single ? "完了です。おつかれさまでした。" : "サイクル完了です。おつかれさまでした。");
     await loadPerformer();
     return;
   }
