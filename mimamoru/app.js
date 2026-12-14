@@ -273,6 +273,7 @@ async function fetchLeaveStats(sessionIds) {
 
 /* ---------- 履歴の日付しぼり込み ---------- */
 let perfHistDate = "";
+let perfHistPage = 0;
 let supHistDate = "";
 function dayRange(dateStr) {
   const d0 = new Date(`${dateStr}T00:00:00`);
@@ -407,6 +408,7 @@ function renderCalendar(kind) {
       const key = el.getAttribute(`data-calday-${kind}`);
       if (kind === "perf") {
         perfHistDate = perfHistDate === key ? "" : key;
+        perfHistPage = 0;
         $("hist-all-perf").classList.toggle("hidden", !perfHistDate);
         await loadPerformer();
       } else {
@@ -437,6 +439,7 @@ for (const kind of ["perf", "sup"]) {
 }
 $("hist-all-perf").addEventListener("click", async () => {
   perfHistDate = "";
+  perfHistPage = 0;
   $("hist-all-perf").classList.add("hidden");
   await loadPerformer();
 });
@@ -828,13 +831,17 @@ async function loadPerformer() {
     const { d0, d1 } = dayRange(perfHistDate);
     hq = hq.gte("started_at", d0).lt("started_at", d1).limit(100);
   } else {
-    hq = hq.limit(20);
+    hq = hq.limit(100);
   }
   const { data: hist } = await hq;
   const box = $("history-performer");
   if (hist && hist.length > 0) {
     const rankStats = await fetchLeaveStats(hist.map((s) => s.id));
-    box.innerHTML = hist.map((s) => `
+    const pages = Math.ceil(hist.length / 10);
+    if (perfHistPage >= pages) perfHistPage = pages - 1;
+    if (perfHistPage < 0) perfHistPage = 0;
+    const pageItems = hist.slice(perfHistPage * 10, perfHistPage * 10 + 10);
+    box.innerHTML = pageItems.map((s) => `
       <div class="hist-item tinted" data-hist-perf="${s.id}"${colorTint(s)}>
         <div class="row oneline">
           <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
@@ -843,6 +850,13 @@ async function loadPerformer() {
         </div>
         ${leaveSummaryHtml(rankStats[s.id])}
       </div>`).join("");
+    if (pages > 1) {
+      box.innerHTML += `<div class="pager"><button type="button" class="mini" data-perf-page="-1"${perfHistPage === 0 ? " disabled" : ""}>前へ</button><span class="muted">${perfHistPage + 1} / ${pages}</span><button type="button" class="mini" data-perf-page="1"${perfHistPage >= pages - 1 ? " disabled" : ""}>次へ</button></div>`;
+      box.querySelectorAll("[data-perf-page]").forEach((b) => b.addEventListener("click", async () => {
+        perfHistPage += Number(b.dataset.perfPage);
+        await loadPerformer();
+      }));
+    }
     const abandonedCount = hist.filter((s) => s.status === "abandoned").length;
     if (abandonedCount > 0) {
       box.innerHTML += `<div class="pager"><span class="muted">中断の記録 ${abandonedCount}件</span><button type="button" class="mini" id="btn-hide-abandoned-perf">中断を全部隠す</button></div>`;
@@ -1850,6 +1864,7 @@ async function startSession() {
 let countdownTimer = null;
 function endCountdownUI() {
   $("btn-pause").disabled = false;
+  $("ring-prog").style.transition = "";
 }
 $("btn-start").addEventListener("click", () => {
   primeAudio();
@@ -1867,20 +1882,20 @@ $("btn-start").addEventListener("click", () => {
   $("btn-resume").classList.add("hidden");
   $("btn-finish").classList.remove("hidden");
   $("btn-finish").disabled = true;
-  let n = 5;
+  $("ring-prog").style.transition = "none";
+  const startedAt = Date.now();
   const render = () => {
-    $("timer-text").textContent = n;
-    $("ring-prog").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - n / 5));
-  };
-  render();
-  countdownTimer = setInterval(() => {
-    n--;
-    if (n <= 0) {
+    const remainMs = Math.max(0, 5000 - (Date.now() - startedAt));
+    $("timer-text").textContent = Math.ceil(remainMs / 1000);
+    $("ring-prog").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - remainMs / 5000));
+    if (remainMs <= 0) {
       clearInterval(countdownTimer); countdownTimer = null;
       endCountdownUI();
       startSession();
-    } else render();
-  }, 1000);
+    }
+  };
+  render();
+  countdownTimer = setInterval(render, 50);
 });
 
 $("btn-pause").addEventListener("click", async () => {
