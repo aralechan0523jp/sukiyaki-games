@@ -1882,20 +1882,24 @@ $("btn-start").addEventListener("click", () => {
   $("btn-resume").classList.add("hidden");
   $("btn-finish").classList.remove("hidden");
   $("btn-finish").disabled = true;
-  $("ring-prog").style.transition = "none";
-  const startedAt = Date.now();
-  const render = () => {
-    const remainMs = Math.max(0, 5000 - (Date.now() - startedAt));
-    $("timer-text").textContent = Math.ceil(remainMs / 1000);
-    $("ring-prog").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - remainMs / 5000));
-    if (remainMs <= 0) {
+  const ring = $("ring-prog");
+  ring.style.transition = "none";
+  ring.style.strokeDashoffset = "0";
+  void ring.getBoundingClientRect();
+  ring.style.transition = "stroke-dashoffset 5s linear";
+  ring.style.strokeDashoffset = String(CIRCUMFERENCE);
+  let n = 5;
+  $("timer-text").textContent = n;
+  countdownTimer = setInterval(() => {
+    n--;
+    if (n <= 0) {
       clearInterval(countdownTimer); countdownTimer = null;
       endCountdownUI();
       startSession();
+    } else {
+      $("timer-text").textContent = n;
     }
-  };
-  render();
-  countdownTimer = setInterval(render, 50);
+  }, 1000);
 });
 
 $("btn-pause").addEventListener("click", async () => {
