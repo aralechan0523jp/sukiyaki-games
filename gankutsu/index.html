@@ -9254,8 +9254,11 @@ function applyWorld(w) {
   torches = (w.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
   fences = []; fenceMap = {}; (w.fn || []).forEach(function (a) { addFence(a[0], a[1], a[2], a[3]); });
   traps = (w.tr || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2], maxhp: TRAP_HP, sprung: !!a[3], victim: null, victimKind: null, stopT: 0, hurtT: 0 }; });
-  // 自分がかかっていたトラバサミが消えていたら解放
-  if (player && player.trappedBy && !traps.some(function (t) { return t.tx === player.trappedBy.tx && t.ty === player.trappedBy.ty; })) player.trappedBy = null;
+  // 自分がかかっていたトラバサミが消えていたら解放。
+  // ただし踏んだ直後は、ホストがまだ罠を登録していないスナップショットが届くことがあるので2秒の猶予を持つ
+  // （猶予なしだと、置いてすぐ踏んだ時にダメージだけ受けて止まらなくなる）
+  if (player && player.trappedBy && Date.now() - (player.trapAt || 0) > 2000 &&
+      !traps.some(function (t) { return t.tx === player.trappedBy.tx && t.ty === player.trappedBy.ty; })) player.trappedBy = null;
   if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
   smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
@@ -9927,6 +9930,7 @@ setInterval(function () {
   if (state === 'play' && player && NET.myRef) {
     var tk = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(selKey) ? 'sword' : (selKey === 'lantern' ? 'lantern' : (isPickKey(selKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチを持っていることを全員へ同期する（フライパン優先）
     NET.myRef.update({
+      name: myName, char: myCharIdx,
       x: Math.round(player.x), y: Math.round(player.y), fx: player.face.x, fy: player.face.y,
       hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, mhu: (typeof pMaxHu === 'function') ? pMaxHu() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
       downT: Math.round(player.downT * 10) / 10, reviveP: player.down ? Math.round(player.reviveT / REVIVE_TIME * 100) / 100 : 0,
@@ -9934,7 +9938,7 @@ setInterval(function () {
       tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(selKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
     });
   } else if (NET.pubCount % 20 === 0 && NET.myRef) {
-    NET.myRef.update({ lastSeen: Date.now() });
+    NET.myRef.update({ name: myName, char: myCharIdx, lastSeen: Date.now() });
   }
   netTickReviveTarget();
   netTickWakeTarget();
@@ -9957,6 +9961,7 @@ setInterval(function () {
     NET.roomRef.child('thp').update(upd2);
   }
   netTrimCompanions();
+  netCleanStalePlayers();
   NET.roomRef.child('world').set(netBuildWorld());
 }, 200);
 /* お手伝い仲間のルール（ユーザー決定）：プレイヤー3人以下なら選んだ仲間は全員いてよい（3人＋CPU3人も可）。プレイヤーが4人になったら仲間は全員帰る（途中参加で人間8人＋CPU3人になる穴を防ぐ） */
@@ -9969,6 +9974,21 @@ function netTrimCompanions() {
     c.out = true; c.down = false; c.sleepT = 0; c.revive = null; c.cooking = false;
     if (c.bag) { Object.keys(c.bag).forEach(function (k) { if (c.bag[k] > 0) addBox(k, c.bag[k]); }); c.bag = {}; c.bagN = 0; } // 持っていた物はボックスへ
     toast(c.name + ' は帰っていった', 2600);
+  });
+}
+/* 残留プレイヤーの掃除：lastSeen が20秒以上古いレコードをホストが消す。
+   タイトルに戻らずアプリを閉じたり、通信が切れたまま復帰しなかった人のキャラが
+   「？」のまま残って入り直すたびに増えるのを防ぐ（本人が戻れば配信で再作成される） */
+var netCleanT = 0;
+function netCleanStalePlayers() {
+  if (NET.mode !== 'host' || !NET.roomRef) return;
+  var now = Date.now();
+  if (now - netCleanT < 3000) return;
+  netCleanT = now;
+  Object.keys(NET.players).forEach(function (id) {
+    if (id === NET.uid) return;
+    var r = NET.players[id] || {};
+    if (!r.lastSeen || now - r.lastSeen > 20000) NET.roomRef.child('players/' + id).remove();
   });
 }
 /* ホストの生存ビート（ゲストが切断検知に使う） */
@@ -10041,7 +10061,7 @@ function guestUpdate(dt) {
       for (var tri3 = 0; tri3 < traps.length; tri3++) {
         var tr3 = traps[tri3];
         if (!tr3.sprung && dist2(tr3.x, tr3.y, p.x, p.y) < 22 * 22) {
-          tr3.sprung = true; p.trappedBy = tr3;
+          tr3.sprung = true; p.trappedBy = tr3; p.trapAt = Date.now();
           SE.trap(); burst(tr3.x, tr3.y, '#aebfd6', 10, 100);
           hurtPlayer(TRAP_DMG);
           toast('トラバサミにかかった！殴って壊そう', 3000);
