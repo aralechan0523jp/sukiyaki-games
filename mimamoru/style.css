@@ -523,12 +523,12 @@ body.dark .preview-ring .prog { stroke: #333; }
   position: fixed;
   left: 0; right: 0; bottom: 0;
   display: flex;
-  background: rgba(255,255,255,.96);
+  background: rgba(255,255,255,.3); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid #e5e7eb;
   padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
   z-index: 50;
 }
-body.dark .tabbar { background: rgba(16,16,22,.96); border-top-color: #2a2a33; }
+body.dark .tabbar { background: rgba(0,0,0,.25); border-top-color: #2a2a33; }
 .tabbar .tab {
   flex: 1;
   width: auto;
@@ -971,3 +971,7 @@ body.flashing .topbar{background:transparent;backdrop-filter:none;-webkit-backdr
 body.dark .person-filter,body.dark .motibe-filter{background:rgba(0,0,0,.25)}
 
 .auto-advance-row{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px;font-size:14px;font-weight:700}
+@media (orientation: landscape) and (max-height: 500px) {
+  body.working .tabbar { display: none; }
+}
+.goal-switch{width:46px !important;min-width:46px}

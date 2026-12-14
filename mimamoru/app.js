@@ -1328,7 +1328,12 @@ function loadPresets() {
   try {
     const saved = JSON.parse(localStorage.getItem("mimamoru-presets") || "null");
     if (Array.isArray(saved) && saved.length === 3) {
-      return saved.map((p, i) => ({ ...PRESET_DEFAULTS[i], ...p }));
+      // サイクルは2セットから。旧保存の1セットは2に寄せる
+      return saved.map((p, i) => {
+        const merged = { ...PRESET_DEFAULTS[i], ...p };
+        if (!(parseInt(merged.sets, 10) >= 2)) merged.sets = "2";
+        return merged;
+      });
     }
   } catch (e) { /* 壊れていたら初期値 */ }
   return PRESET_DEFAULTS.map((p) => ({ ...p }));
@@ -1426,7 +1431,7 @@ function renderPresetChips() {
 /* 設定タブのプリセット編集 */
 const PRESET_SELECTS = [
   ["mode", "タイプ", [["single", "1回"], ["cycle", "サイクル"]]],
-  ["sets", "セット数", [["1", "1セット"], ["2", "2セット"], ["3", "3セット"], ["4", "4セット"], ["5", "5セット"], ["6", "6セット"]]],
+  ["sets", "セット数", [["2", "2セット"], ["3", "3セット"], ["4", "4セット"], ["5", "5セット"], ["6", "6セット"]]],
   ["focus", "タスク時間", [["15", "15分"], ["20", "20分"], ["25", "25分"], ["30", "30分"], ["40", "40分"], ["50", "50分"]]],
   ["minutes", "タスク時間", [["15", "15分"], ["25", "25分"], ["50", "50分"]]],
   ["breakMin", "間休憩", [["3", "3分"], ["5", "5分"], ["10", "10分"], ["15", "15分"]]],
@@ -1738,7 +1743,9 @@ function restoreFormState() {
   try { d = JSON.parse(localStorage.getItem("pomodoro-form") || "null"); } catch (e) { /* 壊れていたら初期値のまま */ }
   if (!d) return;
   const set = (id, v) => { if (v != null && v !== "") $(id).value = v; };
-  set("task-name", d.task); set("task-mode", d.mode); set("task-sets", d.sets);
+  set("task-name", d.task); set("task-mode", d.mode);
+  // サイクルは2セットから。旧保存の1セットは2に寄せる（選択肢が無く空欄になるのを防ぐ）
+  set("task-sets", parseInt(d.sets, 10) >= 2 ? d.sets : "2");
   set("task-minutes", d.minutes); set("task-minutes-custom", d.minutesCustom);
   set("task-focus-minutes", d.focus); set("task-focus-custom", d.focusCustom);
   set("task-break-minutes", d.brk); set("task-break-custom", d.brkCustom);
@@ -1821,7 +1828,7 @@ $("btn-start").addEventListener("click", async () => {
     saveCycle({
       task,
       setIndex: 1,
-      totalSets: parseInt($("task-sets").value, 10),
+      totalSets: Math.max(2, parseInt($("task-sets").value, 10) || 2),
       focusMin: minutes,
       breakMin,
       longBreak: longBreakMin,
@@ -1988,7 +1995,7 @@ $("btn-break-next").addEventListener("click", async () => {
   if (cyc.breakIsLong) {
     saveCycle(null);
     $("timer-idle").classList.remove("hidden");
-    if (!autoAdvanceOn()) alert(cyc.single ? "完了です。おつかれさまでした。" : "サイクル完了です。おつかれさまでした。");
+    alert("タスク完了");
     await loadPerformer();
     return;
   }
