@@ -402,11 +402,6 @@ function renderCalendar(kind) {
     const monthSec = Object.values(st.totals || {}).reduce((sum, v) => sum + v, 0);
     $("cal-today-" + kind).textContent = `${st.m + 1}月の合計: ${fmtTotal(monthSec) || "0分"}`;
   }
-  const weekEl = $("cal-week-" + kind);
-  if (weekEl) {
-    const { weekSec, streak } = weekAndStreak(st);
-    weekEl.textContent = `今週の合計: ${fmtTotal(weekSec) || "0分"}${streak >= 1 ? `・${streak}日連続` : ""}`;
-  }
   document.querySelectorAll(`[data-calday-${kind}]`).forEach((el) => {
     el.addEventListener("click", async () => {
       const key = el.getAttribute(`data-calday-${kind}`);
@@ -1809,7 +1804,7 @@ function scheduleAutoAdvance(btnId) {
   if (!autoAdvanceOn() || autoAdvanceTimer) return;
   autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; $(btnId).click(); }, 5000);
 }
-$("btn-start").addEventListener("click", async () => {
+async function startSession() {
   primeAudio();
   $("start-error").textContent = "";
   const task = $("task-name").value.trim() || "勉強";
@@ -1851,6 +1846,27 @@ $("btn-start").addEventListener("click", async () => {
   const { error } = await startFocusSession(task, minutes);
   if (error) { $("start-error").textContent = error.message; saveCycle(null); return; }
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+let countdownTimer = null;
+$("btn-start").addEventListener("click", () => {
+  primeAudio();
+  let n = 3;
+  $("countdown-num").textContent = n;
+  $("countdown").classList.remove("hidden");
+  countdownTimer = setInterval(() => {
+    n--;
+    if (n <= 0) {
+      clearInterval(countdownTimer); countdownTimer = null;
+      $("countdown").classList.add("hidden");
+      startSession();
+    } else {
+      $("countdown-num").textContent = n;
+    }
+  }, 1000);
+});
+$("btn-countdown-cancel").addEventListener("click", () => {
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  $("countdown").classList.add("hidden");
 });
 
 $("btn-pause").addEventListener("click", async () => {
@@ -1996,7 +2012,7 @@ $("btn-break-next").addEventListener("click", async () => {
   if (cyc.breakIsLong) {
     saveCycle(null);
     $("timer-idle").classList.remove("hidden");
-    alert("タスク完了");
+    $("done-modal").classList.remove("hidden");
     await loadPerformer();
     return;
   }
@@ -3064,3 +3080,5 @@ $("btn-delete-account")?.addEventListener("click", async () => {
   await sb.auth.signOut();
   alert("アカウントを削除しました。");
 });
+
+$("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("hidden"));
