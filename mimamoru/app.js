@@ -2012,6 +2012,7 @@ $("btn-break-next").addEventListener("click", async () => {
 });
 
 $("btn-break-repeat").addEventListener("click", async () => {
+  if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   primeAudio();
   markBreakEnded();
   const cyc = loadCycle();
@@ -2040,6 +2041,7 @@ $("btn-break-repeat").addEventListener("click", async () => {
 });
 
 $("btn-break-end").addEventListener("click", async () => {
+  if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   if (!window.confirm("サイクルをやめますか？（完了したセットの実績はそのまま残ります）")) return;
   markBreakEnded();
   endBreakView();
