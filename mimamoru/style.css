@@ -725,7 +725,7 @@ body.flashing .topbar { background: transparent; }
 
 /* 監視タブ自体（目アイコン＋文字）の赤点滅 */
 .tabbar .tab.alerting { animation: tab-text-blink 1s steps(1, end) infinite; }
-@keyframes tab-text-blink { 0%, 60% { color: #ef4444; text-shadow: 0 0 4px rgba(239,68,68,.7), 0 0 10px rgba(239,68,68,.45); filter: drop-shadow(0 0 3px rgba(239,68,68,.6)); } 61%, 100% { color: #8b8b96; text-shadow: none; filter: none; } }
+@keyframes tab-text-blink { 0%, 60% { color: #ec4899; text-shadow: 0 0 4px rgba(236,72,153,.7), 0 0 10px rgba(236,72,153,.45); filter: drop-shadow(0 0 3px rgba(236,72,153,.6)); } 61%, 100% { color: #8b8b96; text-shadow: none; filter: none; } }
 body.dark button.recent-toggle { background: transparent; color: #38bdf8; border: none; border-top: 1px dashed #2a2a33; }
 body.dark .live-view-toggle button:not(.active) { background: transparent; }
 body.dark .start-role button:not(.active) { background: transparent; }
@@ -734,8 +734,8 @@ body.dark button.linklike { background: transparent; }
 /* プリセット */
 .preset-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 2px 0 4px; }
 button.preset-chip {
-  border: 1.5px solid #d1d5db; border-radius: 999px; padding: 7px 14px;
-  font-size: 13px; font-weight: 700; background: transparent; color: inherit; cursor: pointer; margin: 0; width: auto;
+  border: 1.5px solid #d1d5db; border-radius: 999px; padding: 4px 10px;
+  font-size: 11px; font-weight: 700; background: transparent; color: inherit; cursor: pointer; margin: 0; width: auto;
 }
 button.preset-chip.on { background: #ec4899; border-color: #ec4899; color: #fff; }
 body.dark button.preset-chip { background: transparent; color: #f5f5f5; border-color: #3a3a44; }
@@ -970,8 +970,11 @@ body.flashing .topbar{background:transparent;backdrop-filter:none;-webkit-backdr
 .person-filter,.motibe-filter{position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:39;padding:6px 0;background:rgba(255,255,255,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body.dark .person-filter,body.dark .motibe-filter{background:rgba(0,0,0,.25)}
 
-.auto-advance-row{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px;font-size:14px;font-weight:700}
+.auto-advance-row{display:flex;justify-content:center;align-items:center;gap:10px;margin:10px 0 4px;font-size:13px;font-weight:700}
 @media (orientation: landscape) and (max-height: 500px) {
   body.working .tabbar { display: none; }
 }
 .goal-switch{width:46px !important;min-width:46px}
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 900px) {
+  .theme-row.topbar { flex-basis: 100%; margin: 0; }
+}
