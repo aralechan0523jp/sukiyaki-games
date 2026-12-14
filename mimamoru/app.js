@@ -2921,7 +2921,7 @@ async function loadMotibe() {
     const gapRot = rot(gapByHour);
     const focusMax = Math.max(1, ...focusByHour);
     const focusPts = focusRot.map((v, h) => `${(20 + h / 47 * 880).toFixed(1)},${(90 - v / focusMax * 62).toFixed(1)}`).join(" ");
-    const focusDots = focusRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / focusMax * 62).toFixed(1)}" r="1.5" fill="#38bdf8"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
+    const focusDots = focusRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / focusMax * 62).toFixed(1)}" r="2" class="sabo-dot" stroke="#38bdf8" stroke-width="1"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
     const gridLines = Array.from({length: 25}, (_, hr) => { const x = (20 + hr * 2 / 47 * 880).toFixed(1); return `<line x1="${x}" y1="0" x2="${x}" y2="98" stroke="rgba(128,128,128,.25)" stroke-width="1"/><text x="${x}" y="110" font-size="9" fill="#9ca3af" text-anchor="middle">${(hr + 6) % 24}時</text>`; }).join("");
     const gapMax = Math.max(1, ...gapByHour);
     const gapPeak = gapRot.indexOf(Math.max(...gapRot));
@@ -2933,7 +2933,7 @@ async function loadMotibe() {
     const focusBubbleX = Math.min(Math.max(focusPeakX, 52), 868);
     const focusPeakMark = Math.max(...focusByHour) > 0 ? `<g><rect x="${(focusBubbleX - 36).toFixed(1)}" y="0" width="72" height="14" rx="7" fill="#38bdf8"/><text x="${focusBubbleX.toFixed(1)}" y="10.5" font-size="8" fill="#fff" text-anchor="middle">🧠集中しやすい</text><polygon points="${(focusPeakX - 4).toFixed(1)},14 ${(focusPeakX + 4).toFixed(1)},14 ${focusPeakX.toFixed(1)},21" fill="#38bdf8"/></g>` : "";
     const gapPts = gapRot.map((v, h) => `${(20 + h / 47 * 880).toFixed(1)},${(90 - v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
+    const gapDots = gapRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="2" class="sabo-dot" stroke="#ec4899" stroke-width="1"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
