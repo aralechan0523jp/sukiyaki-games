@@ -1270,7 +1270,7 @@ function renderTimer() {
 /* 作業中（セッション進行中・休憩中）は集中モード: 下のカードとログアウトを隠し、役割切替・名前変更を無効化する */
 function updateWorkingMode() {
   const cyc = loadCycle();
-  const working = !!currentSession || !!(cyc && cyc.phase === "break");
+  const working = !!currentSession || !!(cyc && cyc.phase === "break") || !!window.__countingDown;
   document.body.classList.toggle("working", working);
   $("account-label").disabled = working;
   $("tabbar").classList.toggle("disabled", working);
@@ -1863,11 +1863,15 @@ async function startSession() {
 }
 let countdownTimer = null;
 function endCountdownUI() {
+  window.__countingDown = false;
+  updateWorkingMode();
   $("btn-pause").disabled = false;
   $("ring-prog").style.transition = "";
 }
 $("btn-start").addEventListener("click", () => {
   primeAudio();
+  window.__countingDown = true;
+  updateWorkingMode();
   const task = $("task-name").value.trim() || "勉強";
   const cycle = $("task-mode").value === "cycle";
   const minutes = cycle ? readMinutes("task-focus-minutes", "task-focus-custom") : readMinutes("task-minutes", "task-minutes-custom");
