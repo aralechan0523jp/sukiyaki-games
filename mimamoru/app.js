@@ -1849,8 +1849,7 @@ async function startSession() {
 }
 let countdownTimer = null;
 function endCountdownUI() {
-  document.querySelectorAll("#timer-active .auto-advance-row").forEach((el) => el.classList.remove("hidden"));
-  $("btn-finish").classList.remove("hidden");
+  $("btn-pause").disabled = false;
 }
 $("btn-start").addEventListener("click", () => {
   primeAudio();
@@ -1863,10 +1862,11 @@ $("btn-start").addEventListener("click", () => {
   $("timer-task").textContent = `${task} / 目標 ${minutes}分`;
   $("cycle-info").textContent = "";
   $("timer-status").textContent = "スマホを置いてね";
-  $("btn-pause").classList.add("hidden");
+  $("btn-pause").classList.remove("hidden");
+  $("btn-pause").disabled = true;
   $("btn-resume").classList.add("hidden");
-  $("btn-finish").classList.add("hidden");
-  document.querySelectorAll("#timer-active .auto-advance-row").forEach((el) => el.classList.add("hidden"));
+  $("btn-finish").classList.remove("hidden");
+  $("btn-finish").disabled = true;
   let n = 5;
   const render = () => {
     $("timer-text").textContent = n;
@@ -2210,8 +2210,16 @@ async function loadSupervisor() {
   }
 
   // RLS により、見られるのはペア相手のセッションだけ
-  const { data: sessions } = await sb.from("sessions")
-    .select("*").order("started_at", { ascending: false }).limit(100);
+  let sessionsQuery = sb.from("sessions").select("*").order("started_at", { ascending: false }).limit(100);
+  if (supFilterPerformer) sessionsQuery = sessionsQuery.eq("performer_id", supFilterPerformer);
+  const { data: filteredSessions } = await sessionsQuery;
+  let sessions = filteredSessions || [];
+  if (supFilterPerformer) {
+    const { data: liveSessions } = await sb.from("sessions").select("*")
+      .in("status", ["running", "paused"]).order("started_at", { ascending: false }).limit(50);
+    const seen = new Set(sessions.map((s) => s.id));
+    sessions = [...sessions, ...(liveSessions || []).filter((s) => !seen.has(s.id))];
+  }
   // 自分が作業した記録で「隠す」にしたものは、自分の画面に出さない（相手の画面には残る）
   const rows = (sessions || []).filter((s) => !(s.performer_id === currentUser.id && s.performer_hidden_at));
 
@@ -2360,9 +2368,20 @@ async function loadSupervisor() {
       const endAt = Number.isFinite(mins) ? startAt + mins * 60000 : startAt;
       if (nowMs > endAt + 5 * 60000) continue; // 終了予定＋5分を過ぎたら古い情報として消す
       shownBreak.add(s.performer_id);
-      const remainMin = Math.max(0, Math.ceil((endAt - nowMs) / 60000));
-      const note = remainMin > 0 ? `（あと約${remainMin}分）` : "";
-      breakRowsHtml += `<div class="row tinted"${colorTint(s)}><span>${esc(names[s.performer_id])} / 休憩中</span><span><span class="badge">休憩中${note}</span></span></div>`;
+      breakRowsHtml += `
+    <div class="live-card live-row" style="--live-accent:#38bdf8">
+      <div class="live-row-main">
+        <svg class="timer-ring live-ring live-row-ring" width="64" height="64" viewBox="0 0 180 180">
+          <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="10"></circle>
+          <circle class="prog live-prog" cx="90" cy="90" r="80" fill="none" stroke-width="10" stroke-linecap="butt" stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
+        </svg>
+        <div class="live-row-meta">
+          <div class="live-row-name"><span class="live-row-name-text">${esc(names[s.performer_id])}</span></div>
+          <div class="live-row-sub">休憩中</div>
+        </div>
+        <span class="live-row-time"><span class="break-remain live-row-remain" data-break-end="${endAt}" data-break-total="${mins * 60}">--:--</span></span>
+      </div>
+    </div>`;
     }
   }
 
@@ -2517,6 +2536,14 @@ function tickLiveRings() {
     const card = el.closest(".live-card");
     const prog = card ? card.querySelector(".live-prog") : null;
     if (prog) prog.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - Math.min(1, elapsed / total)));
+  });
+  document.querySelectorAll(".break-remain").forEach((el) => {
+    const remaining = Math.max(0, (Number(el.dataset.breakEnd) - Date.now()) / 1000);
+    const total = Number(el.dataset.breakTotal) || 1;
+    el.textContent = fmtClock(remaining);
+    const card = el.closest(".live-card");
+    const prog = card ? card.querySelector(".live-prog") : null;
+    if (prog) prog.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - Math.min(1, 1 - remaining / total)));
   });
 }
 function ensureLiveTicker() {
