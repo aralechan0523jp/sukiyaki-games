@@ -491,6 +491,7 @@ async function init() {
     refresh();
   });
   await refresh();
+  document.getElementById("loading")?.classList.add("done");
 }
 
 async function refresh() {
