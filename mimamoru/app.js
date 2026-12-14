@@ -1848,25 +1848,39 @@ async function startSession() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 let countdownTimer = null;
+function endCountdownUI() {
+  document.querySelectorAll("#timer-active .auto-advance-row").forEach((el) => el.classList.remove("hidden"));
+  $("btn-finish").classList.remove("hidden");
+}
 $("btn-start").addEventListener("click", () => {
   primeAudio();
-  let n = 3;
-  $("countdown-num").textContent = n;
-  $("countdown").classList.remove("hidden");
+  const task = $("task-name").value.trim() || "勉強";
+  const cycle = $("task-mode").value === "cycle";
+  const minutes = cycle ? readMinutes("task-focus-minutes", "task-focus-custom") : readMinutes("task-minutes", "task-minutes-custom");
+  $("timer-idle").classList.add("hidden");
+  $("timer-active").classList.remove("hidden");
+  $("timer-end").textContent = "";
+  $("timer-task").textContent = `${task} / 目標 ${minutes}分`;
+  $("cycle-info").textContent = "";
+  $("timer-status").textContent = "スマホを置いてね";
+  $("btn-pause").classList.add("hidden");
+  $("btn-resume").classList.add("hidden");
+  $("btn-finish").classList.add("hidden");
+  document.querySelectorAll("#timer-active .auto-advance-row").forEach((el) => el.classList.add("hidden"));
+  let n = 5;
+  const render = () => {
+    $("timer-text").textContent = n;
+    $("ring-prog").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - n / 5));
+  };
+  render();
   countdownTimer = setInterval(() => {
     n--;
     if (n <= 0) {
       clearInterval(countdownTimer); countdownTimer = null;
-      $("countdown").classList.add("hidden");
+      endCountdownUI();
       startSession();
-    } else {
-      $("countdown-num").textContent = n;
-    }
+    } else render();
   }, 1000);
-});
-$("btn-countdown-cancel").addEventListener("click", () => {
-  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-  $("countdown").classList.add("hidden");
 });
 
 $("btn-pause").addEventListener("click", async () => {
@@ -1912,6 +1926,13 @@ $("btn-finish").addEventListener("click", async () => {
 });
 
 $("btn-abandon").addEventListener("click", async () => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer); countdownTimer = null;
+    endCountdownUI();
+    $("timer-active").classList.add("hidden");
+    $("timer-idle").classList.remove("hidden");
+    return;
+  }
   if (!window.confirm("この回を中断しますか？記録は残りますが実績にはなりません。")) return;
   const { error } = await sb.rpc("abandon_session", { p_session_id: currentSession.id });
   if (error) { $("timer-error").textContent = error.message; return; }
