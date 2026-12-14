@@ -725,7 +725,7 @@ body.flashing .topbar { background: transparent; }
 
 /* 監視タブ自体（目アイコン＋文字）の赤点滅 */
 .tabbar .tab.alerting { animation: tab-text-blink 1s steps(1, end) infinite; }
-@keyframes tab-text-blink { 0%, 60% { color: #ef4444; } 61%, 100% { color: #8b8b96; } }
+@keyframes tab-text-blink { 0%, 60% { color: #ef4444; text-shadow: 0 0 6px #ef4444, 0 0 14px #ef4444, 0 0 24px rgba(239,68,68,.8); filter: drop-shadow(0 0 6px rgba(239,68,68,.9)); } 61%, 100% { color: #8b8b96; text-shadow: none; filter: none; } }
 body.dark button.recent-toggle { background: transparent; color: #38bdf8; border: none; border-top: 1px dashed #2a2a33; }
 body.dark .live-view-toggle button:not(.active) { background: transparent; }
 body.dark .start-role button:not(.active) { background: transparent; }
@@ -957,3 +957,5 @@ body.dark .gap-hours-v { color: #9ca3af; }
 .sabo-period{display:inline-flex;gap:4px}.sabo-period-btn.on{background:#ec4899;color:#fff;border-color:#ec4899}body.role-sup .sabo-period-btn.on{background:#0ea5e9;border-color:#0ea5e9}
 body.dark .sabo-period-btn.on{background:#ec4899;color:#fff;border-color:#ec4899}
 body.dark.role-sup .sabo-period-btn.on{background:#0ea5e9;border-color:#0ea5e9}
+
+.goal-switch{width:46px;height:26px;border-radius:999px;border:none;background:rgba(128,128,128,.35);padding:3px;flex-shrink:0}.goal-switch i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.goal-switch.on{background:#ec4899}.goal-switch.on i{transform:translateX(20px)}body.dark .goal-switch{background:rgba(255,255,255,.25)}body.dark .goal-switch.on{background:#ec4899}

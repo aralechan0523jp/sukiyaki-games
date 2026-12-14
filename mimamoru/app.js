@@ -2842,9 +2842,9 @@ async function loadMotibe() {
           const g = goals[r.key];
           const pct = Math.min(100, Math.round(r.sec / (g.min * 60) * 100));
           return `<div class="goal-row">
-            <div class="goal-head"><span>${r.label}</span><span>${fmtTotal(r.sec) || "0分"} / ${fmtTotal(g.min * 60)}</span></div>
+            <div class="goal-head"><span>${r.label}</span><button type="button" class="goal-switch on" data-goal-off="${r.key}" aria-label="${r.label}の目標をオフにする"><i></i></button></div>
             <div class="motibe-bar"><i style="width:${pct}%"></i></div>
-            <p class="note">${r.sec >= g.min * 60 ? "達成！🎉" : `あと${fmtTotal(g.min * 60 - r.sec)}で達成`}</p>
+            <p class="note"><b>${fmtTotal(r.sec) || "0分"} / ${fmtTotal(g.min * 60)}</b>　${r.sec >= g.min * 60 ? "達成！🎉" : `あと${fmtTotal(g.min * 60 - r.sec)}で達成`}</p>
           </div>`;
         }).join("")}
       </div>`;
@@ -2886,6 +2886,7 @@ async function loadMotibe() {
         <div class="motibe-row"><span>サボり</span><span>${allStat.gap}回</span></div>
       </div>
 `;
+    document.querySelectorAll("[data-goal-off]").forEach((b) => b.addEventListener("click", () => { const gs = loadGoals(); gs[b.dataset.goalOff].on = false; localStorage.setItem("mimamoru-goals", JSON.stringify(gs)); toast("設定でいつでもオンにできます"); loadMotibe(); }));
     document.querySelectorAll(".sabo-period-btn").forEach((b) => b.addEventListener("click", () => { localStorage.setItem("mimamoru-sabo-period", b.dataset.period); loadMotibe(); }));
     const gapScroll = document.querySelector(".gap-scroll");
     if (gapScroll) {
