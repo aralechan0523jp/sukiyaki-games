@@ -725,7 +725,7 @@ body.flashing .topbar { background: transparent; }
 
 /* 監視タブ自体（目アイコン＋文字）の赤点滅 */
 .tabbar .tab.alerting { animation: tab-text-blink 1s steps(1, end) infinite; }
-@keyframes tab-text-blink { 0%, 60% { color: #ef4444; text-shadow: 0 0 6px #ef4444, 0 0 14px #ef4444, 0 0 24px rgba(239,68,68,.8); filter: drop-shadow(0 0 6px rgba(239,68,68,.9)); } 61%, 100% { color: #8b8b96; text-shadow: none; filter: none; } }
+@keyframes tab-text-blink { 0%, 60% { color: #ef4444; text-shadow: 0 0 4px rgba(239,68,68,.7), 0 0 10px rgba(239,68,68,.45); filter: drop-shadow(0 0 3px rgba(239,68,68,.6)); } 61%, 100% { color: #8b8b96; text-shadow: none; filter: none; } }
 body.dark button.recent-toggle { background: transparent; color: #38bdf8; border: none; border-top: 1px dashed #2a2a33; }
 body.dark .live-view-toggle button:not(.active) { background: transparent; }
 body.dark .start-role button:not(.active) { background: transparent; }
