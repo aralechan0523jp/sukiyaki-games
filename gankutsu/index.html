@@ -2762,14 +2762,8 @@ function updateTraps(dt) {
         if (dist2(tr.x, tr.y, c.x, c.y) < 22 * 22) { hit = c; hitKind = 'mate'; break; }
       }
       if (!hit && player && !player.down && !player.trappedBy && dist2(tr.x, tr.y, player.x, player.y) < 22 * 22) { hit = player; hitKind = 'player'; }
-      if (!hit && typeof netRemoteEnts === 'function' && typeof NET !== 'undefined' && NET.mode === 'host') {
-        var ents = netRemoteEnts();
-        for (var ei = 0; ei < ents.length; ei++) {
-          var e = ents[ei];
-          if (e.down) continue;
-          if (dist2(tr.x, tr.y, e.x, e.y) < 22 * 22) { hit = e; hitKind = 'remote'; break; }
-        }
-      }
+      // リモートプレイヤー（ゲスト）は本人が踏んで trapSpring で申告するので、ホストでは発動させない
+      // （ホストで発動すると victimUid が無くて即消滅し、ゲスト側だけ罠が残って脱出できなくなる）
       if (hit) springTrap(tr, hit, hitKind);
     } else if (tr.victimKind === 'slime') {
       tr.stopT -= dt;
@@ -9253,13 +9247,13 @@ function applyWorld(w) {
   if (typeof w.shk === 'string' && typeof MUSH_KEYS !== 'undefined') for (var sk2 = 0; sk2 < shrooms.length && sk2 < w.shk.length; sk2++) { var mk2 = MUSH_KEYS[+w.shk[sk2]]; if (mk2) shrooms[sk2].key = mk2; }
   Object.keys(NET.pendingShroom).forEach(function (i) { if (shrooms[+i] && shrooms[+i].taken) delete NET.pendingShroom[i]; });
   if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; if (a[3] != null && a[3] >= 0 && typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS[a[3]]) pl3.key = MUSH_KEYS[a[3]]; } });
-  if (w.tc) torches = w.tc.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
-  if (w.fn) { fences = []; fenceMap = {}; w.fn.forEach(function (a) { addFence(a[0], a[1], a[2], a[3]); }); }
-  if (w.tr) {
-    traps = w.tr.map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2], maxhp: TRAP_HP, sprung: !!a[3], victim: null, victimKind: null, stopT: 0, hurtT: 0 }; });
-    // 自分がかかっていたトラバサミが消えていたら解放
-    if (player && player.trappedBy && !traps.some(function (t) { return t.tx === player.trappedBy.tx && t.ty === player.trappedBy.ty; })) player.trappedBy = null;
-  }
+  // 注意：Firebaseは空配列を保存しないので、tc/fn/tr が欠落していたら「空」として置き換える
+  // （欠落を無視すると、最後の1個が壊れた時にゲスト側に残り続けてトラバサミから脱出できなくなる）
+  torches = (w.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
+  fences = []; fenceMap = {}; (w.fn || []).forEach(function (a) { addFence(a[0], a[1], a[2], a[3]); });
+  traps = (w.tr || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2], maxhp: TRAP_HP, sprung: !!a[3], victim: null, victimKind: null, stopT: 0, hurtT: 0 }; });
+  // 自分がかかっていたトラバサミが消えていたら解放
+  if (player && player.trappedBy && !traps.some(function (t) { return t.tx === player.trappedBy.tx && t.ty === player.trappedBy.ty; })) player.trappedBy = null;
   if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
   smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
