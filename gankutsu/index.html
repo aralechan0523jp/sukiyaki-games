@@ -3683,7 +3683,7 @@ function goblinTarget(s) {
   // 一番近いプレイヤー/仲間/リモートプレイヤー（施設は対象外・気絶中は対象外。眠っている間も通常通り狙う）
   var best = null, bd = 1e18;
   if (player && !player.down) { best = player; bd = dist2(s.x, s.y, player.x, player.y); }
-  companions.forEach(function (c) { if (c.down) return; var d = dist2(s.x, s.y, c.x, c.y); if (d < bd) { bd = d; best = c; } });
+  companions.forEach(function (c) { if (c.down || c.out) return; var d = dist2(s.x, s.y, c.x, c.y); if (d < bd) { bd = d; best = c; } });
   if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (e.down || e.sleep) return; var d = dist2(s.x, s.y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
   return { t: best, d2: bd };
 }
@@ -5099,7 +5099,7 @@ function update(dt) {
     // 気絶中のキャラは狙われない（対象から外す）。催眠で眠っているキャラは通常通り狙われる
     var target = null, td = 1e18, targetFac = null;
     if (!p.down) { target = p; td = dist2(s.x, s.y, p.x, p.y); }
-    companions.forEach(function (c) { if (c.down) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; } });
+    companions.forEach(function (c) { if (c.down || c.out) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; } });
     facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; } });
     netRemoteEnts().forEach(function (e) { if (e.down) return; var rd2 = dist2(s.x, s.y, e.x, e.y); if (rd2 < td) { td = rd2; target = e; targetFac = null; } });
     var nearT = target, nearTd = td, nearFac = targetFac; // 標的切り替え判定用：この時点の「一番近い対象」
@@ -5868,6 +5868,7 @@ function findFetchDigTarget(c, shore) {
 }
 function updateCompanions(dt) {
   companions.forEach(function (c) {
+    if (c.out && !c.down) return; // 帰っていった仲間（4人になった時など）：AIも仕事も完全に停止する
     if (!c.down && !c.out && c.hp > 0 && c.hp < c.maxhp) c.hp = Math.min(c.maxhp, c.hp + 0.3 * dt); // 仲間は少しずつ自然回復する（微量：毎秒0.3。気絶・脱落中は回復しない。2026-12-11 ユーザー指定）
     if (c.bubbleT > 0) c.bubbleT -= dt;
     if (c.hurtT > 0) c.hurtT -= dt;
@@ -7615,6 +7616,7 @@ function render() {
     drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, phase: r.phase, name: r.name, hp: r.hp, maxhp: r.maxhp || 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
   });
   companions.forEach(function (c) {
+    if (c.out && !c.down) return; // 帰っていった仲間は画面から消える
     drawables.push({ y: c.y, fn: function () {
       var toolKind = c.role === 'miner' ? 'sword' : (c.role === 'lamp' ? 'lantern' : 'pan'); // ガドは銅の剣を持つ（見た目のみの変更で、攻撃力は従来どおり3）
       if ((c.state === 'mining' || c.state === 'chopWood') && c.role !== 'miner') toolKind = 'pick'; // 掘る・叩く作業中はピッケルを描く（ククはフライパン prop が消えてピッケルだけが見える）
@@ -7857,7 +7859,7 @@ function render() {
     if (f.type === 'fire' && fireFuel > 0) punch(f.x - ox, f.y - oy, 128 + Math.sin(gameTime * 11) * 8, 0.92);
   });
   punch(player.x - ox, player.y - oy, hasLantern ? 180 : ((inv.htorch || 0) > 0 ? 120 : 60), 0.95);
-  companions.forEach(function (c) { punch(c.x - ox, c.y - oy, c.role === 'lamp' ? 138 : 74, 0.9); });
+  companions.forEach(function (c) { if (c.out && !c.down) return; punch(c.x - ox, c.y - oy, c.role === 'lamp' ? 138 : 74, 0.9); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) { if (!r.down) punch(r.x - ox, r.y - oy, 110, 0.9); });
   torches.forEach(function (tc) { punch(tc.x - ox, tc.y - oy, 100 + Math.sin(gameTime * 9 + tc.x) * 5, 0.92); }); // 篝火の明かり半径100（2026-12-02変更）
   drops.forEach(function (d) { if (d.lit) punch(d.x - ox, d.y - oy, 60 + Math.sin(gameTime * 9 + d.x) * 3, 0.92); }); // 落としたたいまつの明かり：半径60（2026-12-02変更）
