@@ -734,8 +734,8 @@ body.dark button.linklike { background: transparent; }
 /* プリセット */
 .preset-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 2px 0 4px; }
 button.preset-chip {
-  border: 1.5px solid #d1d5db; border-radius: 999px; padding: 4px 10px;
-  font-size: 11px; font-weight: 700; background: transparent; color: inherit; cursor: pointer; margin: 0; width: auto;
+  border: 1.5px solid #d1d5db; border-radius: 999px; padding: 4px 6px;
+  font-size: 9px; font-weight: 700; background: transparent; color: inherit; cursor: pointer; margin: 0; width: auto;
 }
 button.preset-chip.on { background: #ec4899; border-color: #ec4899; color: #fff; }
 body.dark button.preset-chip { background: transparent; color: #f5f5f5; border-color: #3a3a44; }

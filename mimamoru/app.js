@@ -1320,9 +1320,9 @@ $("task-mode").addEventListener("change", () => { syncModeRows(); saveFormState(
 /* プリセット: 進め方・時間・音を一括で入れる（タスク名・色はそのまま）。
    長押しで今の設定を上書き、設定タブでも編集できる。端末に保存。 */
 const PRESET_DEFAULTS = [
-  { name: "🍓ﾌﾟﾘｾｯﾄ", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime", task: "🍓軽め" },
-  { name: "🍅ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "", task: "🍅タイマー" },
-  { name: "🍎ﾌﾟﾘｾｯﾄ", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "melody", task: "🍎ガッツリンゴ" },
+  { name: "🍓プリセット", mode: "single", minutes: "15", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "chime", task: "🍓軽め" },
+  { name: "🍅プリセット", mode: "cycle", minutes: "25", sets: "4", focus: "25", breakMin: "5", longBreak: "15", sound: "", task: "🍅タイマー" },
+  { name: "🍎プリセット", mode: "cycle", minutes: "50", sets: "6", focus: "40", breakMin: "5", longBreak: "20", sound: "melody", task: "🍎ガッツリンゴ" },
 ];
 function loadPresets() {
   try {
@@ -2839,7 +2839,11 @@ async function loadMotibe() {
     const gapPeak = gapRot.indexOf(Math.max(...gapRot));
     const gapPeakX = 20 + gapPeak / 47 * 880;
     const bubbleX = Math.min(Math.max(gapPeakX, 52), 868);
-    const gapPeakMark = Math.max(...gapByHour) > 0 ? `<g><rect x="${(bubbleX - 48).toFixed(1)}" y="0" width="96" height="18" rx="9" fill="#ec4899"/><text x="${bubbleX.toFixed(1)}" y="13" font-size="11" fill="#fff" text-anchor="middle">🌵サボりやすい</text><polygon points="${(gapPeakX - 5).toFixed(1)},18 ${(gapPeakX + 5).toFixed(1)},18 ${gapPeakX.toFixed(1)},26" fill="#ec4899"/></g>` : "";
+    const gapPeakMark = Math.max(...gapByHour) > 0 ? `<g><rect x="${(bubbleX - 36).toFixed(1)}" y="0" width="72" height="14" rx="7" fill="#ec4899"/><text x="${bubbleX.toFixed(1)}" y="10.5" font-size="8" fill="#fff" text-anchor="middle">🌵サボりやすい</text><polygon points="${(gapPeakX - 4).toFixed(1)},14 ${(gapPeakX + 4).toFixed(1)},14 ${gapPeakX.toFixed(1)},21" fill="#ec4899"/></g>` : "";
+    const focusPeak = focusRot.indexOf(Math.max(...focusRot));
+    const focusPeakX = 20 + focusPeak / 47 * 880;
+    const focusBubbleX = Math.min(Math.max(focusPeakX, 52), 868);
+    const focusPeakMark = Math.max(...focusByHour) > 0 ? `<g><rect x="${(focusBubbleX - 36).toFixed(1)}" y="0" width="72" height="14" rx="7" fill="#38bdf8"/><text x="${focusBubbleX.toFixed(1)}" y="10.5" font-size="8" fill="#fff" text-anchor="middle">🌵集中しやすい</text><polygon points="${(focusPeakX - 4).toFixed(1)},14 ${(focusPeakX + 4).toFixed(1)},14 ${focusPeakX.toFixed(1)},21" fill="#38bdf8"/></g>` : "";
     const gapPts = gapRot.map((v, h) => `${(20 + h / 47 * 880).toFixed(1)},${(90 - v / gapMax * 62).toFixed(1)}`).join(" ");
     const gapDots = gapRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
@@ -2890,7 +2894,7 @@ async function loadMotibe() {
         <div class="gap-scroll"><svg viewBox="0 0 920 114" style="width:920px;height:auto;display:block">${gridLines}
           <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
-          ${focusDots}${gapDots}${gapPeakMark}
+          ${focusDots}${gapDots}${gapPeakMark}${focusPeakMark}
         </svg></div>
         <div class="gap-legend"><span class="legend-focus">● 集中できている</span><span class="legend-gap">● サボりやすい</span></div>
       </div>
