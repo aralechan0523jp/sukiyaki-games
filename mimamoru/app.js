@@ -2961,7 +2961,7 @@ function renderGoalEditor() {
     const v = g[d.key];
     const hh = Math.floor(v.min / 60), mm = v.min % 60;
     return `<div class="goal-row${v.on ? "" : " off"}">
-      <div class="goal-head"><span>${d.label}</span><button type="button" class="goal-toggle${v.on ? " on" : ""}" data-goal-draft-toggle="${d.key}">${v.on ? "ON" : "OFF"}</button></div>
+      <div class="goal-head"><span>${d.label}</span><button type="button" class="goal-switch${v.on ? " on" : ""}" data-goal-draft-toggle="${d.key}" aria-label="${d.label}のオンオフ"><i></i></button></div>
       ${v.on ? `<div class="goal-input"><input type="number" min="0" inputmode="numeric" data-goal-h="${d.key}" value="${hh}"><span>時間</span><input type="number" min="0" max="59" inputmode="numeric" data-goal-m="${d.key}" value="${mm}"><span>分</span></div>` : ""}
     </div>`;
   }).join("");
