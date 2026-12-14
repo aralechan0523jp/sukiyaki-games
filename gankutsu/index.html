@@ -9147,9 +9147,9 @@ function applyWorld(w) {
   if (w.cleared && !cleared) { cleared = true; ended = true; showEnding(); }
   if (w.box) box = w.box;
   if (w.fx) w.fx.forEach(function (f) { if (f[2] !== NET.uid) SE.slime(0.25); }); // 他人・CPUの打撃音はゲスト画面で25%（自分の分は攻撃時に100%で鳴らしている）
-  if (w.sl) {
+  { // スライム（欠落＝0体）
     var used = [];
-    w.sl.forEach(function (a) {
+    (w.sl || []).forEach(function (a) {
       // 照合半径は種の速さに追随させる（速い種は200msでも大きく動くため90px固定では照合が切れて別個体化＝ワープした）。
       // 同種の中で最も近い個体を選ぶ（取り違え防止）
       var s = null, sBest = Infinity;
@@ -9174,13 +9174,13 @@ function applyWorld(w) {
     slimes = slimes.filter(function (s) { return used.indexOf(s) >= 0; });
     slimes.forEach(function (s) { s._snap = false; });
   }
-  if (w.ar) {
+  { // ゴブリンの矢（欠落＝0本）
     // ゴブリンの矢：ゲスト側は速度だけのデッドレコニングで飛ばす（guestUpdate 側）。
     // ここでは「軌道の横ズレ」で照合する：スナップショット位置は古いので、ゲストの矢は同じ軌道上で
     // 進行方向に先行しているのが正常。横ズレが小さい矢を対応付け、横ズレが大きい時だけ軌道上に補正する。
     // 生成・消滅は従来どおりスナップショットに追随（下の filter で残すのは今回届いた分だけ）。
     var aused = [];
-    w.ar.forEach(function (a) {
+    (w.ar || []).forEach(function (a) {
       var sp = Math.sqrt(a[2] * a[2] + a[3] * a[3]) || GOBLIN_ARROW_SPD;
       var ux = a[2] / sp, uy = a[3] / sp;
       var ar = null, arLat = Infinity, arAlong = 0, arScore = Infinity;
@@ -9229,10 +9229,11 @@ function applyWorld(w) {
       if (player && dist2(player.x, player.y, a[1], a[2]) < 620 * 620) { var bd2 = Math.sqrt(dist2(player.x, player.y, a[1], a[2])); SE.boom((1 - bd2 / 620 * 0.45) * Math.max(0.55, 1 - (a[3] || 0) * 0.07)); shake = Math.max(shake, 5); }
     });
   }
-  if (w.bf) fusedBombs = w.bf.map(function (a) { return { x: a[0], y: a[1], t: a[2], big: a[3] ? 1 : 0, cry: a[4] ? 1 : 0 }; }); // 待機中の爆弾（見た目のみ。爆発はホスト権威で bx が来る）
-  if (w.dr) {
-    drops = w.dr.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100, pickCd: a[4] || 0, lit: a[5] || 0 }; });
-    Object.keys(NET.pendingPick).forEach(function (id) { if (!w.dr.some(function (a) { return a[0] === +id; })) delete NET.pendingPick[id]; });
+  fusedBombs = (w.bf || []).map(function (a) { return { x: a[0], y: a[1], t: a[2], big: a[3] ? 1 : 0, cry: a[4] ? 1 : 0 }; }); // 待機中の爆弾（見た目のみ。爆発はホスト権威で bx が来る）
+  { // 地面アイテム（欠落＝0個。最後の1個を拾った時にゲスト画面に残り続けるのを防ぐ）
+    var drList = w.dr || [];
+    drops = drList.map(function (a) { return { id: a[0], x: a[1], y: a[2], key: a[3], vx: 0, vy: 0, t: 0, seed: a[0] * 37 % 100, pickCd: a[4] || 0, lit: a[5] || 0 }; });
+    Object.keys(NET.pendingPick).forEach(function (id) { if (!drList.some(function (a) { return a[0] === +id; })) delete NET.pendingPick[id]; });
   }
   if (w.fc) w.fc.forEach(function (a) {
     var f = facByType(a[0]); if (!f) return;
@@ -9259,7 +9260,7 @@ function applyWorld(w) {
   // （猶予なしだと、置いてすぐ踏んだ時にダメージだけ受けて止まらなくなる）
   if (player && player.trappedBy && Date.now() - (player.trapAt || 0) > 2000 &&
       !traps.some(function (t) { return t.tx === player.trappedBy.tx && t.ty === player.trappedBy.ty; })) player.trappedBy = null;
-  if (w.wp) wetPatches = w.wp.map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
+  wetPatches = (w.wp || []).map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
   smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
   craftQueue = (w.bq || []).map(function (a) { return { kind: 'craft', key: a[0], name: a[1], t: a[2], cost: {}, owner: a[3] || 'host' }; });
