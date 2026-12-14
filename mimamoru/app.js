@@ -2802,17 +2802,20 @@ async function loadMotibe() {
       const c = stats[s.id] || {};
       if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += workedSec(s) / 60;
     }
+    const rot = (arr) => arr.slice(12).concat(arr.slice(0, 12));
+    const focusRot = rot(focusByHour);
+    const gapRot = rot(gapByHour);
     const focusMax = Math.max(1, ...focusByHour);
-    const focusPts = focusByHour.map((v, h) => `${(h / 47 * 880).toFixed(1)},${(90 - v / focusMax * 62).toFixed(1)}`).join(" ");
-    const focusDots = focusByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(90 - v / focusMax * 62).toFixed(1)}" r="1.5" fill="#38bdf8"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
-    const gridLines = Array.from({length: 25}, (_, hr) => { const x = (hr * 2 / 47 * 880).toFixed(1); return `<line x1="${x}" y1="0" x2="${x}" y2="98" stroke="rgba(128,128,128,.25)" stroke-width="1"/><text x="${x}" y="110" font-size="9" fill="#9ca3af" text-anchor="middle">${hr}時</text>`; }).join("");
+    const focusPts = focusRot.map((v, h) => `${(20 + h / 47 * 880).toFixed(1)},${(90 - v / focusMax * 62).toFixed(1)}`).join(" ");
+    const focusDots = focusRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / focusMax * 62).toFixed(1)}" r="1.5" fill="#38bdf8"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${Math.round(v)}分</title></circle>` : "").join("");
+    const gridLines = Array.from({length: 25}, (_, hr) => { const x = (20 + hr * 2 / 47 * 880).toFixed(1); return `<line x1="${x}" y1="0" x2="${x}" y2="98" stroke="rgba(128,128,128,.25)" stroke-width="1"/><text x="${x}" y="110" font-size="9" fill="#9ca3af" text-anchor="middle">${(hr + 6) % 24}時</text>`; }).join("");
     const gapMax = Math.max(1, ...gapByHour);
-    const gapPeak = gapByHour.indexOf(Math.max(...gapByHour));
-    const gapPeakX = gapPeak / 47 * 880;
-    const bubbleX = Math.min(Math.max(gapPeakX, 52), 828);
+    const gapPeak = gapRot.indexOf(Math.max(...gapRot));
+    const gapPeakX = 20 + gapPeak / 47 * 880;
+    const bubbleX = Math.min(Math.max(gapPeakX, 52), 868);
     const gapPeakMark = Math.max(...gapByHour) > 0 ? `<g><rect x="${(bubbleX - 48).toFixed(1)}" y="0" width="96" height="18" rx="9" fill="#ec4899"/><text x="${bubbleX.toFixed(1)}" y="13" font-size="11" fill="#fff" text-anchor="middle">🌵サボりやすい</text><polygon points="${(gapPeakX - 5).toFixed(1)},18 ${(gapPeakX + 5).toFixed(1)},18 ${gapPeakX.toFixed(1)},26" fill="#ec4899"/></g>` : "";
-    const gapPts = gapByHour.map((v, h) => `${(h / 47 * 880).toFixed(1)},${(90 - v / gapMax * 62).toFixed(1)}`).join(" ");
-    const gapDots = gapByHour.map((v, h) => v ? `<circle cx="${(h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(h / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
+    const gapPts = gapRot.map((v, h) => `${(20 + h / 47 * 880).toFixed(1)},${(90 - v / gapMax * 62).toFixed(1)}`).join(" ");
+    const gapDots = gapRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="1.5" fill="#ec4899"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
@@ -2858,7 +2861,7 @@ async function loadMotibe() {
       </div>
       <div class="card record-card">
         <h2 class="motibe-head">サボリズム <span class="sabo-period">${[["month","月"],["year","年"],["all","全部"]].map(([v,l]) => `<button type="button" class="mini sabo-period-btn${saboPeriod === v ? " on" : ""}" data-period="${v}">${l}</button>`).join("")}</span></h2>
-        <div class="gap-scroll"><svg viewBox="0 0 880 114" style="width:880px;height:auto;display:block">${gridLines}
+        <div class="gap-scroll"><svg viewBox="0 0 920 114" style="width:920px;height:auto;display:block">${gridLines}
           <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
           ${focusDots}${gapDots}${gapPeakMark}

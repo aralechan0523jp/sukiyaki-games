@@ -955,3 +955,5 @@ body.dark .gap-hours-v { color: #9ca3af; }
 .gap-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 .sabo-period{display:inline-flex;gap:4px}.sabo-period-btn.on{background:#ec4899;color:#fff;border-color:#ec4899}body.role-sup .sabo-period-btn.on{background:#0ea5e9;border-color:#0ea5e9}
+body.dark .sabo-period-btn.on{background:#ec4899;color:#fff;border-color:#ec4899}
+body.dark.role-sup .sabo-period-btn.on{background:#0ea5e9;border-color:#0ea5e9}
