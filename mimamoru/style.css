@@ -964,8 +964,8 @@ body.role-sup .toast{background:rgba(14,165,233,.95)}
 button.mini{background:#fce7f3;color:#111;border-color:#f9a8d4}
 body.role-sup button.mini{background:#e0f2fe;border-color:#7dd3fc}
 body.dark button.mini{background:transparent;color:#f5f5f5;border-color:#555}
-.topbar{background:rgba(255,255,255,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-body.dark .topbar{background:rgba(0,0,0,.65)}
+.topbar{background:rgba(255,255,255,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+body.dark .topbar{background:rgba(0,0,0,.4)}
 body.flashing .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-.person-filter,.motibe-filter{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:39;padding:6px 0;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-body.dark .person-filter,body.dark .motibe-filter{background:rgba(0,0,0,.65)}
+.person-filter,.motibe-filter{position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:39;padding:6px 0;background:rgba(255,255,255,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+body.dark .person-filter,body.dark .motibe-filter{background:rgba(0,0,0,.4)}
