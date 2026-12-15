@@ -79,7 +79,8 @@ button {
   margin-top: 12px;
   font-size: 15px;
   border-radius: 999px;
-  border: 1px solid var(--theme-border);
+  border: none;
+  box-shadow: 0 1px 4px rgba(128,128,128,.45);
   background: var(--theme);
   color: var(--theme-on);
   cursor: pointer;
@@ -87,7 +88,8 @@ button {
 button.secondary {
   background: #fff;
   color: #111;
-  border-color: #d1d5db;
+  border: 1px solid #d1d5db;
+  box-shadow: none;
 }
 button.big {
   padding: 24px 12px;
@@ -350,17 +352,18 @@ button.name-pill {
   line-height: 1.5;
   padding: 3px 12px;
   background: var(--theme-soft);
-  border: 1px solid var(--theme-border);
+  border: none;
+  box-shadow: 0 1px 4px rgba(128,128,128,.45);
   border-radius: 999px;
   color: var(--theme-on-soft);
   white-space: nowrap;
   cursor: pointer;
 }
 /* 名前ピルの色は役割で変える: 作業=薄いピンク、見守り=少し濃い水色（どちらも白文字） */
-button.name-pill.role-sup { background: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-on-soft); }
+button.name-pill.role-sup { background: var(--theme-soft); border: none; color: var(--theme-on-soft); }
 /* ダーク時は body.dark button の白背景ルールより優先させる */
-body.dark button.name-pill { background: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-on-soft); }
-body.dark button.name-pill.role-sup { background: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-on-soft); }
+body.dark button.name-pill { background: var(--theme-soft); border: none; color: var(--theme-on-soft); }
+body.dark button.name-pill.role-sup { background: var(--theme-soft); border: none; color: var(--theme-on-soft); }
 
 /* 作業中（集中モード）: タイマー以外のカードとログアウトを隠し、役割切替・名前ピルを押せなくする（テーマ切替は使える） */
 body.working #view-performer .card:not(.timer-card) { display: none; }
@@ -422,7 +425,8 @@ button.theme-toggle {
   line-height: 1.5;
   background: #fff;
   color: #111;
-  border-color: #d1d5db;
+  border: 1px solid #d1d5db;
+  box-shadow: none;
 }
 
 /* ダークテーマ（背景黒） */
@@ -434,9 +438,9 @@ body.dark input, body.dark select {
   color: #f5f5f5;
   border-color: #444;
 }
-body.dark button { background: var(--theme); color: var(--theme-on); border-color: var(--theme-border); }
-body.dark button.secondary { background: transparent; color: #f5f5f5; border-color: #555; }
-body.dark button.theme-toggle { background: transparent; color: #f5f5f5; border-color: #555; }
+body.dark button { background: var(--theme); color: var(--theme-on); border: none; }
+body.dark button.secondary { background: transparent; color: #f5f5f5; border: 1px solid #555; box-shadow: none; }
+body.dark button.theme-toggle { background: transparent; color: #f5f5f5; border: 1px solid #555; box-shadow: none; }
 body.dark .notice { background: #1a1a1a; }
 body.dark .error { color: #f87171; }
 body.dark .muted { color: #9ca3af; }
@@ -488,7 +492,7 @@ button.mini {
   padding: 5px 12px;
   font-size: 12px;
 }
-body.dark button.mini { background: transparent; color: #f5f5f5; border-color: #555; }
+body.dark button.mini { background: transparent; color: #f5f5f5; border: 1px solid #555; box-shadow: none; }
 
 /* ===== 新UI（mimamoru）: 下部タブメニュー＋1画面グリッド ===== */
 
@@ -544,6 +548,7 @@ body.dark .preview-ring .prog { stroke: #333; }
 }
 body.dark .tabbar { background: rgba(0,0,0,.25); border-top-color: #2a2a33; }
 .tabbar .tab {
+  box-shadow: none;
   flex: 1;
   width: auto;
   margin: 0;
@@ -673,9 +678,9 @@ body.dark .live-detail { border-color: #26262f; background: #101016; }
 }
 .live-view-toggle button:first-child { border-radius: 999px 0 0 999px; }
 .live-view-toggle button:last-child { border-radius: 0 999px 999px 0; border-left: none; }
-.live-view-toggle button.active { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); }
+.live-view-toggle button.active { background: var(--theme); border-color: transparent; color: var(--theme-on); }
 body.dark .live-view-toggle button { border-color: #3a3a44; color: #9ca3af; }
-body.dark .live-view-toggle button.active { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); }
+body.dark .live-view-toggle button.active { background: var(--theme); border-color: transparent; color: var(--theme-on); }
 .live-row { padding: 10px 14px; margin-bottom: 10px; }
 .live-row-main { display: flex; align-items: center; gap: 12px; }
 .live-row-ring { flex: none; width: 64px; height: 64px; }
@@ -751,9 +756,9 @@ button.preset-chip {
   border: 1.5px solid #d1d5db; border-radius: 999px; padding: 4px 6px;
   font-size: 9px; font-weight: 700; background: transparent; color: inherit; cursor: pointer; margin: 0; width: auto;
 }
-button.preset-chip.on { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); }
+button.preset-chip.on { background: var(--theme); border-color: transparent; color: var(--theme-on); }
 body.dark button.preset-chip { background: transparent; color: #f5f5f5; border-color: #3a3a44; }
-body.dark button.preset-chip.on { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); }
+body.dark button.preset-chip.on { background: var(--theme); border-color: transparent; color: var(--theme-on); }
 body.working .preset-row { display: none; }
 
 .preset-edit { border-top: 1px dashed #e5e7eb; margin-top: 14px; padding-top: 6px; }
@@ -773,10 +778,10 @@ body.dark .preset-edit { border-top-color: #2a2a33; }
 body.dark .badge.main { border-color: var(--theme-border); color: var(--theme-bright); }
 button.save-btn {
   width: 100%; margin-top: 16px; padding: 13px;
-  background: var(--theme); border: 1px solid var(--theme-border); color: var(--theme-on);
+  background: var(--theme); border: none; box-shadow: 0 1px 4px rgba(128,128,128,.45); color: var(--theme-on);
   border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer;
 }
-body.dark button.save-btn { background: var(--theme); color: var(--theme-on); border-color: var(--theme-border); }
+body.dark button.save-btn { background: var(--theme); color: var(--theme-on); border: none; }
 .toast {
   position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
   transform: translateX(-50%) translateY(8px);
@@ -792,13 +797,13 @@ body.dark .timer-time .end-time { color: #9ca3af; }
   flex: 1; padding: 10px 0; border-radius: 12px; font-size: 15px; cursor: pointer;
   background: transparent; border: 1px solid #e5e7eb; color: inherit;
 }
-.eval-mode-seg button.on { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); font-weight: 700; }
+.eval-mode-seg button.on { background: var(--theme); border-color: transparent; color: var(--theme-on); font-weight: 700; }
 body.dark .eval-mode-seg button { background: transparent; border-color: #3a3a44; color: #f5f5f5; }
-body.dark .eval-mode-seg button.on { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); }
+body.dark .eval-mode-seg button.on { background: var(--theme); border-color: transparent; color: var(--theme-on); }
 
 /* 見守り側は青系に統一（保存ボタン・カレンダー） */
-body.role-sup button.save-btn { background: var(--theme); border-color: var(--theme-border); }
-body.dark.role-sup button.save-btn { background: var(--theme); border-color: var(--theme-border); }
+body.role-sup button.save-btn { background: var(--theme); border: none; }
+body.dark.role-sup button.save-btn { background: var(--theme); border: none; }
 body.role-sup .cal-cell.today .cal-num { background: var(--theme); }
 body.role-sup .cal-cell.selected { background: rgba(var(--theme-tint-rgb), .14); border-color: rgba(var(--theme-tint-rgb), .55); }
 body.dark.role-sup .cal-cell.selected { background: rgba(var(--theme-tint-rgb), .35); }
@@ -877,7 +882,7 @@ body.dark .goal-row.off { color: #9ca3af; }
 .goal-val { font: inherit; background: none; border: none; padding: 0; color: inherit; text-decoration: underline dotted; }
 body.dark .goal-val { background: none; color: inherit; }
 .goal-toggle { border: 1px solid rgba(128,128,128,.4); background: transparent; color: #6b7280; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-weight: 700; }
-.goal-toggle.on { background: var(--theme); border-color: var(--theme-border); color: var(--theme-on); }
+.goal-toggle.on { background: var(--theme); border-color: transparent; color: var(--theme-on); }
 body.dark .goal-toggle { background: transparent; color: #9ca3af; }
 body.dark .goal-toggle.on { background: var(--theme); color: var(--theme-on); }
 
@@ -968,16 +973,16 @@ body.dark .gap-hours-v { color: #9ca3af; }
 
 .gap-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
-.sabo-period{display:inline-flex;gap:4px}.sabo-period-btn.on{background:var(--theme);color:var(--theme-on);border-color:var(--theme-border)}body.role-sup .sabo-period-btn.on{background:var(--theme);border-color:var(--theme-border)}
-body.dark .sabo-period-btn.on{background:var(--theme);color:var(--theme-on);border-color:var(--theme-border)}
-body.dark.role-sup .sabo-period-btn.on{background:var(--theme);border-color:var(--theme-border)}
+.sabo-period{display:inline-flex;gap:4px}.sabo-period-btn.on{background:var(--theme);color:var(--theme-on);border:none}body.role-sup .sabo-period-btn.on{background:var(--theme);border:none}
+body.dark .sabo-period-btn.on{background:var(--theme);color:var(--theme-on);border:none}
+body.dark.role-sup .sabo-period-btn.on{background:var(--theme);border:none}
 
-.goal-switch{width:46px;height:26px;border-radius:999px;border:none;background:rgba(128,128,128,.35);padding:3px;flex-shrink:0}.goal-switch i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.25);box-sizing:border-box;transition:transform .2s}.goal-switch.on{background:var(--theme);box-shadow:inset 0 0 0 1px var(--theme-border)}.goal-switch.on i{transform:translateX(20px)}body.dark .goal-switch{background:rgba(255,255,255,.25)}body.dark .goal-switch.on{background:var(--theme);box-shadow:inset 0 0 0 1px var(--theme-border)}
+.goal-switch{width:46px;height:26px;border-radius:999px;border:none;background:rgba(128,128,128,.35);padding:3px;flex-shrink:0}.goal-switch i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.25);box-sizing:border-box;transition:transform .2s}.goal-switch.on{background:var(--theme);box-shadow:0 1px 3px rgba(128,128,128,.45)}.goal-switch.on i{transform:translateX(20px)}body.dark .goal-switch{background:rgba(255,255,255,.25)}body.dark .goal-switch.on{background:var(--theme);box-shadow:0 1px 3px rgba(128,128,128,.45)}
 .toast{background:rgba(var(--theme-rgb),.95);color:var(--theme-on);border:1px solid var(--theme-border)}
 body.role-sup .toast{background:rgba(var(--theme-rgb),.95);color:var(--theme-on)}
-button.mini{background:var(--theme-pale);color:#111;border-color:var(--theme-pale-border)}
-body.role-sup button.mini{background:var(--theme-pale);border-color:var(--theme-pale-border)}
-body.dark button.mini{background:transparent;color:#f5f5f5;border-color:#555}
+button.mini{background:var(--theme-pale);color:#111;border:none;box-shadow:0 1px 3px rgba(128,128,128,.35)}
+body.role-sup button.mini{background:var(--theme-pale);border:none}
+body.dark button.mini{background:transparent;color:#f5f5f5;border:1px solid #555;box-shadow:none}
 .topbar{background:rgba(255,255,255,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body.dark .topbar{background:rgba(0,0,0,.25)}
 body.flashing .topbar{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1019,7 +1024,7 @@ body.dark button.back-btn{background:rgba(255,255,255,.06);border-color:#3a3a44;
 body.dark .done-card{background:#1f2937;color:#fff}
 .done-cactus{font-size:44px}
 .done-title{font-size:22px;font-weight:800;margin:10px 0 18px}
-#btn-done-ok{background:var(--theme);color:var(--theme-on);border:1px solid var(--theme-border);border-radius:999px;padding:10px 0;width:100%;font-weight:700}
+#btn-done-ok{background:var(--theme);color:var(--theme-on);border:none;box-shadow:0 1px 4px rgba(128,128,128,.45);border-radius:999px;padding:10px 0;width:100%;font-weight:700}
 
 .auto-advance-row .goal-switch{margin-top:0}
 
@@ -1096,19 +1101,27 @@ body.role-sup .reserve-card-locked{border-color:rgba(var(--theme-tint-rgb),.5)}
 /* 予約フォームのキャンセル不可トグル */
 .reserve-cancel-row{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}
 .reserve-cancel-row .goal-switch{margin-top:0}
-body.role-sup .reserve-cancel-row .goal-switch.on{background:var(--theme);box-shadow:inset 0 0 0 1px var(--theme-border)}
-body.dark.role-sup .reserve-cancel-row .goal-switch.on{background:var(--theme);box-shadow:inset 0 0 0 1px var(--theme-border)}
+body.role-sup .reserve-cancel-row .goal-switch.on{background:var(--theme);box-shadow:0 1px 3px rgba(128,128,128,.45)}
+body.dark.role-sup .reserve-cancel-row .goal-switch.on{background:var(--theme);box-shadow:0 1px 3px rgba(128,128,128,.45)}
 button.name-pill{max-width:none}
 .theme-row{gap:6px}
 body.dark .start-role button.active{border-color:#ec4899;color:#f9a8d4;background:rgba(236,72,153,.22)}
 body.dark .start-role button[data-startrole="supervisor"].active{border-color:#0ea5e9;color:#7dd3fc;background:rgba(14,165,233,.22)}
 
 
-/* テーマカラー選択（設定ドロワーのサブ画面） */
-.theme-color-dots{display:flex;flex-wrap:wrap;gap:14px 10px;padding:6px 2px 2px}
-button.theme-color-dot{width:52px;margin:0;padding:0;background:transparent;border:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;cursor:pointer}
+/* テーマカラー選択（設定ドロワーのサブ画面）: 横1列・横スクロール */
+.theme-color-dots{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:10px;padding:8px 6px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.theme-color-dots::-webkit-scrollbar{display:none}
+button.theme-color-dot{flex:none;width:52px;margin:0;padding:0;background:transparent;border:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;white-space:nowrap;cursor:pointer}
 body.dark button.theme-color-dot{background:transparent;color:#f5f5f5}
 .theme-color-dot i{display:block;width:34px;height:34px;border-radius:50%;background:var(--dot);border:2px solid rgba(128,128,128,.45);box-sizing:border-box}
 button.theme-color-dot.selected i{border-color:#111;box-shadow:0 0 0 2px #fff,0 0 0 4px #111}
 body.dark button.theme-color-dot.selected i{border-color:#fff;box-shadow:0 0 0 2px #111,0 0 0 4px #fff}
 .theme-color-note-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--theme);border:1px solid rgba(128,128,128,.45);vertical-align:-1px;margin-right:6px}
+
+/* 縁なし化: メインボタンの薄い影が他のボタンに漏れないようにする */
+button.accent-dot,button.reserve-accent-dot,button.back-btn,button.drawer-close,
+button.gear-btn,button.linklike,button.preset-chip,button.recent-toggle,
+button.set-row,button.sound-chip,button.theme-color-dot,.cal-cell,.cal-foot button,
+.live-view-toggle button,.start-role button,.eval-mode-seg button,.goal-toggle,
+.goal-val,.modal-btns button,.row .actions button.decide-btn{box-shadow:none}
