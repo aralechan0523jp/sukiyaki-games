@@ -30,11 +30,45 @@ function showOnly(id) {
     $(v).classList.toggle("hidden", v !== id);
   }
   $("account-label").classList.toggle("hidden", !(currentUser && myProfile));
+  $("btn-settings-open").classList.toggle("hidden", !(currentUser && myProfile));
   $("tabbar").classList.toggle("hidden", !(currentUser && myProfile));
-  if (!(currentUser && myProfile)) { $("view-settings").classList.add("hidden"); $("view-motibe").classList.add("hidden"); }
+  if (!(currentUser && myProfile)) { closeSettingsDrawer(true); $("view-motibe").classList.add("hidden"); }
 }
 
-/* ---------- 下部タブメニュー（タイマー/状態・履歴・登録・設定） ---------- */
+/* ---------- 設定ドロワー（左スライドメニュー） ---------- */
+let drawerCloseTimer = null;
+function openSettingsDrawer() {
+  if (!currentUser || !myProfile) return;
+  if (document.body.classList.contains("working")) return;
+  if (drawerCloseTimer) { clearTimeout(drawerCloseTimer); drawerCloseTimer = null; }
+  $("view-settings").classList.remove("hidden");
+  $("settings-backdrop").classList.remove("hidden");
+  $("settings-drawer").setAttribute("aria-hidden", "false");
+  document.body.classList.add("drawer-open");
+}
+function closeSettingsDrawer(immediate) {
+  document.body.classList.remove("drawer-open");
+  $("settings-backdrop").classList.add("hidden");
+  $("settings-drawer").setAttribute("aria-hidden", "true");
+  const hide = () => {
+    $("view-settings").classList.add("hidden");
+    $("preset-edit-card").classList.add("hidden");
+    $("eval-edit-card").classList.add("hidden");
+    $("goal-edit-card")?.classList.add("hidden");
+    $("btn-preset-edit").closest(".card").classList.remove("hidden");
+    drawerCloseTimer = null;
+  };
+  if (immediate) { if (drawerCloseTimer) clearTimeout(drawerCloseTimer); hide(); }
+  else { if (drawerCloseTimer) clearTimeout(drawerCloseTimer); drawerCloseTimer = setTimeout(hide, 300); }
+}
+$("btn-settings-open").addEventListener("click", openSettingsDrawer);
+$("btn-settings-close").addEventListener("click", () => closeSettingsDrawer(false));
+$("settings-backdrop").addEventListener("click", () => closeSettingsDrawer(false));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("drawer-open")) closeSettingsDrawer(false);
+});
+
+/* ---------- 下部タブメニュー（タイマー/監視・履歴・統計・登録・予約） ---------- */
 let currentTab = "timer";
 const TAB_ICON_TIMER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>';
 const TAB_ICON_LIVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -47,20 +81,17 @@ function applyTab() {
   $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
   $("role-switch-note").textContent = (performer ? "みまもりになる" : "サボらんになる") + " ›";
   $("rename-note").textContent = myProfile.display_name + " ›";
-  const settings = currentTab === "settings";
-  $("view-settings").classList.toggle("hidden", !settings);
-  if (!settings) {
-    $("preset-edit-card").classList.add("hidden");
-    $("eval-edit-card").classList.add("hidden");
-    $("goal-edit-card")?.classList.add("hidden");
-    $("btn-preset-edit").closest(".card").classList.remove("hidden");
-  }
-  $("view-performer").classList.toggle("hidden", settings || currentTab === "motibe" || !performer);
-  $("view-supervisor").classList.toggle("hidden", settings || currentTab === "motibe" || performer);
+  // 設定はドロワーへ移動済み。予約はサボらん側のみ
+  if (currentTab === "settings") currentTab = "timer";
+  if (!performer && currentTab === "reserve") currentTab = "timer";
+  $("tab-reserve").classList.toggle("hidden", !performer);
+  $("view-performer").classList.toggle("hidden", currentTab === "motibe" || !performer);
+  $("view-supervisor").classList.toggle("hidden", currentTab === "motibe" || performer);
   $("view-motibe").classList.toggle("hidden", currentTab !== "motibe");
   if (currentTab === "motibe") loadMotibe();
+  if (performer && currentTab === "reserve") renderReserveList();
   const panels = performer
-    ? { timer: "panel-perf-timer", history: "panel-perf-history", pair: "panel-perf-pair" }
+    ? { timer: "panel-perf-timer", history: "panel-perf-history", pair: "panel-perf-pair", reserve: "panel-perf-reserve" }
     : { timer: "panel-sup-live", history: "panel-sup-history", pair: "panel-sup-pair" };
   for (const [tab, id] of Object.entries(panels)) {
     $(id).classList.toggle("hidden", tab !== currentTab);
@@ -73,6 +104,7 @@ function applyTab() {
 document.querySelectorAll("#tabbar .tab").forEach((t) =>
   t.addEventListener("click", () => {
     if (document.body.classList.contains("working")) return; // 作業中・休憩中はタブを使えない
+    if (document.body.classList.contains("reserve-prep-lock")) return; // 予約準備中はタイマー画面から離れない
     currentTab = t.dataset.tab;
     applyTab();
     window.scrollTo({ top: 0 });
@@ -135,9 +167,9 @@ function cycleBadge(s) {
   return `<span class="badge cycle">${CYCLE_ICON}${s.set_index || "?"}/${s.total_sets || "?"}</span>`;
 }
 /* 履歴用: サイクルと分数を同じ楕円に（単発は分数だけの楕円） */
-function historyPill(s) {
+function historyPill(s, c) {
   const cyc = s.mode === "cycle" ? `${CYCLE_ICON}${s.set_index || "?"}/${s.total_sets || "?"} ` : "";
-  return `<span class="badge cycle">${cyc}${historyMinutes(s)}</span>`;
+  return `<span class="badge cycle">${cyc}${historyMinutes(s, c)}</span>`;
 }
 
 /* 集中度ランク: 100点から減点（画面離脱 −5/回、完全離脱 −15/回、3分超えの一時停止 −5/回）
@@ -292,6 +324,17 @@ function workedSec(s) {
   else end = Date.now();
   return Math.max(0, (end - start) / 1000 - (s.pause_total_sec || 0));
 }
+/* サボった時間の引き算（共通）: 作業時間 −（離脱＋サボり）。0未満にはしない。
+   c は fetchLeaveStats / みまもり側集計の { hiddenSec, gapSec }。
+   30秒超の離脱は gapSec 側へ移し替え済みなので二重引きにはならない。
+   戻り未記録の離脱と、detail の無い gap は秒数が分からないため引けない。 */
+function leaveSecOf(c) {
+  if (!c) return 0;
+  return Math.max(0, (c.hiddenSec || 0) + (c.gapSec || 0));
+}
+function netWorkedSec(s, c) {
+  return Math.max(0, workedSec(s) - leaveSecOf(c));
+}
 function fmtTotal(sec) {
   const m = Math.floor((sec || 0) / 60);
   if (m <= 0) return "";
@@ -319,19 +362,20 @@ async function fetchMonthTotals(kind) {
   const now = new Date();
   const recentFrom = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 92);
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const accumulate = (rows) => {
+  const accumulate = (rows, leaveStats) => {
     for (const s of rows || []) {
       if (kind === "sup" && s.performer_id === currentUser.id) continue;
       if (kind === "sup" && supFilterPerformer && s.performer_id !== supFilterPerformer) continue;
       const k = dayKeyLocal(s.started_at);
       const t = new Date(s.started_at).getTime();
-      if (t >= monthFrom.getTime() && t < monthTo.getTime()) totals[k] = (totals[k] || 0) + workedSec(s);
-      if (t >= recentFrom.getTime()) recent[k] = (recent[k] || 0) + workedSec(s);
+      const sec = netWorkedSec(s, leaveStats ? leaveStats[s.id] : null);
+      if (t >= monthFrom.getTime() && t < monthTo.getTime()) totals[k] = (totals[k] || 0) + sec;
+      if (t >= recentFrom.getTime()) recent[k] = (recent[k] || 0) + sec;
     }
   };
   const base = () => {
     let q = sb.from("sessions")
-      .select("performer_id, started_at, ended_at, paused_at, status, pause_total_sec, performer_hidden_at")
+      .select("id, performer_id, started_at, ended_at, paused_at, status, pause_total_sec, performer_hidden_at")
       .in("status", COUNTED_STATUSES);
     if (kind === "perf") q = q.eq("performer_id", currentUser.id).is("performer_hidden_at", null);
     return q;
@@ -339,7 +383,15 @@ async function fetchMonthTotals(kind) {
   const from = monthFrom < recentFrom ? monthFrom : recentFrom;
   const to = monthTo > tomorrow ? monthTo : tomorrow;
   const { data } = await base().gte("started_at", from.toISOString()).lt("started_at", to.toISOString()).limit(1500);
-  accumulate(data);
+  const leaveStats = {};
+  const ids = (data || [])
+    .filter((s) => !(kind === "sup" && s.performer_id === currentUser.id))
+    .filter((s) => !(kind === "sup" && supFilterPerformer && s.performer_id !== supFilterPerformer))
+    .map((s) => s.id).filter(Boolean);
+  for (let i = 0; i < ids.length; i += 200) {
+    Object.assign(leaveStats, await fetchLeaveStats(ids.slice(i, i + 200)));
+  }
+  accumulate(data, leaveStats);
   st.totals = totals;
   st.recent = recent;
   st.all = Object.assign({}, st.all, totals, recent);
@@ -846,7 +898,7 @@ async function loadPerformer() {
         <div class="row oneline">
           <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
           <span class="h-task">${esc(s.task_name)}</span>
-          <span class="h-right">${historyPill(s)}${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
+          <span class="h-right">${historyPill(s, rankStats[s.id])}${historyBadge(s)}${rankBadgeHtml(s, rankStats[s.id])}</span>
         </div>
         ${leaveSummaryHtml(rankStats[s.id])}
       </div>`).join("");
@@ -1197,22 +1249,16 @@ function saveCycle(c) {
   else localStorage.removeItem("pomodoro-cycle");
 }
 
-/* 経過/目標の表示（例: 10/15分）。一時停止の時間は除いて数える */
-function historyMinutes(s) {
+/* 経過/目標の表示（例: 10/15分）。一時停止に加え、離脱＋サボりの時間も引く */
+function historyMinutes(s, c) {
   if (["approved", "pending_approval", "rejected"].includes(s.status)) {
-    return `${s.target_minutes}分`;
+    return `${Math.floor(netWorkedSec(s, c) / 60)}分`;
   }
-  return progressText(s);
+  return progressText(s, c);
 }
 
-function progressText(s) {
-  const start = new Date(s.started_at).getTime();
-  let end;
-  if (s.status === "paused" && s.paused_at) end = new Date(s.paused_at).getTime();
-  else if (s.ended_at) end = new Date(s.ended_at).getTime();
-  else end = Date.now();
-  const sec = Math.max(0, (end - start) / 1000 - (s.pause_total_sec || 0));
-  return `${Math.floor(sec / 60)}/${s.target_minutes}分`;
+function progressText(s, c) {
+  return `${Math.floor(netWorkedSec(s, c) / 60)}/${s.target_minutes}分`;
 }
 
 function effectiveElapsedSec(s) {
@@ -1293,6 +1339,7 @@ function setCurrentSession(s) {
   $("timer-error").textContent = "";
   $("timer-idle").classList.toggle("hidden", !!s);
   $("timer-active").classList.toggle("hidden", !s);
+  if (!s) $("reserve-late-note").classList.add("hidden");
   if (!s) updatePreview();
   updateWorkingMode();
   if (!s) { stopTimers(); return; }
@@ -2357,7 +2404,7 @@ async function loadSupervisor() {
         <span class="h-date">${esc(fmtDateTime(s.started_at))}</span>
         <span class="h-name">${esc(names[s.performer_id])}</span>
         <span class="h-task">${esc(s.task_name)}</span>
-        <span class="h-right">${historyPill(s)}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
+        <span class="h-right">${historyPill(s, leaveCounts[s.id])}${historyBadge(s)}${rankBadgeHtml(s, leaveCounts[s.id])}</span>
       </div>
       ${notes ? `<div class="row-leave">${notes}</div>` : ""}
       ${leaveDetail(s)}
@@ -2420,7 +2467,7 @@ async function loadSupervisor() {
       <div class="recent-line">
         <span class="recent-when">${esc(fmtDateTime(x.started_at))}</span>
         <span class="recent-task">${esc(x.task_name)}</span>
-        <span class="recent-right">${historyPill(x)}${historyBadge(x)}${rankBadgeHtml(x, leaveCounts[x.id])}</span>
+        <span class="recent-right">${historyPill(x, leaveCounts[x.id])}${historyBadge(x)}${rankBadgeHtml(x, leaveCounts[x.id])}</span>
       </div>`).join("");
     return `
     <button type="button" class="recent-toggle" data-recent="${performerId}">最近の記録 ${open ? "▾" : "▸"}</button>
@@ -2813,10 +2860,16 @@ async function loadMotibe() {
       rows = rows.filter((s) => s.performer_id !== currentUser.id);
       if (supFilterPerformer) rows = rows.filter((s) => s.performer_id === supFilterPerformer);
     }
+    // 離脱・サボり時間は集計前に取得し、全ての合計を netWorkedSec でそろえる
+    const stats = {};
+    const allIds = rows.map((s) => s.id);
+    for (let i = 0; i < allIds.length; i += 200) {
+      Object.assign(stats, await fetchLeaveStats(allIds.slice(i, i + 200)));
+    }
     const byDay = {};
     let totalSec = 0;
     for (const s of rows) {
-      const sec = workedSec(s);
+      const sec = netWorkedSec(s, stats[s.id]);
       totalSec += sec;
       const k = dayKeyLocal(s.started_at);
       byDay[k] = (byDay[k] || 0) + sec;
@@ -2865,15 +2918,11 @@ async function loadMotibe() {
     let monthPerfectSec = 0;
     const monthStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
     const allStat = { hidden: 0, hiddenSec: 0, gap: 0, pauses: 0, pauseSec: 0 };
-    const stats = {};
     if (statIds.length > 0) {
-      for (let i = 0; i < statIds.length; i += 200) {
-        Object.assign(stats, await fetchLeaveStats(statIds.slice(i, i + 200)));
-      }
       for (const s of rows) {
         if (s.status !== "approved") continue;
         const c = stats[s.id] || {};
-        if (!c.hidden && !c.gap && !c.pauses) { perfectCount += 1; perfectSec += workedSec(s); }
+        if (!c.hidden && !c.gap && !c.pauses) { perfectCount += 1; perfectSec += netWorkedSec(s, c); }
       }
       for (const s of rows) {
         const c = stats[s.id] || {};
@@ -2885,7 +2934,7 @@ async function loadMotibe() {
       }
       for (const s of monthRows) {
         const c = stats[s.id] || {};
-        if (s.status === "approved" && !c.hidden && !c.gap && !c.pauses) { monthPerfect += 1; monthPerfectSec += workedSec(s); }
+        if (s.status === "approved" && !c.hidden && !c.gap && !c.pauses) { monthPerfect += 1; monthPerfectSec += netWorkedSec(s, c); }
         monthStat.hidden += c.hidden || 0;
         monthStat.hiddenSec += c.hiddenSec || 0;
         monthStat.gap += c.gap || 0;
@@ -2915,7 +2964,7 @@ async function loadMotibe() {
     for (const s of rows) {
       if (s.status !== "approved" || !inPeriod(s)) continue;
       const c = stats[s.id] || {};
-      if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += workedSec(s) / 60;
+      if (!c.hidden && !c.gap && !c.pauses) focusByHour[slot30(s.started_at)] += netWorkedSec(s, c) / 60;
     }
     const rot = (arr) => arr.slice(12).concat(arr.slice(0, 12));
     const focusRot = rot(focusByHour);
@@ -2937,7 +2986,7 @@ async function loadMotibe() {
     const gapDots = gapRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="2" class="sabo-dot" stroke="#ec4899" stroke-width="1"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
       const d = new Date(s.started_at);
-      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + workedSec(s) : sum;
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? sum + netWorkedSec(s, stats[s.id]) : sum;
     }, 0);
     const goals = loadGoals();
     const goalRows = [
@@ -3154,3 +3203,242 @@ $("btn-delete-account")?.addEventListener("click", async () => {
 });
 
 $("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("hidden"));
+
+/* ---------- 予約（サボらん側のみ・端末保存） ----------
+   予約時刻の5分前から準備画面（タイマー画面＋カウントダウン）。
+   キャンセル可なら準備中・一覧から消せる。不可は消せない。
+   時刻になったら予約時のタイマー設定で自動開始する。
+   アプリを閉じている間・裏では動けないため、開いた瞬間に判定する。
+   遅れて開いた分は「○分遅刻（離脱扱い）」と表示する（サーバー記録への
+   離脱イベント追加は未実装で、表示のみ）。 */
+const RESERVE_KEY = "mimamoru-reservations";
+const RESERVE_PREP_MS = 5 * 60 * 1000;
+const RESERVE_EXPIRE_MS = 3 * 60 * 60 * 1000; // 3時間以上過ぎた予約は古いものとして消す
+let prepReserveId = null;
+let firingReserveId = null;
+
+function loadReservations() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RESERVE_KEY) || "[]");
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((r) => r && r.id && Number.isFinite(new Date(r.at).getTime()))
+      .sort((x, y) => new Date(x.at) - new Date(y.at));
+  } catch (e) { return []; }
+}
+function saveReservations(list) {
+  try { localStorage.setItem(RESERVE_KEY, JSON.stringify(list)); } catch (e) { /* 保存できなくても続行 */ }
+}
+function captureTimerSettings() {
+  return {
+    task: $("task-name").value,
+    mode: $("task-mode").value,
+    sets: $("task-sets").value,
+    minutes: $("task-minutes").value, minutesCustom: $("task-minutes-custom").value,
+    focus: $("task-focus-minutes").value, focusCustom: $("task-focus-custom").value,
+    brk: $("task-break-minutes").value, brkCustom: $("task-break-custom").value,
+    longbrk: $("task-longbreak").value, longbrkCustom: $("task-longbreak-custom").value,
+    sound: localStorage.getItem("pomodoro-sound") || "chime",
+    accent: localStorage.getItem("pomodoro-accent") || "",
+  };
+}
+function applyTimerSettings(d) {
+  if (!d) return;
+  const set = (id, v) => { if (v != null && v !== "") $(id).value = v; };
+  set("task-name", d.task); set("task-mode", d.mode);
+  set("task-sets", parseInt(d.sets, 10) >= 2 ? d.sets : "2");
+  set("task-minutes", d.minutes); set("task-minutes-custom", d.minutesCustom);
+  set("task-focus-minutes", d.focus); set("task-focus-custom", d.focusCustom);
+  set("task-break-minutes", d.brk); set("task-break-custom", d.brkCustom);
+  set("task-longbreak", d.longbrk); set("task-longbreak-custom", d.longbrkCustom);
+  if (d.sound) {
+    localStorage.setItem("pomodoro-sound", d.sound);
+    $("sound-select").value = d.sound;
+    renderSoundChip();
+  }
+  if (d.accent) {
+    localStorage.setItem("pomodoro-accent", d.accent);
+    document.body.style.setProperty("--accent", d.accent);
+    document.querySelectorAll(".accent-dot").forEach((el) =>
+      el.classList.toggle("selected", el.dataset.accent === d.accent));
+  }
+  syncModeRows();
+  syncCustomInputs();
+  saveFormState();
+  updatePreview();
+  syncPresetChips();
+}
+function reserveSummary(r) {
+  const d = r.settings || {};
+  const task = (d.task || "").trim() || "勉強";
+  const mins = d.mode === "cycle"
+    ? (d.focus === "custom" ? d.focusCustom : d.focus)
+    : (d.minutes === "custom" ? d.minutesCustom : d.minutes);
+  const mode = d.mode === "cycle" ? `サイクル${d.sets || "?"}セット・${mins || "?"}分` : `${mins || "?"}分`;
+  return `${task} / ${mode}`;
+}
+function fmtReserveAt(iso) {
+  const d = new Date(iso);
+  const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+  return `${d.getMonth() + 1}/${d.getDate()}（${dow}）${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+function toLocalInputValue(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function renderReserveList() {
+  const box = $("reserve-list");
+  if (!box) return;
+  if (!$("reserve-at").value) {
+    const d = new Date(Date.now() + 30 * 60000);
+    d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
+    $("reserve-at").value = toLocalInputValue(d);
+  }
+  const list = loadReservations();
+  if (list.length === 0) {
+    box.innerHTML = '<p class="muted">予約はありません。</p>';
+    return;
+  }
+  box.innerHTML = list.map((r) => `
+    <div class="reserve-row">
+      <div class="reserve-row-main">
+        <div class="reserve-row-when">${esc(fmtReserveAt(r.at))} 開始</div>
+        <div class="reserve-row-sub">${esc(reserveSummary(r))}・キャンセル${r.cancelable ? "可" : "不可"}</div>
+      </div>
+      ${r.cancelable ? `<button type="button" class="mini" data-reserve-del="${esc(r.id)}">キャンセル</button>` : '<span class="badge warn">逃げられない</span>'}
+    </div>`).join("");
+  box.querySelectorAll("[data-reserve-del]").forEach((b) =>
+    b.addEventListener("click", () => cancelReservation(b.dataset.reserveDel)));
+}
+function cancelReservation(id) {
+  const list = loadReservations();
+  const target = list.find((r) => r.id === id);
+  if (!target || !target.cancelable) return;
+  saveReservations(list.filter((r) => r.id !== id));
+  if (prepReserveId === id) endReservePrep();
+  renderReserveList();
+  showToast("予約をキャンセルしました");
+}
+$("btn-reserve-add").addEventListener("click", () => {
+  $("reserve-error").textContent = "";
+  const at = new Date($("reserve-at").value);
+  if (!Number.isFinite(at.getTime())) {
+    $("reserve-error").textContent = "開始時刻を選んでください。";
+    return;
+  }
+  if (at.getTime() <= Date.now()) {
+    $("reserve-error").textContent = "未来の時刻を選んでください。";
+    return;
+  }
+  const cycle = $("task-mode").value === "cycle";
+  const minutes = cycle
+    ? readMinutes("task-focus-minutes", "task-focus-custom")
+    : readMinutes("task-minutes", "task-minutes-custom");
+  const breakMin = readMinutes("task-break-minutes", "task-break-custom");
+  const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
+  if (!validMinutes(minutes) || !validMinutes(longBreakMin) || (cycle && !validMinutes(breakMin))) {
+    $("reserve-error").textContent = "タイマー設定の時間は1〜180分の数字で入力してください。";
+    return;
+  }
+  if (charLen($("task-name").value.trim()) > 20) {
+    $("reserve-error").textContent = "タスク名は20文字までです。";
+    return;
+  }
+  const list = loadReservations();
+  list.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: at.toISOString(),
+    cancelable: $("reserve-cancelable").value === "1",
+    settings: captureTimerSettings(),
+  });
+  saveReservations(list);
+  renderReserveList();
+  showToast("予約しました");
+  checkReservations();
+});
+$("btn-reserve-prep-cancel").addEventListener("click", () => {
+  if (prepReserveId) cancelReservation(prepReserveId);
+});
+
+function endReservePrep() {
+  prepReserveId = null;
+  $("reserve-prep").classList.add("hidden");
+  document.body.classList.remove("reserve-prep-lock");
+  $("btn-start").disabled = false;
+}
+function showReservePrep(r, remainMs) {
+  if (prepReserveId !== r.id) {
+    prepReserveId = r.id;
+    closeSettingsDrawer(true);
+    currentTab = "timer";
+    applyTab();
+    applyTimerSettings(r.settings);
+    window.scrollTo({ top: 0 });
+  }
+  $("reserve-prep").classList.remove("hidden");
+  document.body.classList.add("reserve-prep-lock");
+  $("btn-start").disabled = true;
+  $("reserve-prep-text").textContent = `${fmtReserveAt(r.at)} 開始・${reserveSummary(r)}`;
+  $("reserve-prep-count").textContent = fmtClock(Math.ceil(remainMs / 1000));
+  $("btn-reserve-prep-cancel").classList.toggle("hidden", !r.cancelable);
+}
+async function fireReservation(r, lateMs) {
+  if (firingReserveId === r.id) return;
+  firingReserveId = r.id;
+  saveReservations(loadReservations().filter((x) => x.id !== r.id));
+  endReservePrep();
+  closeSettingsDrawer(true);
+  currentTab = "timer";
+  applyTab();
+  applyTimerSettings(r.settings);
+  renderReserveList();
+  if (lateMs >= 30000) {
+    const lateMin = Math.max(1, Math.ceil(lateMs / 60000));
+    const note = $("reserve-late-note");
+    note.textContent = `⏰ ${lateMin}分遅刻（離脱扱い）`;
+    note.classList.remove("hidden");
+    showToast(`${lateMin}分遅刻（離脱扱い）`);
+  }
+  window.scrollTo({ top: 0 });
+  try {
+    await startSession();
+  } finally {
+    firingReserveId = null;
+    checkReservations();
+  }
+}
+function checkReservations() {
+  if (!currentUser || !myProfile || myProfile.role !== "performer") {
+    if (prepReserveId) endReservePrep();
+    return;
+  }
+  // 作業中・休憩中・開始カウントダウン中は発火しない（終わってから判定）
+  const cyc = loadCycle();
+  if (currentSession || (cyc && cyc.phase === "break") || window.__countingDown || firingReserveId) return;
+  let list = loadReservations();
+  const now = Date.now();
+  const expired = list.filter((r) => now - new Date(r.at).getTime() > RESERVE_EXPIRE_MS);
+  if (expired.length > 0) {
+    list = list.filter((r) => now - new Date(r.at).getTime() <= RESERVE_EXPIRE_MS);
+    saveReservations(list);
+    renderReserveList();
+    showToast("古い予約を消しました");
+  }
+  const next = list[0];
+  if (!next) {
+    if (prepReserveId) endReservePrep();
+    return;
+  }
+  const diff = new Date(next.at).getTime() - now;
+  if (diff <= 0) {
+    fireReservation(next, -diff);
+  } else if (diff <= RESERVE_PREP_MS) {
+    showReservePrep(next, diff);
+  } else if (prepReserveId) {
+    endReservePrep();
+  }
+}
+setInterval(checkReservations, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkReservations();
+});

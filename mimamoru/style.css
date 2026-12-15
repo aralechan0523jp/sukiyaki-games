@@ -1011,3 +1011,39 @@ body.dark .done-card{background:#1f2937;color:#fff}
 
 .sabo-dot{fill:#fff}
 body.dark .sabo-dot{fill:#111}
+
+/* 設定ドロワー（左スライドメニュー） */
+button.gear-btn{width:34px;height:34px;min-width:34px;margin:0;padding:6px;border-radius:50%;background:transparent;color:inherit;border:1px solid #d1d5db;display:inline-flex;align-items:center;justify-content:center;flex:none}
+button.gear-btn svg{width:20px;height:20px;display:block}
+body.dark button.gear-btn{background:transparent;color:#f5f5f5;border-color:#555}
+body.working button.gear-btn{pointer-events:none;opacity:.45}
+.drawer-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45)}
+.drawer-backdrop.hidden{display:none}
+.drawer{position:fixed;top:0;left:0;bottom:0;z-index:100;width:min(86vw,360px);background:#fff;color:#111;box-shadow:4px 0 24px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .28s ease;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+body.drawer-open .drawer{transform:translateX(0)}
+body.dark .drawer{background:#111;color:#f5f5f5}
+.drawer .card{margin-bottom:12px}
+button.drawer-close{width:36px;height:36px;min-width:36px;margin:0 0 8px auto;padding:0;border-radius:50%;background:transparent;color:inherit;border:1px solid #d1d5db;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
+body.dark button.drawer-close{background:transparent;color:#f5f5f5;border-color:#555}
+#tabbar .tab.hidden{display:none}
+
+/* 予約 */
+.reserve-prep{text-align:center;border-color:#f9a8d4;background:rgba(236,72,153,.06)}
+body.dark .reserve-prep{background:rgba(236,72,153,.12);border-color:#9d174d}
+.reserve-prep-text{font-weight:700;margin:4px 0}
+.reserve-prep-count{font-size:44px;font-weight:800;margin:6px 0;line-height:1.1;font-variant-numeric:tabular-nums}
+.reserve-late-note{color:#b91c1c;font-weight:700;font-size:13px;margin:4px 0}
+body.dark .reserve-late-note{color:#fca5a5}
+.reserve-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #e5e7eb}
+body.dark .reserve-row{border-bottom-color:#262626}
+.reserve-row-main{flex:1;min-width:0}
+.reserve-row-when{font-weight:700;font-size:14px}
+.reserve-row-sub{font-size:12px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.dark .reserve-row-sub{color:#9ca3af}
+.reserve-row button.mini{width:auto;margin:0;flex:none}
+body.reserve-prep-lock #tabbar{opacity:.3;pointer-events:none}
+body.reserve-prep-lock button.gear-btn{pointer-events:none;opacity:.45}
+input[type="datetime-local"]{color-scheme:light}
+body.dark input[type="datetime-local"]{color-scheme:dark}
+.theme-left{min-width:0}
+button.name-pill{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
