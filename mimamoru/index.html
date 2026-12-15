@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261216c">
+<link rel="stylesheet" href="style.css?v=20261216d">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -186,7 +186,7 @@
                 <option value="chime" selected>チャイム</option>
                 <option value="bell">ベル</option>
                 <option value="alert">アラート</option>
-                <option value="bird">鳥のさえずり</option>
+                <option value="bird">さえずり</option>
                 <option value="micro">電子音</option>
                 <option value="melody">メロディ</option>
               </select>
@@ -273,10 +273,60 @@
         <div id="pair-list-performer"></div>
       </div>
     </div>
-    <div class="tab-panel hidden" id="panel-perf-reserve">
+  </section>
+
+  <!-- みまもる人画面（タブ: 状態 / 履歴 / 登録） -->
+  <section id="view-supervisor" class="hidden">
+    <div class="tab-panel" id="panel-sup-live">
+      <div class="live-view-toggle"><button type="button" data-liveview="card">カード</button><button type="button" data-liveview="list">リスト</button></div>
+      <div id="live-list"><p class="muted">読み込み中…</p></div>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-sup-history">
+      <div id="sup-person-filter" class="person-filter hidden"></div>
+      <div class="card">
+        <div class="cal">
+          <div class="cal-head">
+            <button type="button" class="mini" data-calnav-sup="-1">＜</button>
+            <span class="cal-title" id="cal-title-sup"></span>
+            <button type="button" class="mini" data-calnav-sup="1">＞</button>
+          </div>
+          <div class="cal-grid cal-week" id="cal-weekhead-sup"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+          <div class="cal-grid" id="cal-days-sup"></div>
+          <div class="cal-foot">
+            <span class="cal-today" id="cal-today-sup"></span>
+            <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
+          </div>
+        </div>
+        <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-sup-pair">
+      <div class="card">
+        <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg>ペア登録</h2>
+        <label for="join-code">サボらん人から受け取った招待コード</label>
+        <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
+        <p id="join-error" class="error"></p>
+        <p id="join-ok" class="ok"></p>
+        <button id="btn-join" type="button">このコードでつなぐ</button>
+        <div id="pair-list-supervisor"></div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- 予約（両役割共通。みまもり側は相手を選んでサーバーへ予約） -->
+  <section id="view-reserve" class="hidden">
+    <div class="tab-panel" id="panel-reserve">
+      <div id="reserve-person-filter" class="person-filter reserve-person-filter hidden"></div>
       <div class="card">
         <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>予約</h2>
-        <p class="muted">1分前になると準備画面になります。</p>
+        <p class="muted" id="reserve-note">1分前になると準備画面になります。</p>
+        <div id="reserve-list"><p class="muted">予約はありません。</p></div>
+        <button type="button" id="btn-reserve-new">＋ 新規予約</button>
+        <div id="reserve-form" class="hidden">
+        <h2 id="reserve-form-title">新規予約</h2>
         <label for="reserve-at">開始時刻</label>
         <input id="reserve-at" type="datetime-local">
         <div id="reserve-accent-row" class="accent-row reserve-accent-row" role="group" aria-label="タイマーの色">
@@ -370,61 +420,19 @@
               <option value="chime" selected>チャイム</option>
               <option value="bell">ベル</option>
               <option value="alert">アラート</option>
-              <option value="bird">鳥のさえずり</option>
+              <option value="bird">さえずり</option>
               <option value="micro">電子音</option>
               <option value="melody">メロディ</option>
             </select>
           </div>
         </div>
-        <div class="reserve-cancel-row"><span>キャンセル不可</span><button type="button" id="reserve-cancelable" class="goal-switch" aria-label="キャンセル不可のオンオフ" aria-pressed="false"><i></i></button></div>
         <p id="reserve-error" class="error"></p>
         <button type="button" id="btn-reserve-add">予約する</button>
-        <h2>予約一覧</h2>
-        <div id="reserve-list"><p class="muted">予約はありません。</p></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- みまもる人画面（タブ: 状態 / 履歴 / 登録） -->
-  <section id="view-supervisor" class="hidden">
-    <div class="tab-panel" id="panel-sup-live">
-      <div class="live-view-toggle"><button type="button" data-liveview="card">カード</button><button type="button" data-liveview="list">リスト</button></div>
-      <div id="live-list"><p class="muted">読み込み中…</p></div>
-    </div>
-
-    <div class="tab-panel hidden" id="panel-sup-history">
-      <div id="sup-person-filter" class="person-filter hidden"></div>
-      <div class="card">
-        <div class="cal">
-          <div class="cal-head">
-            <button type="button" class="mini" data-calnav-sup="-1">＜</button>
-            <span class="cal-title" id="cal-title-sup"></span>
-            <button type="button" class="mini" data-calnav-sup="1">＞</button>
-          </div>
-          <div class="cal-grid cal-week" id="cal-weekhead-sup"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
-          <div class="cal-grid" id="cal-days-sup"></div>
-          <div class="cal-foot">
-            <span class="cal-today" id="cal-today-sup"></span>
-            <button type="button" id="hist-all-sup" class="secondary hidden">すべて表示</button>
-          </div>
+        <button type="button" id="btn-reserve-form-close" class="secondary">閉じる</button>
         </div>
-        <div id="history-supervisor"><p class="muted">まだ記録がありません。</p></div>
-      </div>
-    </div>
-
-    <div class="tab-panel hidden" id="panel-sup-pair">
-      <div class="card">
-        <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M18 5v6M15 8h6"/></svg>ペア登録</h2>
-        <label for="join-code">サボらん人から受け取った招待コード</label>
-        <input id="join-code" type="text" maxlength="6" placeholder="6文字のコード" style="text-transform: uppercase;">
-        <p id="join-error" class="error"></p>
-        <p id="join-ok" class="ok"></p>
-        <button id="btn-join" type="button">このコードでつなぐ</button>
-        <div id="pair-list-supervisor"></div>
       </div>
     </div>
   </section>
-
 
   <!-- モチベ（両役割共通） -->
   <section id="view-motibe" class="hidden">
@@ -484,6 +492,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261216c"></script>
+<script src="app.js?v=20261216d"></script>
 </body>
 </html>
