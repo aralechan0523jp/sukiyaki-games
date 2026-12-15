@@ -3769,7 +3769,7 @@ function renderReserveList() {
         <div class="reserve-card-task">${esc(reserveTaskName(r))}</div>
         <div class="reserve-card-sub">${esc(fmtReserveDate(r.at))} ${esc(reserveModeSummary(r))}</div>
         <div class="reserve-card-actions">
-          ${r.cancelable ? "" : '<span class="badge warn">サボれない</span>'}
+          ${r.cancelable ? "" : '<span class="badge theme">サボれない</span>'}
           ${!sup && r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
             ? '<span class="badge main">みまもりから</span>' : ""}
           ${canEditReservation(r)

@@ -1128,3 +1128,9 @@ button.gear-btn,button.linklike,button.preset-chip,button.recent-toggle,
 button.set-row,button.sound-chip,button.theme-color-dot,.cal-cell,.cal-foot button,
 .live-view-toggle button,.start-role button,.eval-mode-seg button,.goal-toggle,
 .goal-val,.modal-btns button,.row .actions button.decide-btn{box-shadow:none}
+
+.badge.theme{border-color:var(--theme);color:var(--theme-text)}
+body.dark .badge.theme{border-color:var(--theme-bright);color:var(--theme-bright)}
+button.mini{background:var(--theme);color:var(--theme-on);border:none;box-shadow:none}
+body.role-sup button.mini{background:var(--theme);color:var(--theme-on);border:none}
+body.dark button.mini{background:var(--theme);color:var(--theme-on);border:none;box-shadow:none}
