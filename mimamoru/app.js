@@ -72,15 +72,20 @@ document.addEventListener("keydown", (e) => {
 /* ---------- テーマカラー（全体のアクセント色） ----------
    役割ごとに端末保存（mimamoru-theme-performer / -supervisor）。
    初期値はサボらん=ピンク、みまもり=水色。CSS変数 --theme 系を差し替える。
-   タイマーリングの色（--accent）とは別物。 */
+   タイマーリングと同じ12色・同じ並び。 */
 const THEMES = [
-  { id: "pink",   name: "ピンク",   main: "#ec4899", rgb: "236,72,153",  soft: "#f693bf", text: "#db2777", bright: "#f472b6", pale: "#fce7f3", paleBorder: "#f9a8d4" },
-  { id: "sky",    name: "水色",     main: "#0ea5e9", rgb: "14,165,233",  soft: "#0ea5e9", text: "#0284c7", bright: "#38bdf8", pale: "#e0f2fe", paleBorder: "#7dd3fc" },
-  { id: "purple", name: "紫",       main: "#a855f7", rgb: "168,85,247",  soft: "#b06ee8", text: "#9333ea", bright: "#c084fc", pale: "#f3e8ff", paleBorder: "#d8b4fe" },
-  { id: "green",  name: "緑",       main: "#16a34a", rgb: "22,163,74",   soft: "#16a34a", text: "#15803d", bright: "#4ade80", pale: "#dcfce7", paleBorder: "#86efac" },
-  { id: "orange", name: "オレンジ", main: "#f97316", rgb: "249,115,22",  soft: "#f97316", text: "#ea580c", bright: "#fb923c", pale: "#ffedd5", paleBorder: "#fdba74" },
-  { id: "red",    name: "赤",       main: "#ef4444", rgb: "239,68,68",   soft: "#ef4444", text: "#dc2626", bright: "#f87171", pale: "#fee2e2", paleBorder: "#fca5a5" },
-  { id: "navy",   name: "ネイビー", main: "#1e40af", rgb: "30,64,175",   soft: "#2563eb", text: "#1e40af", bright: "#60a5fa", pale: "#dbeafe", paleBorder: "#93c5fd" },
+  { id: "red",    name: "赤",       main: "#ef4444", rgb: "239,68,68",   soft: "#f87171", text: "#dc2626", bright: "#f87171", pale: "#fee2e2", paleBorder: "#fca5a5", on: "#ffffff", onSoft: "#450a0a", border: "#dc2626" },
+  { id: "orange", name: "オレンジ", main: "#f97316", rgb: "249,115,22",  soft: "#fb923c", text: "#ea580c", bright: "#fb923c", pale: "#ffedd5", paleBorder: "#fdba74", on: "#431407", onSoft: "#431407", border: "#ea580c" },
+  { id: "yellow", name: "黄",       main: "#eab308", rgb: "234,179,8",   soft: "#facc15", text: "#a16207", bright: "#facc15", pale: "#fef9c3", paleBorder: "#fde047", on: "#422006", onSoft: "#422006", border: "#ca8a04" },
+  { id: "pink",   name: "ピンク",   main: "#ec4899", rgb: "236,72,153",  soft: "#f693bf", text: "#db2777", bright: "#f472b6", pale: "#fce7f3", paleBorder: "#f9a8d4", on: "#ffffff", onSoft: "#500724", border: "#db2777" },
+  { id: "navy",   name: "ネイビー", main: "#1e40af", rgb: "30,64,175",   soft: "#2563eb", text: "#1e40af", bright: "#60a5fa", pale: "#dbeafe", paleBorder: "#93c5fd", on: "#ffffff", onSoft: "#ffffff", border: "#1e3a8a" },
+  { id: "sky",    name: "水色",     main: "#38bdf8", rgb: "56,189,248",  soft: "#38bdf8", text: "#0284c7", bright: "#38bdf8", pale: "#e0f2fe", paleBorder: "#7dd3fc", on: "#082f49", onSoft: "#082f49", border: "#0284c7" },
+  { id: "purple", name: "紫",       main: "#a855f7", rgb: "168,85,247",  soft: "#b06ee8", text: "#9333ea", bright: "#c084fc", pale: "#f3e8ff", paleBorder: "#d8b4fe", on: "#ffffff", onSoft: "#3b0764", border: "#9333ea" },
+  { id: "green",  name: "緑",       main: "#16a34a", rgb: "22,163,74",   soft: "#22c55e", text: "#15803d", bright: "#4ade80", pale: "#dcfce7", paleBorder: "#86efac", on: "#ffffff", onSoft: "#052e16", border: "#15803d" },
+  { id: "lime",   name: "ライム",   main: "#84cc16", rgb: "132,204,22",  soft: "#a3e635", text: "#4d7c0f", bright: "#a3e635", pale: "#ecfccb", paleBorder: "#bef264", on: "#1a2e05", onSoft: "#1a2e05", border: "#65a30d" },
+  { id: "mint",   name: "ミント",   main: "#2dd4bf", rgb: "45,212,191",  soft: "#5eead4", text: "#0f766e", bright: "#2dd4bf", pale: "#ccfbf1", paleBorder: "#5eead4", on: "#042f2e", onSoft: "#042f2e", border: "#0d9488" },
+  { id: "black",  name: "黒",       main: "#262626", rgb: "38,38,38",    soft: "#525252", text: "#262626", bright: "#e5e5e5", pale: "#e5e5e5", paleBorder: "#a3a3a3", on: "#ffffff", onSoft: "#ffffff", border: "#737373", tintRgb: "163,163,163" },
+  { id: "white",  name: "白",       main: "#f8fafc", rgb: "248,250,252", soft: "#f1f5f9", text: "#475569", bright: "#f8fafc", pale: "#f8fafc", paleBorder: "#cbd5e1", on: "#111827", onSoft: "#111827", border: "#94a3b8", tintRgb: "148,163,184" },
 ];
 function themeById(id) { return THEMES.find((t) => t.id === id) || null; }
 function currentTheme() {
@@ -102,6 +107,10 @@ function applyTheme() {
   st.setProperty("--theme-bright", t.bright);
   st.setProperty("--theme-pale", t.pale);
   st.setProperty("--theme-pale-border", t.paleBorder);
+  st.setProperty("--theme-on", t.on);
+  st.setProperty("--theme-on-soft", t.onSoft);
+  st.setProperty("--theme-border", t.border);
+  st.setProperty("--theme-tint-rgb", t.tintRgb || t.rgb);
   if (myProfile) localStorage.setItem("mimamoru-theme", t.id);
   const note = $("theme-note");
   if (note) note.innerHTML = `<span class="theme-note-dot"></span>${esc(t.name)} ›`;
