@@ -1057,3 +1057,4 @@ body.dark button.reserve-accent-dot.selected{border-color:#fff;border-width:1px;
 #panel-perf-reserve .form-grid .cell input,#panel-perf-reserve .form-grid .cell select{flex:1;min-width:0;text-align:right;font-size:14px}
 #panel-perf-reserve .form-grid .cell .custom-min{flex-basis:100%;text-align:left}
 #panel-perf-reserve .form-grid .cell #reserve-task-name{text-align:left}
+#reserve-at{-webkit-appearance:none;appearance:none;margin:0}
