@@ -660,7 +660,7 @@ async function refresh() {
     showOnly("view-performer");
     applyTab();
     await loadPerformer();
-    fetchServerReservations(); // みまもりが入れた予約を取り込む（失敗しても端末分は動く）
+    fetchServerReservations(); // サーバー予約を取り込む（旧・端末保存分はここで移行）
   } else {
     showOnly("view-supervisor");
     applyTab();
@@ -3287,16 +3287,20 @@ $("btn-delete-account")?.addEventListener("click", async () => {
 
 $("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("hidden"));
 
-/* ---------- 予約（サボらん側は端末保存＋サーバー、みまもり側はサーバー） ----------
-   みまもり側は相手を選んで create_reservation RPC でサーバーに予約を入れる。
-   サボらん側は自分宛てのサーバー予約を定期取得し、端末保存の予約と合わせて
-   一覧表示・発火判定する。発火したら delete_reservation で消す。
+/* ---------- 予約（サボらん側・みまもり側ともサーバー保存） ----------
+   どちらも create_reservation RPC でサーバーに予約を入れる（サボらん側は
+   自分宛て、みまもり側は相手を選んで相手宛て）。そのためサボらん側で
+   作った予約もみまもり側の一覧に見える。
+   サボらん側は自分宛てのサーバー予約を定期取得し、一覧表示・発火判定する。
+   発火したら delete_reservation で消す。
+   旧仕様の端末保存（localStorage）の予約は、読み込み時にサーバーへ
+   移行して端末から消す（移行に失敗した分は端末に残して次回再試行）。
    予約時刻の1分前から、5秒開始カウントダウンと全く同じタイマー中画面で
    準備する（円の中は開始までの残り mm:ss、リングは60秒に対する残り割合）。
    キャンセル不可トグルをオンにした予約は、サボらん側では逃げられない
    （一覧からも準備中も編集・キャンセルできない）。オフの予約はサボらん側でも
-   編集・キャンセルできる（サーバー予約は編集不可、キャンセルは
-   delete_reservation で可）。みまもり側は、自分が作ったサーバー予約なら
+   編集・キャンセルできる（編集は自分が作った予約のみで、新規作成＋旧予約
+   削除。キャンセルは delete_reservation）。みまもり側は、自分が作ったサーバー予約なら
    キャンセル不可でも編集・キャンセルできる（編集は新規作成＋旧予約削除）。
    時刻になったらそのまま予約時のタイマー設定で自動開始する。
    アプリを閉じている間・裏では動けないため、開いた瞬間に判定する。
@@ -3316,7 +3320,10 @@ let reserveTargetId = localStorage.getItem("mimamoru-reserve-target") || ""; // 
 let reserveFetchSeq = 0; // 相手を切り替えたときの古い取得結果を捨てるため
 let supReserveError = ""; // みまもり側の一覧取得エラー表示
 const firedServerReserveIds = new Set(); // 発火済み（削除失敗時に再取得で復活させない）
+let reserveMigrationPromise = null; // 端末保存予約のサーバー移行（同時実行を防ぐ）
+let reserveMigrationUid = "";
 
+/* 旧仕様の端末保存予約（サーバー移行の読み込み専用。新規予約はサーバー保存） */
 function loadReservations() {
   try {
     const list = JSON.parse(localStorage.getItem(RESERVE_KEY) || "[]");
@@ -3328,9 +3335,51 @@ function loadReservations() {
   } catch (e) { return []; }
 }
 function saveReservations(list) {
-  try { localStorage.setItem(RESERVE_KEY, JSON.stringify(list)); } catch (e) { /* 保存できなくても続行 */ }
+  try {
+    if (list.length === 0) localStorage.removeItem(RESERVE_KEY);
+    else localStorage.setItem(RESERVE_KEY, JSON.stringify(list));
+  } catch (e) { /* 保存できなくても続行 */ }
 }
-/* サーバーの reservations 行を、端末保存の予約と同じ形にそろえる */
+function removeLocalReservation(id) {
+  saveReservations(loadReservations().filter((r) => r.id !== id));
+}
+/* 端末保存の予約をサーバーへ移行する。成功した分だけ端末から消し、
+   失敗した分は端末に残す（次回の取得時に再試行される）。 */
+function migrateLocalReservations(uid) {
+  if (reserveMigrationPromise) {
+    return reserveMigrationUid === uid
+      ? reserveMigrationPromise
+      : reserveMigrationPromise.then(() => migrateLocalReservations(uid));
+  }
+  if (loadReservations().length === 0) return Promise.resolve();
+  reserveMigrationUid = uid;
+  const promise = (async () => {
+    for (const r of loadReservations()) {
+      if (!currentUser || currentUser.id !== uid) return; // アカウントが変わったら残りは次回
+      try {
+        const { error } = await sb.rpc("create_reservation", {
+          p_performer: uid,
+          p_at: new Date(r.at).toISOString(),
+          p_config: { ...(r.settings || {}), cancelable: r.cancelable === true },
+        });
+        if (error) throw error;
+        removeLocalReservation(r.id);
+      } catch (e) {
+        console.error("端末保存予約のサーバー移行に失敗しました（端末に残します）:", e);
+      }
+    }
+  })();
+  reserveMigrationPromise = promise;
+  const clear = () => {
+    if (reserveMigrationPromise === promise) {
+      reserveMigrationPromise = null;
+      reserveMigrationUid = "";
+    }
+  };
+  promise.then(clear, clear);
+  return promise;
+}
+/* サーバーの reservations 行を、一覧・発火判定で使う形にそろえる */
 function normalizeServerReservation(row) {
   return {
     id: row.id,
@@ -3346,9 +3395,9 @@ function normalizeServerReservation(row) {
 function isSupervisorRole() {
   return !!(myProfile && myProfile.role !== "performer");
 }
-/* サボらん側の全予約（端末保存＋サーバー）を開始順に */
+/* サボらん側の全予約（サーバーのみ）を開始順に */
 function allReservations() {
-  return [...loadReservations(), ...serverReservations]
+  return [...serverReservations]
     .sort((x, y) => new Date(x.at) - new Date(y.at));
 }
 /* サボらん側: 自分宛てのサーバー予約を取得して一覧・発火判定に反映する */
@@ -3356,6 +3405,8 @@ async function fetchServerReservations() {
   if (!sb || !currentUser || !myProfile || myProfile.role !== "performer") return;
   const uid = currentUser.id;
   try {
+    await migrateLocalReservations(uid); // 旧・端末保存分を先にサーバーへ移す
+    if (!currentUser || currentUser.id !== uid) return;
     const { data, error } = await sb.from("reservations")
       .select("*").eq("performer_id", uid).order("at", { ascending: true });
     if (error) throw error;
@@ -3370,7 +3421,7 @@ async function fetchServerReservations() {
     console.error("サーバー予約の取得に失敗しました:", e);
   }
 }
-/* みまもり側: 選択中の相手のサーバー予約を取得する（相手の端末保存分は見えない） */
+/* みまもり側: 選択中の相手のサーバー予約を取得する（相手が自分で作った分も含む） */
 async function fetchSupReservations() {
   if (!sb || !currentUser || !isSupervisorRole()) return;
   if (!reserveTargetId) {
@@ -3669,12 +3720,13 @@ function toLocalInputValue(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 /* みまもり側は自分が作ったサーバー予約ならキャンセル不可でも編集・キャンセル可。
-   サボらん側はキャンセル可の予約だけ（編集は端末保存分のみ）。 */
+   サボらん側はキャンセル可の予約だけ（編集は自分が作った予約のみ、
+   みまもりが作った予約はキャンセルのみ可）。 */
 function isMyServerReservation(r) {
   return !!(r.server && currentUser && r.createdBy === currentUser.id);
 }
 function canEditReservation(r) {
-  return isSupervisorRole() ? isMyServerReservation(r) : (r.cancelable && !r.server);
+  return isSupervisorRole() ? isMyServerReservation(r) : (r.cancelable && isMyServerReservation(r));
 }
 function canCancelReservation(r) {
   return isSupervisorRole() ? isMyServerReservation(r) : !!r.cancelable;
@@ -3687,7 +3739,7 @@ function renderReserveList() {
     box.innerHTML = '<p class="muted">予約はありません。</p>';
     return;
   }
-  // みまもり側は選択中の相手のサーバー予約のみ、サボらん側は端末＋サーバー
+  // みまもり側は選択中の相手のサーバー予約、サボらん側は自分宛てのサーバー予約
   const list = sup ? supServerReservations : allReservations();
   const errHtml = sup && supReserveError ? `<p class="error">${esc(supReserveError)}</p>` : "";
   if (list.length === 0) {
@@ -3702,7 +3754,7 @@ function renderReserveList() {
         <div class="reserve-card-sub">${esc(fmtReserveDate(r.at))} ${esc(reserveModeSummary(r))}</div>
         <div class="reserve-card-actions">
           ${r.cancelable ? "" : '<span class="badge warn">サボれない</span>'}
-          ${r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
+          ${!sup && r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
             ? '<span class="badge main">みまもりから</span>' : ""}
           ${canEditReservation(r)
             ? `<button type="button" class="mini" data-reserve-edit="${esc(r.id)}">編集</button>` : ""}
@@ -3735,7 +3787,7 @@ function openReserveForm(editId) {
   openReservePanel();
   $("reserve-error").textContent = "";
   if (editId) {
-    const r = (isSupervisorRole() ? supServerReservations : loadReservations())
+    const r = (isSupervisorRole() ? supServerReservations : serverReservations)
       .find((x) => x.id === editId);
     if (!r || !canEditReservation(r)) { renderReserveList(); return; }
     editingReserveId = r.id;
@@ -3765,24 +3817,22 @@ function closeReserveForm() {
 $("btn-reserve-new").addEventListener("click", () => openReserveForm(null));
 $("btn-reserve-form-close").addEventListener("click", closeReserveForm);
 function cancelReservation(id) {
-  const target = [...allReservations(), ...supServerReservations].find((r) => r.id === id);
+  const target = [...serverReservations, ...supServerReservations].find((r) => r.id === id);
   if (!target || !canCancelReservation(target)) return;
-  if (target.server) {
-    // サーバー予約は delete_reservation で消す（みまもり側・サボらん側共通）
-    firedServerReserveIds.add(id); // 削除に失敗しても再取得で復活・再発火させない
-    serverReservations = serverReservations.filter((x) => x.id !== id);
-    supServerReservations = supServerReservations.filter((x) => x.id !== id);
-    if (sb) {
-      sb.rpc("delete_reservation", { p_id: id }).then(({ error }) => {
-        if (error) {
-          console.error("サーバー予約のキャンセルに失敗しました:", error);
-          showToast("予約をキャンセルできませんでした");
-          if (isSupervisorRole()) fetchSupReservations();
-        }
-      }, (e) => console.error("サーバー予約のキャンセルに失敗しました:", e));
-    }
-  } else {
-    saveReservations(loadReservations().filter((r) => r.id !== id));
+  // 予約はサーバー保存のみ。delete_reservation で消す（両役割共通）
+  firedServerReserveIds.add(id); // 削除完了まで再取得で復活・再発火させない
+  serverReservations = serverReservations.filter((x) => x.id !== id);
+  supServerReservations = supServerReservations.filter((x) => x.id !== id);
+  if (sb) {
+    sb.rpc("delete_reservation", { p_id: id }).then(({ error }) => {
+      if (error) throw error;
+    }).catch((e) => {
+      console.error("サーバー予約のキャンセルに失敗しました:", e);
+      firedServerReserveIds.delete(id); // 消えていないので一覧に戻して再試行できるようにする
+      showToast("予約をキャンセルできませんでした");
+      if (isSupervisorRole()) fetchSupReservations();
+      else fetchServerReservations();
+    });
   }
   if (editingReserveId === id) closeReserveForm();
   if (prepReserveId === id) endReservePrep();
@@ -3817,8 +3867,8 @@ $("btn-reserve-add").addEventListener("click", async () => {
   const settings = captureReserveSettings();
   const candidate = reserveRange(at.getTime(), settings);
   const sup = isSupervisorRole();
-  // 重なりチェック: みまもり側は表示中の相手のサーバー予約、サボらん側は端末＋サーバー
-  const existing = sup ? supServerReservations : allReservations();
+  // 重なりチェック: どちらもサーバー予約に対して行う
+  const existing = sup ? supServerReservations : serverReservations;
   const overlapping = candidate && existing.find((r) => {
     if (r.id === editingReserveId) return false; // 編集中の自分自身とは重ならない
     const range = reserveRange(new Date(r.at).getTime(), r.settings);
@@ -3831,66 +3881,47 @@ $("btn-reserve-add").addEventListener("click", async () => {
     return;
   }
   const cancelable = !$("reserve-cancelable").classList.contains("on");
-  if (sup) {
-    const targetId = editingReserveId ? editingReserveTargetId : reserveTargetId;
-    if (!targetId) {
-      $("reserve-error").textContent = "予約する相手を選んでください。";
-      return;
-    }
-    $("btn-reserve-add").disabled = true;
-    try {
-      // 編集は新規作成してから旧予約を消す（作成に失敗しても元の予約が残る）
-      const { error } = await sb.rpc("create_reservation", {
-        p_performer: targetId,
-        p_at: at.toISOString(),
-        p_config: { ...settings, cancelable },
-      });
-      if (error) throw error;
-      if (editingReserveId) {
-        const { error: delError } = await sb.rpc("delete_reservation", { p_id: editingReserveId });
-        if (delError) throw delError;
-      }
-      const wasEditing = !!editingReserveId;
-      closeReserveForm();
-      await fetchSupReservations();
-      showToast(wasEditing ? "予約を更新しました" : "予約しました");
-    } catch (e) {
-      $("reserve-error").textContent = `予約できませんでした: ${e.message || e}`;
-      await fetchSupReservations();
-    } finally {
-      $("btn-reserve-add").disabled = false;
-    }
+  if (!sup && editingReserveId && !existing.some((r) => r.id === editingReserveId)) {
+    $("reserve-error").textContent = "この予約はもうありません。";
+    closeReserveForm();
+    renderReserveList();
     return;
   }
-  const list = loadReservations();
-  if (editingReserveId) {
-    const target = list.find((r) => r.id === editingReserveId);
-    if (!target) {
-      $("reserve-error").textContent = "この予約はもうありません。";
-      closeReserveForm();
-      renderReserveList();
-      return;
-    }
-    target.at = at.toISOString();
-    target.cancelable = cancelable;
-    target.settings = settings;
-    saveReservations(list);
-    closeReserveForm();
-    renderReserveList();
-    showToast("予約を更新しました");
-  } else {
-    list.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      at: at.toISOString(),
-      cancelable,
-      settings,
-    });
-    saveReservations(list);
-    closeReserveForm();
-    renderReserveList();
-    showToast("予約しました");
+  // サボらん側は自分宛て、みまもり側は選んだ相手宛てでサーバー保存する
+  const targetId = sup
+    ? (editingReserveId ? editingReserveTargetId : reserveTargetId)
+    : (currentUser && currentUser.id);
+  if (!targetId) {
+    $("reserve-error").textContent = sup
+      ? "予約する相手を選んでください。"
+      : "ログインしてください。";
+    return;
   }
-  checkReservations();
+  $("btn-reserve-add").disabled = true;
+  try {
+    // 編集は新規作成してから旧予約を消す（作成に失敗しても元の予約が残る）
+    const { error } = await sb.rpc("create_reservation", {
+      p_performer: targetId,
+      p_at: at.toISOString(),
+      p_config: { ...settings, cancelable },
+    });
+    if (error) throw error;
+    if (editingReserveId) {
+      const { error: delError } = await sb.rpc("delete_reservation", { p_id: editingReserveId });
+      if (delError) throw delError;
+    }
+    const wasEditing = !!editingReserveId;
+    closeReserveForm();
+    if (sup) await fetchSupReservations();
+    else await fetchServerReservations(); // 一覧更新＋発火判定（1分前以内なら準備画面へ）
+    showToast(wasEditing ? "予約を更新しました" : "予約しました");
+  } catch (e) {
+    $("reserve-error").textContent = `予約できませんでした: ${e.message || e}`;
+    if (sup) await fetchSupReservations();
+    else await fetchServerReservations();
+  } finally {
+    $("btn-reserve-add").disabled = false;
+  }
 });
 /* 予約準備・開始直後は、5秒開始カウントダウンと全く同じタイマー中画面を使う */
 function setupReserveActiveScreen(r) {
@@ -3966,8 +3997,7 @@ function deleteServerReservation(id) {
 async function fireReservation(r, lateMs) {
   if (firingReserveId === r.id) return;
   firingReserveId = r.id;
-  if (r.server) deleteServerReservation(r.id);
-  else saveReservations(loadReservations().filter((x) => x.id !== r.id));
+  deleteServerReservation(r.id);
   prepReserveId = null;
   window.__reservePrep = true; // タイマー開始が確定するまで集中モードのまま、そのまま移る
   setupReserveActiveScreen(r);
@@ -4020,9 +4050,7 @@ function checkReservations() {
   const now = Date.now();
   const expired = list.filter((r) => now - new Date(r.at).getTime() > RESERVE_EXPIRE_MS);
   if (expired.length > 0) {
-    saveReservations(loadReservations()
-      .filter((r) => now - new Date(r.at).getTime() <= RESERVE_EXPIRE_MS));
-    for (const r of expired) if (r.server) deleteServerReservation(r.id);
+    for (const r of expired) deleteServerReservation(r.id);
     list = allReservations();
     renderReserveList();
     showToast("古い予約を消しました");
@@ -4042,7 +4070,7 @@ function checkReservations() {
   }
 }
 setInterval(checkReservations, 1000);
-setInterval(fetchServerReservations, 30000); // みまもりが入れた予約を取り込む
+setInterval(fetchServerReservations, 30000); // サーバー予約を取り込む（移行の再試行も兼ねる）
 // みまもり側の予約一覧も自動で取り直す（開いたまま別端末で作られた分や、
 // 取得に失敗した分が、開き直さなくても出るように）。予約タブ表示中だけ。
 setInterval(() => {
