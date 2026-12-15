@@ -3545,6 +3545,29 @@ function reserveSummary(r) {
   const mode = d.mode === "cycle" ? `サイクル${d.sets || "?"}セット・${mins || "?"}分` : `${mins || "?"}分`;
   return `${task} / ${mode}`;
 }
+function reserveTaskName(r) {
+  return ((r.settings || {}).task || "").trim() || "勉強";
+}
+function reserveModeSummary(r) {
+  const d = r.settings || {};
+  const mins = d.mode === "cycle"
+    ? (d.focus === "custom" ? d.focusCustom : d.focus)
+    : (d.minutes === "custom" ? d.minutesCustom : d.minutes);
+  return d.mode === "cycle" ? `サイクル${d.sets || "?"}セット・${mins || "?"}分` : `${mins || "?"}分`;
+}
+function fmtReserveDate(iso) {
+  const d = new Date(iso);
+  const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+  return `${d.getMonth() + 1}/${d.getDate()}（${dow}）`;
+}
+function fmtReserveTime(iso) {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+function reserveAccent(r) {
+  const c = (r.settings || {}).accent;
+  return ACCENT_PALETTE.includes(c) ? c : "#ec4899";
+}
 function fmtReserveAt(iso) {
   const d = new Date(iso);
   const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
@@ -3609,16 +3632,19 @@ function renderReserveList() {
   }
   box.innerHTML = errHtml + list.map((r) => `
     <div class="reserve-card${r.cancelable ? "" : " reserve-card-locked"}">
-      <div class="reserve-card-when">${esc(fmtReserveAt(r.at))}</div>
-      <div class="reserve-card-sub">${esc(reserveSummary(r))}</div>
-      <div class="reserve-card-actions">
-        ${r.cancelable ? "" : '<span class="badge warn">逃げられない</span>'}
-        ${r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
-          ? '<span class="badge main">みまもりから</span>' : ""}
-        ${canEditReservation(r)
-          ? `<button type="button" class="mini" data-reserve-edit="${esc(r.id)}">編集</button>` : ""}
-        ${canCancelReservation(r)
-          ? `<button type="button" class="mini" data-reserve-del="${esc(r.id)}">キャンセル</button>` : ""}
+      <div class="reserve-card-ring" style="border-color:${reserveAccent(r)}">${esc(fmtReserveTime(r.at))}</div>
+      <div class="reserve-card-main">
+        <div class="reserve-card-task">${esc(reserveTaskName(r))}</div>
+        <div class="reserve-card-sub">${esc(fmtReserveDate(r.at))} ${esc(reserveModeSummary(r))}</div>
+        <div class="reserve-card-actions">
+          ${r.cancelable ? "" : '<span class="badge warn">サボれない</span>'}
+          ${r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
+            ? '<span class="badge main">みまもりから</span>' : ""}
+          ${canEditReservation(r)
+            ? `<button type="button" class="mini" data-reserve-edit="${esc(r.id)}">編集</button>` : ""}
+          ${canCancelReservation(r)
+            ? `<button type="button" class="mini" data-reserve-del="${esc(r.id)}">キャンセル</button>` : ""}
+        </div>
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-reserve-edit]").forEach((b) =>
