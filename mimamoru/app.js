@@ -3311,8 +3311,9 @@ $("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("
    キャンセル不可トグルをオンにした予約は、サボらん側では逃げられない
    （一覧からも準備中も編集・キャンセルできない）。オフの予約はサボらん側でも
    編集・キャンセルできる（編集は自分が作った予約のみで、新規作成＋旧予約
-   削除。キャンセルは delete_reservation）。みまもり側は、自分が作ったサーバー予約なら
-   キャンセル不可でも編集・キャンセルできる（編集は新規作成＋旧予約削除）。
+   削除。キャンセルは delete_reservation）。みまもり側は、選択中の相手の
+   サーバー予約なら誰が作ったものでも、キャンセル不可でも編集・キャンセル
+   できる（編集は新規作成＋旧予約削除）。
    時刻になったらそのまま予約時のタイマー設定で自動開始する。
    アプリを閉じている間・裏では動けないため、開いた瞬間に判定する。
    遅れて開いた分は「○分遅刻（離脱扱い）」と表示する（サーバー記録への
@@ -3730,17 +3731,21 @@ function toLocalInputValue(d) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-/* みまもり側は自分が作ったサーバー予約ならキャンセル不可でも編集・キャンセル可。
+/* みまもり側は、選択中の相手のサーバー予約なら誰が作ったものでも
+   キャンセル不可でも編集・キャンセル可（相手が自分で作った分も含む）。
    サボらん側はキャンセル可の予約だけ（編集は自分が作った予約のみ、
    みまもりが作った予約はキャンセルのみ可）。 */
 function isMyServerReservation(r) {
   return !!(r.server && currentUser && r.createdBy === currentUser.id);
 }
+function isSelectedPartnerReservation(r) {
+  return !!(r.server && r.performerId && r.performerId === reserveTargetId);
+}
 function canEditReservation(r) {
-  return isSupervisorRole() ? isMyServerReservation(r) : (r.cancelable && isMyServerReservation(r));
+  return isSupervisorRole() ? isSelectedPartnerReservation(r) : (r.cancelable && isMyServerReservation(r));
 }
 function canCancelReservation(r) {
-  return isSupervisorRole() ? isMyServerReservation(r) : !!r.cancelable;
+  return isSupervisorRole() ? isSelectedPartnerReservation(r) : !!r.cancelable;
 }
 function renderReserveList() {
   const box = $("reserve-list");
@@ -3830,6 +3835,8 @@ $("btn-reserve-form-close").addEventListener("click", closeReserveForm);
 function cancelReservation(id) {
   const target = [...serverReservations, ...supServerReservations].find((r) => r.id === id);
   if (!target || !canCancelReservation(target)) return;
+  // 誤タップ防止: 一覧のキャンセルボタン・準備中の中断とも確認してから消す（両役割共通）
+  if (!window.confirm(`この予約をキャンセルしますか？\n${fmtReserveDate(target.at)} ${fmtReserveTime(target.at)} ${reserveTaskName(target)}`)) return;
   // 予約はサーバー保存のみ。delete_reservation で消す（両役割共通）
   firedServerReserveIds.add(id); // 削除完了まで再取得で復活・再発火させない
   serverReservations = serverReservations.filter((x) => x.id !== id);
