@@ -1028,10 +1028,6 @@ body.dark button.drawer-close{background:transparent;color:#f5f5f5;border-color:
 #tabbar .tab.hidden{display:none}
 
 /* 予約 */
-.reserve-prep{text-align:center;border-color:#f9a8d4;background:rgba(236,72,153,.06)}
-body.dark .reserve-prep{background:rgba(236,72,153,.12);border-color:#9d174d}
-.reserve-prep-text{font-weight:700;margin:4px 0}
-.reserve-prep-count{font-size:44px;font-weight:800;margin:6px 0;line-height:1.1;font-variant-numeric:tabular-nums}
 .reserve-late-note{color:#b91c1c;font-weight:700;font-size:13px;margin:4px 0}
 body.dark .reserve-late-note{color:#fca5a5}
 .reserve-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #e5e7eb}
@@ -1041,9 +1037,23 @@ body.dark .reserve-row{border-bottom-color:#262626}
 .reserve-row-sub{font-size:12px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.dark .reserve-row-sub{color:#9ca3af}
 .reserve-row button.mini{width:auto;margin:0;flex:none}
-body.reserve-prep-lock #tabbar{opacity:.3;pointer-events:none}
-body.reserve-prep-lock button.gear-btn{pointer-events:none;opacity:.45}
-input[type="datetime-local"]{color-scheme:light}
+.reserve-cancel-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 4px;font-size:13px;color:#444}
+body.dark .reserve-cancel-row{color:#ccc}
+.reserve-cancel-row .goal-switch{margin-top:0}
+input[type="datetime-local"]{color-scheme:light;box-sizing:border-box;width:100%;max-width:100%;min-width:0;display:block}
 body.dark input[type="datetime-local"]{color-scheme:dark}
+#reserve-at{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 .theme-left{min-width:0}
 button.name-pill{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+
+/* 予約ページのタスク設定（タイマー画面と同じ見た目） */
+.reserve-accent-row{margin:14px 0 4px}
+button.reserve-accent-dot{width:15px;height:15px;border-radius:50%;background:var(--dot);border:2px solid transparent;padding:0;margin:0}
+button.reserve-accent-dot.selected{border-color:#111;border-width:1px;box-shadow:0 0 0 1px #fff,0 0 0 2px #111}
+body.dark button.reserve-accent-dot{background:var(--dot);border-color:transparent}
+body.dark button.reserve-accent-dot.selected{border-color:#fff;border-width:1px;box-shadow:0 0 0 1px #111,0 0 0 2px #fff}
+#panel-perf-reserve .form-grid .cell{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px}
+#panel-perf-reserve .form-grid .cell label{margin:0;flex:none}
+#panel-perf-reserve .form-grid .cell input,#panel-perf-reserve .form-grid .cell select{flex:1;min-width:0;text-align:right;font-size:14px}
+#panel-perf-reserve .form-grid .cell .custom-min{flex-basis:100%;text-align:left}
+#panel-perf-reserve .form-grid .cell #reserve-task-name{text-align:left}

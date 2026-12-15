@@ -89,7 +89,7 @@ function applyTab() {
   $("view-supervisor").classList.toggle("hidden", currentTab === "motibe" || performer);
   $("view-motibe").classList.toggle("hidden", currentTab !== "motibe");
   if (currentTab === "motibe") loadMotibe();
-  if (performer && currentTab === "reserve") renderReserveList();
+  if (performer && currentTab === "reserve") { openReservePanel(); renderReserveList(); }
   const panels = performer
     ? { timer: "panel-perf-timer", history: "panel-perf-history", pair: "panel-perf-pair", reserve: "panel-perf-reserve" }
     : { timer: "panel-sup-live", history: "panel-sup-history", pair: "panel-sup-pair" };
@@ -103,8 +103,7 @@ function applyTab() {
 
 document.querySelectorAll("#tabbar .tab").forEach((t) =>
   t.addEventListener("click", () => {
-    if (document.body.classList.contains("working")) return; // 作業中・休憩中はタブを使えない
-    if (document.body.classList.contains("reserve-prep-lock")) return; // 予約準備中はタイマー画面から離れない
+    if (document.body.classList.contains("working")) return; // 作業中・休憩中・カウントダウン中・予約準備中はタブを使えない
     currentTab = t.dataset.tab;
     applyTab();
     window.scrollTo({ top: 0 });
@@ -1316,7 +1315,7 @@ function renderTimer() {
 /* 作業中（セッション進行中・休憩中）は集中モード: 下のカードとログアウトを隠し、役割切替・名前変更を無効化する */
 function updateWorkingMode() {
   const cyc = loadCycle();
-  const working = !!currentSession || !!(cyc && cyc.phase === "break") || !!window.__countingDown;
+  const working = !!currentSession || !!(cyc && cyc.phase === "break") || !!window.__countingDown || !!window.__reservePrep;
   document.body.classList.toggle("working", working);
   $("account-label").disabled = working;
   $("tabbar").classList.toggle("disabled", working);
@@ -1933,6 +1932,8 @@ $("btn-start").addEventListener("click", () => {
   $("btn-resume").classList.add("hidden");
   $("btn-finish").classList.remove("hidden");
   $("btn-finish").disabled = true;
+  $("btn-abandon").classList.remove("hidden");
+  $("btn-abandon").disabled = false;
   const ring = $("ring-prog");
   ring.style.transition = "none";
   ring.style.strokeDashoffset = "0";
@@ -1954,6 +1955,7 @@ $("btn-start").addEventListener("click", () => {
 });
 
 $("btn-pause").addEventListener("click", async () => {
+  if (!currentSession) return; // カウントダウン中・予約準備中は押せない（念のため）
   const reason = await promptModal("一時停止の理由を入力してください", "電話", 20);
   if (!reason) return;
   const { error } = await sb.rpc("pause_session", {
@@ -1965,6 +1967,7 @@ $("btn-pause").addEventListener("click", async () => {
 });
 
 $("btn-resume").addEventListener("click", async () => {
+  if (!currentSession) return;
   const { error } = await sb.rpc("resume_session", { p_session_id: currentSession.id });
   if (error) { $("timer-error").textContent = error.message; return; }
   await refetchSession();
@@ -1996,6 +1999,11 @@ $("btn-finish").addEventListener("click", async () => {
 });
 
 $("btn-abandon").addEventListener("click", async () => {
+  if (prepReserveId) {
+    // 予約準備中の中断 = 予約キャンセル（キャンセル不可の予約ではボタン自体を出さない）
+    cancelReservation(prepReserveId);
+    return;
+  }
   if (countdownTimer) {
     clearInterval(countdownTimer); countdownTimer = null;
     endCountdownUI();
@@ -2003,6 +2011,7 @@ $("btn-abandon").addEventListener("click", async () => {
     $("timer-idle").classList.remove("hidden");
     return;
   }
+  if (!currentSession) return;
   if (!window.confirm("この回を中断しますか？記録は残りますが実績にはなりません。")) return;
   const { error } = await sb.rpc("abandon_session", { p_session_id: currentSession.id });
   if (error) { $("timer-error").textContent = error.message; return; }
@@ -3205,14 +3214,16 @@ $("btn-delete-account")?.addEventListener("click", async () => {
 $("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("hidden"));
 
 /* ---------- 予約（サボらん側のみ・端末保存） ----------
-   予約時刻の5分前から準備画面（タイマー画面＋カウントダウン）。
-   キャンセル可なら準備中・一覧から消せる。不可は消せない。
-   時刻になったら予約時のタイマー設定で自動開始する。
+   予約時刻の1分前から、5秒開始カウントダウンと全く同じタイマー中画面で
+   準備する（円の中は開始までの残り mm:ss、リングは60秒に対する残り割合）。
+   キャンセル可なら準備中は「中断する」・一覧から消せる。不可は消せない。
+   時刻になったらそのまま予約時のタイマー設定で自動開始する。
    アプリを閉じている間・裏では動けないため、開いた瞬間に判定する。
    遅れて開いた分は「○分遅刻（離脱扱い）」と表示する（サーバー記録への
-   離脱イベント追加は未実装で、表示のみ）。 */
+   離脱イベント追加は未実装で、表示のみ）。
+   重なる予約（開始〜終了予定が重なるもの）は作れない。 */
 const RESERVE_KEY = "mimamoru-reservations";
-const RESERVE_PREP_MS = 5 * 60 * 1000;
+const RESERVE_PREP_MS = 60 * 1000;
 const RESERVE_EXPIRE_MS = 3 * 60 * 60 * 1000; // 3時間以上過ぎた予約は古いものとして消す
 let prepReserveId = null;
 let firingReserveId = null;
@@ -3242,6 +3253,128 @@ function captureTimerSettings() {
     accent: localStorage.getItem("pomodoro-accent") || "",
   };
 }
+/* 予約ページのタスク設定: タイマー画面と同じ項目を予約ページ内で決める。
+   初期値は現在のタイマー設定。ここで変えてもタイマー画面の設定は変わらない。 */
+function captureReserveSettings() {
+  const selected = document.querySelector(".reserve-accent-dot.selected");
+  return {
+    task: $("reserve-task-name").value,
+    mode: $("reserve-task-mode").value,
+    sets: $("reserve-task-sets").value,
+    minutes: $("reserve-task-minutes").value, minutesCustom: $("reserve-task-minutes-custom").value,
+    focus: $("reserve-task-focus-minutes").value, focusCustom: $("reserve-task-focus-custom").value,
+    brk: $("reserve-task-break-minutes").value, brkCustom: $("reserve-task-break-custom").value,
+    longbrk: $("reserve-task-longbreak").value, longbrkCustom: $("reserve-task-longbreak-custom").value,
+    sound: $("reserve-sound-select").value,
+    accent: selected ? selected.dataset.reserveAccent : "",
+  };
+}
+function fillReserveForm(d) {
+  if (!d) return;
+  const set = (id, v) => { if (v != null && v !== "") $(id).value = v; };
+  set("reserve-task-name", d.task); set("reserve-task-mode", d.mode);
+  set("reserve-task-sets", parseInt(d.sets, 10) >= 2 ? d.sets : "2");
+  set("reserve-task-minutes", d.minutes); set("reserve-task-minutes-custom", d.minutesCustom);
+  set("reserve-task-focus-minutes", d.focus); set("reserve-task-focus-custom", d.focusCustom);
+  set("reserve-task-break-minutes", d.brk); set("reserve-task-break-custom", d.brkCustom);
+  set("reserve-task-longbreak", d.longbrk); set("reserve-task-longbreak-custom", d.longbrkCustom);
+  set("reserve-sound-select", d.sound);
+  selectReserveAccent(d.accent || localStorage.getItem("pomodoro-accent") || "#16a34a");
+  $("reserve-task-name").dispatchEvent(new Event("input")); // 文字数警告を合わせる
+  syncReserveModeRows();
+  syncReserveCustomInputs();
+  syncReservePresetChips();
+}
+function syncReserveModeRows() {
+  const cycle = $("reserve-task-mode").value === "cycle";
+  $("reserve-cycle-settings").classList.toggle("hidden", !cycle);
+  $("reserve-single-minutes-row").classList.toggle("hidden", cycle);
+}
+const RESERVE_CUSTOM_PAIRS = [
+  ["reserve-task-focus-minutes", "reserve-task-focus-custom"],
+  ["reserve-task-break-minutes", "reserve-task-break-custom"],
+  ["reserve-task-longbreak", "reserve-task-longbreak-custom"],
+  ["reserve-task-minutes", "reserve-task-minutes-custom"],
+];
+function syncReserveCustomInputs() {
+  for (const [s, c] of RESERVE_CUSTOM_PAIRS) $(c).classList.toggle("hidden", $(s).value !== "custom");
+}
+function selectReserveAccent(color) {
+  document.querySelectorAll(".reserve-accent-dot").forEach((el) =>
+    el.classList.toggle("selected", el.dataset.reserveAccent === color));
+}
+function reservePresetMatches(p) {
+  let on = $("reserve-task-mode").value === p.mode && $("reserve-task-longbreak").value === p.longBreak;
+  if (on && p.sound) on = $("reserve-sound-select").value === p.sound;
+  if (on && p.task) on = $("reserve-task-name").value.trim() === p.task;
+  if (on && p.mode === "single") on = $("reserve-task-minutes").value === p.minutes;
+  if (on && p.mode === "cycle") {
+    on = $("reserve-task-sets").value === p.sets
+      && $("reserve-task-focus-minutes").value === p.focus
+      && $("reserve-task-break-minutes").value === p.breakMin;
+  }
+  return on;
+}
+function syncReservePresetChips() {
+  document.querySelectorAll("[data-reserve-preset]").forEach((chip) => {
+    chip.classList.toggle("on", reservePresetMatches(presets[Number(chip.dataset.reservePreset)]));
+  });
+}
+function applyReservePreset(p) {
+  if (p.task) { $("reserve-task-name").value = p.task; $("reserve-task-name").dispatchEvent(new Event("input")); }
+  $("reserve-task-mode").value = p.mode;
+  $("reserve-task-longbreak").value = p.longBreak;
+  $("reserve-task-minutes").value = p.minutes;
+  $("reserve-task-sets").value = p.sets;
+  $("reserve-task-focus-minutes").value = p.focus;
+  $("reserve-task-break-minutes").value = p.breakMin;
+  if (p.sound) $("reserve-sound-select").value = p.sound;
+  syncReserveModeRows();
+  syncReserveCustomInputs();
+  syncReservePresetChips();
+}
+function renderReservePresetChips() {
+  const row = $("reserve-preset-row");
+  if (!row) return;
+  row.innerHTML = "";
+  presets.forEach((p, i) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "preset-chip";
+    chip.dataset.reservePreset = String(i);
+    chip.textContent = p.name;
+    chip.addEventListener("click", () => applyReservePreset(presets[i]));
+    row.appendChild(chip);
+  });
+  syncReservePresetChips();
+}
+/* 予約タブを開いたとき: 初回だけ現在のタイマー設定を初期値に入れる。
+   2回目以降は予約ページで決めた設定をそのまま残す（プリセット名だけ最新化）。 */
+function openReservePanel() {
+  const panel = $("panel-perf-reserve");
+  if (!panel) return;
+  if (!panel.dataset.formReady) {
+    panel.dataset.formReady = "1";
+    renderReservePresetChips();
+    fillReserveForm(captureTimerSettings());
+  } else {
+    renderReservePresetChips();
+  }
+}
+$("reserve-task-mode").addEventListener("change", () => { syncReserveModeRows(); syncReservePresetChips(); });
+$("reserve-task-sets").addEventListener("change", syncReservePresetChips);
+$("reserve-task-name").addEventListener("input", () => {
+  syncReservePresetChips();
+  if (charLen($("reserve-task-name").value.trim()) <= 20) $("reserve-error").textContent = "";
+});
+$("reserve-sound-select").addEventListener("change", syncReservePresetChips);
+for (const [s, c] of RESERVE_CUSTOM_PAIRS) {
+  $(s).addEventListener("change", () => { syncReserveCustomInputs(); syncReservePresetChips(); });
+  $(c).addEventListener("input", syncReservePresetChips);
+}
+document.querySelectorAll(".reserve-accent-dot").forEach((d) =>
+  d.addEventListener("click", () => selectReserveAccent(d.dataset.reserveAccent)));
+attachLimit($("reserve-task-name"), 20);
 function applyTimerSettings(d) {
   if (!d) return;
   const set = (id, v) => { if (v != null && v !== "") $(id).value = v; };
@@ -3282,6 +3415,33 @@ function fmtReserveAt(iso) {
   const dow = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
   return `${d.getMonth() + 1}/${d.getDate()}（${dow}）${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
+/* 予約の所要時間（分）: タスク時間×セット数＋間休憩×(セット数-1)＋長休憩。
+   1回はタスク時間＋長休憩。設定が壊れていたら null。 */
+function reserveSettingMinutes(d, key, customKey) {
+  if (!d) return null;
+  const v = d[key] === "custom" ? parseInt(d[customKey], 10) : parseInt(d[key], 10);
+  return validMinutes(v) ? v : null;
+}
+function reserveDurationMin(settings) {
+  const d = settings || {};
+  const longBreak = reserveSettingMinutes(d, "longbrk", "longbrkCustom");
+  if (longBreak == null) return null;
+  if (d.mode === "cycle") {
+    const sets = Math.min(6, Math.max(2, parseInt(d.sets, 10) || 2));
+    const focus = reserveSettingMinutes(d, "focus", "focusCustom");
+    const brk = reserveSettingMinutes(d, "brk", "brkCustom");
+    if (focus == null || brk == null) return null;
+    return sets * focus + (sets - 1) * brk + longBreak;
+  }
+  const minutes = reserveSettingMinutes(d, "minutes", "minutesCustom");
+  if (minutes == null) return null;
+  return minutes + longBreak;
+}
+function reserveRange(atMs, settings) {
+  const durMin = reserveDurationMin(settings);
+  if (!Number.isFinite(atMs) || durMin == null) return null;
+  return { start: atMs, end: atMs + durMin * 60000 };
+}
 function toLocalInputValue(d) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -3319,6 +3479,12 @@ function cancelReservation(id) {
   renderReserveList();
   showToast("予約をキャンセルしました");
 }
+/* キャンセル不可トグル: オン=不可（逃げられない）、オフ=可 */
+$("reserve-cancelable").addEventListener("click", () => {
+  const btn = $("reserve-cancelable");
+  btn.classList.toggle("on");
+  btn.setAttribute("aria-pressed", btn.classList.contains("on") ? "true" : "false");
+});
 $("btn-reserve-add").addEventListener("click", () => {
   $("reserve-error").textContent = "";
   const at = new Date($("reserve-at").value);
@@ -3330,67 +3496,120 @@ $("btn-reserve-add").addEventListener("click", () => {
     $("reserve-error").textContent = "未来の時刻を選んでください。";
     return;
   }
-  const cycle = $("task-mode").value === "cycle";
+  const cycle = $("reserve-task-mode").value === "cycle";
   const minutes = cycle
-    ? readMinutes("task-focus-minutes", "task-focus-custom")
-    : readMinutes("task-minutes", "task-minutes-custom");
-  const breakMin = readMinutes("task-break-minutes", "task-break-custom");
-  const longBreakMin = readMinutes("task-longbreak", "task-longbreak-custom");
+    ? readMinutes("reserve-task-focus-minutes", "reserve-task-focus-custom")
+    : readMinutes("reserve-task-minutes", "reserve-task-minutes-custom");
+  const breakMin = readMinutes("reserve-task-break-minutes", "reserve-task-break-custom");
+  const longBreakMin = readMinutes("reserve-task-longbreak", "reserve-task-longbreak-custom");
   if (!validMinutes(minutes) || !validMinutes(longBreakMin) || (cycle && !validMinutes(breakMin))) {
-    $("reserve-error").textContent = "タイマー設定の時間は1〜180分の数字で入力してください。";
+    $("reserve-error").textContent = "時間は1〜180分の数字で入力してください。";
     return;
   }
-  if (charLen($("task-name").value.trim()) > 20) {
+  if (charLen($("reserve-task-name").value.trim()) > 20) {
     $("reserve-error").textContent = "タスク名は20文字までです。";
     return;
   }
+  const settings = captureReserveSettings();
+  const candidate = reserveRange(at.getTime(), settings);
   const list = loadReservations();
+  const overlapping = candidate && list.find((r) => {
+    const range = reserveRange(new Date(r.at).getTime(), r.settings);
+    // 開始〜終了予定が重なるものは不可（ちょうど終了時刻に始まるのは可）
+    return range && candidate.start < range.end && range.start < candidate.end;
+  });
+  if (overlapping) {
+    $("reserve-error").textContent =
+      `${fmtReserveAt(overlapping.at)}開始の予約と重なっています。別の時刻を選んでください。`;
+    return;
+  }
   list.push({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     at: at.toISOString(),
-    cancelable: $("reserve-cancelable").value === "1",
-    settings: captureTimerSettings(),
+    cancelable: !$("reserve-cancelable").classList.contains("on"),
+    settings,
   });
   saveReservations(list);
   renderReserveList();
   showToast("予約しました");
   checkReservations();
 });
-$("btn-reserve-prep-cancel").addEventListener("click", () => {
-  if (prepReserveId) cancelReservation(prepReserveId);
-});
-
+/* 予約準備・開始直後は、5秒開始カウントダウンと全く同じタイマー中画面を使う */
+function setupReserveActiveScreen(r) {
+  closeSettingsDrawer(true);
+  currentTab = "timer";
+  applyTab();
+  applyTimerSettings(r.settings);
+  const d = r.settings || {};
+  const task = (d.task || "").trim() || "勉強";
+  const minutes = d.mode === "cycle"
+    ? reserveSettingMinutes(d, "focus", "focusCustom")
+    : reserveSettingMinutes(d, "minutes", "minutesCustom");
+  $("timer-idle").classList.add("hidden");
+  $("timer-break").classList.add("hidden");
+  $("timer-active").classList.remove("hidden");
+  $("timer-end").textContent = "";
+  $("timer-task").textContent = `${task} / 目標 ${minutes == null ? "?" : minutes}分`;
+  $("cycle-info").textContent = "";
+  $("timer-status").textContent = "スマホを置いてね";
+  $("timer-error").textContent = "";
+  $("btn-pause").classList.remove("hidden");
+  $("btn-pause").disabled = true;
+  $("btn-resume").classList.add("hidden");
+  $("btn-finish").classList.remove("hidden");
+  $("btn-finish").disabled = true;
+  $("btn-finish").textContent = d.mode === "cycle" ? "1セット目終了" : "完了する";
+  renderAutoAdvance(); // 自動で進むトグルは準備中も切り替えられる
+}
 function endReservePrep() {
+  if (!prepReserveId && !window.__reservePrep) return;
   prepReserveId = null;
-  $("reserve-prep").classList.add("hidden");
-  document.body.classList.remove("reserve-prep-lock");
+  window.__reservePrep = false;
+  $("ring-prog").style.transition = "";
   $("btn-start").disabled = false;
+  $("btn-pause").disabled = false;
+  $("btn-abandon").classList.remove("hidden");
+  $("btn-abandon").disabled = false;
+  $("timer-active").classList.add("hidden");
+  $("timer-idle").classList.remove("hidden");
+  updateWorkingMode();
+  updatePreview();
 }
 function showReservePrep(r, remainMs) {
   if (prepReserveId !== r.id) {
     prepReserveId = r.id;
-    closeSettingsDrawer(true);
-    currentTab = "timer";
-    applyTab();
-    applyTimerSettings(r.settings);
+    window.__reservePrep = true; // 名前変更・下メニュー無効、横画面で下メニュー非表示（カウントダウン中と同じ）
+    setupReserveActiveScreen(r);
+    // キャンセル可なら「中断する」で予約キャンセル、不可なら中断ボタンなし
+    $("btn-abandon").classList.toggle("hidden", !r.cancelable);
+    $("btn-abandon").disabled = false;
+    $("btn-start").disabled = true;
+    // リングは60秒に対する残り割合から、開始時刻ちょうどに0になるよう滑らかに減らす
+    const ring = $("ring-prog");
+    ring.style.transition = "none";
+    ring.style.strokeDashoffset =
+      String(CIRCUMFERENCE * Math.min(1, Math.max(0, remainMs / RESERVE_PREP_MS)));
+    void ring.getBoundingClientRect();
+    ring.style.transition = `stroke-dashoffset ${Math.max(0, remainMs)}ms linear`;
+    ring.style.strokeDashoffset = "0";
+    updateWorkingMode();
     window.scrollTo({ top: 0 });
   }
-  $("reserve-prep").classList.remove("hidden");
-  document.body.classList.add("reserve-prep-lock");
-  $("btn-start").disabled = true;
-  $("reserve-prep-text").textContent = `${fmtReserveAt(r.at)} 開始・${reserveSummary(r)}`;
-  $("reserve-prep-count").textContent = fmtClock(Math.ceil(remainMs / 1000));
-  $("btn-reserve-prep-cancel").classList.toggle("hidden", !r.cancelable);
+  $("timer-text").textContent = fmtClock(remainMs / 1000);
 }
 async function fireReservation(r, lateMs) {
   if (firingReserveId === r.id) return;
   firingReserveId = r.id;
   saveReservations(loadReservations().filter((x) => x.id !== r.id));
-  endReservePrep();
-  closeSettingsDrawer(true);
-  currentTab = "timer";
-  applyTab();
-  applyTimerSettings(r.settings);
+  prepReserveId = null;
+  window.__reservePrep = true; // タイマー開始が確定するまで集中モードのまま、そのまま移る
+  setupReserveActiveScreen(r);
+  $("btn-abandon").classList.add("hidden");
+  $("btn-start").disabled = true;
+  $("timer-text").textContent = "00:00";
+  const ring = $("ring-prog");
+  ring.style.transition = "none";
+  ring.style.strokeDashoffset = "0";
   renderReserveList();
   if (lateMs >= 30000) {
     const lateMin = Math.max(1, Math.ceil(lateMs / 60000));
@@ -3399,13 +3618,28 @@ async function fireReservation(r, lateMs) {
     note.classList.remove("hidden");
     showToast(`${lateMin}分遅刻（離脱扱い）`);
   }
+  updateWorkingMode();
   window.scrollTo({ top: 0 });
   try {
     await startSession();
   } finally {
+    window.__reservePrep = false;
+    $("ring-prog").style.transition = "";
+    $("btn-start").disabled = false;
+    $("btn-abandon").classList.remove("hidden");
+    $("btn-abandon").disabled = false;
+    if (!currentSession) {
+      // 開始できなかったら設定画面へ戻す（エラー文はそちらに出る）
+      $("reserve-late-note").classList.add("hidden");
+      $("btn-pause").disabled = false;
+      $("timer-active").classList.add("hidden");
+      $("timer-idle").classList.remove("hidden");
+      updatePreview();
+    }
+    updateWorkingMode();
     firingReserveId = null;
-    checkReservations();
   }
+  checkReservations();
 }
 function checkReservations() {
   if (!currentUser || !myProfile || myProfile.role !== "performer") {
