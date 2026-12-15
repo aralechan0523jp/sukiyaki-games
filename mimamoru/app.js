@@ -3979,6 +3979,15 @@ function checkReservations() {
 }
 setInterval(checkReservations, 1000);
 setInterval(fetchServerReservations, 30000); // みまもりが入れた予約を取り込む
+// みまもり側の予約一覧も自動で取り直す（開いたまま別端末で作られた分や、
+// 取得に失敗した分が、開き直さなくても出るように）。予約タブ表示中だけ。
+setInterval(() => {
+  if (!document.hidden && currentTab === "reserve") fetchSupReservations();
+}, 30000);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) { checkReservations(); fetchServerReservations(); }
+  if (!document.hidden) {
+    checkReservations();
+    fetchServerReservations();
+    if (currentTab === "reserve") fetchSupReservations();
+  }
 });
