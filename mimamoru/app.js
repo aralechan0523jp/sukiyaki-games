@@ -2893,7 +2893,8 @@ async function loadMotibe() {
         monthStat.pauseSec += s.pause_total_sec || 0;
       }
     }
-    const saboPeriod = localStorage.getItem("mimamoru-sabo-period") || "all";
+    let saboPeriod = localStorage.getItem("mimamoru-sabo-period") || "month";
+    if (saboPeriod === "all") saboPeriod = "month";
     const inPeriod = (s) => {
       if (saboPeriod === "all") return true;
       const d = new Date(s.started_at);
@@ -2931,7 +2932,7 @@ async function loadMotibe() {
     const focusPeak = focusRot.indexOf(Math.max(...focusRot));
     const focusPeakX = 20 + focusPeak / 47 * 880;
     const focusBubbleX = Math.min(Math.max(focusPeakX, 52), 868);
-    const focusPeakMark = Math.max(...focusByHour) > 0 ? `<g><rect x="${(focusBubbleX - 36).toFixed(1)}" y="0" width="72" height="14" rx="7" fill="#38bdf8"/><text x="${focusBubbleX.toFixed(1)}" y="10.5" font-size="8" fill="#fff" text-anchor="middle">🧠集中しやすい</text><polygon points="${(focusPeakX - 4).toFixed(1)},14 ${(focusPeakX + 4).toFixed(1)},14 ${focusPeakX.toFixed(1)},21" fill="#38bdf8"/></g>` : "";
+    const focusPeakMark = Math.max(...focusByHour) > 0 ? `<g><rect x="${(focusBubbleX - 36).toFixed(1)}" y="0" width="72" height="14" rx="7" fill="#38bdf8"/><text x="${focusBubbleX.toFixed(1)}" y="10.5" font-size="8" fill="#fff" text-anchor="middle">🧠集中できてる</text><polygon points="${(focusPeakX - 4).toFixed(1)},14 ${(focusPeakX + 4).toFixed(1)},14 ${focusPeakX.toFixed(1)},21" fill="#38bdf8"/></g>` : "";
     const gapPts = gapRot.map((v, h) => `${(20 + h / 47 * 880).toFixed(1)},${(90 - v / gapMax * 62).toFixed(1)}`).join(" ");
     const gapDots = gapRot.map((v, h) => v ? `<circle cx="${(20 + h / 47 * 880).toFixed(1)}" cy="${(90 - v / gapMax * 62).toFixed(1)}" r="2" class="sabo-dot" stroke="#ec4899" stroke-width="1"><title>${Math.floor(((h + 12) % 48) / 2)}:${h % 2 ? "30" : "00"} ${v}点</title></circle>` : "").join("");
     const monthSec = rows.reduce((sum, s) => {
@@ -2978,7 +2979,7 @@ async function loadMotibe() {
         <div class="motibe-bars">${weekDays.map((w) => `<div class="motibe-col"><span class="motibe-val">${w.sec > 0 ? fmtTotal(w.sec) : ""}</span><div class="motibe-barv${keyOf(w.d) === keyOf(today) ? " today" : ""}" style="height:${Math.max(2, Math.round(w.sec / maxBar * 100))}%"></div><span class="motibe-dow">${dowLabel[w.d.getDay()]}</span></div>`).join("")}</div>
       </div>
       <div class="card record-card">
-        <h2 class="motibe-head">サボリズム <span class="sabo-period">${[["month","月"],["year","年"],["all","全部"]].map(([v,l]) => `<button type="button" class="mini sabo-period-btn${saboPeriod === v ? " on" : ""}" data-period="${v}">${l}</button>`).join("")}</span></h2>
+        <h2 class="motibe-head">サボリズム <span class="sabo-period">${[["month","月"],["year","年"]].map(([v,l]) => `<button type="button" class="mini sabo-period-btn${saboPeriod === v ? " on" : ""}" data-period="${v}">${l}</button>`).join("")}</span></h2>
         <div class="gap-scroll"><svg viewBox="0 0 920 114" style="width:920px;height:auto;display:block">${gridLines}
           <polyline points="${focusPts}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
           <polyline points="${gapPts}" fill="none" stroke="#ec4899" stroke-width="1" stroke-opacity="0.5" stroke-linejoin="round"/>
