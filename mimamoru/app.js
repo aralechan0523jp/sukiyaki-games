@@ -55,6 +55,7 @@ function closeSettingsDrawer(immediate) {
     $("preset-edit-card").classList.add("hidden");
     $("eval-edit-card").classList.add("hidden");
     $("goal-edit-card")?.classList.add("hidden");
+    $("theme-edit-card")?.classList.add("hidden");
     $("btn-preset-edit").closest(".card").classList.remove("hidden");
     drawerCloseTimer = null;
   };
@@ -68,6 +69,68 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.body.classList.contains("drawer-open")) closeSettingsDrawer(false);
 });
 
+/* ---------- テーマカラー（全体のアクセント色） ----------
+   役割ごとに端末保存（mimamoru-theme-performer / -supervisor）。
+   初期値はサボらん=ピンク、みまもり=水色。CSS変数 --theme 系を差し替える。
+   タイマーリングの色（--accent）とは別物。 */
+const THEMES = [
+  { id: "pink",   name: "ピンク",   main: "#ec4899", rgb: "236,72,153",  soft: "#f693bf", text: "#db2777", bright: "#f472b6", pale: "#fce7f3", paleBorder: "#f9a8d4" },
+  { id: "sky",    name: "水色",     main: "#0ea5e9", rgb: "14,165,233",  soft: "#0ea5e9", text: "#0284c7", bright: "#38bdf8", pale: "#e0f2fe", paleBorder: "#7dd3fc" },
+  { id: "purple", name: "紫",       main: "#a855f7", rgb: "168,85,247",  soft: "#b06ee8", text: "#9333ea", bright: "#c084fc", pale: "#f3e8ff", paleBorder: "#d8b4fe" },
+  { id: "green",  name: "緑",       main: "#16a34a", rgb: "22,163,74",   soft: "#16a34a", text: "#15803d", bright: "#4ade80", pale: "#dcfce7", paleBorder: "#86efac" },
+  { id: "orange", name: "オレンジ", main: "#f97316", rgb: "249,115,22",  soft: "#f97316", text: "#ea580c", bright: "#fb923c", pale: "#ffedd5", paleBorder: "#fdba74" },
+  { id: "red",    name: "赤",       main: "#ef4444", rgb: "239,68,68",   soft: "#ef4444", text: "#dc2626", bright: "#f87171", pale: "#fee2e2", paleBorder: "#fca5a5" },
+  { id: "navy",   name: "ネイビー", main: "#1e40af", rgb: "30,64,175",   soft: "#2563eb", text: "#1e40af", bright: "#60a5fa", pale: "#dbeafe", paleBorder: "#93c5fd" },
+];
+function themeById(id) { return THEMES.find((t) => t.id === id) || null; }
+function currentTheme() {
+  if (myProfile) {
+    const saved = themeById(localStorage.getItem("mimamoru-theme-" + myProfile.role));
+    if (saved) return saved;
+    return themeById(myProfile.role === "supervisor" ? "sky" : "pink");
+  }
+  // ログイン前は最後に使った色（なければピンク）
+  return themeById(localStorage.getItem("mimamoru-theme")) || themeById("pink");
+}
+function applyTheme() {
+  const t = currentTheme();
+  const st = document.documentElement.style;
+  st.setProperty("--theme", t.main);
+  st.setProperty("--theme-rgb", t.rgb);
+  st.setProperty("--theme-soft", t.soft);
+  st.setProperty("--theme-text", t.text);
+  st.setProperty("--theme-bright", t.bright);
+  st.setProperty("--theme-pale", t.pale);
+  st.setProperty("--theme-pale-border", t.paleBorder);
+  if (myProfile) localStorage.setItem("mimamoru-theme", t.id);
+  const note = $("theme-note");
+  if (note) note.innerHTML = `<span class="theme-note-dot"></span>${esc(t.name)} ›`;
+  document.querySelectorAll("#theme-dots .theme-dot").forEach((b) =>
+    b.classList.toggle("selected", b.dataset.theme === t.id));
+}
+function renderThemeDots() {
+  const box = $("theme-dots");
+  if (!box || box.children.length) return;
+  box.innerHTML = THEMES.map((t) =>
+    `<button type="button" class="theme-dot" data-theme="${t.id}" style="--dot:${t.main}" aria-label="テーマカラー ${esc(t.name)}"><i></i>${esc(t.name)}</button>`).join("");
+  box.querySelectorAll(".theme-dot").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (myProfile) localStorage.setItem("mimamoru-theme-" + myProfile.role, b.dataset.theme);
+      applyTheme();
+    }));
+}
+$("btn-theme-color").addEventListener("click", () => {
+  renderThemeDots();
+  applyTheme();
+  $("theme-edit-card").classList.remove("hidden");
+  $("btn-theme-color").closest(".card").classList.add("hidden");
+});
+$("btn-theme-back").addEventListener("click", () => {
+  $("theme-edit-card").classList.add("hidden");
+  $("btn-theme-color").closest(".card").classList.remove("hidden");
+});
+applyTheme();
+
 /* ---------- 下部タブメニュー（タイマー/監視・履歴・統計・登録・予約） ---------- */
 let currentTab = "timer";
 const TAB_ICON_TIMER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>';
@@ -77,6 +140,7 @@ function applyTab() {
   if (!myProfile) return;
   const performer = myProfile.role === "performer";
   document.body.classList.toggle("role-sup", !performer);
+  applyTheme(); // 役割ごとのテーマカラーを反映（役割切替時もここで切り替わる）
   $("tab-first-label").textContent = performer ? "タイマー" : "監視";
   $("tab-first-icon").innerHTML = performer ? TAB_ICON_TIMER : TAB_ICON_LIVE;
   $("role-switch-note").textContent = (performer ? "みまもりになる" : "サボらんになる") + " ›";
