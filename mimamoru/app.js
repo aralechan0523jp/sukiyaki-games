@@ -3468,9 +3468,8 @@ function renderReserveTargetSelect() {
   box.classList.toggle("hidden", !sup);
   const note = $("reserve-note");
   if (note) {
-    note.textContent = sup
-      ? "相手の画面で、1分前になると準備画面になります。"
-      : "1分前になると準備画面になります。";
+    note.textContent = "1分前になると準備画面になります。";
+    note.classList.toggle("hidden", sup);
   }
   if (!sup) { box.innerHTML = ""; $("btn-reserve-new").disabled = false; return; }
   if (!supPartnersLoaded) {
