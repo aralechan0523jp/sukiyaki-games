@@ -45,6 +45,7 @@ function openSettingsDrawer() {
   $("settings-backdrop").classList.remove("hidden");
   $("settings-drawer").setAttribute("aria-hidden", "false");
   document.body.classList.add("drawer-open");
+  scrollThemeColorSelectedIntoView();
 }
 function closeSettingsDrawer(immediate) {
   document.body.classList.remove("drawer-open");
@@ -55,7 +56,6 @@ function closeSettingsDrawer(immediate) {
     $("preset-edit-card").classList.add("hidden");
     $("eval-edit-card").classList.add("hidden");
     $("goal-edit-card")?.classList.add("hidden");
-    $("theme-color-edit-card")?.classList.add("hidden");
     $("btn-preset-edit").closest(".card").classList.remove("hidden");
     drawerCloseTimer = null;
   };
@@ -116,8 +116,6 @@ function applyThemeColor() {
   st.setProperty("--theme-on-soft", t.onSoft);
   st.setProperty("--theme-border", t.border);
   if (myProfile) localStorage.setItem("mimamoru-theme-color", t.id);
-  const note = $("theme-color-note");
-  if (note) note.innerHTML = `<span class="theme-color-note-dot"></span>${esc(t.name)} ›`;
   document.querySelectorAll("#theme-color-dots .theme-color-dot").forEach((b) =>
     b.classList.toggle("selected", b.dataset.themeColor === t.id));
 }
@@ -125,7 +123,7 @@ function renderThemeColorDots() {
   const box = $("theme-color-dots");
   if (!box || box.children.length) return;
   box.innerHTML = THEME_COLORS.map((t) =>
-    `<button type="button" class="theme-color-dot" data-theme-color="${t.id}" style="--dot:${t.main}" aria-label="テーマカラー ${esc(t.name)}"><i></i>${esc(t.name)}</button>`).join("");
+    `<button type="button" class="theme-color-dot" data-theme-color="${t.id}" style="--dot:${t.main}" aria-label="テーマカラー ${esc(t.name)}"><i></i></button>`).join("");
   box.querySelectorAll(".theme-color-dot").forEach((b) =>
     b.addEventListener("click", () => {
       if (myProfile) localStorage.setItem("mimamoru-theme-color-" + myProfile.role, b.dataset.themeColor);
@@ -141,17 +139,7 @@ function scrollThemeColorSelectedIntoView() {
   const selRect = sel.getBoundingClientRect();
   box.scrollLeft += (selRect.left - boxRect.left) - (box.clientWidth - selRect.width) / 2;
 }
-$("btn-theme-color").addEventListener("click", () => {
-  renderThemeColorDots();
-  applyThemeColor();
-  $("theme-color-edit-card").classList.remove("hidden");
-  $("btn-theme-color").closest(".card").classList.add("hidden");
-  scrollThemeColorSelectedIntoView();
-});
-$("btn-theme-color-back").addEventListener("click", () => {
-  $("theme-color-edit-card").classList.add("hidden");
-  $("btn-theme-color").closest(".card").classList.remove("hidden");
-});
+renderThemeColorDots();
 applyThemeColor();
 
 /* ---------- 下部タブメニュー（タイマー/監視・履歴・統計・登録・予約） ---------- */
