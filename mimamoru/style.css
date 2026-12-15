@@ -1116,9 +1116,9 @@ body.dark .start-role button[data-startrole="supervisor"].active{border-color:#0
 body.dark .theme-color-row{background:#17171d;color:#f5f5f7;border-color:#2a2a33}
 .theme-color-dots{flex:1;min-width:0;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:10px;padding:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .theme-color-dots::-webkit-scrollbar{display:none}
-button.theme-color-dot{flex:none;width:30px;margin:0;padding:0;background:transparent;border:none;color:inherit;cursor:pointer}
+button.theme-color-dot{flex:none;width:15px;margin:0;padding:0;background:transparent;border:none;color:inherit;cursor:pointer}
 body.dark button.theme-color-dot{background:transparent;color:#f5f5f5}
-.theme-color-dot i{display:block;width:30px;height:30px;border-radius:50%;background:var(--dot);border:2px solid rgba(128,128,128,.45);box-sizing:border-box}
+.theme-color-dot i{display:block;width:15px;height:15px;border-radius:50%;background:var(--dot);border:2px solid rgba(128,128,128,.45);box-sizing:border-box}
 button.theme-color-dot.selected i{border-color:#111;box-shadow:0 0 0 2px #fff,0 0 0 4px #111}
 body.dark button.theme-color-dot.selected i{border-color:#fff;box-shadow:0 0 0 2px #111,0 0 0 4px #fff}
 
