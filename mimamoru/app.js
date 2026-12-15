@@ -3229,7 +3229,11 @@ $("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("
    一覧表示・発火判定する。発火したら delete_reservation で消す。
    予約時刻の1分前から、5秒開始カウントダウンと全く同じタイマー中画面で
    準備する（円の中は開始までの残り mm:ss、リングは60秒に対する残り割合）。
-   予約は常にキャンセル不可（逃げられない）。一覧からも準備中も消せない。
+   キャンセル不可トグルをオンにした予約は、サボらん側では逃げられない
+   （一覧からも準備中も編集・キャンセルできない）。オフの予約はサボらん側でも
+   編集・キャンセルできる（サーバー予約は編集不可、キャンセルは
+   delete_reservation で可）。みまもり側は、自分が作ったサーバー予約なら
+   キャンセル不可でも編集・キャンセルできる（編集は新規作成＋旧予約削除）。
    時刻になったらそのまま予約時のタイマー設定で自動開始する。
    アプリを閉じている間・裏では動けないため、開いた瞬間に判定する。
    遅れて開いた分は「○分遅刻（離脱扱い）」と表示する（サーバー記録への
@@ -3240,6 +3244,7 @@ const RESERVE_PREP_MS = 60 * 1000;
 const RESERVE_EXPIRE_MS = 3 * 60 * 60 * 1000; // 3時間以上過ぎた予約は古いものとして消す
 let prepReserveId = null;
 let editingReserveId = null; // 編集中の予約ID（null=新規）
+let editingReserveTargetId = ""; // みまもり側で編集中の予約の相手（プルダウン変更に影響されないため）
 let firingReserveId = null;
 let serverReservations = []; // サボらん側: 自分宛てのサーバー予約（正規化済み）
 let supServerReservations = []; // みまもり側: 選択中の相手のサーバー予約
@@ -3254,7 +3259,7 @@ function loadReservations() {
     if (!Array.isArray(list)) return [];
     return list
       .filter((r) => r && r.id && Number.isFinite(new Date(r.at).getTime()))
-      .map((r) => ({ ...r, cancelable: false })) // 既存の予約もキャンセル不可として扱う
+      .map((r) => ({ ...r, cancelable: r.cancelable === true }))
       .sort((x, y) => new Date(x.at) - new Date(y.at));
   } catch (e) { return []; }
 }
@@ -3267,7 +3272,8 @@ function normalizeServerReservation(row) {
     id: row.id,
     at: row.at,
     settings: row.config || {},
-    cancelable: false,
+    // config に cancelable がない既存のサーバー予約は不可として扱う
+    cancelable: !!(row.config && row.config.cancelable === true),
     server: true,
     createdBy: row.created_by,
     performerId: row.performer_id,
@@ -3575,6 +3581,17 @@ function toLocalInputValue(d) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+/* みまもり側は自分が作ったサーバー予約ならキャンセル不可でも編集・キャンセル可。
+   サボらん側はキャンセル可の予約だけ（編集は端末保存分のみ）。 */
+function isMyServerReservation(r) {
+  return !!(r.server && currentUser && r.createdBy === currentUser.id);
+}
+function canEditReservation(r) {
+  return isSupervisorRole() ? isMyServerReservation(r) : (r.cancelable && !r.server);
+}
+function canCancelReservation(r) {
+  return isSupervisorRole() ? isMyServerReservation(r) : !!r.cancelable;
+}
 function renderReserveList() {
   const box = $("reserve-list");
   if (!box) return;
@@ -3591,16 +3608,33 @@ function renderReserveList() {
     return;
   }
   box.innerHTML = errHtml + list.map((r) => `
-    <div class="reserve-card reserve-card-locked">
+    <div class="reserve-card${r.cancelable ? "" : " reserve-card-locked"}">
       <div class="reserve-card-when">${esc(fmtReserveAt(r.at))}</div>
       <div class="reserve-card-sub">${esc(reserveSummary(r))}</div>
       <div class="reserve-card-actions">
-        <span class="badge warn">逃げられない</span>
+        ${r.cancelable ? "" : '<span class="badge warn">逃げられない</span>'}
         ${r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
           ? '<span class="badge main">みまもりから</span>' : ""}
+        ${canEditReservation(r)
+          ? `<button type="button" class="mini" data-reserve-edit="${esc(r.id)}">編集</button>` : ""}
+        ${canCancelReservation(r)
+          ? `<button type="button" class="mini" data-reserve-del="${esc(r.id)}">キャンセル</button>` : ""}
       </div>
     </div>`).join("");
+  box.querySelectorAll("[data-reserve-edit]").forEach((b) =>
+    b.addEventListener("click", () => openReserveForm(b.dataset.reserveEdit)));
+  box.querySelectorAll("[data-reserve-del]").forEach((b) =>
+    b.addEventListener("click", () => cancelReservation(b.dataset.reserveDel)));
 }
+/* キャンセル不可トグル: オン=不可（逃げられない）、オフ=可 */
+function setReserveCancelToggle(cancelable) {
+  const btn = $("reserve-cancelable");
+  btn.classList.toggle("on", !cancelable);
+  btn.setAttribute("aria-pressed", String(!cancelable));
+}
+$("reserve-cancelable").addEventListener("click", () => {
+  setReserveCancelToggle($("reserve-cancelable").classList.contains("on"));
+});
 function defaultReserveAt() {
   const d = new Date(Date.now() + 30 * 60000);
   d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
@@ -3611,16 +3645,21 @@ function openReserveForm(editId) {
   openReservePanel();
   $("reserve-error").textContent = "";
   if (editId) {
-    const r = loadReservations().find((x) => x.id === editId);
-    if (!r) { renderReserveList(); return; }
+    const r = (isSupervisorRole() ? supServerReservations : loadReservations())
+      .find((x) => x.id === editId);
+    if (!r || !canEditReservation(r)) { renderReserveList(); return; }
     editingReserveId = r.id;
+    editingReserveTargetId = r.performerId || "";
     $("reserve-at").value = toLocalInputValue(new Date(r.at));
     fillReserveForm(r.settings || {});
+    setReserveCancelToggle(r.cancelable);
     $("reserve-form-title").textContent = "予約を編集";
     $("btn-reserve-add").textContent = "保存する";
   } else {
     editingReserveId = null;
+    editingReserveTargetId = "";
     $("reserve-at").value = defaultReserveAt();
+    setReserveCancelToggle(true); // 初期はオフ（キャンセル可）
     $("reserve-form-title").textContent = "新規予約";
     $("btn-reserve-add").textContent = "予約する";
   }
@@ -3629,16 +3668,32 @@ function openReserveForm(editId) {
 }
 function closeReserveForm() {
   editingReserveId = null;
+  editingReserveTargetId = "";
   $("reserve-form").classList.add("hidden");
   $("reserve-error").textContent = "";
 }
 $("btn-reserve-new").addEventListener("click", () => openReserveForm(null));
 $("btn-reserve-form-close").addEventListener("click", closeReserveForm);
 function cancelReservation(id) {
-  const list = loadReservations();
-  const target = list.find((r) => r.id === id);
-  if (!target || !target.cancelable) return;
-  saveReservations(list.filter((r) => r.id !== id));
+  const target = [...allReservations(), ...supServerReservations].find((r) => r.id === id);
+  if (!target || !canCancelReservation(target)) return;
+  if (target.server) {
+    // サーバー予約は delete_reservation で消す（みまもり側・サボらん側共通）
+    firedServerReserveIds.add(id); // 削除に失敗しても再取得で復活・再発火させない
+    serverReservations = serverReservations.filter((x) => x.id !== id);
+    supServerReservations = supServerReservations.filter((x) => x.id !== id);
+    if (sb) {
+      sb.rpc("delete_reservation", { p_id: id }).then(({ error }) => {
+        if (error) {
+          console.error("サーバー予約のキャンセルに失敗しました:", error);
+          showToast("予約をキャンセルできませんでした");
+          if (isSupervisorRole()) fetchSupReservations();
+        }
+      }, (e) => console.error("サーバー予約のキャンセルに失敗しました:", e));
+    }
+  } else {
+    saveReservations(loadReservations().filter((r) => r.id !== id));
+  }
   if (editingReserveId === id) closeReserveForm();
   if (prepReserveId === id) endReservePrep();
   renderReserveList();
@@ -3685,25 +3740,33 @@ $("btn-reserve-add").addEventListener("click", async () => {
       `${fmtReserveAt(overlapping.at)}開始の予約と重なっています。別の時刻を選んでください。`;
     return;
   }
-  const cancelable = false; // 予約は常にキャンセル不可
+  const cancelable = !$("reserve-cancelable").classList.contains("on");
   if (sup) {
-    if (!reserveTargetId) {
+    const targetId = editingReserveId ? editingReserveTargetId : reserveTargetId;
+    if (!targetId) {
       $("reserve-error").textContent = "予約する相手を選んでください。";
       return;
     }
     $("btn-reserve-add").disabled = true;
     try {
+      // 編集は新規作成してから旧予約を消す（作成に失敗しても元の予約が残る）
       const { error } = await sb.rpc("create_reservation", {
-        p_performer: reserveTargetId,
+        p_performer: targetId,
         p_at: at.toISOString(),
-        p_config: settings,
+        p_config: { ...settings, cancelable },
       });
       if (error) throw error;
+      if (editingReserveId) {
+        const { error: delError } = await sb.rpc("delete_reservation", { p_id: editingReserveId });
+        if (delError) throw delError;
+      }
+      const wasEditing = !!editingReserveId;
       closeReserveForm();
       await fetchSupReservations();
-      showToast("予約しました");
+      showToast(wasEditing ? "予約を更新しました" : "予約しました");
     } catch (e) {
       $("reserve-error").textContent = `予約できませんでした: ${e.message || e}`;
+      await fetchSupReservations();
     } finally {
       $("btn-reserve-add").disabled = false;
     }
@@ -3785,8 +3848,8 @@ function showReservePrep(r, remainMs) {
     prepReserveId = r.id;
     window.__reservePrep = true; // 名前変更・下メニュー無効、横画面で下メニュー非表示（カウントダウン中と同じ）
     setupReserveActiveScreen(r);
-    // 予約はキャンセル不可なので中断ボタンは出さない
-    $("btn-abandon").classList.add("hidden");
+    // キャンセル可なら中断ボタンで予約キャンセル、不可なら出さない
+    $("btn-abandon").classList.toggle("hidden", !r.cancelable);
     $("btn-abandon").disabled = false;
     $("btn-start").disabled = true;
     // リングは60秒に対する残り割合から、開始時刻ちょうどに0になるよう滑らかに減らす
