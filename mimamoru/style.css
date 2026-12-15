@@ -1,12 +1,18 @@
 /* ポモドーロ監視アプリ - シンプルデザイン
    白背景・黒文字。緑 (#16a34a) は「集中中・正常」のときだけ使う。 */
 * { box-sizing: border-box; }
-/* テーマカラー: JSが --theme 系変数を差し替える（初期値はピンク） */
+/* アクセント色の初期値: サボらん=ピンク、みまもり=水色。テーマカラー設定でJSがbodyのインライン変数を差し替える */
 :root{
   --theme:#ec4899; --theme-rgb:236,72,153; --theme-soft:#f693bf;
   --theme-text:#db2777; --theme-bright:#f472b6;
   --theme-pale:#fce7f3; --theme-pale-border:#f9a8d4;
-  --theme-tint-rgb:236,72,153; --theme-on:#ffffff; --theme-on-soft:#500724; --theme-border:#db2777;
+  --theme-tint-rgb:236,72,153; --theme-on:#ffffff; --theme-on-soft:#ffffff; --theme-border:#db2777;
+}
+body.role-sup{
+  --theme:#0ea5e9; --theme-rgb:14,165,233; --theme-soft:#0ea5e9;
+  --theme-text:#0284c7; --theme-bright:#38bdf8;
+  --theme-pale:#e0f2fe; --theme-pale-border:#7dd3fc;
+  --theme-tint-rgb:14,165,233; --theme-on:#ffffff; --theme-on-soft:#ffffff; --theme-border:#0284c7;
 }
 
 
@@ -1097,11 +1103,12 @@ button.name-pill{max-width:none}
 body.dark .start-role button.active{border-color:#ec4899;color:#f9a8d4;background:rgba(236,72,153,.22)}
 body.dark .start-role button[data-startrole="supervisor"].active{border-color:#0ea5e9;color:#7dd3fc;background:rgba(14,165,233,.22)}
 
-/* テーマカラー選択 */
-.theme-note-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--theme);border:1px solid var(--theme-border);box-sizing:border-box;vertical-align:-1px;margin-right:6px}
-.theme-dots{display:flex;flex-wrap:wrap;gap:14px 10px;padding:6px 2px 2px}
-button.theme-dot{width:52px;margin:0;padding:0;background:transparent;border:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;cursor:pointer}
-body.dark button.theme-dot{background:transparent;color:#f5f5f5}
-.theme-dot i{display:block;width:34px;height:34px;border-radius:50%;background:var(--dot);border:2px solid rgba(128,128,128,.45);box-sizing:border-box}
-button.theme-dot.selected i{border-color:#111;box-shadow:0 0 0 2px #fff,0 0 0 4px #111}
-body.dark button.theme-dot.selected i{border-color:#fff;box-shadow:0 0 0 2px #111,0 0 0 4px #fff}
+
+/* テーマカラー選択（設定ドロワーのサブ画面） */
+.theme-color-dots{display:flex;flex-wrap:wrap;gap:14px 10px;padding:6px 2px 2px}
+button.theme-color-dot{width:52px;margin:0;padding:0;background:transparent;border:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;cursor:pointer}
+body.dark button.theme-color-dot{background:transparent;color:#f5f5f5}
+.theme-color-dot i{display:block;width:34px;height:34px;border-radius:50%;background:var(--dot);border:2px solid rgba(128,128,128,.45);box-sizing:border-box}
+button.theme-color-dot.selected i{border-color:#111;box-shadow:0 0 0 2px #fff,0 0 0 4px #111}
+body.dark button.theme-color-dot.selected i{border-color:#fff;box-shadow:0 0 0 2px #111,0 0 0 4px #fff}
+.theme-color-note-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--theme);border:1px solid rgba(128,128,128,.45);vertical-align:-1px;margin-right:6px}
