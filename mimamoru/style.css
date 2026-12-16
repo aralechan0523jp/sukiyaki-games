@@ -1154,3 +1154,18 @@ body.dark .privacy-body a{color:var(--theme-bright)}
 /* 設定ドロワー一番下のバージョン表示 */
 .settings-version{text-align:center;font-size:11px;color:#9ca3af;margin:2px 0 4px}
 body.dark .settings-version{color:#6b7280}
+
+/* トークン（試作）: 設定ドロワーの残量バー */
+.token-box{margin-top:10px;padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px}
+body.dark .token-box{border-color:#2a2a33}
+.token-head{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.token-count{color:#6b7280;font-size:12px;font-variant-numeric:tabular-nums}
+body.dark .token-count{color:#9ca3af}
+.token-bar{height:10px;background:rgba(128,128,128,.25);border-radius:999px;overflow:hidden;margin-top:8px}
+.token-bar i{display:block;height:100%;width:100%;background:var(--theme);border-radius:999px;box-shadow:inset 0 0 0 1px var(--theme-border);transition:width .3s ease}
+
+.token-actions{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.token-actions button{width:100%;margin-top:0;padding:10px;border-radius:12px;font-size:14px;cursor:pointer}
+.token-ad-btn{background:var(--theme);color:var(--theme-on);border:none;box-shadow:none}
+.token-plan-btn{background:transparent;color:var(--theme-text);border:1px solid var(--theme-border);box-shadow:none}
+body.dark .token-plan-btn{background:transparent;color:var(--theme-bright);border:1px solid var(--theme-border)}

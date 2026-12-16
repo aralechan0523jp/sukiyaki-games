@@ -49,6 +49,109 @@ const APP_VERSION = "1.00.50";
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
 })();
+
+/* ---------- トークン（試作） ----------
+   最大10000ポイント・初期10000。アプリを表示している間、タイマー使用時
+   （サボらん中・休憩中・カウントダウン・予約準備 = body.working）
+   以外は1秒で1ポイント減る（約166分）。みまもり側も減る。
+   閉じている間・裏に回っている間は減らない（1秒未満の端数は持ち越し）。
+   勝手な回復はなし。回復は「広告を見て +300」（仮、押すと増えるだけ）。
+   0になっても止めない（表示だけ）。
+   保存は localStorage "mimamoru-tokens" に JSON
+   { v:2, value, carryMs, updatedAt }。旧100制（vなし）は100倍して移行。 */
+const TOKEN_MAX = 10000;
+const TOKEN_AD_REWARD = 300;
+const TOKEN_MS_PER = 1000;
+function loadTokenState() {
+  const now = Date.now();
+  let st = null;
+  try {
+    const raw = localStorage.getItem("mimamoru-tokens");
+    if (raw != null) {
+      const parsed = JSON.parse(raw);
+      st = (typeof parsed === "number") ? { value: parsed } : parsed;
+    }
+  } catch (e) { st = null; }
+  if (!st || typeof st !== "object") {
+    return { v: 2, value: TOKEN_MAX, carryMs: 0, updatedAt: now };
+  }
+  let value = Math.floor(Number(st.value));
+  if (!isFinite(value)) value = TOKEN_MAX;
+  if (st.v !== 2) {
+    // 旧100制からの移行: 残量の割合を保って100倍する
+    value = Math.max(0, Math.min(100, value)) * 100;
+  }
+  value = Math.max(0, Math.min(TOKEN_MAX, value));
+  let carryMs = Math.floor(Number(st.carryMs));
+  if (!isFinite(carryMs) || carryMs < 0) carryMs = 0;
+  carryMs = carryMs % TOKEN_MS_PER;
+  return { v: 2, value, carryMs, updatedAt: now };
+}
+let tokenState = loadTokenState();
+let tokenLastCheck = Date.now();
+let tokenLastSave = 0;
+function saveTokenState() {
+  tokenState.updatedAt = Date.now();
+  tokenLastSave = tokenState.updatedAt;
+  try { localStorage.setItem("mimamoru-tokens", JSON.stringify(tokenState)); } catch (e) { /* 保存できなくても表示は続ける */ }
+}
+function renderTokens() {
+  const count = $("token-count");
+  const bar = $("token-bar");
+  const fill = $("token-bar-fill");
+  if (count) count.textContent = `${tokenState.value} / ${TOKEN_MAX}`;
+  if (bar) bar.setAttribute("aria-valuenow", String(tokenState.value));
+  if (fill) fill.style.width = `${(tokenState.value / TOKEN_MAX) * 100}%`;
+}
+/* countTime を省略すると「表示中かつタイマー使用時でない」ときだけ減らす。
+   裏に回る瞬間（visibilitychange）は直前まで表示していたので true を渡す。 */
+function tokenTick(now, countTime) {
+  if (typeof now !== "number") now = Date.now();
+  let elapsed = now - tokenLastCheck;
+  tokenLastCheck = now;
+  if (elapsed < 0) elapsed = 0;
+  let changed = false;
+  const counting = (countTime !== undefined)
+    ? countTime
+    : (!document.hidden && !document.body.classList.contains("working"));
+  if (counting && elapsed > 0) {
+    // 睡眠・フリーズ明けにまとめて減らないよう、1回で数えるのは最大5秒まで
+    tokenState.carryMs += Math.min(elapsed, 5000);
+    while (tokenState.carryMs >= TOKEN_MS_PER) {
+      tokenState.carryMs -= TOKEN_MS_PER;
+      if (tokenState.value > 0) { tokenState.value--; changed = true; }
+      // 0の間は借金を作らない（回復したらそのまま使える）
+    }
+  }
+  if (changed) renderTokens();
+  if (changed || now - tokenLastSave >= 15000) saveTokenState();
+}
+saveTokenState();
+renderTokens();
+setInterval(() => tokenTick(Date.now()), 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    // 裏に回る直前までの表示時間を数えてから保存する
+    tokenTick(Date.now(), !document.body.classList.contains("working"));
+    saveTokenState();
+  } else {
+    // 裏にいた時間は数えない
+    tokenLastCheck = Date.now();
+    renderTokens();
+  }
+});
+window.addEventListener("pagehide", () => {
+  tokenTick(Date.now(), !document.body.classList.contains("working"));
+  saveTokenState();
+});
+/* 広告・有料プランは仮。広告は押すと増えるだけ、有料は準備中トースト */
+$("btn-token-ad")?.addEventListener("click", () => {
+  tokenState.value = Math.min(TOKEN_MAX, tokenState.value + TOKEN_AD_REWARD);
+  renderTokens();
+  saveTokenState();
+});
+$("btn-token-plan")?.addEventListener("click", () => showToast("準備中"));
+/* ---------- /トークン ---------- */
 function openSettingsDrawer() {
   if (!currentUser || !myProfile) return;
   if (document.body.classList.contains("working")) return;
@@ -57,6 +160,8 @@ function openSettingsDrawer() {
   $("settings-backdrop").classList.remove("hidden");
   $("settings-drawer").setAttribute("aria-hidden", "false");
   document.body.classList.add("drawer-open");
+  tokenTick(Date.now());
+  renderTokens();
   scrollThemeColorSelectedIntoView();
 }
 function closeSettingsDrawer(immediate) {
@@ -2144,7 +2249,7 @@ function startBreak(minutes, isLong, cyc, sessionId) {
   // みまもり画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
   if (sessionId) {
     const send = () => sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
-    send().then(({ error }) => { if (error) setTimeout(send, 2000); });
+    send().then(({ error }) => { if (error) setTimeout(send, 300); });
   }
   showBreak();
 }
@@ -2156,7 +2261,7 @@ function markBreakEnded() {
   cyc.breakEndLogged = true;
   saveCycle(cyc);
   const send = () => sb.rpc("log_event", { p_session_id: cyc.lastSessionId, p_type: "break_ended", p_detail: "" });
-  send().then(({ error }) => { if (error) setTimeout(send, 2000); });
+  send().then(({ error }) => { if (error) setTimeout(send, 300); });
 }
 
 function showBreak() {
