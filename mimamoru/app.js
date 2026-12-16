@@ -44,7 +44,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.50";
+const APP_VERSION = "1.00.51";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -2066,15 +2066,87 @@ function renderAutoAdvance() { document.querySelectorAll(".btn-auto-advance").fo
 document.querySelectorAll(".btn-auto-advance").forEach((b) => b.addEventListener("click", () => {
   localStorage.setItem("mimamoru-auto-advance", autoAdvanceOn() ? "0" : "1");
   if (!autoAdvanceOn() && autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
+  if (autoAdvanceOn()) autoAdvanceSuppressed = false; // 明示的にONにしたら自動進行を再開する
   renderAutoAdvance();
 }));
 renderAutoAdvance();
 let autoAdvanceTimer = null;
+let manualStartCheckPending = false; // 手動開始の予約重なりチェック中（取得・警告表示中）
+let autoAdvanceSuppressed = false; // 長休憩終了後に手動で「もう一度」を押したら自動進行を止める
 function scheduleAutoAdvance(btnId) {
-  if (!autoAdvanceOn() || autoAdvanceTimer) return;
+  if (!autoAdvanceOn() || autoAdvanceTimer || manualStartCheckPending || autoAdvanceSuppressed) return;
   autoAdvanceTimer = setTimeout(() => { autoAdvanceTimer = null; $(btnId).click(); }, 5000);
 }
+/* 手動開始が次の予約と重ならないか確認する。
+   終了予定 = 今 + 5秒カウントダウン + 合計時間（長休憩まで含む）。
+   終了予定が予約開始を過ぎる場合は開始不可、終了予定+10分の余裕が
+   予約開始1分前（準備画面）にかかる場合は確認を出す。
+   durationMin が null（入力不正）のときはチェックせず従来のエラー表示に任せる。 */
+function manualStartDurationMin(cycle, sets, focusMin, breakMin, longBreakMin) {
+  if (!validMinutes(focusMin) || !validMinutes(longBreakMin) || (cycle && !validMinutes(breakMin))) return null;
+  if (!cycle) return focusMin + longBreakMin;
+  const n = Number.isFinite(sets) && sets >= 1 ? sets : 2;
+  return n * focusMin + (n - 1) * breakMin + longBreakMin;
+}
+function manualStartDurationMinFromForm() {
+  const task = $("task-name").value.trim() || "勉強";
+  if (charLen(task) > 20) return null;
+  const cycle = $("task-mode").value === "cycle";
+  const minutes = cycle
+    ? readMinutes("task-focus-minutes", "task-focus-custom")
+    : readMinutes("task-minutes", "task-minutes-custom");
+  const sets = Math.min(6, Math.max(2, parseInt($("task-sets").value, 10) || 2));
+  return manualStartDurationMin(cycle, sets, minutes,
+    readMinutes("task-break-minutes", "task-break-custom"),
+    readMinutes("task-longbreak", "task-longbreak-custom"));
+}
+function manualStartDurationMinFromCycle(cyc) {
+  if (!cyc) return null;
+  if (cyc.single) {
+    return manualStartDurationMin(false, 1, cyc.focusMin || 25, cyc.breakMin || 5, cyc.longBreak || 15);
+  }
+  return manualStartDurationMin(true, cyc.totalSets || 4, cyc.focusMin || 25,
+    cyc.breakMin || 5, cyc.longBreak || 15);
+}
+function fmtManualCheckTime(ms) {
+  const d = new Date(ms);
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear()
+    && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? fmtReserveTime(ms) : fmtReserveAt(ms);
+}
+async function checkManualStartAgainstReservation(durationMin) {
+  if (durationMin == null) return true;
+  if (!currentUser || !myProfile || myProfile.role !== "performer") return true;
+  if (manualStartCheckPending) return false;
+  manualStartCheckPending = true;
+  try {
+    try { await fetchServerReservations(); } catch (e) { /* 失敗時は手元のリストで判定 */ }
+    // 取得中に予約の準備・発火が始まっていたら、手動開始はしない
+    if (firingReserveId || prepReserveId || window.__reservePrep || currentSession) return false;
+    const now = Date.now();
+    const next = allReservations().find((r) => new Date(r.at).getTime() > now);
+    if (!next) return true;
+    const reserveAt = new Date(next.at).getTime();
+    const endAt = now + 5000 + durationMin * 60000;
+    if (endAt > reserveAt) {
+      alert(`${fmtManualCheckTime(reserveAt)}に予約があるため開始できません（終了予定 ${fmtManualCheckTime(endAt)}）`);
+      return false;
+    }
+    if (endAt > reserveAt - 11 * 60000) {
+      const ok = window.confirm(
+        `${fmtManualCheckTime(reserveAt)}に予約があります（終了予定 ${fmtManualCheckTime(endAt)}）。このまま開始しますか？`);
+      if (!ok) return false;
+      // 確認中に予約時刻を過ぎていたら、手動開始せず予約側の発火に任せる
+      if (Date.now() >= reserveAt || firingReserveId || prepReserveId || currentSession) return false;
+    }
+    return true;
+  } finally {
+    manualStartCheckPending = false;
+  }
+}
 async function startSession() {
+  autoAdvanceSuppressed = false;
   primeAudio();
   $("start-error").textContent = "";
   const task = $("task-name").value.trim() || "勉強";
@@ -2124,8 +2196,18 @@ function endCountdownUI() {
   $("btn-pause").disabled = false;
   $("ring-prog").style.transition = "";
 }
-$("btn-start").addEventListener("click", () => {
+$("btn-start").addEventListener("click", async () => {
+  if (manualStartCheckPending || window.__countingDown) return;
   primeAudio();
+  $("btn-start").disabled = true;
+  let canStart;
+  try {
+    canStart = await checkManualStartAgainstReservation(manualStartDurationMinFromForm());
+  } finally {
+    // 予約の準備・発火が始まっていたら、そちらの無効化を上書きしない
+    if (!prepReserveId && !firingReserveId) $("btn-start").disabled = false;
+  }
+  if (!canStart) return;
   window.__countingDown = true;
   updateWorkingMode();
   const task = $("task-name").value.trim() || "勉強";
@@ -2239,6 +2321,7 @@ $("btn-abandon").addEventListener("click", async () => {
 let breakTimer = null;
 
 function startBreak(minutes, isLong, cyc, sessionId) {
+  autoAdvanceSuppressed = false;
   cyc.phase = "break";
   cyc.breakEndsAt = Date.now() + minutes * 60000;
   cyc.breakTotal = minutes * 60;
@@ -2313,6 +2396,7 @@ function endBreakView() {
 }
 
 $("btn-break-next").addEventListener("click", async () => {
+  if (manualStartCheckPending) return;
   if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   primeAudio();
   markBreakEnded();
@@ -2339,8 +2423,24 @@ $("btn-break-next").addEventListener("click", async () => {
 });
 
 $("btn-break-repeat").addEventListener("click", async () => {
+  if (manualStartCheckPending) return;
   if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   primeAudio();
+  const cycBefore = loadCycle();
+  // 長休憩が終わった後の手動操作なので、警告でやめた場合も自動で進ませない
+  if (cycBefore && cycBefore.phase === "break" && cycBefore.breakEndsAt
+      && cycBefore.breakEndsAt <= Date.now()) {
+    autoAdvanceSuppressed = true;
+  }
+  $("btn-break-repeat").disabled = true;
+  let canStart;
+  try {
+    canStart = await checkManualStartAgainstReservation(manualStartDurationMinFromCycle(cycBefore));
+  } finally {
+    $("btn-break-repeat").disabled = false;
+  }
+  if (!canStart) return; // 休憩画面のまま（終了ボタン等で予約側へ進める）
+  autoAdvanceSuppressed = false;
   markBreakEnded();
   const cyc = loadCycle();
   endBreakView();
@@ -2368,6 +2468,7 @@ $("btn-break-repeat").addEventListener("click", async () => {
 });
 
 $("btn-break-end").addEventListener("click", async () => {
+  if (manualStartCheckPending) return;
   if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   if (!window.confirm("サイクルをやめますか？（完了したセットの実績はそのまま残ります）")) return;
   markBreakEnded();
