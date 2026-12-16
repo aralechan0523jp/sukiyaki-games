@@ -576,7 +576,7 @@ body.dark.role-sup .tabbar .tab.on { color: var(--theme-bright); }
 .tabbar.disabled { opacity: .3; pointer-events: none; }
 
 /* 設定タブの行 */
-button.set-row {
+button.set-row, a.set-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -589,11 +589,12 @@ button.set-row {
   border-radius: 12px;
   font-size: 14px;
   text-align: left;
+  text-decoration: none;
 }
-button.set-row .set-note { color: #6b7280; font-size: 12px; }
+button.set-row .set-note, a.set-row .set-note { color: #6b7280; font-size: 12px; }
 button.set-row.logout { color: #b91c1c; justify-content: center; font-weight: 700; }
-body.dark button.set-row { background: #17171d; color: #f5f5f7; border-color: #2a2a33; }
-body.dark button.set-row .set-note { color: #9ca3af; }
+body.dark button.set-row, body.dark a.set-row { background: #17171d; color: #f5f5f7; border-color: #2a2a33; }
+body.dark button.set-row .set-note, body.dark a.set-row .set-note { color: #9ca3af; }
 body.dark button.set-row.logout { color: #f87171; }
 
 /* 見守る人: 状態タブのライブカード（大きな円） */
@@ -1134,3 +1135,15 @@ body.dark .badge.theme{border-color:var(--theme-bright);color:var(--theme-bright
 button.mini{background:var(--theme);color:var(--theme-on);border:none;box-shadow:none}
 body.role-sup button.mini{background:var(--theme);color:var(--theme-on);border:none}
 body.dark button.mini{background:var(--theme);color:var(--theme-on);border:none;box-shadow:none}
+
+/* プライバシーポリシー（設定ドロワーのサブ画面） */
+.privacy-body{font-size:14px;line-height:1.7}
+.privacy-body p{margin:0 0 10px}
+.privacy-body .privacy-date{color:#6b7280;font-size:12px}
+body.dark .privacy-body .privacy-date{color:#9ca3af}
+.privacy-body h3{font-size:15px;margin:18px 0 6px}
+.privacy-body h4{font-size:14px;margin:12px 0 4px}
+.privacy-body ul{margin:0 0 10px;padding-left:20px}
+.privacy-body li{margin-bottom:4px}
+.privacy-body a{color:var(--theme-text);overflow-wrap:anywhere}
+body.dark .privacy-body a{color:var(--theme-bright)}
