@@ -1147,3 +1147,10 @@ body.dark .privacy-body .privacy-date{color:#9ca3af}
 .privacy-body li{margin-bottom:4px}
 .privacy-body a{color:var(--theme-text);overflow-wrap:anywhere}
 body.dark .privacy-body a{color:var(--theme-bright)}
+
+/* 設定ドロワー下側カード（プライバシー・問い合わせ・削除・ログアウト） */
+.settings-bottom-card .set-row:first-child{margin-top:0}
+
+/* 設定ドロワー一番下のバージョン表示 */
+.settings-version{text-align:center;font-size:11px;color:#9ca3af;margin:2px 0 4px}
+body.dark .settings-version{color:#6b7280}

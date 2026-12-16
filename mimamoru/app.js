@@ -37,6 +37,18 @@ function showOnly(id) {
 
 /* ---------- 設定ドロワー（左スライドメニュー） ---------- */
 let drawerCloseTimer = null;
+/* 設定一覧は上下2カード。サブ画面（プリセット/目標/評価/プライバシー）を
+   開くときは両方隠し、戻るときは両方戻す */
+function setSettingsListHidden(hidden) {
+  document.querySelectorAll("#view-settings .settings-list-card, #settings-version").forEach((c) =>
+    c.classList.toggle("hidden", hidden));
+}
+/* バージョン表示: アプデのたびにここを増やす */
+const APP_VERSION = "1.00.50";
+(function renderSettingsVersion() {
+  const el = $("settings-version");
+  if (el) el.textContent = `バージョン ${APP_VERSION}`;
+})();
 function openSettingsDrawer() {
   if (!currentUser || !myProfile) return;
   if (document.body.classList.contains("working")) return;
@@ -56,7 +68,8 @@ function closeSettingsDrawer(immediate) {
     $("preset-edit-card").classList.add("hidden");
     $("eval-edit-card").classList.add("hidden");
     $("goal-edit-card")?.classList.add("hidden");
-    $("btn-preset-edit").closest(".card").classList.remove("hidden");
+    $("privacy-card").classList.add("hidden");
+    setSettingsListHidden(false);
     drawerCloseTimer = null;
   };
   if (immediate) { if (drawerCloseTimer) clearTimeout(drawerCloseTimer); hide(); }
@@ -67,6 +80,15 @@ $("btn-settings-close").addEventListener("click", () => closeSettingsDrawer(fals
 $("settings-backdrop").addEventListener("click", () => closeSettingsDrawer(false));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.body.classList.contains("drawer-open")) closeSettingsDrawer(false);
+});
+$("btn-privacy").addEventListener("click", () => {
+  $("privacy-card").classList.remove("hidden");
+  setSettingsListHidden(true);
+  $("settings-drawer").scrollTop = 0;
+});
+$("btn-privacy-back").addEventListener("click", () => {
+  $("privacy-card").classList.add("hidden");
+  setSettingsListHidden(false);
 });
 
 
@@ -850,6 +872,8 @@ $("btn-signout").addEventListener("click", async (e) => {
   e.preventDefault();
   if (currentUser && currentUser.is_anonymous) {
     if (!window.confirm("ログインなしのアカウントです。ログアウトすると、このアカウントには二度と入れなくなります（ペア・履歴も引き継げません）。\nそれでもログアウトしますか？")) return;
+  } else if (!window.confirm("ログアウトしますか？")) {
+    return;
   }
   currentTab = "timer";
   stopTimers();
@@ -1644,7 +1668,7 @@ $("btn-preset-edit").addEventListener("click", () => {
   presetDraft = JSON.parse(JSON.stringify(presets));
   renderPresetEditor();
   $("preset-edit-card").classList.remove("hidden");
-  $("btn-preset-edit").closest(".card").classList.add("hidden");
+  setSettingsListHidden(true);
   window.scrollTo({ top: 0 });
 });
 document.addEventListener("click", (e) => {
@@ -1692,7 +1716,7 @@ $("btn-preset-save").addEventListener("click", () => {
   }
   showToast("保存しました");
   $("preset-edit-card").classList.add("hidden");
-  $("btn-preset-edit").closest(".card").classList.remove("hidden");
+  setSettingsListHidden(false);
   window.scrollTo({ top: 0 });
 });
 $("btn-preset-back").addEventListener("click", () => {
@@ -1701,7 +1725,7 @@ $("btn-preset-back").addEventListener("click", () => {
   }
   presetDraft = null;
   $("preset-edit-card").classList.add("hidden");
-  $("btn-preset-edit").closest(".card").classList.remove("hidden");
+  setSettingsListHidden(false);
   window.scrollTo({ top: 0 });
 });
 function attachLongPressMain(box) {
@@ -1791,7 +1815,7 @@ $("btn-eval-edit").addEventListener("click", () => {
   evalDraft = { ...evalSettings };
   renderEvalEditor();
   $("eval-edit-card").classList.remove("hidden");
-  $("btn-eval-edit").closest(".card").classList.add("hidden");
+  setSettingsListHidden(true);
   window.scrollTo({ top: 0 });
 });
 $("btn-eval-save").addEventListener("click", async () => {
@@ -1807,7 +1831,7 @@ $("btn-eval-save").addEventListener("click", async () => {
   evalDraft = null;
   showToast("保存しました");
   $("eval-edit-card").classList.add("hidden");
-  $("btn-eval-edit").closest(".card").classList.remove("hidden");
+  setSettingsListHidden(false);
   window.scrollTo({ top: 0 });
   if (myProfile && myProfile.role === "supervisor") await loadSupervisor();
 });
@@ -1817,7 +1841,7 @@ $("btn-eval-back").addEventListener("click", async () => {
   }
   evalDraft = null;
   $("eval-edit-card").classList.add("hidden");
-  $("btn-eval-edit").closest(".card").classList.remove("hidden");
+  setSettingsListHidden(false);
   window.scrollTo({ top: 0 });
   if (myProfile && myProfile.role === "supervisor") await loadSupervisor();
 });
@@ -3245,7 +3269,7 @@ $("btn-goal-edit")?.addEventListener("click", () => {
   goalDraft = loadGoals();
   renderGoalEditor();
   $("goal-edit-card")?.classList.remove("hidden");
-  $("btn-goal-edit")?.closest(".card").classList.add("hidden");
+  setSettingsListHidden(true);
   window.scrollTo({ top: 0 });
 });
 $("btn-goal-save").addEventListener("click", () => {
@@ -3261,7 +3285,7 @@ $("btn-goal-save").addEventListener("click", () => {
   goalDraft = null;
   showToast("保存しました");
   $("goal-edit-card")?.classList.add("hidden");
-  $("btn-goal-edit")?.closest(".card").classList.remove("hidden");
+  setSettingsListHidden(false);
   window.scrollTo({ top: 0 });
 });
 $("btn-goal-back").addEventListener("click", () => {
@@ -3271,7 +3295,7 @@ $("btn-goal-back").addEventListener("click", () => {
   }
   goalDraft = null;
   $("goal-edit-card")?.classList.add("hidden");
-  $("btn-goal-edit")?.closest(".card").classList.remove("hidden");
+  setSettingsListHidden(false);
   window.scrollTo({ top: 0 });
 });
 

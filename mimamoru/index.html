@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261216s">
+<link rel="stylesheet" href="style.css?v=20261216t">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -446,7 +446,7 @@
   <button type="button" id="btn-settings-close" class="drawer-close" aria-label="設定を閉じる">×</button>
   <!-- 設定（両役割共通） -->
   <section id="view-settings" class="hidden">
-    <div class="card">
+    <div class="card settings-list-card">
       <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19.60 12.00L21.98 12.63L21.24 15.83L18.83 15.34L17.37 17.37L18.61 19.50L15.83 21.24L14.46 19.19L12.00 19.60L11.37 21.98L8.17 21.24L8.66 18.83L6.63 17.37L4.50 18.61L2.76 15.83L4.81 14.46L4.40 12.00L2.02 11.37L2.76 8.17L5.17 8.66L6.63 6.63L5.39 4.50L8.17 2.76L9.54 4.81L12.00 4.40L12.63 2.02L15.83 2.76L15.34 5.17L17.37 6.63L19.50 5.39L21.24 8.17L19.19 9.54Z"/><circle cx="12" cy="12" r="3.2"/></svg>設定</h2>
       <button type="button" id="btn-role" class="set-row"><span>役割切替</span><span class="set-note" id="role-switch-note"></span></button>
       <button type="button" id="btn-rename" class="set-row"><span>名前変更</span><span class="set-note" id="rename-note"></span></button>
@@ -459,11 +459,14 @@
       <button type="button" id="btn-eval-edit" class="set-row hidden"><span>評価設定</span><span class="set-note">ランク ›</span></button>
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span></button>
       <button type="button" id="btn-switch-account" class="set-row hidden"><span>既存アカウントに切り替える</span></button>
-      <button type="button" id="btn-delete-account" class="set-row logout"><span>アカウントを削除する</span></button>
-      <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
+    </div>
+    <div class="card settings-list-card settings-bottom-card">
       <button type="button" id="btn-privacy" class="set-row"><span>プライバシーポリシー</span><span class="set-note">›</span></button>
       <a class="set-row contact-row" href="mailto:odimaimai.0102@gmail.com?subject=%E3%81%BF%E3%81%BE%E3%82%82%E3%82%8A%E3%82%B5%E3%83%9C%E3%82%89%E3%82%93%E3%82%BF%E3%82%A4%E3%83%9E%E3%83%BC%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B"><span>お問い合わせ</span><span class="set-note">›</span></a>
+      <button type="button" id="btn-delete-account" class="set-row logout"><span>アカウントを削除する</span></button>
+      <button type="button" id="btn-signout" class="set-row logout">ログアウト</button>
     </div>
+    <p id="settings-version" class="settings-version"></p>
     <div class="card hidden" id="preset-edit-card">
       <div class="sub-head"><button type="button" id="btn-preset-back" class="back-btn" aria-label="設定に戻る">‹</button><h2>プリセット編集</h2></div>
       <div id="preset-editor"></div>
@@ -561,6 +564,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261216s"></script>
+<script src="app.js?v=20261216t"></script>
 </body>
 </html>
