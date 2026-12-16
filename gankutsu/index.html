@@ -2644,14 +2644,17 @@ function frontTile() {
   return { tx: Math.floor(fx / T), ty: Math.floor(fy / T), x: fx, y: fy };
 }
 /* ---------------- 防護柵・トラバサミ（2026-12-14） ----------------
-   柵：マス吸着・固体・味方も通れない。配置に5秒作業（離れたら中断）。
+   柵：マス吸着・固体・味方も通れない。配置に3秒作業（離れたら中断）。
    HP 木26／銅56／鉄168。小型は回り道があれば回り込み、なければ噛んで壊す。
    青・ミミック・大型は壊して通過。青・大型のホップは柵を越えられず手前に着地し、着地で柵が削れる。
-   トラバサミ：マス吸着・即配置。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
+   トラバサミ：マス吸着・配置に1秒作業（離れたら中断）。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
    味方が踏んでも発動し、殴って壊す（HP30）まで動けない。使い捨て */
 var FENCE_HP = { 1: 26, 2: 56, 3: 168 };
 var FENCE_KEY = { 1: 'fence1', 2: 'fence2', 3: 'fence3' };
-var FENCE_PLACE_TIME = 5;
+var FENCE_PLACE_TIME = 3; // 防護柵配置は3秒（2026-12-17 ユーザー決定。巌窟1）
+var TRAP_PLACE_TIME = 1; // トラバサミ配置は1秒（2026-12-17 ユーザー決定。1・2共通）
+var TRAP_ALLY_GRACE = 2; // 設置後2秒は味方（プレイヤー・仲間・ゲスト）が踏んでも発動しない（敵は即発動。2026-12-17）
+function placeWorkTime(pw) { return pw.key === 'trap' ? TRAP_PLACE_TIME : FENCE_PLACE_TIME; }
 var TRAP_HP = 30, TRAP_DMG = 10, TRAP_STOP_SMALL = 10, TRAP_STOP_BIG = 5;
 function fenceAt(tx, ty) { return fenceMap[tx + ',' + ty] || null; }
 function addFence(tx, ty, kind, hp) {
@@ -2672,9 +2675,9 @@ function damageFence(f, dmg) {
   if (f.hp <= 0) { removeFence(f); burst(f.x, f.y, '#cbbffa', 12, 110); SE.brkBig(); }
 }
 function trapAt(tx, ty) { for (var i = 0; i < traps.length; i++) if (traps[i].tx === tx && traps[i].ty === ty) return traps[i]; return null; }
-function addTrap(tx, ty, hp, sprung) {
+function addTrap(tx, ty, hp, sprung, allyGrace) {
   if (trapAt(tx, ty)) return trapAt(tx, ty);
-  var tr = { tx: tx, ty: ty, x: tx * T + T / 2, y: ty * T + T / 2, hp: hp == null ? TRAP_HP : hp, maxhp: TRAP_HP, sprung: !!sprung, victim: null, victimKind: null, stopT: 0, hurtT: 0 };
+  var tr = { tx: tx, ty: ty, x: tx * T + T / 2, y: ty * T + T / 2, hp: hp == null ? TRAP_HP : hp, maxhp: TRAP_HP, sprung: !!sprung, victim: null, victimKind: null, stopT: 0, hurtT: 0, allyGraceT: sprung ? 0 : (allyGrace == null ? TRAP_ALLY_GRACE : allyGrace) };
   traps.push(tr);
   return tr;
 }
@@ -2703,7 +2706,7 @@ function placeTileFree(tx, ty, forTrap) {
   if (forTrap && trapAt(tx, ty)) return false;
   return true;
 }
-/* 柵の配置作業（5秒）：近くにいる間だけ進み、離れる・気絶で中断。update／guestUpdate 両方から呼ばれる */
+/* 柵（3秒）・トラバサミ（1秒）の配置作業：近くにいる間だけ進み、離れる・気絶で中断。update／guestUpdate 両方から呼ばれる */
 function tickPlaceWork(dt) {
   if (!placeWork) return;
   var pw = placeWork;
@@ -2712,13 +2715,18 @@ function tickPlaceWork(dt) {
     placeWork = null; toast('配置を中断した'); return;
   }
   pw.t += dt;
-  if (pw.t >= FENCE_PLACE_TIME) {
+  if (pw.t >= placeWorkTime(pw)) {
     placeWork = null;
     if ((inv[pw.key] || 0) <= 0) return;
-    if (!placeTileFree(pw.tx, pw.ty, false)) { toast('ここには置けない'); return; }
+    if (!placeTileFree(pw.tx, pw.ty, pw.key === 'trap')) { toast('ここには置けない'); return; }
     addInv(pw.key, -1);
-    addFence(pw.tx, pw.ty, pw.kind);
-    if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'fence', tx: pw.tx, ty: pw.ty, kind: pw.kind });
+    if (pw.key === 'trap') {
+      addTrap(pw.tx, pw.ty);
+      if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'trap', tx: pw.tx, ty: pw.ty });
+    } else {
+      addFence(pw.tx, pw.ty, pw.kind);
+      if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'fence', tx: pw.tx, ty: pw.ty, kind: pw.kind });
+    }
     SE.craft(); burst(cx, cy, '#ffd94d', 10, 90);
     toast(ITEMS[pw.key].name + ' を置いた'); refreshHotbar();
   }
@@ -2749,6 +2757,7 @@ function updateTraps(dt) {
   for (var i = traps.length - 1; i >= 0; i--) {
     var tr = traps[i];
     if (tr.hurtT > 0) tr.hurtT -= dt;
+    if (tr.allyGraceT > 0) tr.allyGraceT = Math.max(0, tr.allyGraceT - dt); // 味方無発の残り時間（敵には効かない）
     if (!tr.sprung) {
       var hit = null, hitKind = null;
       for (var si = 0; si < slimes.length; si++) {
@@ -2756,12 +2765,12 @@ function updateTraps(dt) {
         if (s.dead || s.jump || s.fly || s.trapT > 0) continue;
         if (dist2(tr.x, tr.y, s.x, s.y) < 24 * 24) { hit = s; hitKind = 'slime'; break; }
       }
-      if (!hit) for (var ci = 0; ci < companions.length; ci++) {
+      if (!hit && !(tr.allyGraceT > 0)) for (var ci = 0; ci < companions.length; ci++) {
         var c = companions[ci];
         if (c.down || c.out || c.trappedBy) continue;
         if (dist2(tr.x, tr.y, c.x, c.y) < 22 * 22) { hit = c; hitKind = 'mate'; break; }
       }
-      if (!hit && player && !player.down && !player.trappedBy && dist2(tr.x, tr.y, player.x, player.y) < 22 * 22) { hit = player; hitKind = 'player'; }
+      if (!hit && !(tr.allyGraceT > 0) && player && !player.down && !player.trappedBy && dist2(tr.x, tr.y, player.x, player.y) < 22 * 22) { hit = player; hitKind = 'player'; }
       // リモートプレイヤー（ゲスト）は本人が踏んで trapSpring で申告するので、ホストでは発動させない
       // （ホストで発動すると victimUid が無くて即消滅し、ゲスト側だけ罠が残って脱出できなくなる）
       if (hit) springTrap(tr, hit, hitKind);
@@ -3100,7 +3109,7 @@ function useSelectedItem() {
     maybeAutoPick(); // 項目21：満腹＆HP十分なら自動でピッケルに切り替え（直後の refreshHotbar で反映）
     refreshHotbar(); return true;
   }
-  // 防護柵を置く（5秒作業。離れたら中断）
+  // 防護柵を置く（3秒作業。離れたら中断）
   if ((selKey === 'fence1' || selKey === 'fence2' || selKey === 'fence3') && inv[selKey] > 0) {
     if (placeWork) return true;
     var ftF = frontTile();
@@ -3109,14 +3118,13 @@ function useSelectedItem() {
     toast(ITEMS[selKey].name + ' を設置中…（' + FENCE_PLACE_TIME + '秒）');
     return true;
   }
-  // トラバサミを置く（即配置）
+  // トラバサミを置く（1秒作業。離れたら中断）
   if (selKey === 'trap' && inv.trap > 0) {
+    if (placeWork) return true;
     var ftT = frontTile();
     if (!placeTileFree(ftT.tx, ftT.ty, true)) { toast('ここには置けない'); return true; }
-    addInv('trap', -1);
-    addTrap(ftT.tx, ftT.ty);
-    if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'trap', tx: ftT.tx, ty: ftT.ty });
-    SE.craft(); toast('トラバサミを置いた'); refreshHotbar();
+    placeWork = { key: 'trap', kind: 0, tx: ftT.tx, ty: ftT.ty, t: 0 };
+    toast('トラバサミを設置中…（' + TRAP_PLACE_TIME + '秒）');
     return true;
   }
   // 篝火を置く
@@ -4527,10 +4535,10 @@ function openPanel(type) {
     var recipes = [
       { key: 'htorch', icon: itemIconHtml('htorch'), name: 'たいまつ', desc: '一定時間自分のまわりが明るくなる', cost: { wood: 1, stone: 4 }, show: true, done: false },
       { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
-      { key: 'fence1', icon: itemIconHtml('fence1'), name: '防護柵（木）×3', desc: '置いて敵の進路を塞ぐ（配置に5秒）', cost: { wood: 10, stone: 30 }, show: true, done: false },
-      { key: 'fence2', icon: itemIconHtml('fence2'), name: '防護柵（銅）×3', desc: '木より頑丈な柵（配置に5秒）', cost: { wood: 10, copperIngot: 20 }, show: true, done: false },
-      { key: 'fence3', icon: itemIconHtml('fence3'), name: '防護柵（鉄）×3', desc: '一番頑丈な柵（配置に5秒）', cost: { wood: 10, ironIngot: 20 }, show: true, done: false },
-      { key: 'trap', icon: itemIconHtml('trap'), name: 'トラバサミ×3', desc: '踏んだ敵を止める（味方もかかる）', cost: { wood: 10, ironIngot: 5, stone: 20 }, show: true, done: false },
+      { key: 'fence1', icon: itemIconHtml('fence1'), name: '防護柵（木）×3', desc: '置いて敵の進路を塞ぐ（配置に3秒）', cost: { wood: 10, stone: 30 }, show: true, done: false },
+      { key: 'fence2', icon: itemIconHtml('fence2'), name: '防護柵（銅）×3', desc: '木より頑丈な柵（配置に3秒）', cost: { wood: 10, copperIngot: 20 }, show: true, done: false },
+      { key: 'fence3', icon: itemIconHtml('fence3'), name: '防護柵（鉄）×3', desc: '一番頑丈な柵（配置に3秒）', cost: { wood: 10, ironIngot: 20 }, show: true, done: false },
+      { key: 'trap', icon: itemIconHtml('trap'), name: 'トラバサミ×3', desc: '踏んだ敵を止める（味方もかかる・配置に1秒）', cost: { wood: 10, ironIngot: 5, stone: 20 }, show: true, done: false },
       { key: 'pick1', icon: itemIconHtml('pick1'), name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
       { key: 'pick2', icon: itemIconHtml('pick2'), name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
       { key: 'sword1', icon: itemIconHtml('sword1'), name: '銅の剣', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
@@ -4767,7 +4775,7 @@ function update(dt) {
     }
   }
   tickFetch(dt); // 水汲みチャンネルの進行（動くと中断）
-  tickPlaceWork(dt); // 防護柵の配置作業（5秒）
+  tickPlaceWork(dt); // 配置作業（柵3秒・トラバサミ1秒）
   updateTraps(dt); // トラバサミの発動・経過（ホスト／ソロ権威）
   tickHtorch(dt); // 手持ちたいまつの燃焼（自分の分だけローカル管理）
   if (typeof netTickFetchJobs === 'function') netTickFetchJobs(dt); // オンライン：ゲストの水汲みをホスト側で進める
@@ -7326,8 +7334,9 @@ function render() {
     if (trIm) {
       var tw = 38, th = tw * trIm.naturalHeight / trIm.naturalWidth;
       if (tr.sprung) { ctx.save(); ctx.shadowColor = '#ff5a5a'; ctx.shadowBlur = 10 + Math.sin(gameTime * 10) * 4; }
+      else if (tr.allyGraceT > 0) { ctx.save(); ctx.globalAlpha = 0.55; } // 味方無発中は半透明
       ctx.drawImage(trIm, px - tw / 2, py - th / 2 + 4, tw, th);
-      if (tr.sprung) ctx.restore();
+      if (tr.sprung || tr.allyGraceT > 0) ctx.restore();
     }
     if (tr.sprung && tr.hp < tr.maxhp) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - 15, py - 20, 30, 5);
@@ -7350,7 +7359,7 @@ function render() {
       ctx.fillStyle = '#7ee787'; ctx.fillRect(px - 15, py - 33, 30 * clamp(f.hp / f.maxhp, 0, 1), 3);
     }
   });
-  // 防護柵の配置作業：半透明の柵＋進捗バー
+  // 防護柵・トラバサミの配置作業：半透明のアイコン＋進捗バー
   if (placeWork) {
     var pwX = placeWork.tx * T + T / 2 - ox, pwY = placeWork.ty * T + T / 2 - oy;
     var pwIm = itemSpriteImg(placeWork.key);
@@ -7361,7 +7370,7 @@ function render() {
       ctx.restore();
     }
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(pwX - 20, pwY - 40, 40, 7);
-    ctx.fillStyle = '#ffd94d'; ctx.fillRect(pwX - 19, pwY - 39, 38 * clamp(placeWork.t / FENCE_PLACE_TIME, 0, 1), 5);
+    ctx.fillStyle = '#ffd94d'; ctx.fillRect(pwX - 19, pwY - 39, 38 * clamp(placeWork.t / placeWorkTime(placeWork), 0, 1), 5);
   }
   // 野生キノコ（新しいイラストで描く。色は生えた時点で決まっていて見た目で分かる）
   shrooms.forEach(function (s) {
@@ -8437,7 +8446,7 @@ function netApplySaveHost(sv) {
   (sv.plots || []).forEach(function (a, i) { var p = plots[i]; if (!p) return; p.planted = !!a[0]; p.key = a[1] || undefined; p.stage = a[2] || 0; p.wet = !!a[3]; p.timer = a[4] || 0; });
   torches = (sv.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; }); // 置いた篝火を戻す（ゲストは world スナップショットの w.tc で受け取る）
   fences = []; fenceMap = {}; (sv.fn || []).forEach(function (a) { addFence(a[0], a[1], a[2], a[3]); }); // 防護柵を戻す
-  traps = []; (sv.tr || []).forEach(function (a) { addTrap(a[0], a[1]); }); // トラバサミを戻す
+  traps = []; (sv.tr || []).forEach(function (a) { addTrap(a[0], a[1], null, false, 0); }); // トラバサミを戻す（セーブ復元は味方無発なし）
   (sv.wood || []).forEach(function (a, i) { var w = woodBlocks[i]; if (!w) return; w.hp = a[0]; w.taken = !!a[1]; w.respawnT = a[2] || 0; });
   if (typeof cleared !== 'undefined') cleared = !!sv.cleared;
   if (typeof ended !== 'undefined') ended = !!sv.ended;
@@ -9114,7 +9123,7 @@ function netBuildWorld() {
     pl: plots.map(function (p) { return [p.stage, p.wet ? 1 : 0, p.planted ? 1 : 0, p.key ? MUSH_KEYS.indexOf(p.key) : -1]; }), // 畑：[成長段階, 水やり済み, 植え付け済み, 植えた色の番号]
     tc: torches.map(function (t) { return [t.tx, t.ty, t.hp == null ? 3 : t.hp]; }),
     fn: fences.map(function (f) { return [f.tx, f.ty, f.kind, Math.round(f.hp)]; }),
-    tr: traps.map(function (t) { return [t.tx, t.ty, Math.round(t.hp), t.sprung ? 1 : 0]; }),
+    tr: traps.map(function (t) { return [t.tx, t.ty, Math.round(t.hp), t.sprung ? 1 : 0, Math.round((t.allyGraceT || 0) * 10) / 10]; }), // 味方無発の残り秒も同期
     wp: wetPatches.map(function (w2) { return [Math.round(w2.x), Math.round(w2.y), Math.round(w2.t), w2.seed || 1]; }),
     cq: cookQueue.map(function (j) { return [j.give, j.name, Math.round(j.t * 10) / 10]; }), // 料理キュー（ホスト権威）
     sq: smeltQueue.map(function (j) { return [j.from, j.to, Math.round(j.t * 10) / 10]; }), // 精錬キュー（ホスト権威）
@@ -9254,7 +9263,7 @@ function applyWorld(w) {
   // （欠落を無視すると、最後の1個が壊れた時にゲスト側に残り続けてトラバサミから脱出できなくなる）
   torches = (w.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
   fences = []; fenceMap = {}; (w.fn || []).forEach(function (a) { addFence(a[0], a[1], a[2], a[3]); });
-  traps = (w.tr || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2], maxhp: TRAP_HP, sprung: !!a[3], victim: null, victimKind: null, stopT: 0, hurtT: 0 }; });
+  traps = (w.tr || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2], maxhp: TRAP_HP, sprung: !!a[3], victim: null, victimKind: null, stopT: 0, hurtT: 0, allyGraceT: a[4] || 0 }; });
   // 自分がかかっていたトラバサミが消えていたら解放。
   // ただし踏んだ直後は、ホストがまだ罠を登録していないスナップショットが届くことがあるので2秒の猶予を持つ
   // （猶予なしだと、置いてすぐ踏んだ時にダメージだけ受けて止まらなくなる）
@@ -9439,7 +9448,7 @@ function netProcessReq(q) {
     case 'trapSpring': {
       // ゲスト本人がトラバサミにかかった申告（ダメージは本人側で適用済み）
       var ts = trapAt(q.tx | 0, q.ty | 0);
-      if (ts && !ts.sprung) { ts.sprung = true; ts.victimKind = 'remote'; ts.victimUid = q.u; SE.trap(); burst(ts.x, ts.y, '#aebfd6', 10, 100); }
+      if (ts && !ts.sprung && !(ts.allyGraceT > 0)) { ts.sprung = true; ts.victimKind = 'remote'; ts.victimUid = q.u; SE.trap(); burst(ts.x, ts.y, '#aebfd6', 10, 100); }
       break;
     }
     case 'torchHit': {
@@ -10004,7 +10013,7 @@ function guestUpdate(dt) {
   gameTime += dt;
   tickHold(dt);
   tickFetch(dt); // 自分の汲水チャンネル（完了時の付与はホスト権威：fetchStart リクエスト済み）
-  tickPlaceWork(dt); // 防護柵の配置作業（5秒・自分の分）
+  tickPlaceWork(dt); // 配置作業（柵3秒・トラバサミ1秒・自分の分）
   tickHtorch(dt); // 手持ちたいまつの燃焼（自分の分だけローカル管理・表示専用）
   var p = player;
   if (p.swingCd > 0) p.swingCd -= dt;
@@ -10061,7 +10070,7 @@ function guestUpdate(dt) {
     if (!p.trappedBy) {
       for (var tri3 = 0; tri3 < traps.length; tri3++) {
         var tr3 = traps[tri3];
-        if (!tr3.sprung && dist2(tr3.x, tr3.y, p.x, p.y) < 22 * 22) {
+        if (!tr3.sprung && !(tr3.allyGraceT > 0) && dist2(tr3.x, tr3.y, p.x, p.y) < 22 * 22) { // 設置後2秒は味方無発
           tr3.sprung = true; p.trappedBy = tr3; p.trapAt = Date.now();
           SE.trap(); burst(tr3.x, tr3.y, '#aebfd6', 10, 100);
           hurtPlayer(TRAP_DMG);
