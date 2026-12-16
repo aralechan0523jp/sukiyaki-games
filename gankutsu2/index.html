@@ -1264,7 +1264,7 @@ function syncEquip() {
   hasCompass = (inv.compass || 0) > 0;
   enhSword = maxEnh('sword3'); enhBoots = maxEnh('boots3'); enhGloves = maxEnh('gloves3'); // 所持中の最大強化（靴・グローブの効果と強化行の対象判定に使う。剣の攻撃は選択中の剣の強化で計算）
 }
-var BOOTS_SPEED = [1, 1.05, 1.10, 1.15];   // 靴の段階ごとの移動速度倍率
+var BOOTS_SPEED = [1, 1.10, 1.25, 1.50];   // 靴の段階ごとの移動速度倍率
 var GLOVE_SWING = [0.4, 0.36, 0.32, 0.28]; // グローブの段階ごとの👊の間隔（秒）
 /* 手持ちたいまつ（htorch）：持っている間だけ自分の明かりが広がる。1本60秒で燃え尽き、常に1本ずつ燃える */
 var HTORCH_TIME = 60; // たいまつ1本の持続時間（秒）
@@ -2199,8 +2199,18 @@ function g2DawnRegen(seed) {
   fireFuel = keepFire;
   pristineGrid = grid.slice(); pristineHp = Array.prototype.slice.call(tileHp);
   if (typeof NET === 'undefined' || NET.mode !== 'guest') placeCaveMonsters(spots);
-  if (player) unstickEntity(player);
-  companions.forEach(function (c) { unstickEntity(c); });
+  /* 朝はプレイヤーとCPU仲間を初期位置（拠点）へ戻す（新しい壁への埋まり防止）。
+     オンラインのゲストも meta.dawn 経由で各自ここを通るので、各自の初期位置に戻る */
+  if (player) {
+    player.x = CX * T + T / 2; player.y = (CY + 2) * T + T / 2; // makePlayer と同じ開始位置
+    player.face = { x: 0, y: 1 }; player.fetch = null; player.trappedBy = null; player.moving = false;
+    unstickEntity(player);
+  }
+  companions.forEach(function (c) {
+    if (c.homeX != null && c.homeY != null) { c.x = c.homeX; c.y = c.homeY; }
+    c.face = { x: 0, y: 1 }; c.target = null; c.trappedBy = null; c.state = 'idle'; c.stateT = 0;
+    unstickEntity(c);
+  });
   return spots;
 }
 function g2SpawnWave(waveIdx) {
@@ -4889,7 +4899,7 @@ function update(dt) {
       p.face.x = Math.abs(mx) > Math.abs(my) ? Math.sign(mx) : 0;
       p.face.y = Math.abs(my) >= Math.abs(mx) ? Math.sign(my) : 0;
       if (p.face.x !== 0 && p.face.y !== 0) p.face.y = 0;
-      var sp = (p.speed + (partyBonus.speed || 0)) * (panelType ? 0 : 1) * (p.hu <= 0 ? 0.7 : 1) * (BOOTS_SPEED[bootsTier] + (bootsTier >= 3 ? enhBoots * 0.02 : 0)); // 空腹0の間は足が遅くなる（×0.7）。靴の段階で速くなり、スピード精霊のボーナスは素の速さに加算される
+      var sp = (p.speed + (partyBonus.speed || 0)) * (panelType ? 0 : 1) * (p.hu <= 0 ? 0.7 : 1) * (BOOTS_SPEED[bootsTier] + (bootsTier >= 3 ? enhBoots * 0.10 : 0)); // 空腹0の間は足が遅くなる（×0.7）。靴の段階で速くなり、スピード精霊のボーナスは素の速さに加算される
       tryMove(p, mx * sp * dt, my * sp * dt);
       p.bobT += dt * 11;
     }
@@ -10205,7 +10215,7 @@ function guestUpdate(dt) {
       p.face.x = Math.abs(mx) > Math.abs(my) ? Math.sign(mx) : 0;
       p.face.y = Math.abs(my) >= Math.abs(mx) ? Math.sign(my) : 0;
       if (p.face.x !== 0 && p.face.y !== 0) p.face.y = 0;
-      var sp = (p.speed + (partyBonus.speed || 0)) * (panelType ? 0 : 1) * (p.hu <= 0 ? 0.7 : 1) * (BOOTS_SPEED[bootsTier] + (bootsTier >= 3 ? enhBoots * 0.02 : 0)); // 空腹0の間は足が遅くなる（×0.7）。靴の段階で速くなり、スピード精霊のボーナスは素の速さに加算される
+      var sp = (p.speed + (partyBonus.speed || 0)) * (panelType ? 0 : 1) * (p.hu <= 0 ? 0.7 : 1) * (BOOTS_SPEED[bootsTier] + (bootsTier >= 3 ? enhBoots * 0.10 : 0)); // 空腹0の間は足が遅くなる（×0.7）。靴の段階で速くなり、スピード精霊のボーナスは素の速さに加算される
       tryMove(p, mx * sp * dt, my * sp * dt);
       p.bobT += dt * 11;
     }
