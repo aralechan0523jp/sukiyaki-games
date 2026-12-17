@@ -3049,17 +3049,19 @@ function doHandAction() {
 /* スロットから上へスワイプで捨てる（1個、足元に落とす。🖐️での捨てるは廃止） */
 function dropItemFromSlot(dropKey) {
   if (ITEMS[dropKey] && (inv[dropKey] || 0) > 0) {
+    var dropX = player.x + player.face.x * 40, dropY = player.y + player.face.y * 40;
+    if (isSolidTile(Math.floor(dropX / T), Math.floor(dropY / T))) { dropX = player.x; dropY = player.y; } // 1マス前に障害物があったら足元に落とす
     var dropBurn = dropKey === 'htorch' ? htorchT : 0; // たいまつは燃焼中の残り時間を落とした実物に持たせる（拾っても続きから燃える。2026-12-05）
     addInv(dropKey, -1);
     if (dropKey === 'htorch') htorchT = HTORCH_TIME; // 燃えていた1本が手から離れたので、次に持つ1本は満タンから
     if (dropKey === 'water') { // 水は落とすと拾えなくなり、床が濡れるだけ（60秒で乾く）
-      if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey }); // ゲスト：濡れ跡の生成はホスト権威
-      else wetPatches.push({ x: player.x + player.face.x * 18, y: player.y + player.face.y * 18, t: 60, seed: (Math.random() * 99999) | 0 });
+      if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey, fx: player.face.x, fy: player.face.y }); // ゲスト：濡れ跡の生成はホスト権威
+      else wetPatches.push({ x: dropX, y: dropY, t: 60, seed: (Math.random() * 99999) | 0 });
       SE.pickup(); // こぼし音は水汲みと同じ「拾う音」に統一（2026-12-02ユーザー指示。雫9のSE.spillは未使用として残置）
       addFloater(player.x, player.y - 30, '💧 こぼした', '#a5d8ff');
     } else {
-      if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey, burn: dropBurn }); // ゲスト：ドロップ生成はホスト権威（たいまつは残り燃焼時間も渡す）
-      else { spawnDrop(player.x + player.face.x * 18, player.y + player.face.y * 18, dropKey, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (dropKey === 'htorch') { drops[drops.length - 1].lit = 1; drops[drops.length - 1].burn = dropBurn; } } } // 落とした直後2秒は拾えない（落とした瞬間に拾い直すのを防ぐ）。たいまつは落ちても明かりになり、残り時間が尽きたら消える
+      if (isGuestMode()) netReq({ t: 'dropItem', key: dropKey, burn: dropBurn, fx: player.face.x, fy: player.face.y }); // ゲスト：ドロップ生成はホスト権威（たいまつは残り燃焼時間も渡す）
+      else { spawnDrop(dropX, dropY, dropKey, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (dropKey === 'htorch') { drops[drops.length - 1].lit = 1; drops[drops.length - 1].burn = dropBurn; } } } // 落とした直後2秒は拾えない（落とした瞬間に拾い直すのを防ぐ）。たいまつは落ちても明かりになり、残り時間が尽きたら消える
       SE.pickup();
       addFloater(player.x, player.y - 30, '落とした', '#cfd8dc', itemSpriteImg(dropKey));
     }
@@ -9809,8 +9811,12 @@ function netProcessReq(q) {
     case 'dropItem': {
       // ゲストの任意ドロップ（🖐️で周りに何も無い時）：ホスト権威で本人の足元に生成する。水はアイテムにならず濡れ跡になる
       if (rq && !rq.down && ITEMS[q.key]) {
-        if (q.key === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60, seed: (Math.random() * 99999) | 0 });
-        else { spawnDrop(rq.x, rq.y, q.key, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (q.key === 'htorch') { drops[drops.length - 1].lit = 1; drops[drops.length - 1].burn = (typeof q.burn === 'number' && q.burn > 0) ? q.burn : HTORCH_TIME; } } } // 落とした直後2秒は本人が拾い直せない。たいまつは明かりになり、残り時間が尽きたら消える（残り燃焼時間を保持）
+        var dfx = (typeof q.fx === 'number' && q.fx >= -1 && q.fx <= 1) ? q.fx : (rq.fx || 0);
+        var dfy = (typeof q.fy === 'number' && q.fy >= -1 && q.fy <= 1) ? q.fy : (rq.fy || 1);
+        var ddx = rq.x + dfx * 40, ddy = rq.y + dfy * 40;
+        if (isSolidTile(Math.floor(ddx / T), Math.floor(ddy / T))) { ddx = rq.x; ddy = rq.y; } // 障害物があったら足元
+        if (q.key === 'water') wetPatches.push({ x: ddx, y: ddy, t: 60, seed: (Math.random() * 99999) | 0 });
+        else { spawnDrop(ddx, ddy, q.key, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (q.key === 'htorch') { drops[drops.length - 1].lit = 1; drops[drops.length - 1].burn = (typeof q.burn === 'number' && q.burn > 0) ? q.burn : HTORCH_TIME; } } } // 落とした直後2秒は本人が拾い直せない。たいまつは明かりになり、残り時間が尽きたら消える（残り燃焼時間を保持）
       }
       break;
     }
