@@ -8521,7 +8521,7 @@ function render() {
     } });
   });
   drawables.push({ y: player.y, fn: function () {
-    var dispKey = (player.swingT > 0 && player.swingToolKey) ? player.swingToolKey : selKey; var toolKind = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチ（フライパン優先）
+    var dispKey = ((player.swingT > 0 || player.swingCd > 0) && player.swingToolKey) ? player.swingToolKey : selKey; var toolKind = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチ（フライパン優先）
     drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(dispKey) : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
     if (player.ifr > 0 && Math.floor(gameTime * 14) % 2 === 0) {
       ctx.fillStyle = 'rgba(255,80,60,0.25)';
