@@ -2689,12 +2689,12 @@ function makeCompanions() {
    緑は従来より速く（52→80）、索敵600px・一度見つけたら追い続ける
    ゴブリン：四隅の洞の番人。HPは基準値40、速さ150、ゲロ吐きの遠距離攻撃（巌窟2。仕様は弓矢と同じ。詳細は GOBLIN_* 定数）
    ミミック：宝箱から出現。HP80・攻撃18・速さ300。倒すと金70%で1個＋クリスタル1を落とすお宝モンスター
-   大型（エリート：redL/yellowL/purpleL）：HPは他種と同じく5日ごとにスケールする（固定ではない）。解禁階から各階に1体だけ固定配置され、
-     倒してもその階では復活しない。赤大型（HP140・攻撃21・速さ320）は地下3階〜、黄大型（HP180・攻撃19・速さ360）は地下6階〜、
-     紫大型（HP220・攻撃24・速さ380）は地下9階〜。ドロップはクリスタル×10＋赤・青・黄ゼリー各25%（青大と同じ）
-   黒スライム（black）：HP60（基準値・スケールする）・攻撃18・速さ120、地下9階〜。飛行（壁・木ブロック・水をすり抜ける）。
+   大型（エリート：redL/yellowL/purpleL）：HPは他種と同じく5日ごとにスケールする（固定ではない）。解禁日から毎朝1体だけ固定配置され（巌窟2は献上が無く階が上がらないため解禁階を日数に読み替え）、
+     倒してもその日は復活しない。赤大型（HP140・攻撃21・速さ320）は3日目〜、黄大型（HP180・攻撃19・速さ360）は6日目〜、
+     紫大型（HP220・攻撃24・速さ380）は9日目〜。ドロップはクリスタル×10＋赤・青・黄ゼリー各25%（青大と同じ）
+   黒スライム（black）：HP60（基準値・スケールする）・攻撃18・速さ120、9日目〜。飛行（壁・木ブロック・水をすり抜ける）。
      初期10体＋10秒ごとに1体（上限20）。ドロップはゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー1%
-   コウモリ（bat）：HP20（基準値・スケールする）・攻撃6・速さ100、地下2階〜。飛行。3体グループで出現し、
+   カラス（内部kind bat）：HP20（基準値・スケールする）・攻撃6・速さ100、2日目〜。飛行。3体グループで出現し、
      初期18体（6グループ）＋10秒ごとに3体（上限27）。ドロップなし
    基礎HP = 6 + 5日ごとのステップ（1〜5日目=6、6〜10日目=7…。階によらず1日目=6） */
 var SLIME_SID = 0; // スライムの個体ID（ホストが採番しスナップショットで同期。ゲストの攻撃はこのIDで対象を指定する）
@@ -2811,16 +2811,20 @@ function farFloorSpot(minTiles) {
   }
   return null;
 }
-/* 階生成時の固定配置：大型（解禁階から各種1体だけ）・黒スライム初期10体（9階〜）・コウモリ初期18体＝6グループ×3体（2階〜）。
-   いずれも拠点から離れた床に置く。動的スポーンの上限カウントには含めない（出現管理は update 側の専用タイマー） */
+/* 朝の固定配置（巌窟2: 献上が無く階が上がらないため解禁階を日数に読み替え）：
+   大型（解禁日から各種1体だけ）・黒スライム初期10体（9日目〜）・カラス初期18体＝6グループ×3体（2日目〜）。
+   いずれも拠点から離れた床に置く。動的スポーンの上限カウントには含めない（出現管理は update 側の専用タイマー）。
+   呼ばれるのは開始時（gameTime=0で1日目）と朝のマップ更新時（回収猶予の開始で gameTime が新日の頭に
+   固定済み）なので、g2DayNum() がその日を指す */
 function placeSpecialMonsters() {
-  if (dungeonFloor >= 3) { var e1 = farFloorSpot(25); if (e1) slimes.push(makeSlime(e1.x, e1.y, 'redL')); }
-  if (dungeonFloor >= 6) { var e2 = farFloorSpot(25); if (e2) slimes.push(makeSlime(e2.x, e2.y, 'yellowL')); }
-  if (dungeonFloor >= 9) { var e3 = farFloorSpot(25); if (e3) slimes.push(makeSlime(e3.x, e3.y, 'purpleL')); }
-  if (dungeonFloor >= 9) {
+  var day = g2DayNum();
+  if (day >= 3) { var e1 = farFloorSpot(25); if (e1) slimes.push(makeSlime(e1.x, e1.y, 'redL')); }
+  if (day >= 6) { var e2 = farFloorSpot(25); if (e2) slimes.push(makeSlime(e2.x, e2.y, 'yellowL')); }
+  if (day >= 9) { var e3 = farFloorSpot(25); if (e3) slimes.push(makeSlime(e3.x, e3.y, 'purpleL')); }
+  if (day >= 9) {
     for (var bi = 0; bi < 10; bi++) { var bs = farFloorSpot(25); if (bs) slimes.push(makeSlime(bs.x, bs.y, 'black')); }
   }
-  if (dungeonFloor >= 2) {
+  if (day >= 2) {
     for (var gi = 0; gi < 6; gi++) {
       var gs = farFloorSpot(25);
       if (!gs) continue;
@@ -3549,19 +3553,20 @@ function doHandAction() {
   // キノコの植え替え（キノコを選択中は、植えてある畑でも別の色に植え替えられる。
   // 実っていれば先に収穫（1〜2個）してから選択中の色を植える。育ち中の株は戻らない。水やり済みでも可（新しい株は乾いた状態から））
   if (PLANT_MUSH_ORDER.indexOf(selKey) >= 0 && (inv[selKey] || 0) > 0) { // 植え替えは選択中の色へ（巌窟2: どの色でも可）
+    var rkey = selKey; // 消費で手持ちが0になると refreshHotbar が selKey を先頭（ピッケル）へ移すため、先に色を固定する（ピッケルが植わる不具合の修正）
     for (var ri = 0; ri < plots.length; ri++) {
       var rp = plots[ri];
-      if (rp.planted && rp.key !== selKey && dist2(player.x, player.y, rp.x, rp.y) < 52 * 52) {
-        var rcost = {}; rcost[selKey] = 1;
+      if (rp.planted && rp.key !== rkey && dist2(player.x, player.y, rp.x, rp.y) < 52 * 52) {
+        var rcost = {}; rcost[rkey] = 1;
         if (isGuestMode()) {
           var rbp = boxPortionOf(rcost);
           payHandPortion(rcost);
-          rp.planted = true; rp.key = selKey; rp.stage = 0; rp.timer = 0; rp.wet = false; // 楽観表示（収穫分はホストから届く）
-          netReq({ t: 'replantPlot', i: ri, boxCost: rbp, key: selKey });
+          rp.planted = true; rp.key = rkey; rp.stage = 0; rp.timer = 0; rp.wet = false; // 楽観表示（収穫分はホストから届く）
+          netReq({ t: 'replantPlot', i: ri, boxCost: rbp, key: rkey });
         } else {
-          if (rp.stage >= 3) addInv(rp.key || 'mushroom', irnd(1, 2)); // 実っていたら収穫。育ち中の株は戻らない（消える）
+          if (rp.stage >= 3) addInv(MUSH_KEYS.indexOf(rp.key) >= 0 ? rp.key : 'mushroom', irnd(1, 2)); // 実っていたら収穫。育ち中の株は戻らない（消える）
           payCostPlus(rcost);
-          rp.planted = true; rp.key = selKey; rp.stage = 0; rp.timer = 0; rp.wet = false;
+          rp.planted = true; rp.key = rkey; rp.stage = 0; rp.timer = 0; rp.wet = false;
         }
         SE.pickup();
         addFloater(rp.x, rp.y - 18, '🍄 植え替えた！', '#b8e986'); refreshHotbar(); return;
@@ -3575,7 +3580,7 @@ function doHandAction() {
     if (hp3.planted && hp3.stage >= 3 && dist2(player.x, player.y, hp3.x, hp3.y) < 52 * 52) {
       hp3.stage = 0; hp3.timer = 0; hp3.wet = false;
       if (isGuestMode()) { netReq({ t: 'plot', i: hi }); SE.pickup(); } // ゲスト：収穫物の付与はホスト権威（'plot' リクエスト）
-      else { addInv(hp3.key || 'mushroom', irnd(1, 2)); SE.pickup(); } // 畑は植えた色がそのまま収穫できる
+      else { addInv(MUSH_KEYS.indexOf(hp3.key) >= 0 ? hp3.key : 'mushroom', irnd(1, 2)); SE.pickup(); } // 畑は植えた色がそのまま収穫できる
       addFloater(hp3.x, hp3.y - 18, '🍄 収穫！', '#ffd94d'); refreshHotbar(); return;
     }
   }
@@ -5829,7 +5834,7 @@ function update(dt) {
 
   /* --- スライム出現 --- */
   spawnT -= dt;
-  var aliveN = slimes.filter(function (s) { return !s.dead && s.kind !== 'goblin' && s.kind !== 'mimic' && s.kind !== 'yellow' && s.kind !== 'purple' && s.kind !== 'black' && s.kind !== 'bat' && !s.elite; }).length; // ゴブリン（番人）とミミック（宝箱）は通常スポーンの上限に数えない。黄・紫は外周グループとして独立に数える。黒・コウモリ・大型もそれぞれ独立管理なので数えない
+  var aliveN = slimes.filter(function (s) { return !s.dead && s.kind !== 'goblin' && s.kind !== 'mimic' && s.kind !== 'yellow' && s.kind !== 'purple' && s.kind !== 'black' && s.kind !== 'bat' && !s.elite; }).length; // ゴブリン（番人）とミミック（宝箱）は通常スポーンの上限に数えない。黄・紫は外周グループとして独立に数える。黒・カラス・大型もそれぞれ独立管理なので数えない
   if (spawnT <= 0) {
     spawnT = 10;
     if (!isNight() && g2GraceT <= 0 && aliveN < 18) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
@@ -5871,12 +5876,12 @@ function update(dt) {
       }
     }
   }
-  /* --- 黒スライム出現（地下9階〜：10秒ごとに1体ずつ、上限20体。飛行なので床タイルなら到達不能な場所でもよい） --- */
+  /* --- 黒スライム出現（9日目〜：10秒ごとに1体ずつ、上限20体。飛行なので床タイルなら到達不能な場所でもよい） --- */
   spawnT3 -= dt;
   var aliveBlk = slimes.filter(function (s) { return !s.dead && s.kind === 'black'; }).length;
   if (spawnT3 <= 0) {
     spawnT3 = 10;
-    if (!isNight() && g2GraceT <= 0 && dungeonFloor >= 9 && aliveBlk < 20) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 9 && aliveBlk < 20) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr3 = 0; tr3 < 60; tr3++) {
         var stx3 = irnd(2, MW - 3), sty3 = irnd(2, MH - 3);
         if (tileAt(stx3, sty3) !== 0) continue;
@@ -5890,12 +5895,12 @@ function update(dt) {
       }
     }
   }
-  /* --- コウモリ出現（地下2階〜：10秒ごとに3体グループ、上限27体） --- */
+  /* --- カラス出現（2日目〜：10秒ごとに3体グループ、上限27体） --- */
   spawnT4 -= dt;
   var aliveBat = slimes.filter(function (s) { return !s.dead && s.kind === 'bat'; }).length;
   if (spawnT4 <= 0) {
     spawnT4 = 10;
-    if (!isNight() && g2GraceT <= 0 && dungeonFloor >= 2 && aliveBat < 27) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 2 && aliveBat < 27) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr4 = 0; tr4 < 60; tr4++) {
         var stx4 = irnd(2, MW - 3), sty4 = irnd(2, MH - 3);
         if (tileAt(stx4, sty4) !== 0) continue;
@@ -6973,7 +6978,7 @@ function updateCompanions(dt) {
       } else if (c.state === 'harvest') {
         if (!ripe) { c.state = 'idle'; }
         else if (moveToward(c, ripe.x, ripe.y, dt, 14)) {
-          ripe.stage = 0; ripe.timer = 0; ripe.wet = false; addBox(ripe.key || 'mushroom', irnd(1, 2)); // 畑は植えた色がそのまま収穫できる
+          ripe.stage = 0; ripe.timer = 0; ripe.wet = false; addBox(MUSH_KEYS.indexOf(ripe.key) >= 0 ? ripe.key : 'mushroom', irnd(1, 2)); // 畑は植えた色がそのまま収穫できる
           c.swingT = 0.2; sayBubble(c, 'キノコ収穫したよ🍄');
           c.state = 'idle';
         }
@@ -8232,7 +8237,7 @@ function render() {
     ctx.fillStyle = (pl.planted && !pl.wet) ? '#7a6248' : '#4e3823'; ctx.fillRect(px - 17, py - 13, 34, 26);
     ctx.strokeStyle = '#6b4e33'; ctx.lineWidth = 3; ctx.strokeRect(px - 17, py - 13, 34, 26);
     if (!pl.planted) return; // 未植えは空の土だけ（芽もキノコも出ない）
-    if (pl.stage >= 3) { var plIm = itemSpriteImg(pl.key || 'mushroom'); if (plIm) ctx.drawImage(plIm, px - 11, py - 11, 22, 22); else { ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', px, py); } }
+    if (pl.stage >= 3) { var plIm = itemSpriteImg(MUSH_KEYS.indexOf(pl.key) >= 0 ? pl.key : 'mushroom'); if (plIm) ctx.drawImage(plIm, px - 11, py - 11, 22, 22); else { ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', px, py); } }
     else { ctx.font = (13 + pl.stage * 3) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌱', px, py); }
     if (pl.stage >= 3) { ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#ffd94d'; ctx.fillText('収穫できる！', px, py - 22); }
     else if (!pl.wet) { ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.fillText('💧 水が必要（🖐️）', px, py - 22); }
@@ -9469,7 +9474,7 @@ function netApplySaveHost(sv) {
   });
   (sv.chests || []).forEach(function (a, i) { var c = chests[i]; if (!c) return; c.content = a[0]; c.opened = !!a[1]; c.gone = !!a[2]; c.hp = a[3]; });
   (sv.shrooms || []).forEach(function (a, i) { var sm = shrooms[i]; if (!sm) return; sm.key = a[0]; sm.taken = !!a[1]; });
-  (sv.plots || []).forEach(function (a, i) { var p = plots[i]; if (!p) return; p.planted = !!a[0]; p.key = a[1] || undefined; p.stage = a[2] || 0; p.wet = !!a[3]; p.timer = a[4] || 0; });
+  (sv.plots || []).forEach(function (a, i) { var p = plots[i]; if (!p) return; p.planted = !!a[0]; p.key = (typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS.indexOf(a[1]) >= 0) ? a[1] : (p.planted ? 'mushroom' : undefined); p.stage = a[2] || 0; p.wet = !!a[3]; p.timer = a[4] || 0; });
   torches = (sv.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; }); // 置いた篝火を戻す（ゲストは world スナップショットの w.tc で受け取る）
   fences = []; fenceMap = {}; (sv.fn || []).forEach(function (a) { addFence(a[0], a[1], a[2], a[3]); }); // 防護柵を戻す
   traps = []; (sv.tr || []).forEach(function (a) { addTrap(a[0], a[1], null, false, 0); }); // トラバサミを戻す（セーブ復元は味方無発なし）
@@ -10303,7 +10308,7 @@ function applyWorld(w) {
   if (typeof w.sh === 'string') for (var si = 0; si < shrooms.length && si < w.sh.length; si++) shrooms[si].taken = w.sh[si] === '1';
   if (typeof w.shk === 'string' && typeof MUSH_KEYS !== 'undefined') for (var sk2 = 0; sk2 < shrooms.length && sk2 < w.shk.length; sk2++) { var mk2 = MUSH_KEYS[+w.shk[sk2]]; if (mk2) shrooms[sk2].key = mk2; }
   Object.keys(NET.pendingShroom).forEach(function (i) { if (shrooms[+i] && shrooms[+i].taken) delete NET.pendingShroom[i]; });
-  if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; if (a[3] != null && a[3] >= 0 && typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS[a[3]]) pl3.key = MUSH_KEYS[a[3]]; } });
+  if (w.pl) w.pl.forEach(function (a, i) { var pl3 = plots[i]; if (pl3) { pl3.stage = a[0]; pl3.wet = !!a[1]; pl3.planted = !!a[2]; if (a[3] != null && a[3] >= 0 && typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS[a[3]]) pl3.key = MUSH_KEYS[a[3]]; else if (pl3.planted) pl3.key = 'mushroom'; } });
   // 注意：Firebaseは空配列を保存しないので、tc/fn/tr が欠落していたら「空」として置き換える
   // （欠落を無視すると、最後の1個が壊れた時にゲスト側に残り続けてトラバサミから脱出できなくなる）
   torches = (w.tc || []).map(function (a) { return { tx: a[0], ty: a[1], x: a[0] * T + T / 2, y: a[1] * T + T / 2, hp: a[2] == null ? 3 : a[2] }; });
@@ -10419,7 +10424,7 @@ function netProcessReq(q) {
       if (sm && !sm.taken) { sm.taken = true; netGive(q.u, sm.key || 'mushroom', 1); } // 野生キノコの色は生えた時点で決まっている
       break;
     }
-    case 'plot': { var pl = plots[q.i]; if (pl && pl.planted && pl.stage >= 3) { pl.stage = 0; pl.timer = 0; pl.wet = false; netGive(q.u, pl.key || 'mushroom', irnd(1, 2)); } break; } // 畑は植えた色がそのまま収穫できる
+    case 'plot': { var pl = plots[q.i]; if (pl && pl.planted && pl.stage >= 3) { pl.stage = 0; pl.timer = 0; pl.wet = false; netGive(q.u, (typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS.indexOf(pl.key) >= 0) ? pl.key : 'mushroom', irnd(1, 2)); } break; } // 畑は植えた色がそのまま収穫できる
     case 'waterPlot': {
       // ゲストの水やり：手持ち分はゲスト側で支払い済み。ボックス分（boxCost）があればホストが検証・差し引いてから wet 化する
       var wp = plots[q.i];
@@ -10442,7 +10447,7 @@ function netProcessReq(q) {
         var rcost2 = {}; rcost2[rk] = 1;
         if (rk !== rp2.key && netVerifyBoxPay(q, rcost2)) {
           netDeductBox(q.boxCost);
-          if (rp2.stage >= 3) netGive(q.u, rp2.key || 'mushroom', irnd(1, 2)); // 実っていたら収穫分。育ち中の株は戻らない
+          if (rp2.stage >= 3) netGive(q.u, (typeof MUSH_KEYS !== 'undefined' && MUSH_KEYS.indexOf(rp2.key) >= 0) ? rp2.key : 'mushroom', irnd(1, 2)); // 実っていたら収穫分。育ち中の株は戻らない
           rp2.planted = true; rp2.key = rk; rp2.stage = 0; rp2.timer = 0; rp2.wet = false;
         } else {
           netRefundHand(q.u, rcost2, q.boxCost);
