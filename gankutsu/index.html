@@ -55,7 +55,7 @@
       /* ---------- Hotbar ---------- */
       #hotbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 5px; max-width: 96vw; flex-wrap: nowrap; overflow-x: auto; padding: 4px; scrollbar-width: none; }
       #hotbar::-webkit-scrollbar { display: none; }
-      .slot { flex: 0 0 auto; width: 52px; height: 58px; background: #1d1833d9; border: 2px solid #453a6e; border-radius: 10px; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+      .slot { touch-action: pan-x; flex: 0 0 auto; width: 52px; height: 58px; background: #1d1833d9; border: 2px solid #453a6e; border-radius: 10px; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; }
       .slot.sel { border-color: #ffd94d; box-shadow: 0 0 10px #ffd94d88; background: #2c2450e6; }
       .slot .ic { font-size: 25px; line-height: 1; }
       .slot .ic.icWater img { transform: scale(0.9); } /* 水のしずくは絵が枠いっぱいで大きく見えるため、ホットバーだけ約90%に（2026-12-11 ユーザー指定） */
@@ -2483,14 +2483,29 @@ function refreshHotbar() {
     var d = document.createElement('div');
     d.className = 'slot' + (e.key === selKey ? ' sel' : '') + (e.enh ? ' enhSlot' : '');
     d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
+    var slotDrag = null;
     d.addEventListener('pointerdown', function (ev) {
       ev.preventDefault();
-      var wasSel = selKey === e.key;
+      try { d.setPointerCapture(ev.pointerId); } catch (err) {}
+      slotDrag = { y: ev.clientY, wasSel: selKey === e.key, dropped: false };
+    });
+    d.addEventListener('pointermove', function (ev) {
+      // スロットから上へスワイプ（フリック）でそのアイテムを1個捨てる
+      if (slotDrag && !slotDrag.dropped && ev.clientY - slotDrag.y < -36) {
+        slotDrag.dropped = true;
+        if (!panelType && state === 'play' && player && !player.down && !(player.sleepT > 0)) { initAudio(); dropItemFromSlot(e.key); }
+      }
+    });
+    d.addEventListener('pointerup', function (ev) {
+      if (!slotDrag) return;
+      var wasSel = slotDrag.wasSel, dropped = slotDrag.dropped; slotDrag = null;
+      if (dropped) return;
       selKey = e.key; refreshHotbar();
       // 選択中のアイテムをもう一度タップしたら使う（👊の使用と同じ。1タップ＝1回だけ実行）
       // 施設パネル表示中は発動しない（パネル操作を優先）。使用動作のないアイテムは何も起きない
       if (wasSel && !panelType && state === 'play' && player && !player.down && !(player.sleepT > 0)) { initAudio(); useSelectedItem(); }
     });
+    d.addEventListener('pointercancel', function () { slotDrag = null; });
     hb.appendChild(d);
   });
 }
@@ -3030,9 +3045,10 @@ function doHandAction() {
   }
   // 篝火を選択中なら、🖐️でも👊と同じ配置になる（2026-12-02追加：ドロップより優先）
   if (selKey === 'torch' && (inv.torch || 0) > 0) { useSelectedItem(); return; }
-  // 何も対象が無い時（最低優先）：選択中のアイテムを1個、足元に落とす（2026-12-02追加）
-  if (ITEMS[selKey] && (inv[selKey] || 0) > 0) {
-    var dropKey = selKey; // addInv→refreshHotbarで選択が'pick'に戻ることがあるため先に固定する（最後の1個を落とすと別アイテムになったり ITEMS['pick'] でエラーになるバグの修正・2026-12-02）
+}
+/* スロットから上へスワイプで捨てる（1個、足元に落とす。🖐️での捨てるは廃止） */
+function dropItemFromSlot(dropKey) {
+  if (ITEMS[dropKey] && (inv[dropKey] || 0) > 0) {
     var dropBurn = dropKey === 'htorch' ? htorchT : 0; // たいまつは燃焼中の残り時間を落とした実物に持たせる（拾っても続きから燃える。2026-12-05）
     addInv(dropKey, -1);
     if (dropKey === 'htorch') htorchT = HTORCH_TIME; // 燃えていた1本が手から離れたので、次に持つ1本は満タンから
