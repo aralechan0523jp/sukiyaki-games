@@ -10787,7 +10787,7 @@ function startCutTick() {
     if (offerEls && offerEls.wrap.style.opacity !== '1') offerEls.wrap.style.opacity = '1'; // CSS transition でゆっくり暗転
     if (now - sc.phaseT >= OFFER_FADE_MS) {
       // 暗転のピーク：「地下1階」を大きく出す。画面はまだ真っ暗なまま、文字だけが見えるフェーズへ
-      if (offerEls) { offerEls.big.textContent = '地下' + dungeonFloor + '階'; // セーブ復元で地下2階以降から始まる場合も実際の階を出す offerEls.big.style.opacity = '1'; }
+      if (offerEls) { offerEls.big.textContent = '地下' + dungeonFloor + '階'; offerEls.big.style.opacity = '1'; } // セーブ復元で地下2階以降から始まる場合も実際の階を出す
       sc.phase = 'textshow'; sc.phaseT = now;
     }
   } else if (sc.phase === 'textshow') {
