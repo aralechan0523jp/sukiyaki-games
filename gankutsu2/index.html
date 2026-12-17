@@ -1633,10 +1633,10 @@ var SELL_PRICES = { stone: 1, wood: 2, jelly: 3, copperOre: 5, copperIngot: 15, 
   redJelly: 10, yellowJelly: 20, blueJelly: 50, mushroom: 5, mushroomP: 20, mushroomY: 50, mushroomB: 100 };
 var SELL_ORDER = ['wood', 'stone', 'jelly', 'redJelly', 'yellowJelly', 'blueJelly', 'copperOre', 'copperIngot', 'ironOre', 'ironIngot', 'crystal', 'mushroom', 'mushroomP', 'mushroomY', 'mushroomB'];
 var SHOP_ITEMS = [
-  { key: 'fence1', name: '防護柵（木）×3', price: 75, desc: '配置に1秒' },
-  { key: 'fence2', name: '防護柵（銅）×3', price: 480, desc: '配置に1秒' },
-  { key: 'fence3', name: '防護柵（鉄）×3', price: 930, desc: '配置に1秒' },
-  { key: 'trap', name: 'トラバサミ×3', price: 285, desc: '配置に1秒' },
+  { key: 'fence1', name: '防護柵（木）×3', price: 75, desc: '置いて敵の進路を塞ぐ' },
+  { key: 'fence2', name: '防護柵（銅）×3', price: 480, desc: '木より頑丈な柵' },
+  { key: 'fence3', name: '防護柵（鉄）×3', price: 930, desc: '一番頑丈な柵' },
+  { key: 'trap', name: 'トラバサミ×3', price: 285, desc: '踏んだ敵を止める（味方もかかる）' },
   { key: 'bowset', name: '弓×10', price: 45, icon: '🏹' },
   { key: 'bomb', name: '樽爆弾×3', price: 180 },
   { key: 'bombBig', name: '大樽爆弾×3', price: 290 },
@@ -2964,10 +2964,10 @@ function frontTile() {
   return { tx: Math.floor(fx / T), ty: Math.floor(fy / T), x: fx, y: fy };
 }
 /* ---------------- 防護柵・トラバサミ（2026-12-14） ----------------
-   柵：マス吸着・固体・味方も通れない。配置に1秒作業（離れたら中断）。
+   柵：マス吸着・固体・味方も通れない。配置作業（離れたら中断）。
    HP 木26／銅56／鉄168。小型は回り道があれば回り込み、なければ噛んで壊す。
    青・ミミック・大型は壊して通過。青・大型のホップは柵を越えられず手前に着地し、着地で柵が削れる。
-   トラバサミ：マス吸着・配置に1秒作業（離れたら中断）。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
+   トラバサミ：マス吸着・配置作業（離れたら中断）。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
    味方が踏んでも発動し、殴って壊す（HP30）まで動けない。使い捨て */
 var FENCE_HP = { 1: 26, 2: 56, 3: 168 };
 var FENCE_KEY = { 1: 'fence1', 2: 'fence2', 3: 'fence3' };
@@ -3257,7 +3257,7 @@ function doHandAction() {
   initAudio();
   if (panelType) { closePanel(); return; }
   var downRemote = netNearestDownRemote(58);
-  if (downRemote) { NET.revivingTarget = downRemote.uid; toast('🖐️ ' + downRemote.name + ' 復活中（15秒）', 2800); return; }
+  if (downRemote) { NET.revivingTarget = downRemote.uid; toast('🖐️ ' + downRemote.name + ' 復活中', 2800); return; }
   // 気絶した仲間が近くにいれば復活作業を開始（施設メニューより優先。開始済みの場合は下の処理へ進む）
   var downMate = null, dmD = 62 * 62;
   companions.forEach(function (c) { if (!c.down || c.out) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < dmD) { dmD = d; downMate = c; } });
@@ -3281,7 +3281,7 @@ function doHandAction() {
     }
   }
   var sleepRemote = netNearestSleepRemote(58);
-  if (sleepRemote) { NET.wakingTarget = sleepRemote.uid; toast('🖐️ ' + sleepRemote.name + ' を起こし中（5秒）', 2400); return; }
+  if (sleepRemote) { NET.wakingTarget = sleepRemote.uid; toast('🖐️ ' + sleepRemote.name + ' を起こし中', 2400); return; }
   // 寝ている仲間が近くにいれば起こす作業を開始（復活の次・施設メニューより先。開始済みの場合は下の処理へ進む）
   var sleepMate = null, smD = 62 * 62;
   companions.forEach(function (c) { if (c.down || !(c.sleepT > 0) || c.wake) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < smD) { smD = d; sleepMate = c; } });
@@ -3553,7 +3553,7 @@ function useSelectedItem() {
     var ftF = frontTile();
     if (!placeTileFree(ftF.tx, ftF.ty, false)) { toast('ここには置けない'); return true; }
     placeWork = { key: selKey, kind: selKey === 'fence1' ? 1 : selKey === 'fence2' ? 2 : 3, tx: ftF.tx, ty: ftF.ty, t: 0 };
-    toast(ITEMS[selKey].name + ' を設置中…（' + FENCE_PLACE_TIME + '秒）');
+    toast(ITEMS[selKey].name + ' を設置中…');
     return true;
   }
   // トラバサミを置く（1秒作業。離れたら中断）
@@ -3562,7 +3562,7 @@ function useSelectedItem() {
     var ftT = frontTile();
     if (!placeTileFree(ftT.tx, ftT.ty, true)) { toast('ここには置けない'); return true; }
     placeWork = { key: 'trap', kind: 0, tx: ftT.tx, ty: ftT.ty, t: 0 };
-    toast('トラバサミを設置中…（' + TRAP_PLACE_TIME + '秒）');
+    toast('トラバサミを設置中…');
     return true;
   }
   // 篝火を置く（巌窟2: 1秒作業。離れたら中断）
@@ -3571,7 +3571,7 @@ function useSelectedItem() {
     var ft0 = frontTile();
     if (!placeTileFree(ft0.tx, ft0.ty, false)) { toast('ここには置けない'); return true; }
     placeWork = { key: 'torch', kind: 0, tx: ft0.tx, ty: ft0.ty, t: 0 };
-    toast('篝火を設置中…（' + TORCH_PLACE_TIME + '秒）');
+    toast('篝火を設置中…');
     return true;
   }
   return false;
