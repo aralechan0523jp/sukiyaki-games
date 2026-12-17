@@ -49,7 +49,8 @@
       #topRight { position: fixed; top: calc(17px + env(safe-area-inset-top)); right: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
       #dayBox { background: #17122bcc; border: 2px solid #00000066; border-radius: 10px; padding: 5px 10px; font-weight: 800; font-size: 14px; text-align: center; line-height: 1.25; white-space: nowrap; }
       #dayBox small { display: block; font-size: 11px; color: #bdb2dd; font-weight: 700; }
-      #goldBox { position: fixed; top: calc(17px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; background: #17122bcc; border: 2px solid #00000066; border-radius: 999px; padding: 3px 12px 3px 6px; font-weight: 800; font-size: 15px; color: #ffd94d; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+      #topRow { display: flex; align-items: center; gap: 6px; }
+      #goldBox { pointer-events: none; background: #17122bcc; border: 2px solid #00000066; border-radius: 999px; padding: 3px 12px 3px 6px; font-weight: 800; font-size: 15px; color: #ffd94d; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
       #goldBox img { height: 22px; width: 22px; object-fit: contain; }
       #topBtns { display: flex; gap: 8px; }
       .roundBtn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #00000066; background: #241d40e6; color: #fff; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
@@ -149,10 +150,6 @@
       #respawnCount { position: fixed; top: 34%; left: 50%; transform: translate(-50%,-50%); z-index: 26; display: none; text-align: center; pointer-events: none; color: #ffe9c9; font-weight: 900; text-shadow: 0 2px 10px #000, 0 0 22px rgba(255,180,60,.55); }
       #respawnCount .rcLabel { font-size: 17px; letter-spacing: .08em; }
       #respawnCount .rcNum { font-size: 72px; line-height: 1.05; color: #ffd94d; }
-      /* 巌窟2: 朝のアイテム回収猶予カウントダウン */
-      #graceCount { position: fixed; top: 18%; left: 50%; transform: translate(-50%,-50%); z-index: 26; display: none; text-align: center; pointer-events: none; color: #ffe9c9; font-weight: 900; text-shadow: 0 2px 10px #000, 0 0 22px rgba(255,180,60,.55); }
-      #graceCount .gcLabel { font-size: 16px; letter-spacing: .08em; }
-      #graceCount .gcNum { font-size: 48px; line-height: 1.05; color: #ffd94d; }
       
 #titleScr .nameRow{display:flex;gap:8px;align-items:center;justify-content:center;margin:8px 0 2px}
 #inName{font-size:17px;padding:9px 12px;border-radius:10px;border:2px solid #6b4a2a;background:#fff8ea;color:#3a2410;width:200px;text-align:center;font-weight:700}
@@ -219,10 +216,8 @@
       <div id="partyList"></div>
     </div>
 
-    <div id="goldBox"><span id="goldIcon">🪙</span><span id="goldNum">0</span></div>
-
     <div id="topRight">
-      <div id="dayBox"><span id="floorDayLine">1日目</span><small id="clock">06:00</small></div>
+      <div id="topRow"><div id="goldBox"><span id="goldIcon">🪙</span><span id="goldNum">0</span></div><div id="dayBox"><span id="floorDayLine">1日目</span><small id="clock">06:00</small></div></div>
       <div id="topBtns">
         <button class="roundBtn" id="btnHelp" aria-label="設定">⚙️</button>
         <!-- 音量オン/オフは⚙️設定メニュー内へ移動した（旧 #btnMute ボタンは撤去） -->
@@ -238,7 +233,6 @@
     <div id="lowWarn"></div>
     <div id="fadeBlack"></div>
     <div id="respawnCount"><div class="rcLabel">コアから復活まで</div><div class="rcNum">30</div></div>
-    <div id="graceCount"><div class="gcLabel">アイテム回収タイム・マップ更新まで</div><div class="gcNum">10</div></div>
 
     <div id="panelWrap">
       <div id="panelCard">
@@ -2318,22 +2312,16 @@ function g2ClockText() {
   var hh = Math.floor(mins / 60) % 24, mm = mins % 60;
   return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 }
-/* 巌窟2: 回収猶予カウントダウン表示 */
-function updateGraceHud() {
-  var el = document.getElementById('graceCount');
-  if (!el) return;
-  if (g2GraceT > 0) {
-    el.style.display = 'block';
-    el.querySelector('.gcNum').textContent = Math.ceil(g2GraceT);
-  } else el.style.display = 'none';
-}
+/* 巌窟2: 回収猶予のアナウンス表示は出さない（2026-12-17 ユーザー指定。猶予自体は維持） */
+function updateGraceHud() {}
+/* 巌窟2: ゲームオーバー・やり直し・開始時は回収猶予を必ず消す（夜→朝の誤判定で猶予が始まるのも防ぐ） */
+function clearGrace() { g2GraceT = 0; g2GraceDay = 0; g2NightPrev = false; updateGraceHud(); }
 /* 巌窟2: 朝6時。モンスターを消して10秒のアイテム回収猶予に入る（暗転・マップ更新・コア全回復・初期位置は猶予の後） */
 function g2StartGrace(day) {
   g2GraceDay = day; g2GraceT = 10;
   gameTime = (day - 1) * dayLen; // 時計を6:00で止める（猶予の分だけ昼は減らない）
   slimes = []; arrows = [];
   cacti = []; cactusMap = {}; firePatches = []; /* 巌窟2: サボテンは朝（回収タイム開始時）に枯れて消える */
-  toast('朝だ！アイテム回収タイム（10秒）', 3200);
   updateGraceHud();
   if (typeof netGraceStart === 'function') netGraceStart(day); // ホスト権威で全員同じタイミング
 }
@@ -2469,7 +2457,7 @@ function g2TickDayNight(dt) {
   if (day !== g2DayShown) g2DayShown = day;
 }
 function g2TickGuestVisual(dt) {
-  if (g2GraceT > 0) { g2GraceT -= dt || 0; if (g2GraceT <= 0) g2GraceT = 0; updateGraceHud(); } /* 巌窟2: ゲストも猶予カウントダウン表示（開始・終了はホスト権威） */
+  if (g2GraceT > 0) { g2GraceT -= dt || 0; if (g2GraceT <= 0) g2GraceT = 0; } /* 巌窟2: ゲストも猶予を数えるだけ（表示なし。開始・終了はホスト権威） */
   var night = isNight();
   if (night && panelType === 'core') closePanel();
   g2NightPrev = night;
@@ -5258,11 +5246,13 @@ function openPanel(type) {
 
   if (type === 'core') {
     body.appendChild(el('<div style="font-size:14px;line-height:1.7;">コアは岩窟の心臓（HP ' + (facObj ? Math.ceil(facObj.hp) : CORE_MAX_HP) + ' / ' + CORE_MAX_HP + '）。夜はモンスターがコアを狙ってくる。壊れたらゲームオーバー。修理はできず、朝にHP全回復する。強化すると明かりとそばの回復が強くなる。</div>')); /* 巌窟2 */
-    body.appendChild(el('<div class="psec">▼ 幸せのメダルの献上</div>'));
     var medalN = countPlus('gold');
-    row('🏅', '幸せのメダルを捧げる', 'メダル1個で精霊が2匹出る（種類を見て選べる）　手持ち＋ボックスのメダル ' + medalN + '個', '捧げる', function () {
-      offerMedal();
-    }, medalN < 1 || !!spiritOffer || (typeof rouletteState !== 'undefined' && !!rouletteState));
+    if (medalN > 0) { /* 巌窟2: メダルを持っている時だけ献上欄を表示（入手経路削除済み。2026-12-17 ユーザー決定） */
+      body.appendChild(el('<div class="psec">▼ 幸せのメダルの献上</div>'));
+      row('🏅', '幸せのメダルを捧げる', 'メダル1個で精霊が2匹出る（種類を見て選べる）　手持ち＋ボックスのメダル ' + medalN + '個', '捧げる', function () {
+        offerMedal();
+      }, !!spiritOffer || (typeof rouletteState !== 'undefined' && !!rouletteState));
+    }
     var coreUpHead = el('<div class="psec" style="cursor:pointer;">' + (coreUpSecOpen ? '▼' : '▶') + ' コアのレベルアップ</div>');
     coreUpHead.addEventListener('click', function () { coreUpSecOpen = !coreUpSecOpen; openPanel(type); });
     body.appendChild(coreUpHead);
@@ -8690,7 +8680,7 @@ function startGameCore(seed, humans) {
     else companions = allMates.slice(0, Math.max(0, Math.min(3, 4 - (humans || 1))));
   }
   buildPartyHud();
-  clearRespawnCountdown(); /* 巌窟2: 開始・再開時は復活カウントダウンの表示を必ず消す */
+  clearRespawnCountdown(); clearGrace(); /* 巌窟2: 開始・再開時は復活カウントダウンと回収猶予を必ず消す（やり直し直後に猶予が始まらない） */
   if (NET.mode !== 'guest') {
     placeCaveMonsters(spots);
   }
@@ -8942,8 +8932,8 @@ function attachNetListeners() {
     if (!NET.started) renderLobbyList();
     /* 全員気絶の時間停止／やりなおしはホスト権威。ゲストは meta 経由で追随する */
     if (NET.mode === 'guest' && NET.started) {
-      if (m.gov && m.gov !== NET.lastGov) { NET.lastGov = m.gov; gameOverActive = true; clearRespawnCountdown(); showGameOver(); } /* 巌窟2: ゲストも復活カウントダウンを消す */
-      if (m.grace && m.grace.t && m.grace.t !== NET.lastGrace) { NET.lastGrace = m.grace.t; g2GraceDay = m.grace.day || g2DayNum(); g2GraceT = Math.max(0, (m.grace.sec || 10) - (Date.now() - m.grace.t) / 1000); slimes = []; arrows = []; cacti = []; cactusMap = {}; firePatches = []; toast('朝だ！アイテム回収タイム（10秒）', 3200); updateGraceHud(); } /* 巌窟2: 回収猶予（ホスト権威で全員同じタイミング。サボテンは朝に枯れる） */
+      if (m.gov && m.gov !== NET.lastGov) { NET.lastGov = m.gov; gameOverActive = true; clearRespawnCountdown(); clearGrace(); showGameOver(); } /* 巌窟2: ゲストも復活カウントダウンと回収猶予を消す */
+      if (m.grace && m.grace.t && m.grace.t !== NET.lastGrace) { NET.lastGrace = m.grace.t; g2GraceDay = m.grace.day || g2DayNum(); g2GraceT = Math.max(0, (m.grace.sec || 10) - (Date.now() - m.grace.t) / 1000); slimes = []; arrows = []; cacti = []; cactusMap = {}; firePatches = []; } /* 巌窟2: 回収猶予（ホスト権威で全員同じタイミング。サボテンは朝に枯れる） */
       if (m.dawn && m.dawn.t && m.dawn.t !== NET.lastDawn) { NET.lastDawn = m.dawn.t; NET.tileDirty = {}; g2GraceT = 0; updateGraceHud(); g2DawnRegen(m.dawn.seed || 1); g2FadeDay(m.dawn.day || g2DayNum()); } /* 巌窟2: 朝のマップ更新 */
       if (m.saveCd && m.saveCd !== NET.lastSaveCd) { NET.lastSaveCd = m.saveCd; showSaveCountdown(m.saveCd); } // セーブのカウントダウン開始
       if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
@@ -8975,7 +8965,7 @@ function attachNetListeners() {
         NET.pendingPick = {}; NET.pendingShroom = {};
         NET.fetchJobs = {}; NET.sleepT = {};
         hideAllDownDialog();
-        hideGameOver(); gameOverActive = false; hideGiveUpDialog(); clearRespawnCountdown(); /* 巌窟2: やり直しで復活カウントダウンを消す */
+        hideGameOver(); gameOverActive = false; hideGiveUpDialog(); clearRespawnCountdown(); clearGrace(); /* 巌窟2: やり直しで復活カウントダウンと回収猶予を消す */
         netHidePouchPanel(); // 階遷移が来たらポーチ選択パネルは閉じる（未確定分は「選ばなかった」扱い）
         spiritOffer = null; // 階リセット時は精霊フェーズ状態も確実に消す（genMap でも消えるが保険）
         hideSpiritOverlay(); // 精霊フェーズ中だった場合も演出を閉じる（階リセットで spiritOffer は消えている）
@@ -11087,7 +11077,7 @@ function settingsAskTitle() {
 function hideSettingsTitle() { if (settingsTitleEls) settingsTitleEls.wrap.style.display = 'none'; }
 function settingsTitleYes() {
   hideSettingsTitle(); hideSettingsMenu();
-  clearRespawnCountdown(); /* 巌窟2: タイトルに戻る前に復活カウントダウンを消す */
+  clearRespawnCountdown(); clearGrace(); /* 巌窟2: タイトルに戻る前に復活カウントダウンと回収猶予を消す */
   if (NET.mode === 'host' && NET.roomRef) {
     NET.roomRef.child('meta').update({ quit: Date.now() }); // ゲストにもタイトルへ戻らせる
     setTimeout(function () { location.reload(); }, 700); // ゲストが通知を受け取るのを少し待つ
@@ -11179,7 +11169,7 @@ function hideGameOver() {
 function startGameOverRestart() {
   if (gameOverActive) return;
   gameOverActive = true;
-  clearRespawnCountdown(); /* 巌窟2: 諦める／コア破壊のゲームオーバーで復活カウントダウンを消す */
+  clearRespawnCountdown(); clearGrace(); /* 巌窟2: 諦める／コア破壊のゲームオーバーで復活カウントダウンと回収猶予を消す */
   netDeleteSave(); // ゲームオーバー：セーブは消す
   hideGiveUpDialog();
   showGameOver();
@@ -11199,7 +11189,7 @@ function executeFloor1Restart() {
   partyBonus = { hp: 0, hunger: 0, atk: 0, speed: 0 }; NET.pouchMap = {}; myPouches = 0; // メダル献上のボーナスとポーチはゲームオーバーでリセット
   MEDAL_RESET_NEXT = true; // 幸せのメダルもゲームオーバーでリセット（手持ち＋共有ボックスを0にする。次の startGameCore が消費する）
   WORLD_FROZEN = false; allDownLatch = false; allDownShown = false;
-  hideAllDownDialog(); hideGiveUpDialog(); clearRespawnCountdown(); /* 巌窟2: やり直し実行時にも復活カウントダウンを消す */
+  hideAllDownDialog(); hideGiveUpDialog(); clearRespawnCountdown(); clearGrace(); /* 巌窟2: やり直し実行時にも復活カウントダウンと回収猶予を消す */
   dungeonFloor = 1; ended = false; cleared = false;
   if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく
   if (NET.mode === 'host' && NET.roomRef) {
