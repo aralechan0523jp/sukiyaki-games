@@ -146,6 +146,9 @@
       .barFill.lowBlink { animation: lowBarBlink .85s ease-in-out infinite; }
       @keyframes lowBarBlink { 0%, 100% { opacity: 1; filter: brightness(1); } 50% { opacity: .4; filter: brightness(1.8); } }
       #fadeBlack { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 15; transition: opacity .5s; }
+      /* 巌窟2: 朝の暗転時の「N日目」大文字（開始演出と同じ雰囲気） */
+      #dayBig { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 16; pointer-events: none; white-space: nowrap; font-size: clamp(40px, 12vw, 64px); font-weight: 900; letter-spacing: .14em; color: #a5f0ff; text-shadow: 0 0 28px rgba(80,200,255,.8), 0 0 60px rgba(80,200,255,.4); opacity: 0; transition: opacity .6s ease; }
+      #dayBig.show { opacity: 1; }
       /* 巌窟2: コア復活カウントダウン */
       #respawnCount { position: fixed; top: 34%; left: 50%; transform: translate(-50%,-50%); z-index: 26; display: none; text-align: center; pointer-events: none; color: #ffe9c9; font-weight: 900; text-shadow: 0 2px 10px #000, 0 0 22px rgba(255,180,60,.55); }
       #respawnCount .rcLabel { font-size: 17px; letter-spacing: .08em; }
@@ -232,6 +235,7 @@
     <div id="hurtFlash"></div>
     <div id="lowWarn"></div>
     <div id="fadeBlack"></div>
+    <div id="dayBig"></div>
     <div id="respawnCount"><div class="rcLabel">コアから復活まで</div><div class="rcNum">30</div></div>
 
     <div id="panelWrap">
@@ -2349,7 +2353,7 @@ function g2ClockText() {
 /* 巌窟2: 回収猶予のアナウンス表示は出さない（2026-12-17 ユーザー指定。猶予自体は維持） */
 function updateGraceHud() {}
 /* 巌窟2: ゲームオーバー・やり直し・開始時は回収猶予を必ず消す（夜→朝の誤判定で猶予が始まるのも防ぐ） */
-function clearGrace() { g2GraceT = 0; g2GraceDay = 0; g2NightPrev = false; updateGraceHud(); }
+function clearGrace() { g2GraceT = 0; g2GraceDay = 0; g2NightPrev = false; updateGraceHud(); hideDayBig(); }
 /* 巌窟2: 朝6時。モンスターを消して10秒のアイテム回収猶予に入る（暗転・マップ更新・コア全回復・初期位置は猶予の後） */
 function g2StartGrace(day) {
   g2GraceDay = day; g2GraceT = 10;
@@ -2359,10 +2363,21 @@ function g2StartGrace(day) {
   updateGraceHud();
   if (typeof netGraceStart === 'function') netGraceStart(day); // ホスト権威で全員同じタイミング
 }
+var g2DayBigTimers = [];
+function hideDayBig() {
+  g2DayBigTimers.forEach(function (t) { clearTimeout(t); }); g2DayBigTimers = [];
+  var b = document.getElementById('dayBig'); if (b) b.classList.remove('show');
+  var f = document.getElementById('fadeBlack'); if (f) f.style.opacity = 0;
+}
+/* 朝の暗転: 画面中央に「N日目」を大きく出す（ゲストも meta.dawn 経由でここを通る）。toast との二重表示はしない */
 function g2FadeDay(day) {
+  hideDayBig();
   var f = document.getElementById('fadeBlack');
-  if (f) { f.style.transition = 'opacity .45s'; f.style.opacity = 1; setTimeout(function () { f.style.opacity = 0; }, 650); }
-  toast(day + '日目', 3000);
+  var b = document.getElementById('dayBig');
+  if (f) { f.style.transition = 'opacity .45s'; f.style.opacity = 1; }
+  if (b) { b.textContent = day + '日目'; b.classList.add('show'); }
+  g2DayBigTimers.push(setTimeout(function () { if (f) f.style.opacity = 0; }, 900));
+  g2DayBigTimers.push(setTimeout(function () { if (b) b.classList.remove('show'); }, 2600));
 }
 /* 朝のマップ更新: 施設・柵・篝火・トラバサミ・菜園はそのまま残し、外側を作り直す。
    seed指定時はシード付き乱数で全員同じマップになる（オンライン）。 */
@@ -2813,12 +2828,16 @@ function refreshHotbar() {
     d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
     var slotDrag = null;
     d.addEventListener('pointerdown', function (ev) {
-      ev.preventDefault();
-      try { d.setPointerCapture(ev.pointerId); } catch (err) {}
-      slotDrag = { y: ev.clientY, wasSel: selKey === e.key, dropped: false };
+      // preventDefault しない：横スワイプでアイテム欄をスクロールできるようにする（縦の上スワイプだけ捨てる判定）
+      slotDrag = null;
+      slotDrag = { x: ev.clientX, y: ev.clientY, wasSel: selKey === e.key, dropped: false };
     });
     d.addEventListener('pointermove', function (ev) {
-      // スロットから上へスワイプ（フリック）でそのアイテムを1個捨てる
+      // スロットから上へスワイプ（フリック）でそのアイテムを1個捨てる。縦方向が優勢な時だけ指を捕まえる（横はスクロール優先）
+      if (slotDrag && !slotDrag.captured && ev.clientY - slotDrag.y < -10 && Math.abs(ev.clientY - slotDrag.y) > Math.abs(ev.clientX - slotDrag.x)) {
+        slotDrag.captured = true;
+        try { d.setPointerCapture(ev.pointerId); } catch (err) {}
+      }
       if (slotDrag && !slotDrag.dropped && ev.clientY - slotDrag.y < -36) {
         slotDrag.dropped = true;
         if (!panelType && state === 'play' && player && !player.down && !(player.sleepT > 0)) { initAudio(); dropItemFromSlot(e.key); }
