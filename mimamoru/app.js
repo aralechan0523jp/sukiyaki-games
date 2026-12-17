@@ -13,7 +13,9 @@ let currentSession = null; // 進行中セッション（本人用）
 let tickTimer = null;
 let heartbeatTimer = null;
 let wakeLock = null;
-let wakeLockWanted = false;
+let wakeLockWanted = false; // サボらん側（タイマー使用時）が保持したいか
+let supWakeLockWanted = false; // みまもり側（監視タブで対象がいる間）が保持したいか
+let supLiveActive = false; // 監視対象がサボらん中／停止中／休憩中（開始待ち含む）か
 let lastWakeLockTry = 0;
 let realtimeChannel = null;
 
@@ -44,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.51";
+const APP_VERSION = "1.00.52";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -306,6 +308,7 @@ function applyTab() {
   document.querySelectorAll("#tabbar .tab").forEach((t) =>
     t.classList.toggle("on", t.dataset.tab === currentTab));
   if (currentTab === "timer") document.querySelector('#tabbar .tab[data-tab="timer"]').classList.remove("alerting");
+  syncSupWakeLock(); // 監視タブを離れたら解放、戻ったら対象がいる間だけ保持
 }
 
 document.querySelectorAll("#tabbar .tab").forEach((t) =>
@@ -982,6 +985,8 @@ $("btn-signout").addEventListener("click", async (e) => {
   }
   currentTab = "timer";
   stopTimers();
+  supLiveActive = false;
+  supWakeLockWanted = false;
   await releaseWakeLock();
   if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
   await sb.auth.signOut();
@@ -1458,6 +1463,60 @@ function saveCycle(c) {
   else localStorage.removeItem("pomodoro-cycle");
 }
 
+/* サイクル全体の終了予定をサーバーへ記録する（cycle_states）。
+   休憩中・残りセット分も含めた終了予定を残すことで、みまもりが
+   次セット以降と重なる予約を作れないようにする。送信失敗で
+   タイマーは止めない（軽く再送するだけ）。終了予定を過ぎた記録は
+   読む側で無視されるので、アプリを消しても自然に無効になる。 */
+function cyclePlannedEndMs(cyc, nowMs) {
+  if (!cyc) return null;
+  const focus = Number(cyc.focusMin) || 25;
+  const brk = Number(cyc.breakMin) || 5;
+  const longBreak = Number(cyc.longBreak) || 15;
+  if (!(focus > 0) || !(brk > 0) || !(longBreak > 0)) return null;
+  const total = cyc.single ? 1 : Math.min(6, Math.max(1, parseInt(cyc.totalSets, 10) || 4));
+  const setIndex = Math.min(total, Math.max(1, parseInt(cyc.setIndex, 10) || 1));
+  if (cyc.phase === "break") {
+    const breakEndsAt = Number(cyc.breakEndsAt);
+    if (!Number.isFinite(breakEndsAt)) return null;
+    if (cyc.breakIsLong) return breakEndsAt;
+    const remainingSets = total - setIndex;
+    if (remainingSets <= 0) return breakEndsAt;
+    return breakEndsAt
+      + (remainingSets * focus + (remainingSets - 1) * brk + longBreak) * 60000;
+  }
+  // 集中フェーズは「今のセットが始まった時点」で呼ぶ前提
+  const setsLeft = total - setIndex + 1;
+  return nowMs + (setsLeft * focus + (setsLeft - 1) * brk + longBreak) * 60000;
+}
+function sendCycleState(endsAtMs) {
+  if (!sb || !currentUser) return;
+  const delays = [500, 2000];
+  const send = (attempt) => {
+    let result;
+    try {
+      result = sb.rpc("set_cycle_state", {
+        p_ends_at: endsAtMs == null ? null : new Date(endsAtMs).toISOString(),
+      });
+    } catch (e) {
+      result = Promise.reject(e);
+    }
+    Promise.resolve(result).then(({ error }) => {
+      if (error && attempt < delays.length) setTimeout(() => send(attempt + 1), delays[attempt]);
+    }).catch(() => {
+      if (attempt < delays.length) setTimeout(() => send(attempt + 1), delays[attempt]);
+    });
+  };
+  send(0);
+}
+function recordCycleState() {
+  const endsAtMs = cyclePlannedEndMs(loadCycle(), Date.now());
+  if (endsAtMs != null) sendCycleState(endsAtMs);
+}
+function clearCycleState() {
+  sendCycleState(null);
+}
+
 /* 経過/目標の表示（例: 10/15分）。一時停止に加え、離脱＋サボりの時間も引く */
 function historyMinutes(s, c) {
   if (["approved", "pending_approval", "rejected"].includes(s.status)) {
@@ -1506,7 +1565,7 @@ function renderTimer() {
   $("timer-status").textContent =
     s.status === "paused" ? `停止中（これまで ${s.pause_count} 回）`
     : remaining > 0 ? ""
-    : "目標時間に到達しました。完了できます";
+    : "目標時間に到達しました。3分超過で自動で休憩に入ります。";
 
   const cyc = loadCycle();
   $("cycle-info").textContent = cyc
@@ -1515,7 +1574,7 @@ function renderTimer() {
   $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
   if (remaining > 0) flashDismissed = false;
-  if (remaining <= 0 && s.status === "running") { startFlash(); scheduleAutoAdvance("btn-finish"); }
+  if (remaining <= 0 && s.status === "running") { startFlash(); scheduleAutoAdvance("btn-finish"); maybeAutoFinishOverdueTimer(s, remaining); }
   else if (s.status !== "running") stopFlash();
   // 画面を暗くしない仕組み（Wake Lock）が外れていたら取り直す
   // ※ここの else で stopFlash() を呼ぶと、開始したばかりの点滅・音が即止まってしまう
@@ -2057,6 +2116,7 @@ async function startFocusSession(task, minutes) {
   if (row) {
     setCurrentSession(row);
     sendHeartbeat();
+    recordCycleState(); // サイクル全体の終了予定をサーバーへ
   }
   return { row };
 }
@@ -2186,7 +2246,7 @@ async function startSession() {
     });
   }
   const { error } = await startFocusSession(task, minutes);
-  if (error) { $("start-error").textContent = error.message; saveCycle(null); return; }
+  if (error) { $("start-error").textContent = error.message; saveCycle(null); clearCycleState(); return; }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 let countdownTimer = null;
@@ -2267,8 +2327,36 @@ $("btn-resume").addEventListener("click", async () => {
   sendHeartbeat();
 });
 
+/* タイマー終了から3分超過したら、自動で終了して休憩へ進む。
+   renderTimer（500ms間隔）と画面復帰時に判定するので、裏・スリープで
+   タイマーが止まっていても、戻ってきた時点で超過していればその場で進む。
+   「自動で進む」ONのときは従来どおり5秒で進むので、こちらは発火しない。
+   終了処理が失敗した場合は30秒あけて再試行する（連打防止）。 */
+const TIMER_OVERDUE_AUTO_SEC = 3 * 60;
+let timerOverdueFiredFor = null; // 自動終了を試みたセッションID（二重発火防止）
+let timerOverdueLastTryAt = 0;
+let timerOverdueAutoPending = false; // 自動終了で進んだら、休憩入り後にトーストを出す
+function maybeAutoFinishOverdueTimer(s, remaining) {
+  if (!s || s.status !== "running") return; // 一時停止中は対象外
+  if (remaining > -TIMER_OVERDUE_AUTO_SEC) return;
+  if (timerOverdueFiredFor === s.id && Date.now() - timerOverdueLastTryAt < 30000) return;
+  if ((autoAdvanceOn() && !autoAdvanceSuppressed) || autoAdvanceTimer) return; // 5秒の自動進行に任せる
+  if (manualStartCheckPending) return;
+  if (prepReserveId || firingReserveId || window.__reservePrep) return; // 予約の準備・発火と競合させない
+  timerOverdueFiredFor = s.id;
+  timerOverdueLastTryAt = Date.now();
+  timerOverdueAutoPending = true;
+  $("btn-finish").click();
+}
+/* 裏・スリープから戻ってきたら、タイマー画面を描き直して3分超過を判定する */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && currentSession) renderTimer();
+});
+
 $("btn-finish").addEventListener("click", async () => {
   if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
+  const overdueAuto = timerOverdueAutoPending;
+  timerOverdueAutoPending = false;
   if (!currentSession) return;
   $("timer-error").textContent = "";
   const finishedSessionId = currentSession.id;
@@ -2282,11 +2370,13 @@ $("btn-finish").addEventListener("click", async () => {
     // サイクル: 最終セットの後は長休憩、それ以外は通常休憩へ
     const isLong = cyc.setIndex >= (cyc.totalSets || 4);
     startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc, finishedSessionId);
+    if (overdueAuto) showToast("3分超過したため自動で休憩に入りました");
     await loadPerformer();
     return;
   }
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
+  if (overdueAuto) showToast("3分超過したため自動で終了しました");
   await loadPerformer();
 });
 
@@ -2310,6 +2400,7 @@ $("btn-abandon").addEventListener("click", async () => {
   await releaseWakeLock();
   stopFlash();
   saveCycle(null);
+  clearCycleState();
   setCurrentSession(null);
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
@@ -2319,8 +2410,14 @@ $("btn-abandon").addEventListener("click", async () => {
 /* ---------- サボらん人: 休憩（サイクル用、端末側タイマー） ---------- */
 
 let breakTimer = null;
+/* 間休憩が終わって3分超過したら、次のセットを自動で開始する（長休憩は対象外） */
+const BREAK_OVERDUE_AUTO_MS = 3 * 60000;
+let breakOverdueFiredFor = null; // 自動開始済みの休憩終了時刻（二重発火防止）
+let breakOverdueAutoPending = false; // 自動開始で次へ進んだら、開始後にトーストを出す
 
 function startBreak(minutes, isLong, cyc, sessionId) {
+  breakOverdueFiredFor = null;
+  breakOverdueAutoPending = false;
   autoAdvanceSuppressed = false;
   cyc.phase = "break";
   cyc.breakEndsAt = Date.now() + minutes * 60000;
@@ -2330,11 +2427,30 @@ function startBreak(minutes, isLong, cyc, sessionId) {
   cyc.breakEndLogged = false;
   saveCycle(cyc);
   // みまもり画面の「休憩中」表示用に、休憩の開始をサーバーへ知らせる
-  if (sessionId) {
-    const send = () => sb.rpc("log_event", { p_session_id: sessionId, p_type: "break_started", p_detail: String(minutes) });
-    send().then(({ error }) => { if (error) setTimeout(send, 300); });
-  }
+  // detail は "分数"（間休憩）/ "分数:long"（長休憩）。従来形式も読める
+  if (sessionId) logBreakEvent(sessionId, "break_started", `${minutes}${isLong ? ":long" : ""}`);
+  recordCycleState(); // 休憩＋残りセット分の終了予定をサーバーへ
   showBreak();
+}
+
+/* 休憩イベントをサーバーへ送る。失敗（error・通信例外とも）は間隔をあけて再送する。
+   重複しても同じ内容のイベントが増えるだけで表示判定には影響しない */
+function logBreakEvent(sessionId, type, detail) {
+  const delays = [300, 1000, 3000];
+  const send = (attempt) => {
+    let result;
+    try {
+      result = sb.rpc("log_event", { p_session_id: sessionId, p_type: type, p_detail: detail });
+    } catch (e) {
+      result = Promise.reject(e);
+    }
+    Promise.resolve(result).then(({ error }) => {
+      if (error && attempt < delays.length) setTimeout(() => send(attempt + 1), delays[attempt]);
+    }).catch(() => {
+      if (attempt < delays.length) setTimeout(() => send(attempt + 1), delays[attempt]);
+    });
+  };
+  send(0);
 }
 
 /* 休憩の終了をサーバーへ知らせる（1回だけ） */
@@ -2343,8 +2459,7 @@ function markBreakEnded() {
   if (!cyc || cyc.phase !== "break" || !cyc.lastSessionId || cyc.breakEndLogged) return;
   cyc.breakEndLogged = true;
   saveCycle(cyc);
-  const send = () => sb.rpc("log_event", { p_session_id: cyc.lastSessionId, p_type: "break_ended", p_detail: "" });
-  send().then(({ error }) => { if (error) setTimeout(send, 300); });
+  logBreakEvent(cyc.lastSessionId, "break_ended", "");
 }
 
 function showBreak() {
@@ -2379,17 +2494,45 @@ function renderBreak() {
   const progress = cyc.breakTotal > 0 ? Math.min(1, 1 - remaining / cyc.breakTotal) : 1;
   $("ring-prog-break").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
   if (remaining <= 0) {
-    $("break-status").textContent = "休憩が終わりました。ボタンを押して次へ進んでください。";
+    $("break-status").textContent = cyc.breakIsLong
+      ? "休憩が終わりました。ボタンを押して次へ進んでください。"
+      : "休憩が終わりました。3分超過で自動で開始します。";
     markBreakEnded();
     startFlash();
     scheduleAutoAdvance("btn-break-next");
+    maybeAutoStartOverdueBreak(cyc);
   } else {
     flashDismissed = false;
     $("break-status").textContent = "";
   }
 }
 
+/* 間休憩の終了から3分超過していたら、次のセットを自動で開始する。
+   renderBreak（500ms間隔）と画面復帰時に判定するので、裏・スリープで
+   タイマーが止まっていても、戻ってきた時点で超過していればその場で始まる。
+   「自動で進む」ONのときは従来どおり5秒で進むので、こちらは発火しない。 */
+function maybeAutoStartOverdueBreak(cyc) {
+  if (!cyc || cyc.phase !== "break" || cyc.breakIsLong) return;
+  if (!Number.isFinite(cyc.breakEndsAt)) return;
+  if (Date.now() < cyc.breakEndsAt + BREAK_OVERDUE_AUTO_MS) return;
+  if (breakOverdueFiredFor === cyc.breakEndsAt) return;
+  if (autoAdvanceOn() || autoAdvanceTimer) return; // 5秒の自動進行に任せる
+  if (manualStartCheckPending || currentSession) return;
+  if (prepReserveId || firingReserveId || window.__reservePrep) return; // 予約の準備・発火と競合させない
+  breakOverdueFiredFor = cyc.breakEndsAt;
+  breakOverdueAutoPending = true;
+  $("btn-break-next").click();
+}
+/* 裏・スリープから戻ってきたら、休憩画面を描き直して3分超過を判定する */
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  const cyc = loadCycle();
+  if (cyc && cyc.phase === "break" && !$("timer-break").classList.contains("hidden")) renderBreak();
+});
+
 function endBreakView() {
+  breakOverdueFiredFor = null;
+  breakOverdueAutoPending = false;
   if (breakTimer) { clearInterval(breakTimer); breakTimer = null; }
   stopFlash();
   $("timer-break").classList.add("hidden");
@@ -2397,6 +2540,8 @@ function endBreakView() {
 
 $("btn-break-next").addEventListener("click", async () => {
   if (manualStartCheckPending) return;
+  const overdueAuto = breakOverdueAutoPending;
+  breakOverdueAutoPending = false;
   if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
   primeAudio();
   markBreakEnded();
@@ -2405,6 +2550,7 @@ $("btn-break-next").addEventListener("click", async () => {
   if (!cyc) { $("timer-idle").classList.remove("hidden"); return; }
   if (cyc.breakIsLong) {
     saveCycle(null);
+    clearCycleState();
     $("timer-idle").classList.remove("hidden");
     $("done-modal").classList.remove("hidden");
     await loadPerformer();
@@ -2418,8 +2564,11 @@ $("btn-break-next").addEventListener("click", async () => {
   if (error) {
     alert(`次の集中を開始できませんでした: ${error.message}`);
     saveCycle(null);
+    clearCycleState();
     $("timer-idle").classList.remove("hidden");
+    return;
   }
+  if (overdueAuto) showToast("休憩を3分超過したため自動で開始しました");
 });
 
 $("btn-break-repeat").addEventListener("click", async () => {
@@ -2461,6 +2610,7 @@ $("btn-break-repeat").addEventListener("click", async () => {
   if (error) {
     alert(`開始できませんでした: ${error.message}`);
     saveCycle(null);
+    clearCycleState();
     $("timer-idle").classList.remove("hidden");
     return;
   }
@@ -2475,19 +2625,28 @@ $("btn-break-end").addEventListener("click", async () => {
   endBreakView();
   await releaseWakeLock();
   saveCycle(null);
+  clearCycleState();
   $("timer-idle").classList.remove("hidden");
   await loadPerformer();
 });
 
 /* ---------- Wake Lock / 画面離脱の記録 ---------- */
 
-async function requestWakeLock() {
+function wakeLockNeeded() {
+  return wakeLockWanted || supWakeLockWanted;
+}
+
+async function acquireWakeLock() {
   if (!("wakeLock" in navigator)) return;
-  wakeLockWanted = true;
   if (wakeLock && !wakeLock.released) return;
-  // 失敗や解除が続いても、短時間に何度も取り直さない
+  // 失敗や解除が続いても、短時間に何度も取り直さない（間隔が空いたら自動で再試行）
   const now = Date.now();
-  if (now - lastWakeLockTry < 3000) return;
+  if (now - lastWakeLockTry < 3000) {
+    setTimeout(() => {
+      if (wakeLockNeeded() && !document.hidden) acquireWakeLock();
+    }, 3000 - (now - lastWakeLockTry) + 50);
+    return;
+  }
   lastWakeLockTry = now;
   try {
     const sentinel = await navigator.wakeLock.request("screen");
@@ -2495,7 +2654,7 @@ async function requestWakeLock() {
     // システム側で解除されたら、必要な間は自動で取り直す（アプリ開き直し後のスリープ対策）
     sentinel.addEventListener("release", () => {
       if (wakeLock === sentinel) wakeLock = null;
-      if (wakeLockWanted && !document.hidden) setTimeout(requestWakeLock, 1000);
+      if (wakeLockNeeded() && !document.hidden) setTimeout(acquireWakeLock, 1000);
     });
     if (currentSession) {
       sb.rpc("log_event", {
@@ -2507,13 +2666,44 @@ async function requestWakeLock() {
   }
 }
 
-async function releaseWakeLock() {
-  wakeLockWanted = false;
+async function requestWakeLock() {
+  wakeLockWanted = true;
+  await acquireWakeLock();
+}
+
+async function releaseWakeLockSentinel() {
   if (wakeLock) {
     try { await wakeLock.release(); } catch (e) { /* すでに解除済みなら無視 */ }
     wakeLock = null;
   }
 }
+
+async function releaseWakeLock() {
+  wakeLockWanted = false;
+  // みまもり側が保持したい間は解放しない（役割切替直後などの競合対策）
+  if (supWakeLockWanted) return;
+  await releaseWakeLockSentinel();
+}
+
+/* みまもり側: 監視タブ表示中で、対象がサボらん中／停止中／休憩中
+   （休憩終了・開始待ち含む）の間だけ Wake Lock を保持する */
+function supWakeLockWantedFor(loggedIn, role, tab, active) {
+  return !!(loggedIn && role && role !== "performer" && tab === "timer" && active);
+}
+function syncSupWakeLock() {
+  if (!currentUser || !myProfile || myProfile.role === "performer") supLiveActive = false;
+  supWakeLockWanted = supWakeLockWantedFor(
+    !!(currentUser && myProfile), myProfile && myProfile.role, currentTab, supLiveActive);
+  if (supWakeLockWanted) {
+    if (!document.hidden) acquireWakeLock();
+  } else if (!wakeLockWanted) {
+    releaseWakeLockSentinel();
+  }
+}
+// 裏から戻ったら、監視条件を満たしている間は取り直す
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncSupWakeLock();
+});
 
 document.addEventListener("visibilitychange", () => {
   if (!currentSession || !sb) return;
@@ -2610,8 +2800,15 @@ async function loadSupervisor() {
   if (supFilterPerformer) {
     const { data: liveSessions } = await sb.from("sessions").select("*")
       .in("status", ["running", "paused"]).order("started_at", { ascending: false }).limit(50);
+    // フィルター外の人の休憩中表示用に、直近の終了済みセッションも取り込む
+    const { data: breakSessions } = await sb.from("sessions").select("*")
+      .in("status", ["pending_approval", "approved"])
+      .order("started_at", { ascending: false }).limit(50);
     const seen = new Set(sessions.map((s) => s.id));
-    sessions = [...sessions, ...(liveSessions || []).filter((s) => !seen.has(s.id))];
+    sessions = [...sessions,
+      ...(liveSessions || []).filter((s) => !seen.has(s.id)),
+      ...(breakSessions || []).filter((s) => !seen.has(s.id))];
+    sessions.sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
   }
   // 自分が作業した記録で「隠す」にしたものは、自分の画面に出さない（相手の画面には残る）
   const rows = (sessions || []).filter((s) => !(s.performer_id === currentUser.id && s.performer_hidden_at));
@@ -2736,7 +2933,9 @@ async function loadSupervisor() {
 
   // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
-  // 休憩中の表示: 直近のサイクル記録に break_started があり、まだ終わっていなければ休憩中
+  // 休憩中の表示: 直近のサイクル記録に break_started があれば休憩中。
+  // break_ended が届いた後も、終了予定＋5分までは「開始待ち」として残す
+  // （短い休憩を見逃さないため。次セット開始で新しいセッションが最新になり消える）
   let breakRowsHtml = "";
   const shownBreak = new Set();
   const cycPending = partnerRows.filter((s) => ["pending_approval", "approved"].includes(s.status));
@@ -2746,20 +2945,30 @@ async function loadSupervisor() {
       .in("session_id", cycPending.map((s) => s.id))
       .in("type", ["break_started", "break_ended"])
       .order("created_at", { ascending: true });
-    const lastBreak = {};
-    for (const e of bev || []) lastBreak[e.session_id] = e;
+    const lastBreakStart = {};
+    const lastBreakEvent = {};
+    for (const e of bev || []) {
+      lastBreakEvent[e.session_id] = e;
+      if (e.type === "break_started") lastBreakStart[e.session_id] = e;
+    }
     const nowMs = Date.now();
     for (const s of cycPending) {
       if (shownBreak.has(s.performer_id)) continue;
-      const e = lastBreak[s.id];
-      if (!e || e.type !== "break_started") continue;
+      const e = lastBreakStart[s.id];
+      if (!e) continue;
       // その人の最新のセッションがこの記録でなければ、もう休憩ではない
       const newest = partnerRows.find((r) => r.performer_id === s.performer_id);
       if (!newest || newest.id !== s.id) continue;
       const mins = parseInt(e.detail || "", 10);
+      const isLongBreak = /:long$/.test(e.detail || "");
       const startAt = new Date(e.created_at).getTime();
       const endAt = Number.isFinite(mins) ? startAt + mins * 60000 : startAt;
       if (nowMs > endAt + 5 * 60000) continue; // 終了予定＋5分を過ぎたら古い情報として消す
+      const breakEnded = (lastBreakEvent[s.id] && lastBreakEvent[s.id].type === "break_ended")
+        || nowMs >= endAt;
+      const breakLabel = breakEnded
+        ? (isLongBreak ? "長休憩終了" : "休憩終了・開始待ち")
+        : (isLongBreak ? "長休憩中" : "休憩中");
       shownBreak.add(s.performer_id);
       breakRowsHtml += `
     <div class="live-card live-row" style="--live-accent:#38bdf8">
@@ -2770,9 +2979,9 @@ async function loadSupervisor() {
         </svg>
         <div class="live-row-meta">
           <div class="live-row-name"><span class="live-row-name-text">${esc(names[s.performer_id])}</span></div>
-          <div class="live-row-sub">休憩中</div>
+          <div class="live-row-sub">${breakLabel}</div>
         </div>
-        <span class="live-row-time"><span class="break-remain live-row-remain" data-break-end="${endAt}" data-break-total="${mins * 60}">--:--</span></span>
+        <span class="live-row-time"><span class="break-remain live-row-remain" data-break-end="${breakEnded ? Math.min(endAt, nowMs) : endAt}" data-break-total="${mins * 60}">--:--</span></span>
       </div>
     </div>`;
     }
@@ -2872,6 +3081,9 @@ async function loadSupervisor() {
   $("live-list").innerHTML = liveHtml
     || '<p class="muted">いま進行中のセッションはありません。</p>';
   ensureLiveTicker();
+  // 監視対象（サボらん中／停止中／休憩中・開始待ち）がいる間は画面をスリープさせない
+  supLiveActive = live.length > 0 || shownBreak.size > 0;
+  syncSupWakeLock();
 
 
 
@@ -3520,6 +3732,8 @@ $("btn-delete-account")?.addEventListener("click", async () => {
   if (error) { alert(`削除できませんでした: ${error.message}`); return; }
   currentTab = "timer";
   stopTimers();
+  supLiveActive = false;
+  supWakeLockWanted = false;
   await releaseWakeLock();
   if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
   await sb.auth.signOut();
@@ -3548,7 +3762,10 @@ $("btn-done-ok").addEventListener("click", () => $("done-modal").classList.add("
    アプリを閉じている間・裏では動けないため、開いた瞬間に判定する。
    遅れて開いた分は「○分遅刻（離脱扱い）」と表示する（サーバー記録への
    離脱イベント追加は未実装で、表示のみ）。
-   重なる予約（開始〜終了予定が重なるもの）は作れない。 */
+   重なる予約（開始〜終了予定が重なるもの）は作れない。フロントの
+   チェックに加え、サーバー側 create_reservation でも対象者ごとに
+   直列化して重なりを拒否する（同時作成競合対策、編集時は旧予約を除外）。
+   実行中タイマーの終了予定＋10分より前に始まる予約も作れない。 */
 const RESERVE_KEY = "mimamoru-reservations";
 const RESERVE_PREP_MS = 60 * 1000;
 const RESERVE_EXPIRE_MS = 3 * 60 * 60 * 1000; // 3時間以上過ぎた予約は古いものとして消す
@@ -3956,6 +4173,76 @@ function reserveRange(atMs, settings) {
   if (!Number.isFinite(atMs) || durMin == null) return null;
   return { start: atMs, end: atMs + durMin * 60000 };
 }
+/* 実行中タイマーとの重なりチェック: 予約開始が「終了予定＋10分」より
+   前なら作れない（休憩の押し忘れ等のズレ吸収）。終了予定は実行中
+   セッションと、サイクル全体のサーバー記録（cycle_states。休憩中・
+   残りセット分も含む）の遅い方を使う。記録が無い相手（旧バージョン）
+   は実行中セッションチェックのみ。 */
+const RESERVE_RUNNING_MARGIN_MS = 10 * 60 * 1000;
+/* 実行中/停止中セッションの終了予定（ms）。停止中は paused_at 時点で
+   止めた残りが今から進む想定。残り0以下は今。壊れた行は null。 */
+function runningSessionEndMs(s, nowMs) {
+  if (!s) return null;
+  const start = new Date(s.started_at).getTime();
+  const targetSec = Number(s.target_minutes) * 60;
+  if (!Number.isFinite(start) || !Number.isFinite(targetSec) || targetSec <= 0) return null;
+  const ref = s.status === "paused" && s.paused_at
+    ? new Date(s.paused_at).getTime() : nowMs;
+  if (!Number.isFinite(ref)) return null;
+  const elapsedSec = Math.max(0, (ref - start) / 1000 - (Number(s.pause_total_sec) || 0));
+  const remainingSec = targetSec - elapsedSec;
+  return nowMs + Math.max(0, remainingSec) * 1000;
+}
+/* 重なる場合は終了予定（ms）、重ならない/セッションなしは null。
+   終了予定+10分ちょうどの開始は可。 */
+function reserveRunningConflictEndMs(atMs, session, nowMs) {
+  const endMs = runningSessionEndMs(session, nowMs);
+  if (endMs == null || !Number.isFinite(atMs)) return null;
+  return atMs < endMs + RESERVE_RUNNING_MARGIN_MS ? endMs : null;
+}
+/* 対象サボらん人の実行中/停止中セッション最新1件。取得失敗・なしは null
+   （予約機能自体は止めない）。 */
+async function fetchRunningSession(targetId) {
+  if (!sb || !targetId) return null;
+  try {
+    const { data, error } = await sb.from("sessions")
+      .select("started_at, target_minutes, status, paused_at, pause_total_sec")
+      .eq("performer_id", targetId)
+      .in("status", ["running", "paused"])
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data || null;
+  } catch (e) {
+    console.error("実行中セッションの取得に失敗しました（重なりチェックを省略）:", e);
+    return null;
+  }
+}
+/* 終了予定（ms）に対して重なる場合はその終了予定、重ならない場合は null。
+   終了予定+10分ちょうどの開始は可。過去の終了予定は無視する。 */
+function reserveEndConflictMs(atMs, endMs, nowMs) {
+  if (!Number.isFinite(atMs) || !Number.isFinite(endMs) || endMs <= nowMs) return null;
+  return atMs < endMs + RESERVE_RUNNING_MARGIN_MS ? endMs : null;
+}
+/* 対象サボらん人のサイクル全体の終了予定（cycle_states）。取得失敗・
+   記録なし・終了予定を過ぎている場合は null（予約機能自体は止めない）。 */
+async function fetchCycleStateEndMs(targetId) {
+  if (!sb || !targetId) return null;
+  try {
+    const { data, error } = await sb.from("cycle_states")
+      .select("ends_at")
+      .eq("performer_id", targetId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data || !data.ends_at) return null;
+    const endMs = new Date(data.ends_at).getTime();
+    return Number.isFinite(endMs) && endMs > Date.now() ? endMs : null;
+  } catch (e) {
+    console.error("サイクル状態の取得に失敗しました（重なりチェックを省略）:", e);
+    return null;
+  }
+}
 function toLocalInputValue(d) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -4086,6 +4373,20 @@ function cancelReservation(id) {
   renderReserveList();
   showToast("予約をキャンセルしました");
 }
+/* 予約作成RPC。編集時は編集中の旧予約IDを除外指定して、サーバー側の
+   重なりチェック（同時作成競合対策）で自分自身と重なって拒否されない
+   ようにする。サーバー側SQLが未適用の間は除外指定を受け付けないので、
+   その場合だけ旧形式（除外指定なし）で再試行する。 */
+async function createReservationRpc(targetId, atIso, config, excludeId) {
+  const args = { p_performer: targetId, p_at: atIso, p_config: config };
+  if (!excludeId) return sb.rpc("create_reservation", args);
+  const res = await sb.rpc("create_reservation", { ...args, p_exclude_id: excludeId });
+  const msg = (res.error && res.error.message) || "";
+  if (res.error && (res.error.code === "PGRST202" || /p_exclude_id|create_reservation/.test(msg))) {
+    return sb.rpc("create_reservation", args);
+  }
+  return res;
+}
 $("btn-reserve-add").addEventListener("click", async () => {
   $("reserve-error").textContent = "";
   const at = new Date($("reserve-at").value);
@@ -4145,13 +4446,29 @@ $("btn-reserve-add").addEventListener("click", async () => {
     return;
   }
   $("btn-reserve-add").disabled = true;
+  // 実行中タイマーとの重なりチェック（新規・編集とも。取得失敗時は省略）。
+  // 実行中セッションとサイクル全体の記録（休憩・残りセット分）の遅い方で判定する
+  const [runningSession, cycleEndMs] = await Promise.all([
+    fetchRunningSession(targetId),
+    fetchCycleStateEndMs(targetId),
+  ]);
+  const checkNow = Date.now();
+  const conflictEnds = [
+    reserveRunningConflictEndMs(at.getTime(), runningSession, checkNow),
+    reserveEndConflictMs(at.getTime(), cycleEndMs, checkNow),
+  ].filter((v) => v != null);
+  const runningConflictEnd = conflictEnds.length ? Math.max(...conflictEnds) : null;
+  if (runningConflictEnd != null) {
+    $("reserve-error").textContent =
+      `実行中のタイマーと重なっています（終了予定 ${fmtReserveTime(new Date(runningConflictEnd))}）。別の時刻を選んでください。`;
+    $("btn-reserve-add").disabled = false;
+    return;
+  }
   try {
     // 編集は新規作成してから旧予約を消す（作成に失敗しても元の予約が残る）
-    const { error } = await sb.rpc("create_reservation", {
-      p_performer: targetId,
-      p_at: at.toISOString(),
-      p_config: { ...settings, cancelable },
-    });
+    const { error } = await createReservationRpc(
+      targetId, at.toISOString(), { ...settings, cancelable }, editingReserveId
+    );
     if (error) throw error;
     if (editingReserveId) {
       const { error: delError } = await sb.rpc("delete_reservation", { p_id: editingReserveId });
@@ -4163,7 +4480,14 @@ $("btn-reserve-add").addEventListener("click", async () => {
     else await fetchServerReservations(); // 一覧更新＋発火判定（1分前以内なら準備画面へ）
     showToast(wasEditing ? "予約を更新しました" : "予約しました");
   } catch (e) {
-    $("reserve-error").textContent = `予約できませんでした: ${e.message || e}`;
+    // サーバー側の重なりチェックで拒否された場合（同時作成など）は
+    // 一覧を取り直した上で、分かりやすい文言で知らせる
+    const msg = (e && e.message) || "";
+    $("reserve-error").textContent = /reservation_overlap/.test(msg)
+      ? "ほかの予約と重なっています。別の時刻を選んでください。"
+      : /reservation_invalid_config/.test(msg)
+        ? "予約の設定が正しくありません。時間を確認してください。"
+        : `予約できませんでした: ${msg || e}`;
     if (sup) await fetchSupReservations();
     else await fetchServerReservations();
   } finally {
