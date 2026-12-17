@@ -7890,7 +7890,7 @@ function monsterSpriteImg(key) {
 var SLIME_SPRITE_KEY = { black: 'slime_black' };
 /* 巌窟2: ゾンビ割り当て（見た目で強さが分かるよう固定）。
    緑＝メイド、緑2＝巫女、緑3＝スーツ、緑4＝ボロボロ服、赤＝走る、黄＝ヘルメット、紫＝毒、青・大型＝巨人（大型は大きく表示） */
-var ZOMBIE_KINDS = { green: 1, green2: 1, green3: 1, green4: 1, red: 1, yellow: 1, purple: 1, blue: 1, redL: 1, yellowL: 1, purpleL: 1 };
+var ZOMBIE_KINDS = { green: 1, green2: 1, green3: 1, green4: 1, red: 1, yellow: 1, purple: 1, blue: 1, redL: 1, yellowL: 1, purpleL: 1, goblin: 1 }; /* goblin=ゲロゾンビ（描画は drawGoblin が先に処理するので、ここでは近くのうめき対象にするため） */
 var ZOMBIE_NORMAL = ['zombie_maid', 'zombie_miko', 'zombie_suit', 'zombie_ragged'];
 function zombieSpriteKey(s) {
   if (s.kind === 'green') return 'zombie_maid';
