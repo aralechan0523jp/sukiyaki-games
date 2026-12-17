@@ -238,6 +238,19 @@
         #btnSword { width: 56px; height: 56px; font-size: 26px; bottom: calc(114px + env(safe-area-inset-bottom)); right: 102px; }
         .slot { width: 47px; height: 54px; }
       }
+      @media (orientation: landscape) and (max-height: 560px) {
+        /* 横画面：全部コンパクトにして重なりを避ける */
+        #hud { transform: scale(.78); transform-origin: top left; }
+        #topRight { transform: scale(.82); transform-origin: top right; }
+        .slot { width: 46px; height: 50px; }
+        #equipbar .slot { width: 32px; height: 36px; }
+        #hotbar { bottom: calc(42px + env(safe-area-inset-bottom)); max-width: 62vw; }
+        #equipbar { bottom: calc(4px + env(safe-area-inset-bottom)); max-width: 62vw; }
+        #padBase { width: 104px; height: 104px; left: 14px; bottom: calc(56px + env(safe-area-inset-bottom)); }
+        #btnAction { width: 72px; height: 72px; right: 16px; bottom: calc(56px + env(safe-area-inset-bottom)); }
+        #btnSword { width: 54px; height: 54px; right: 98px; bottom: calc(56px + env(safe-area-inset-bottom)); }
+        #btnHand { width: 54px; height: 54px; right: 16px; bottom: calc(138px + env(safe-area-inset-bottom)); }
+      }
     </style>
   </head>
   <body>
@@ -2519,14 +2532,16 @@ function hotbarEntries() {
 }
 var EQUIPBAR_KEYS = null; // 下段の小さいスロットへ回す装備系（ピッケル以外）
 function isEquipbarKey(k) { return equipbarRank(k) >= 0; }
-function equipbarRank(k) { // 下段の並び：剣→グローブ→靴→たいまつ→ランタン→方位磁石
+function equipbarRank(k) { // 下段の並び：剣→グローブ→靴→ランタン→方位磁石→素材（たいまつは上段）
   var b = baseKeyOf(k);
   if (b.indexOf('sword') === 0) return 0;
   if (b.indexOf('gloves') === 0) return 1;
   if (b.indexOf('boots') === 0) return 2;
-  if (b === 'htorch') return 3; // たいまつだけ下段。篝火(torch)は設置系なので上段
-  if (b === 'lantern') return 4;
-  if (b === 'compass') return 5;
+  if (b === 'lantern') return 3;
+  if (b === 'compass') return 4;
+  var mats = ['wood', 'stone', 'copperOre', 'ironOre', 'crystal', 'goldOre', 'copperIngot', 'ironIngot', 'goldIngot', 'water', 'mushroom', 'mushroomP', 'mushroomY', 'mushroomB', 'jelly', 'redJelly', 'yellowJelly', 'blueJelly'];
+  var mi = mats.indexOf(b);
+  if (mi >= 0) return 10 + mi;
   return -1;
 }
 function refreshHotbar() {
