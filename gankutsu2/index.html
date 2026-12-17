@@ -5745,7 +5745,7 @@ function update(dt) {
     if (s.kind === 'goblin') { updateGoblin(s, dt); continue; }
     // 狙いは「自分から一番近い対象」：プレイヤー・仲間・壊れていない4施設（製錬炉・作業台・焚き火・共有ボックス）・篝火（巌窟2）。
     // 気絶中のキャラは狙われない（対象から外す）。催眠で眠っているキャラは通常通り狙われる
-    var target = null, td = 1e18, targetFac = null, targetTorch = null, targetCactus = null;
+    var target = null, td = 1e18, targetFac = null, targetTorch = null, targetCactus = null, targetFence = null;
     if (!p.down) { target = p; td = dist2(s.x, s.y, p.x, p.y); }
     companions.forEach(function (c) { if (c.down || c.out) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; targetTorch = null; targetCactus = null; } });
     facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; targetTorch = null; targetCactus = null; } });
@@ -5753,15 +5753,20 @@ function update(dt) {
     torches.forEach(function (tc) { var tcd = dist2(s.x, s.y, tc.x, tc.y); if (tcd < td) { td = tcd; target = tc; targetFac = null; targetTorch = tc; targetCactus = null; } }); // 巌窟2: 篝火も狙う
     cacti.forEach(function (cc) { var ccd = dist2(s.x, s.y, cc.x, cc.y); if (ccd < td) { td = ccd; target = cc; targetFac = null; targetTorch = null; targetCactus = cc; } }); // 巌窟2: 近くのサボテンも噛む（夜は下でコア優先に上書き）
     var nearT = target, nearTd = td, nearFac = targetFac, nearTorch = targetTorch, nearCactus = targetCactus; // 標的切り替え判定用：この時点の「一番近い対象」
-    /* 巌窟2 コア防衛: 夜の優先順位は 1) 近く（2マス以内）のプレイヤー・仲間 2) コア。
-       柵・施設・篝火は進路を塞いでいる時だけ噛む（下の blocker 判定）。昼は上の一番近い対象のまま */
+    /* 巌窟2 コア防衛: 夜の優先順位は 1) 近く（2マス以内）のプレイヤー・仲間
+       2) 近く（3マス以内）の防護柵・篝火（2026-12-18: 回り道があっても壊しに来る） 3) コア。
+       施設は進路を塞いでいる時だけ噛む（下の blocker 判定）。昼は上の一番近い対象のまま */
     var targetCore = null;
     if (isNight()) {
       var nearEnt = null, nearEntD = 80 * 80 + 1; // 2マス以内（ちょうど2マスも含む）
       if (!p.down) { var pd0 = dist2(s.x, s.y, p.x, p.y); if (pd0 < nearEntD) { nearEnt = p; nearEntD = pd0; } }
       companions.forEach(function (c) { if (c.down || c.out) return; var cd0 = dist2(s.x, s.y, c.x, c.y); if (cd0 < nearEntD) { nearEnt = c; nearEntD = cd0; } });
       if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (e.down) return; var rd0 = dist2(s.x, s.y, e.x, e.y); if (rd0 < nearEntD) { nearEnt = e; nearEntD = rd0; } });
+      var nearObj = null, nearObjD = 120 * 120 + 1, nearObjTorch = null, nearObjFence = null; // 3マス以内の柵・篝火
+      fences.forEach(function (fn) { var fd0 = dist2(s.x, s.y, fn.x, fn.y); if (fd0 < nearObjD) { nearObj = fn; nearObjD = fd0; nearObjFence = fn; nearObjTorch = null; } });
+      torches.forEach(function (tc) { var td0 = dist2(s.x, s.y, tc.x, tc.y); if (td0 < nearObjD) { nearObj = tc; nearObjD = td0; nearObjTorch = tc; nearObjFence = null; } });
       if (nearEnt) { target = nearEnt; td = nearEntD; targetFac = null; targetTorch = null; targetCactus = null; }
+      else if (nearObj) { target = nearObj; td = nearObjD; targetFac = null; targetTorch = nearObjTorch; targetCactus = null; targetFence = nearObjFence; }
       else {
         var coreF = facByType('core');
         if (coreF && !coreF.broken) {
@@ -5817,7 +5822,7 @@ function update(dt) {
     if (persistent && !s.lockT && target && !isNight() && td < 600 * 600) s.lockT = target; // 索敵範囲内で目をつけた→執念開始（巌窟2: 夜はコア優先なので執念しない）
     if (target && s.aggroT > 0) {
       if ((s.kind === 'blue' || s.elite) && s.wanderX >= 0) { s.wanderX = -1; s.wanderY = -1; s.wanderRest = rnd(BLUE_WANDER_REST_MIN, BLUE_WANDER_REST_MAX); } // 追跡開始：気まぐれ移動は即中断
-      var stopR = (targetFac || targetTorch || targetCore || targetCactus) ? 24 : 14;
+      var stopR = (targetFac || targetTorch || targetCore || targetCactus || targetFence) ? 24 : 14;
       var hop = Math.sin(s.hopT * 5.2) > 0.25;
       var blueBlock = null; // 青スライムが進路を塞がれている障害物（このフレームで移動できなかった場合に記録）
       var facBlock = null; // 塞いでいる壊せる施設（壊して通過する。コアだけ回り込む）
@@ -5928,6 +5933,9 @@ function update(dt) {
         } else if (targetFac) {
           // 施設に接したら、人と同じ攻撃力で施設を攻撃する（壁タイル・木ブロック越しは当たらない）
           if (td < (s.r + 27) * (s.r + 27) && !losBlocked(s.x, s.y, targetFac.x, targetFac.y)) { s.atkCd = 1.0; damageFacility(targetFac, s.atk || 8); }
+        } else if (targetFence) {
+          // 防護柵に接したら1秒に1回噛む（攻撃力分）
+          if (td < (s.r + 27) * (s.r + 27)) { s.atkCd = 1.0; damageFence(targetFence, s.atk || 8); } // 柵自体が losBlocked の対象なので見通し判定はしない
         } else if (targetTorch) {
           // 篝火に接したら1秒に1回殴る（雑魚2撃・強敵1撃。巌窟2）
           if (td < (s.r + 27) * (s.r + 27) && !losBlocked(s.x, s.y, targetTorch.x, targetTorch.y)) { s.atkCd = 1.0; damageTorchBySlime(targetTorch, s); }
