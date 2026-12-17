@@ -2761,8 +2761,9 @@ var HOTBAR_ORDER = (function () {
   var enh = function (base) { var r = []; for (var i = 7; i >= 1; i--) r.push(base + '_' + i); r.push(base); return r; };
   var o = ['pick4', 'pick3', 'pick2', 'pick1']
     .concat(enh('sword3'), ['sword2', 'sword1'])
+    .concat(['bomb', 'bombBig', 'bombCry', 'trap', 'bow', 'seedGreen', 'seedBlue', 'seedRed'])
     .concat(['meat', 'grilledMush', 'stew', 'grilledMeat'])
-    .concat(['htorch', 'torch', 'bomb', 'bombBig', 'bombCry', 'fence1', 'fence2', 'fence3', 'trap'])
+    .concat(['htorch', 'torch', 'fence1', 'fence2', 'fence3'])
     .concat(['wood', 'stone', 'copperOre', 'ironOre', 'crystal', 'copperIngot', 'ironIngot', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'mushroomY', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly'])
     .concat(['lantern', 'compass'], enh('gloves3'), ['gloves2', 'gloves1'], enh('boots3'), ['boots2', 'boots1'])
     .concat(['artifact', 'gold']); // 2026-12-10 ユーザー指定：素材は篝火・爆弾の後、ランタン・方位磁石・グローブ・靴・貴重品は後ろ
@@ -11604,7 +11605,7 @@ function buildRouletteOverlay() {
   bStop.style.fontSize = '20px'; bStop.style.fontWeight = '900'; bStop.style.padding = '14px 42px'; bStop.style.marginTop = '6px';
   bStop.style.borderRadius = '14px'; bStop.style.border = 'none'; bStop.style.cursor = 'pointer';
   bStop.style.background = 'linear-gradient(#ffd94d,#f0a62c)'; bStop.style.color = '#4a2f00';
-  bStop.addEventListener('click', function () { roulettePressStop(); });
+  bStop.addEventListener('pointerdown', function (e) { e.preventDefault(); roulettePressStop(); }); // click だと指のズレや他指タッチで発火しないことがあるため pointerdown で受ける
   var wait = document.createElement('div');
   wait.style.fontSize = '15px'; wait.style.fontWeight = '700'; wait.style.color = '#bdb2dd'; wait.style.marginTop = '14px'; wait.style.textAlign = 'center';
   wrap.appendChild(title); wrap.appendChild(sub); wrap.appendChild(cvs); wrap.appendChild(result); wrap.appendChild(bStop); wrap.appendChild(wait);
@@ -11696,6 +11697,7 @@ function showRouletteOverlay(rs) {
   rouletteEls.result.textContent = '';
   var mine = rs.opener === myUidKey();
   rouletteEls.bStop.style.display = mine ? '' : 'none';
+  rouletteEls.bStop.textContent = '🛑 ストップ'; rouletteEls.bStop.style.opacity = '1';
   var opName = mine ? '' : ((NET.players[rs.opener] && NET.players[rs.opener].name) || '誰か');
   rouletteEls.wait.textContent = mine ? '' : (opName + ' さんが止めるのを待っています…');
   rouletteEls.wrap.style.display = 'flex';
@@ -11705,8 +11707,8 @@ function showRouletteOverlay(rs) {
 function roulettePressStop() {
   var rs = rouletteState; if (!rs || rs.stopT) return;
   if (rs.opener !== myUidKey()) return; // 押せるのは開けた本人だけ
-  if (typeof SE !== 'undefined' && SE.rouletteButton) SE.rouletteButton(); // 「ガチャン」は押した本人の画面でだけ鳴らす（自動停止では鳴らさない）
-  if (NET.mode === 'guest') { netReq({ t: 'rouletteStop' }); return; } // 停止時刻はホストが決める
+  if (typeof SE !== 'undefined' && SE.register) SE.register(); // レジ音「ジャキーン」は押した本人の画面でだけ鳴らす（自動停止では鳴らさない）
+  if (NET.mode === 'guest') { rs.stopReqAt = Date.now(); if (rouletteEls) { rouletteEls.bStop.textContent = '停止中…'; rouletteEls.bStop.style.opacity = '0.6'; } netReq({ t: 'rouletteStop' }); return; } // 停止時刻はホストが決める。届かなければ rouletteTick が再送する
   netRouletteStopNow();
 }
 /* 停止時刻を確定する（権威）。停止時刻に加えて減速時間もここでランダムに決め（目押し対策）、
@@ -11723,6 +11725,8 @@ function rouletteTick() {
   var now = Date.now();
   // ゲスト：ホストの停止時刻と減速時間が届いたら取り込む（同じパラメータで同じ位置に止まる）
   if (NET.mode === 'guest' && !rs.stopT && NET.meta && NET.meta.rouStop && NET.meta.rouStop.id === rs.id) { rs.stopT = NET.meta.rouStop.t; if (NET.meta.rouStop.d) rs.decelMs = NET.meta.rouStop.d; }
+  // ゲストがストップを押したのにホストの停止が届かない間は、0.8秒ごとに再送する（要求の取りこぼし対策）
+  if (NET.mode === 'guest' && !rs.stopT && rs.stopReqAt && now - rs.stopReqAt > 800) { rs.stopReqAt = now; netReq({ t: 'rouletteStop' }); }
   // 保険：開けた人が20秒止めなかったら権威が自動で止める
   if (!rs.stopT && NET.mode !== 'guest' && now - rs.t0 > 20000) netRouletteStopNow();
   drawRouletteWheel(rs, now);
