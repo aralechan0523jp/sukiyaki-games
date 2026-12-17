@@ -1169,3 +1169,57 @@ body.dark .token-count{color:#9ca3af}
 .token-ad-btn{background:var(--theme);color:var(--theme-on);border:none;box-shadow:none}
 .token-plan-btn{background:transparent;color:var(--theme-text);border:1px solid var(--theme-border);box-shadow:none}
 body.dark .token-plan-btn{background:transparent;color:var(--theme-bright);border:1px solid var(--theme-border)}
+
+/* 予約開始時刻UI: 日付チップ＋ミニカレンダー＋大きな時刻 */
+.reserve-at-box{margin-top:10px}
+.reserve-at-label{display:block;font-size:13px;color:#444;margin:0 0 6px}
+body.dark .reserve-at-label{color:#ccc}
+.reserve-date-chips{display:flex;flex-wrap:wrap;gap:8px}
+button.reserve-date-chip{width:auto;margin:0;padding:7px 14px;font-size:14px;font-weight:700;border-radius:999px;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
+button.reserve-date-chip.on{background:var(--theme);color:var(--theme-on)}
+body.dark button.reserve-date-chip{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
+body.dark button.reserve-date-chip.on{background:var(--theme);color:var(--theme-on)}
+.reserve-cal{margin-top:10px}
+.reserve-cal.hidden{display:none}
+.reserve-cal-head{display:flex;align-items:center;justify-content:space-between}
+.reserve-cal-title{font-size:16px;font-weight:800}
+button.reserve-cal-nav{width:36px;height:36px;margin:0;padding:0;font-size:20px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:transparent;color:var(--theme-text)}
+body.dark button.reserve-cal-nav{background:transparent;color:var(--theme-bright)}
+button.reserve-cal-nav:disabled{opacity:.25}
+.reserve-cal-week,.reserve-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.reserve-cal-week span{font-size:12px;color:#6b7280;padding:4px 0}
+.reserve-cal-week .sun{color:#38bdf8}
+.reserve-cal-week .sat{color:#ec4899}
+body.dark .reserve-cal-week span{color:#9ca3af}
+body.dark .reserve-cal-week .sun{color:#38bdf8}
+body.dark .reserve-cal-week .sat{color:#f472b6}
+button.reserve-cal-day{width:38px;height:38px;margin:1px auto;padding:0;font-size:15px;border-radius:50%;border:2px solid transparent;box-shadow:none;background:transparent;color:inherit}
+body.dark button.reserve-cal-day{background:transparent;color:#f5f5f5}
+button.reserve-cal-day.sun{color:#0284c7}
+button.reserve-cal-day.sat{color:#db2777}
+body.dark button.reserve-cal-day.sun{color:#38bdf8}
+body.dark button.reserve-cal-day.sat{color:#f472b6}
+button.reserve-cal-day.today{border-color:var(--theme);color:var(--theme-text);font-weight:800}
+body.dark button.reserve-cal-day.today{color:var(--theme-bright)}
+button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on);font-weight:800}
+body.dark button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on)}
+button.reserve-cal-day.past{opacity:.3}
+.reserve-time-input{width:100%;margin-top:8px;padding:2px 8px;font-size:46px;font-weight:800;text-align:center;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:inherit;font-variant-numeric:tabular-nums}
+body.dark .reserve-time-input{background:transparent;color:#f5f5f5}
+.reserve-time-input:focus{outline:none;border-color:var(--theme-pale-border)}
+.reserve-time-input.invalid{border-color:#dc2626;color:#b91c1c}
+body.dark .reserve-time-input.invalid{border-color:#f87171;color:#fca5a5}
+.reserve-time-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:340px;margin:2px auto 0;text-align:center}
+.reserve-step-label{grid-column:span 2;font-size:12px;color:#6b7280}
+body.dark .reserve-step-label{color:#9ca3af}
+button.reserve-step-btn{width:48px;height:48px;margin:0 auto;padding:0;font-size:22px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
+body.dark button.reserve-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
+.reserve-at-summary{margin:8px 0 0;text-align:center;font-size:14px;font-weight:700;color:var(--theme-text)}
+body.dark .reserve-at-summary{color:var(--theme-bright)}
+.reserve-at-summary.past{color:#b91c1c}
+body.dark .reserve-at-summary.past{color:#fca5a5}
+@media (max-height:500px){
+  .reserve-time-input{font-size:34px}
+  button.reserve-cal-day{width:32px;height:32px;font-size:13px}
+  button.reserve-step-btn{width:40px;height:40px}
+}

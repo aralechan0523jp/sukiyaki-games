@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.53";
+const APP_VERSION = "1.00.54";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -1389,7 +1389,18 @@ async function playEndSound() {
 /* 時間到達時の背景点滅（中身はそのまま見える）。点滅の開始と同時に音も鳴らす */
 let flashSoundTimer = null;
 let flashDismissed = false;
+let flashDismissedAt = null; // 終了音をタップで止めた時刻（自動進行を15秒後に早める判定用）
 let flashSoundGen = 0; // 止めた後に遅れて鳴り始める競合を防ぐ世代番号
+/* 終了後の自動進行の締切: 通常は終了時刻+待ち時間。
+   終了音をタップで止めたら、止めた時刻+15秒と通常の締切の早い方にする
+   （残り15秒未満で止めた場合は通常の締切のまま延びない）。
+   止めた時刻が終了時刻より大きく前なら、前の回の記録として無視する。 */
+function overdueDeadlineMs(endMs, waitMs) {
+  const deadline = endMs + waitMs;
+  if (!flashDismissed || !flashDismissedAt) return deadline;
+  if (flashDismissedAt < endMs - 1000) return deadline;
+  return Math.min(deadline, flashDismissedAt + 15000);
+}
 /* 終了音1回分の長さ（秒） */
 function soundDurationSec(kind) {
   const seq = SOUND_SEQS[kind];
@@ -1449,6 +1460,7 @@ document.addEventListener("pointerdown", () => {
   if (document.body.classList.contains("flashing")
       || (endAudioEl && endAudioEl.loop && !endAudioEl.paused)) {
     flashDismissed = true;
+    flashDismissedAt = Date.now();
     stopFlash();
   }
 });
@@ -1565,7 +1577,7 @@ function renderTimer() {
   $("timer-status").textContent =
     s.status === "paused" ? `停止中（これまで ${s.pause_count} 回）`
     : remaining > 0 ? ""
-    : "目標時間に到達しました。3分超過で自動で休憩に入ります。";
+    : "目標時間に到達しました。1分超過で自動で休憩に入ります。";
 
   const cyc = loadCycle();
   $("cycle-info").textContent = cyc
@@ -1573,7 +1585,7 @@ function renderTimer() {
     : "";
   $("btn-finish").textContent = cyc ? `${cyc.setIndex}セット目終了` : "完了する";
   // 到達したらボタンを押すまで画面を点滅させる（一時停止中は除く）
-  if (remaining > 0) flashDismissed = false;
+  if (remaining > 0) { flashDismissed = false; flashDismissedAt = null; }
   if (remaining <= 0 && s.status === "running") { startFlash(); scheduleAutoAdvance("btn-finish"); maybeAutoFinishOverdueTimer(s, remaining); }
   else if (s.status !== "running") stopFlash();
   // 画面を暗くしない仕組み（Wake Lock）が外れていたら取り直す
@@ -2327,18 +2339,20 @@ $("btn-resume").addEventListener("click", async () => {
   sendHeartbeat();
 });
 
-/* タイマー終了から3分超過したら、自動で終了して休憩へ進む。
+/* タイマー終了から1分超過したら、自動で終了して休憩へ進む。
+   終了音をタップで止めたら、止めた時点から15秒で進む（overdueDeadlineMs）。
    renderTimer（500ms間隔）と画面復帰時に判定するので、裏・スリープで
    タイマーが止まっていても、戻ってきた時点で超過していればその場で進む。
    「自動で進む」ONのときは従来どおり5秒で進むので、こちらは発火しない。
    終了処理が失敗した場合は30秒あけて再試行する（連打防止）。 */
-const TIMER_OVERDUE_AUTO_SEC = 3 * 60;
+const TIMER_OVERDUE_AUTO_SEC = 60;
 let timerOverdueFiredFor = null; // 自動終了を試みたセッションID（二重発火防止）
 let timerOverdueLastTryAt = 0;
 let timerOverdueAutoPending = false; // 自動終了で進んだら、休憩入り後にトーストを出す
 function maybeAutoFinishOverdueTimer(s, remaining) {
   if (!s || s.status !== "running") return; // 一時停止中は対象外
-  if (remaining > -TIMER_OVERDUE_AUTO_SEC) return;
+  const endMs = Date.now() + remaining * 1000;
+  if (Date.now() < overdueDeadlineMs(endMs, TIMER_OVERDUE_AUTO_SEC * 1000)) return;
   if (timerOverdueFiredFor === s.id && Date.now() - timerOverdueLastTryAt < 30000) return;
   if ((autoAdvanceOn() && !autoAdvanceSuppressed) || autoAdvanceTimer) return; // 5秒の自動進行に任せる
   if (manualStartCheckPending) return;
@@ -2348,7 +2362,7 @@ function maybeAutoFinishOverdueTimer(s, remaining) {
   timerOverdueAutoPending = true;
   $("btn-finish").click();
 }
-/* 裏・スリープから戻ってきたら、タイマー画面を描き直して3分超過を判定する */
+/* 裏・スリープから戻ってきたら、タイマー画面を描き直して1分超過を判定する */
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && currentSession) renderTimer();
 });
@@ -2370,13 +2384,13 @@ $("btn-finish").addEventListener("click", async () => {
     // サイクル: 最終セットの後は長休憩、それ以外は通常休憩へ
     const isLong = cyc.setIndex >= (cyc.totalSets || 4);
     startBreak(isLong ? cyc.longBreak : (cyc.breakMin || 5), isLong, cyc, finishedSessionId);
-    if (overdueAuto) showToast("3分超過したため自動で休憩に入りました");
+    if (overdueAuto) showToast("自動で休憩に入りました");
     await loadPerformer();
     return;
   }
   $("timer-idle").classList.remove("hidden");
   $("timer-active").classList.add("hidden");
-  if (overdueAuto) showToast("3分超過したため自動で終了しました");
+  if (overdueAuto) showToast("自動で終了しました");
   await loadPerformer();
 });
 
@@ -2410,8 +2424,9 @@ $("btn-abandon").addEventListener("click", async () => {
 /* ---------- サボらん人: 休憩（サイクル用、端末側タイマー） ---------- */
 
 let breakTimer = null;
-/* 間休憩が終わって3分超過したら、次のセットを自動で開始する（長休憩は対象外） */
-const BREAK_OVERDUE_AUTO_MS = 3 * 60000;
+/* 間休憩が終わって1分超過したら、次のセットを自動で開始する（長休憩は対象外）。
+   終了音をタップで止めたら、止めた時点から15秒で開始する（overdueDeadlineMs）。 */
+const BREAK_OVERDUE_AUTO_MS = 60000;
 let breakOverdueFiredFor = null; // 自動開始済みの休憩終了時刻（二重発火防止）
 let breakOverdueAutoPending = false; // 自動開始で次へ進んだら、開始後にトーストを出す
 
@@ -2496,25 +2511,27 @@ function renderBreak() {
   if (remaining <= 0) {
     $("break-status").textContent = cyc.breakIsLong
       ? "休憩が終わりました。ボタンを押して次へ進んでください。"
-      : "休憩が終わりました。3分超過で自動で開始します。";
+      : "休憩が終わりました。1分超過で自動で開始します。";
     markBreakEnded();
     startFlash();
     scheduleAutoAdvance("btn-break-next");
     maybeAutoStartOverdueBreak(cyc);
   } else {
     flashDismissed = false;
+    flashDismissedAt = null;
     $("break-status").textContent = "";
   }
 }
 
-/* 間休憩の終了から3分超過していたら、次のセットを自動で開始する。
+/* 間休憩の終了から1分超過していたら、次のセットを自動で開始する。
+   終了音を止めた場合は止めた時点から15秒で開始する。
    renderBreak（500ms間隔）と画面復帰時に判定するので、裏・スリープで
    タイマーが止まっていても、戻ってきた時点で超過していればその場で始まる。
    「自動で進む」ONのときは従来どおり5秒で進むので、こちらは発火しない。 */
 function maybeAutoStartOverdueBreak(cyc) {
   if (!cyc || cyc.phase !== "break" || cyc.breakIsLong) return;
   if (!Number.isFinite(cyc.breakEndsAt)) return;
-  if (Date.now() < cyc.breakEndsAt + BREAK_OVERDUE_AUTO_MS) return;
+  if (Date.now() < overdueDeadlineMs(cyc.breakEndsAt, BREAK_OVERDUE_AUTO_MS)) return;
   if (breakOverdueFiredFor === cyc.breakEndsAt) return;
   if (autoAdvanceOn() || autoAdvanceTimer) return; // 5秒の自動進行に任せる
   if (manualStartCheckPending || currentSession) return;
@@ -2523,7 +2540,7 @@ function maybeAutoStartOverdueBreak(cyc) {
   breakOverdueAutoPending = true;
   $("btn-break-next").click();
 }
-/* 裏・スリープから戻ってきたら、休憩画面を描き直して3分超過を判定する */
+/* 裏・スリープから戻ってきたら、休憩画面を描き直して1分超過を判定する */
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   const cyc = loadCycle();
@@ -2568,7 +2585,7 @@ $("btn-break-next").addEventListener("click", async () => {
     $("timer-idle").classList.remove("hidden");
     return;
   }
-  if (overdueAuto) showToast("休憩を3分超過したため自動で開始しました");
+  if (overdueAuto) showToast("自動で開始しました");
 });
 
 $("btn-break-repeat").addEventListener("click", async () => {
@@ -4251,10 +4268,6 @@ async function fetchCycleStateEndMs(targetId) {
     return null;
   }
 }
-function toLocalInputValue(d) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 /* みまもり側は、選択中の相手のサーバー予約なら誰が作ったものでも
    キャンセル不可でも編集・キャンセル可（相手が自分で作った分も含む）。
    サボらん側はキャンセル可の予約だけ（編集は自分が作った予約のみ、
@@ -4320,8 +4333,164 @@ $("reserve-cancelable").addEventListener("click", () => {
 function defaultReserveAt() {
   const d = new Date(Date.now() + 30 * 60000);
   d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
-  return toLocalInputValue(d);
+  return d;
 }
+/* 予約開始時刻UI: 日付チップ＋ミニカレンダー＋大きな時刻（数字入力可）。
+   reserveAtDate が選択中の日時（秒は0）。 */
+let reserveAtDate = defaultReserveAt();
+let reserveCalOpen = false;
+let reserveCalYear = reserveAtDate.getFullYear();
+let reserveCalMonth = reserveAtDate.getMonth();
+let reserveTimeInvalid = false;
+const RESERVE_WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+function reservePad2(n) { return String(n).padStart(2, "0"); }
+function reserveSameDay(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+function reserveAddDays(d, days) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days,
+    d.getHours(), d.getMinutes(), 0, 0);
+  return x;
+}
+/* 数字入力のパース: "1530"→15:30、"930"→9:30、"15:30"も可。無効なら null */
+function parseReserveTimeInput(raw) {
+  const s = String(raw || "").trim();
+  let h, m;
+  const colon = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (colon) { h = Number(colon[1]); m = Number(colon[2]); }
+  else if (/^\d{3,4}$/.test(s)) {
+    h = Number(s.slice(0, s.length - 2));
+    m = Number(s.slice(-2));
+  } else return null;
+  if (h > 23 || m > 59) return null;
+  return { h, m };
+}
+function renderReserveAt() {
+  const box = $("reserve-at-box");
+  if (!box) return;
+  const today = new Date();
+  const chipDays = [
+    { label: "今日", date: reserveAddDays(today, 0) },
+    { label: "明日", date: reserveAddDays(today, 1) },
+    { label: "明後日", date: reserveAddDays(today, 2) },
+  ];
+  const inChips = chipDays.some((c) => reserveSameDay(c.date, reserveAtDate));
+  $("reserve-date-chips").innerHTML = chipDays.map((c, i) =>
+    `<button type="button" class="reserve-date-chip${reserveSameDay(c.date, reserveAtDate) ? " on" : ""}" data-reserve-chip="${i}">${c.label} ${c.date.getMonth() + 1}/${c.date.getDate()}</button>`
+  ).join("") +
+    `<button type="button" class="reserve-date-chip${inChips ? "" : " on"}" id="reserve-chip-more" aria-expanded="${reserveCalOpen}">もっと先 ›</button>`;
+  $("reserve-date-chips").querySelectorAll("[data-reserve-chip]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const c = chipDays[Number(b.dataset.reserveChip)];
+      reserveAtDate = new Date(c.date.getFullYear(), c.date.getMonth(), c.date.getDate(),
+        reserveAtDate.getHours(), reserveAtDate.getMinutes(), 0, 0);
+      reserveCalOpen = false;
+      reserveTimeInvalid = false;
+      renderReserveAt();
+    }));
+  $("reserve-chip-more").addEventListener("click", () => {
+    reserveCalOpen = !reserveCalOpen;
+    if (reserveCalOpen) {
+      reserveCalYear = reserveAtDate.getFullYear();
+      reserveCalMonth = reserveAtDate.getMonth();
+    }
+    renderReserveAt();
+  });
+  // ミニカレンダー
+  $("reserve-cal").classList.toggle("hidden", !reserveCalOpen);
+  if (reserveCalOpen) {
+    $("reserve-cal-title").textContent = `${reserveCalYear}年${reserveCalMonth + 1}月`;
+    const thisMonth = today.getFullYear() * 12 + today.getMonth();
+    $("reserve-cal-prev").disabled = reserveCalYear * 12 + reserveCalMonth <= thisMonth;
+    const first = new Date(reserveCalYear, reserveCalMonth, 1);
+    const daysInMonth = new Date(reserveCalYear, reserveCalMonth + 1, 0).getDate();
+    let html = "";
+    for (let i = 0; i < first.getDay(); i++) html += '<span class="reserve-cal-empty"></span>';
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(reserveCalYear, reserveCalMonth, day);
+      const past = d < new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const cls = ["reserve-cal-day",
+        d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : "",
+        reserveSameDay(d, today) ? "today" : "",
+        reserveSameDay(d, reserveAtDate) ? "on" : "",
+        past ? "past" : ""].filter(Boolean).join(" ");
+      html += `<button type="button" class="${cls}" data-reserve-cal-day="${day}"${past ? " disabled" : ""}>${day}</button>`;
+    }
+    $("reserve-cal-grid").innerHTML = html;
+    $("reserve-cal-grid").querySelectorAll("[data-reserve-cal-day]").forEach((b) =>
+      b.addEventListener("click", () => {
+        reserveAtDate = new Date(reserveCalYear, reserveCalMonth, Number(b.dataset.reserveCalDay),
+          reserveAtDate.getHours(), reserveAtDate.getMinutes(), 0, 0);
+        reserveTimeInvalid = false;
+        renderReserveAt();
+      }));
+  }
+  // 時刻表示（入力中は上書きしない）
+  const input = $("reserve-time-input");
+  if (document.activeElement !== input) {
+    input.value = `${reservePad2(reserveAtDate.getHours())}:${reservePad2(reserveAtDate.getMinutes())}`;
+  }
+  input.classList.toggle("invalid", reserveTimeInvalid);
+  const summary = $("reserve-at-summary");
+  summary.textContent =
+    `${reserveAtDate.getMonth() + 1}/${reserveAtDate.getDate()}（${RESERVE_WEEKDAYS[reserveAtDate.getDay()]}）` +
+    `${reservePad2(reserveAtDate.getHours())}:${reservePad2(reserveAtDate.getMinutes())} から`;
+  summary.classList.toggle("past", reserveAtDate.getTime() <= Date.now());
+}
+function setReserveAt(date) {
+  reserveAtDate = new Date(date.getFullYear(), date.getMonth(), date.getDate(),
+    date.getHours(), date.getMinutes(), 0, 0);
+  reserveCalOpen = false;
+  reserveCalYear = reserveAtDate.getFullYear();
+  reserveCalMonth = reserveAtDate.getMonth();
+  reserveTimeInvalid = false;
+  renderReserveAt();
+}
+function stepReserveAt(minutes) {
+  reserveAtDate = new Date(reserveAtDate.getTime() + minutes * 60000);
+  reserveAtDate.setSeconds(0, 0);
+  reserveTimeInvalid = false;
+  renderReserveAt();
+}
+$("reserve-hour-minus").addEventListener("click", () => stepReserveAt(-60));
+$("reserve-hour-plus").addEventListener("click", () => stepReserveAt(60));
+$("reserve-min-minus").addEventListener("click", () => stepReserveAt(-5));
+$("reserve-min-plus").addEventListener("click", () => stepReserveAt(5));
+$("reserve-cal-prev").addEventListener("click", () => {
+  reserveCalMonth--;
+  if (reserveCalMonth < 0) { reserveCalMonth = 11; reserveCalYear--; }
+  renderReserveAt();
+});
+$("reserve-cal-next").addEventListener("click", () => {
+  reserveCalMonth++;
+  if (reserveCalMonth > 11) { reserveCalMonth = 0; reserveCalYear++; }
+  renderReserveAt();
+});
+/* 時刻の数字入力: タップで全選択、1530 と打つと 15:30 になる */
+$("reserve-time-input").addEventListener("focus", (e) => e.target.select());
+$("reserve-time-input").addEventListener("input", (e) => {
+  const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+  e.target.value = digits.length >= 3
+    ? `${digits.slice(0, digits.length - 2)}:${digits.slice(-2)}` : digits;
+  reserveTimeInvalid = false;
+  e.target.classList.remove("invalid");
+});
+$("reserve-time-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") e.target.blur();
+});
+$("reserve-time-input").addEventListener("blur", (e) => {
+  const parsed = parseReserveTimeInput(e.target.value);
+  if (!parsed) {
+    reserveTimeInvalid = true;
+    e.target.classList.add("invalid");
+    return;
+  }
+  reserveTimeInvalid = false;
+  reserveAtDate = new Date(reserveAtDate.getFullYear(), reserveAtDate.getMonth(),
+    reserveAtDate.getDate(), parsed.h, parsed.m, 0, 0);
+  renderReserveAt();
+});
+renderReserveAt();
 /* フォームを開く。editId があればその予約を編集、なければ新規 */
 function openReserveForm(editId) {
   openReservePanel();
@@ -4332,7 +4501,7 @@ function openReserveForm(editId) {
     if (!r || !canEditReservation(r)) { renderReserveList(); return; }
     editingReserveId = r.id;
     editingReserveTargetId = r.performerId || "";
-    $("reserve-at").value = toLocalInputValue(new Date(r.at));
+    setReserveAt(new Date(r.at));
     fillReserveForm(r.settings || {});
     setReserveCancelToggle(r.cancelable);
     $("reserve-form-title").textContent = "予約を編集";
@@ -4340,7 +4509,7 @@ function openReserveForm(editId) {
   } else {
     editingReserveId = null;
     editingReserveTargetId = "";
-    $("reserve-at").value = defaultReserveAt();
+    setReserveAt(defaultReserveAt());
     setReserveCancelToggle(true); // 初期はオフ（キャンセル可）
     $("reserve-form-title").textContent = "新規予約";
     $("btn-reserve-add").textContent = "予約する";
@@ -4397,7 +4566,12 @@ async function createReservationRpc(targetId, atIso, config, excludeId) {
 }
 $("btn-reserve-add").addEventListener("click", async () => {
   $("reserve-error").textContent = "";
-  const at = new Date($("reserve-at").value);
+  if (reserveTimeInvalid) {
+    $("reserve-error").textContent = "開始時刻を正しく入力してください。";
+    $("reserve-time-input").focus();
+    return;
+  }
+  const at = new Date(reserveAtDate.getTime());
   if (!Number.isFinite(at.getTime())) {
     $("reserve-error").textContent = "開始時刻を選んでください。";
     return;

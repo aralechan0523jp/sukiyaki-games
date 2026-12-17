@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261217c">
+<link rel="stylesheet" href="style.css?v=20261217d">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -327,8 +327,32 @@
         <button type="button" id="btn-reserve-new">＋ 新規予約</button>
         <div id="reserve-form" class="hidden">
         <h2 id="reserve-form-title">新規予約</h2>
-        <label for="reserve-at">開始時刻</label>
-        <input id="reserve-at" type="datetime-local">
+        <div class="reserve-at-box" id="reserve-at-box">
+          <span class="reserve-at-label" id="reserve-at-label">開始時刻</span>
+          <div class="reserve-date-chips" id="reserve-date-chips" role="group" aria-label="開始日"></div>
+          <div class="reserve-cal hidden" id="reserve-cal">
+            <div class="reserve-cal-head">
+              <button type="button" class="reserve-cal-nav" id="reserve-cal-prev" aria-label="前の月">‹</button>
+              <span class="reserve-cal-title" id="reserve-cal-title"></span>
+              <button type="button" class="reserve-cal-nav" id="reserve-cal-next" aria-label="次の月">›</button>
+            </div>
+            <div class="reserve-cal-week" aria-hidden="true">
+              <span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span>
+            </div>
+            <div class="reserve-cal-grid" id="reserve-cal-grid"></div>
+          </div>
+          <input id="reserve-time-input" class="reserve-time-input" type="text" inputmode="numeric"
+                 autocomplete="off" aria-label="開始時刻（数字入力可）" maxlength="5">
+          <div class="reserve-time-steps">
+            <span class="reserve-step-label">時</span>
+            <span class="reserve-step-label">分</span>
+            <button type="button" class="reserve-step-btn" id="reserve-hour-minus" aria-label="1時間戻す">−</button>
+            <button type="button" class="reserve-step-btn" id="reserve-hour-plus" aria-label="1時間進める">＋</button>
+            <button type="button" class="reserve-step-btn" id="reserve-min-minus" aria-label="5分戻す">−</button>
+            <button type="button" class="reserve-step-btn" id="reserve-min-plus" aria-label="5分進める">＋</button>
+          </div>
+          <p class="reserve-at-summary" id="reserve-at-summary"></p>
+        </div>
         <div id="reserve-accent-row" class="accent-row reserve-accent-row" role="group" aria-label="タイマーの色">
           <button type="button" class="reserve-accent-dot" data-reserve-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
           <button type="button" class="reserve-accent-dot" data-reserve-accent="#f97316" style="--dot:#f97316" aria-label="オレンジ"></button>
@@ -572,6 +596,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261217c"></script>
+<script src="app.js?v=20261217d"></script>
 </body>
 </html>
