@@ -1174,8 +1174,8 @@ body.dark .token-plan-btn{background:transparent;color:var(--theme-bright);borde
 .reserve-at-box{margin-top:10px}
 .reserve-at-label{display:block;font-size:13px;color:#444;margin:0 0 6px}
 body.dark .reserve-at-label{color:#ccc}
-.reserve-date-chips{display:flex;flex-wrap:wrap;gap:8px}
-button.reserve-date-chip{width:auto;margin:0;padding:7px 14px;font-size:14px;font-weight:700;border-radius:999px;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
+.reserve-date-chips{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto}
+button.reserve-date-chip{flex:none;width:auto;margin:0;padding:4px 6px;font-size:9px;font-weight:700;border-radius:999px;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text);white-space:nowrap}
 button.reserve-date-chip.on{background:var(--theme);color:var(--theme-on)}
 body.dark button.reserve-date-chip{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
 body.dark button.reserve-date-chip.on{background:var(--theme);color:var(--theme-on)}
