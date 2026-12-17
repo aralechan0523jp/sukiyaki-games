@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.54";
+const APP_VERSION = "1.00.55";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -3664,6 +3664,7 @@ async function toggleWeekStart() {
   syncWeekStartNote();
   renderCalendar("perf");
   renderCalendar("sup");
+  renderReserveAt(); // 予約ミニカレンダーも週の始まりに合わせ直す
 }
 $("btn-week-start")?.addEventListener("click", toggleWeekStart);
 syncWeekStartNote();
@@ -4404,8 +4405,15 @@ function renderReserveAt() {
     $("reserve-cal-prev").disabled = reserveCalYear * 12 + reserveCalMonth <= thisMonth;
     const first = new Date(reserveCalYear, reserveCalMonth, 1);
     const daysInMonth = new Date(reserveCalYear, reserveCalMonth + 1, 0).getDate();
+    // 曜日見出しと配置は週の始まり設定（日曜／月曜）に合わせる
+    const startDow = weekStartDow();
+    $("reserve-cal-week").innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const dow = (startDow + i) % 7;
+      return `<span class="${dow === 0 ? "sun" : dow === 6 ? "sat" : ""}">${RESERVE_WEEKDAYS[dow]}</span>`;
+    }).join("");
+    const firstOffset = (first.getDay() - startDow + 7) % 7;
     let html = "";
-    for (let i = 0; i < first.getDay(); i++) html += '<span class="reserve-cal-empty"></span>';
+    for (let i = 0; i < firstOffset; i++) html += '<span class="reserve-cal-empty"></span>';
     for (let day = 1; day <= daysInMonth; day++) {
       const d = new Date(reserveCalYear, reserveCalMonth, day);
       const past = d < new Date(today.getFullYear(), today.getMonth(), today.getDate());
