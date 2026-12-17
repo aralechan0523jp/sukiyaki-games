@@ -2485,12 +2485,16 @@ function refreshHotbar() {
     d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
     var slotDrag = null;
     d.addEventListener('pointerdown', function (ev) {
-      ev.preventDefault();
-      try { d.setPointerCapture(ev.pointerId); } catch (err) {}
-      slotDrag = { y: ev.clientY, wasSel: selKey === e.key, dropped: false };
+      // preventDefault しない：横スワイプでアイテム欄をスクロールできるようにする（縦の上スワイプだけ捨てる判定）
+      slotDrag = null;
+      slotDrag = { x: ev.clientX, y: ev.clientY, wasSel: selKey === e.key, dropped: false };
     });
     d.addEventListener('pointermove', function (ev) {
-      // スロットから上へスワイプ（フリック）でそのアイテムを1個捨てる
+      // スロットから上へスワイプ（フリック）でそのアイテムを1個捨てる。縦方向が優勢な時だけ指を捕まえる（横はスクロール優先）
+      if (slotDrag && !slotDrag.captured && ev.clientY - slotDrag.y < -10 && Math.abs(ev.clientY - slotDrag.y) > Math.abs(ev.clientX - slotDrag.x)) {
+        slotDrag.captured = true;
+        try { d.setPointerCapture(ev.pointerId); } catch (err) {}
+      }
       if (slotDrag && !slotDrag.dropped && ev.clientY - slotDrag.y < -36) {
         slotDrag.dropped = true;
         if (!panelType && state === 'play' && player && !player.down && !(player.sleepT > 0)) { initAudio(); dropItemFromSlot(e.key); }
@@ -5303,8 +5307,9 @@ function update(dt) {
         fences.forEach(function (f) { var d = dist2(s.x, s.y, f.x, f.y); if (d < nearFenD) { nearFenD = d; nearFen = f; } });
         var nearTorch = null, nearTorchD = 80 * 80;
         torches.forEach(function (tc) { var d = dist2(s.x, s.y, tc.x, tc.y); if (d < nearTorchD) { nearTorchD = d; nearTorch = tc; } });
-        if (nearFen && (!nearTorch || nearFenD <= nearTorchD)) { s.atkCd = 1.0; damageFence(nearFen, s.atk || 8); }
-        else if (nearTorch) {
+        // 検知は2マス以内でも、噛むのは隣まで来た時だけ（離れた場所・壁越しに壊れないように）
+        if (nearFen && (!nearTorch || nearFenD <= nearTorchD) && nearFenD < (s.r + 27) * (s.r + 27)) { s.atkCd = 1.0; damageFence(nearFen, s.atk || 8); }
+        else if (nearTorch && nearTorchD < (s.r + 27) * (s.r + 27) && !losBlocked(s.x, s.y, nearTorch.x, nearTorch.y)) {
           s.atkCd = 1.0; nearTorch.hp -= (s.atk || 8);
           if (nearTorch.hp <= 0) { torches.splice(torches.indexOf(nearTorch), 1); spawnDrop(nearTorch.x, nearTorch.y, 'jelly', 1); spawnDrop(nearTorch.x, nearTorch.y, 'stone', 5); burst(nearTorch.x, nearTorch.y, '#ffb066', 8, 90); }
         }
