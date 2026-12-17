@@ -279,7 +279,7 @@
         🖐️／Eキー：施設メニューを開く・宝箱を開ける・水を汲む<br />
         アイテム選択：下のアイテム欄をタップ／数字キー<br /><br />
         <b>【拠点の施設】</b><br />
-        💎 コア：HP1000。夜はモンスターに狙われる。修理はできず、朝になるとHP全回復。強化すると明かりと回復が強くなる（夜は暗くなって開けない）<br />
+        💎 コア：HP1000。夜はモンスターに狙われる。修理はできず、朝になるとHP全回復。強化すると明かりと回復が強くなる。コアはずっと光っていて、焚き火が消えても消えない（夜はメニューは開けない）<br />
         🔨 作業台：道具や装備を作る<br />
         🔥 製錬炉：鉱石をインゴットに変える<br />
         🔥 焚き火：料理ができる<br />
@@ -2704,14 +2704,12 @@ function powerSparkle(x, y) {
   sparkleBurst(x, y, ['#b18cff', '#8b5cf6', '#d8c8ff', '#c4b0ff'], { n: 16, spMin: 25, spMax: 70, lifeMin: 0.9, lifeMax: 1.5, sizeMin: 2, sizeMax: 4.5, growMin: 3, growMax: 6 });
 }
 
-/* コアの光エフェクトA：焚き火がついている間（コアが光っている間）、階カラーの柔らかい光の粒が
+/* コアの光エフェクトA：コアはずっと光っているので、昼夜・焚き火の状態によらず階カラーの柔らかい光の粒が
    コアの周りをふわっと上昇する。見た目のみ・同期なし（各クライアントが自分の画面で発生させる）。
    粒は mote フラグ付きパーティクルで、更新側は減速させず横揺れだけ、描画側は円＋低アルファで柔らかく描く */
 var coreMoteAcc = 0;
 function tickCoreMotes(dt) {
-  var og = (typeof offerGlowBoost !== 'undefined' && offerGlowBoost > 0) ? offerGlowBoost : 0;
-  if (!(fireFuel > 0 || og > 0)) { coreMoteAcc = 0; return; }
-  var cf = facByType('core');
+  var cf = facByType('core'); /* 巌窟2: コアは常時発光（焚き火が消えていても光の粒が出る） */
   if (!cf || cf.broken) { coreMoteAcc = 0; return; }
   var n = 0;
   for (var i = 0; i < particles.length; i++) if (particles[i].mote) n++;
@@ -3268,7 +3266,7 @@ function doHandAction() {
     downMate.revive.helpers[netSelfKey()] = Date.now();
     if (isGuestMode()) netReq({ t: 'reviveMate', i: companions.indexOf(downMate) });
     SE.craft();
-    toast('🖐️ ' + downMate.name + ' 復活中（15秒）', 2800);
+    toast('🖐️ ' + downMate.name + ' 復活中', 2800);
     return;
   }
   if (downMate && downMate.revive) {
@@ -3291,7 +3289,7 @@ function doHandAction() {
     sleepMate.wake = { t: 0, by: NET.mode === 'guest' ? NET.uid : 'host' };
     if (NET.mode === 'guest') netReq({ t: 'wakeMate', i: companions.indexOf(sleepMate) });
     SE.reviveStart(); // 2026-12-10：起こす開始音は蘇生開始音「プクプク」に変更（ユーザー指定）
-    toast('🖐️ ' + sleepMate.name + ' を起こし中（5秒）', 2400);
+    toast('🖐️ ' + sleepMate.name + ' を起こし中', 2400);
     return;
   }
   // 🖐️専用施設のメニュー（近くでは施設が優先）
@@ -3733,7 +3731,7 @@ function damageSlime(s, dmg, dir, volMul, by) {
       spawnDrop(s.x, s.y, 'jelly', 2);
       spawnDrop(s.x, s.y, rollMushroom(), irnd(1, 2));
       spawnDrop(s.x, s.y, 'meat', 1); // 肉は1個固定（2026-12-10 ユーザー指定）
-      toast('🏹 ゴブリン撃破！（60秒で復活）');
+      toast('🏹 ゴブリン撃破！');
     } else if (s.kind === 'mimic') {
       // ミミックはお宝モンスター：クリスタル1個は確定（幸せのメダル・ゼリー・キノコ・赤いゼリーは落とさない。2026-12-17 ユーザー指定）
       spawnDrop(s.x, s.y, 'crystal', 1);
@@ -4326,7 +4324,7 @@ function bombHurtPlayer(dmg) {
   SE.hurt();
   var hf = document.getElementById('hurtFlash'); if (hf) { hf.style.opacity = 1; setTimeout(function () { hf.style.opacity = 0; }, 130); }
   addFloater(player.x, player.y - 28, '-' + dmg, '#ff8a7a');
-  if (player.hp <= 0) startDownPlayer('💥 爆風で気絶！助けを待とう（60秒）');
+  if (player.hp <= 0) startDownPlayer('💥 爆風で気絶！助けを待とう');
 }
 /* 1回の爆発（中心 x,y／idx は連鎖の何発目か。音の音量と見た目の seed に使う） */
 function doBlast(x, y, idx, big, cry) {
@@ -4587,7 +4585,7 @@ function hurtPlayer(dmg) {
   var hf = document.getElementById('hurtFlash'); hf.style.opacity = 1;
   setTimeout(function () { hf.style.opacity = 0; }, 130);
   addFloater(player.x, player.y - 28, '-' + dmg, '#ff8a7a');
-  if (player.hp <= 0) startDownPlayer('😵 気絶！助けを待とう（60秒）');
+  if (player.hp <= 0) startDownPlayer('😵 気絶！助けを待とう');
   if (typeof netNoteSaveDamage === 'function') netNoteSaveDamage(); // セーブのカウントダウン判定用（被弾）
 }
 /* プレイヤーが気絶：60秒間、移動も行動もできない。仲間が近くで15秒かけて復活させてくれる */
@@ -4605,7 +4603,7 @@ function revivePlayer() {
   player.down = false; player.hp = 50; player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
   burst(player.x, player.y, '#7ee787', 16, 120); SE.reviveDone();
-  toast('🖐️ 復活した！（HP50）', 2800);
+  toast('🖐️ 復活した！', 2800);
 }
 /* 60秒以内に助けてもらえなかった：所持アイテムをその場に全部ドロップし、その階では復活しない（脱落）。
    体は倒れた場所に横たわったまま残り（player.down は true のまま）、本人の画面は観戦モード（netchunk 側）になる。
@@ -4665,7 +4663,7 @@ function respawnAtCore() {
   document.getElementById('fadeBlack').style.opacity = 0;
   updateRespawnHud(); refreshHotbar();
   burst(player.x, player.y, '#ffd94d', 20, 130); SE.reviveDone();
-  toast('💎 コアから復活した！（HP50）', 3000);
+  toast('💎 コアから復活した！', 3000);
 }
 /* ---------------- 宝箱・アーティファクト・階層 ---------------- */
 /* 開封済みの宝箱を叩く（👊）：木ブロックと同じ3ヒットで壊れる（選択中の道具を問わず1ヒット＝1ダメージ）。
@@ -4993,7 +4991,7 @@ function payHandPortion(cost) {
 }
 
 function openPanel(type) {
-  if (type === 'core' && isNight()) { toast('コアは暗くなっていて開けない'); return; } /* 巌窟2 */
+  if (type === 'core' && isNight()) { toast('夜はコアを開けない'); return; } /* 巌窟2: コアはずっと光っているが、夜はメニューを開けない */
   panelType = type;
   var wrap = document.getElementById('panelWrap');
   var title = document.getElementById('panelTitle');
@@ -5073,7 +5071,7 @@ function openPanel(type) {
         payCostPlus(repCost);
         if (!startRepairWork(facObj)) return;
         SE.craft();
-        toast('🔧 ' + facObj.label + ' を修復中（' + REPAIR_TIME + '秒）');
+        toast('🔧 ' + facObj.label + ' を修復中');
         refreshHotbar(); openPanel(type);
       }, !canAffordPlus(repCost));
     }
@@ -5106,7 +5104,7 @@ function openPanel(type) {
     body.appendChild(el(queueStatusHtml('craft')));
     var recipes = [
       { key: 'htorch', icon: itemIconHtml('htorch'), name: 'たいまつ', desc: '一定時間自分のまわりが明るくなる', cost: { wood: 1, stone: 4 }, show: true, done: false },
-      { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする（配置に1秒）', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
+      { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
       { key: 'pick1', icon: itemIconHtml('pick1'), name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
       { key: 'pick2', icon: itemIconHtml('pick2'), name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
       { key: 'sword1', icon: itemIconHtml('sword1'), name: '銅の剣', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
@@ -5210,7 +5208,7 @@ function openPanel(type) {
         payCostPlus({ wood: 1 });
         fireFac.relight = { t: 0 };
         SE.craft();
-        toast('🔥 再点火中（20秒）');
+        toast('🔥 再点火中');
         refreshHotbar(); openPanel('fire');
       }, !canAffordPlus({ wood: 1 }));
     }
@@ -5245,7 +5243,7 @@ function openPanel(type) {
   }
 
   if (type === 'core') {
-    body.appendChild(el('<div style="font-size:14px;line-height:1.7;">コアは岩窟の心臓（HP ' + (facObj ? Math.ceil(facObj.hp) : CORE_MAX_HP) + ' / ' + CORE_MAX_HP + '）。夜はモンスターがコアを狙ってくる。壊れたらゲームオーバー。修理はできず、朝にHP全回復する。強化すると明かりとそばの回復が強くなる。</div>')); /* 巌窟2 */
+    body.appendChild(el('<div style="font-size:14px;line-height:1.7;">コアは岩窟の心臓（HP ' + (facObj ? Math.ceil(facObj.hp) : CORE_MAX_HP) + ' / ' + CORE_MAX_HP + '）。夜はモンスターがコアを狙ってくる。壊れたらゲームオーバー。修理はできず、朝にHP全回復する。強化すると明かりとそばの回復が強くなる。コアはずっと光っていて、焚き火が消えても消えないけど、夜はメニューは開けない。</div>')); /* 巌窟2 */
     var medalN = countPlus('gold');
     if (medalN > 0) { /* 巌窟2: メダルを持っている時だけ献上欄を表示（入手経路削除済み。2026-12-17 ユーザー決定） */
       body.appendChild(el('<div class="psec">▼ 幸せのメダルの献上</div>'));
@@ -5257,14 +5255,14 @@ function openPanel(type) {
     coreUpHead.addEventListener('click', function () { coreUpSecOpen = !coreUpSecOpen; openPanel(type); });
     body.appendChild(coreUpHead);
     if (coreUpSecOpen) {
-    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回／10回（光の範囲 +' + (facObj ? (facObj.up || 0) * 15 : 0) + 'px／そばの回復 +' + (facObj ? ((facObj.up || 0) * 0.3).toFixed(1) : '0.0') + '/秒）' + (facObj && (facObj.up || 0) >= CORE_UP_MAX ? '（最大）' : '') + '</div>'));
+    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回／10回' + (facObj && (facObj.up || 0) >= CORE_UP_MAX ? '（最大）' : '') + '</div>'));
     if (facObj && facObj.upgrading) {
       var cuct = Math.floor(facObj.upgrading.t / UPGRADE_TIME * 100);
       body.appendChild(el('<div style="font-size:14px;line-height:1.7;">⬆️ <b>コアを強化中…</b></div>'));
       body.appendChild(el('<div id="coreProgOuter"><div id="coreProgFill" style="width:' + cuct + '%;background:linear-gradient(90deg,#e8a33d,#ffd94d);"></div></div>'));
       body.appendChild(el('<div style="font-size:13px;color:#bdb2dd;">進みぐあい ' + cuct + '%（あと約 ' + Math.ceil(UPGRADE_TIME - facObj.upgrading.t) + ' 秒）</div>'));
     } else if (facObj) {
-      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }) + '<br>光の範囲+15px／そばの回復+0.3/秒', '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }) || !facUpRoom(facObj, 'core'));
+      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }), '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }) || !facUpRoom(facObj, 'core'));
     }
     }
     // セーブして中断（オンラインのホストだけ）：コアのパネルから行う
@@ -6531,7 +6529,7 @@ function updateCompanions(dt) {
           c.state = 'idle'; c.target = null; c.wtarget = null; c.trappedBy = null;
           burst(c.x, c.y, '#ffd94d', 16, 120); SE.reviveDone();
           sayBubble(c, 'ただいま…！');
-          toast('💎 ' + c.name + ' がコアから復活した！（HP50）', 2800);
+          toast('💎 ' + c.name + ' がコアから復活した！', 2800);
           updateHUD();
         }
         return;
@@ -6544,7 +6542,7 @@ function updateCompanions(dt) {
         c.down = false; c.hp = 50; c.revive = null; c.state = 'idle'; c.target = null;
         burst(c.x, c.y, '#7ee787', 14, 110); SE.reviveDone();
         sayBubble(c, 'ありがとう！助かった…');
-        toast('🖐️ ' + c.name + ' を復活させた！（HP50）', 2600);
+        toast('🖐️ ' + c.name + ' を復活させた！', 2600);
         updateHUD();
         return;
       }
@@ -6987,15 +6985,6 @@ function speck(g, n, colors, smin, smax) {
    CRACK_URLS / WOODBLOCK_URL（data URL）を差し込む。未定義（1人用単体）なら従来の canvas 描画にフォールバック */
 var tileSpriteImgs = {}, crackImgs = [null, null, null], coreSpriteImgs = [], woodLogImg = null;
 var facSpriteImgs = {}, itemSpriteImgs = {}; // 施設スプライト（作業台・精錬炉・ボックス）とアイテムアイコン画像
-var coreDimCache = {};
-function dimCoreImg(i, img) { // 消火中のコア用：絵の不透明部分だけを暗くしたコピー（source-atop で背景は透過のまま）
-  if (coreDimCache[i]) return coreDimCache[i];
-  if (!img || !img.naturalWidth) return null;
-  var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-  var g = c.getContext('2d'); g.drawImage(img, 0, 0);
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(18,22,36,0.52)'; g.fillRect(0, 0, c.width, c.height);
-  coreDimCache[i] = c; return c;
-}
 var CORE_FLOOR_RGB = [[62, 159, 199], [170, 138, 222], [241, 147, 212], [159, 242, 149], [202, 63, 98], [105, 62, 199], [203, 102, 63], [157, 202, 63], [62, 196, 186], [203, 169, 69], [191, 41, 155], [235, 240, 255]]; // 項目15：階ごとのコアの光色（1階青・2階薄紫・3階薄ピンク・4階薄緑・5階赤・6階紫・7階オレンジ・8階黄緑・9階水色・10階黄・11階濃いピンク・12階白）
 function imgReady(im) { return !!(im && im.complete && im.naturalWidth > 0); }
 function loadGameSprites() {
@@ -8105,22 +8094,21 @@ function render() {
         ctx.beginPath(); ctx.moveTo(px - 13, py + 4); ctx.lineTo(px - 6, py - 8); ctx.lineTo(px + 2, py + 4); ctx.closePath(); ctx.fill();
       }
     } else if (f.type === 'core') {
-      // 焚き火が消えている間はコアも発光せず、くすんだ色で静止する（ただし献上演出中は強く光る）
-      var coreLit = (fireFuel > 0 || og > 0) && !isNight(); /* 巌窟2: 夜はコアが暗い */
+      // コアはずっと光っている。昼夜・焚き火の状態によらず明るい絵で静止する（2026-12-17 ユーザー決定）
       var coreIdx = Math.max(0, Math.min(11, (dungeonFloor || 1) - 1));
       var coreImg = coreSpriteImgs[coreIdx]; // 項目15：階ごとの色の絵
       if (imgReady(coreImg)) { // 項目15：地面から生えるクリスタル群の絵（画像が無い/読込前は従来の図形描画）
-        // ずっしり静止（脈動なし）・大きさは従来の2倍。消火中は「絵の部分だけ暗くした版」を使う（背景は透過のままなので四角く暗くならない）
-        var cimg = coreLit ? coreImg : (dimCoreImg(coreIdx, coreImg) || coreImg);
+        // ずっしり静止（脈動なし）・大きさは従来の2倍。常時発光なので明るい絵をそのまま使う
+        var cimg = coreImg;
         ctx.save(); ctx.translate(px, py + 14);
         var ch2 = 104, cw2 = ch2 * coreImg.naturalWidth / coreImg.naturalHeight;
         ctx.drawImage(cimg, -cw2 / 2, -ch2, cw2, ch2);
         ctx.restore();
       } else {
         ctx.save(); ctx.translate(px, py - 8);
-        ctx.fillStyle = coreLit ? '#37c8e8' : '#46525e';
+        ctx.fillStyle = '#37c8e8'; // 巌窟2: 常時発光
         ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(13, -4); ctx.lineTo(7, 18); ctx.lineTo(-7, 18); ctx.lineTo(-13, -4); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = coreLit ? '#a5f6ff' : '#5f7080';
+        ctx.fillStyle = '#a5f6ff';
         ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(6, -5); ctx.lineTo(0, 12); ctx.lineTo(-6, -5); ctx.closePath(); ctx.fill();
         ctx.restore();
         ctx.fillStyle = '#57489a'; ctx.fillRect(px - 14, py + 8, 28, 8);
@@ -8550,7 +8538,7 @@ function render() {
     lightCtx.beginPath(); lightCtx.arc(x, y, r, 0, 7); lightCtx.fill();
   }
   facilities.forEach(function (f) {
-    if (f.type === 'core' && (fireFuel > 0 || og > 0) && !isNight()) punch(f.x - ox, f.y - oy, (215 + coreLv * 26 + (f.up || 0) * 15 + Math.sin(gameTime * 2.2) * 9) * (1 + og * 1.15), 0.97); // コア強化で光の範囲が広がる
+    if (f.type === 'core') punch(f.x - ox, f.y - oy, (215 + coreLv * 26 + (f.up || 0) * 15 + Math.sin(gameTime * 2.2) * 9) * (1 + og * 1.15), 0.97); // 巌窟2: コアは常時発光。強化で光の範囲が広がる
     if (f.type === 'fire' && fireFuel > 0) punch(f.x - ox, f.y - oy, 128 + Math.sin(gameTime * 11) * 8, 0.92);
     if (f.type === 'exchange' || f.type === 'yorozuya') punch(f.x - ox, f.y - oy, 90 + Math.sin(gameTime * 3 + f.x) * 4, 0.9); /* 巌窟2: 店は篝火より少し弱めに光る（夜も） */
   });
@@ -8578,8 +8566,7 @@ function render() {
   ctx.globalCompositeOperation = 'lighter';
   facilities.forEach(function (f) {
     if (f.type !== 'core' && f.type !== 'fire') return;
-    if (fireFuel <= 0 && !(f.type === 'core' && og > 0)) return;
-    if (f.type === 'core' && isNight()) return; /* 巌窟2 */
+    if (f.type === 'fire' && fireFuel <= 0) return; // 巌窟2: コアのグローは焚き火が消えていても常時表示
     var r = f.type === 'core' ? 130 * (1 + og * 1.6) : 74;
     var g2 = ctx.createRadialGradient(f.x - ox, f.y - oy, 4, f.x - ox, f.y - oy, r);
     var coreRgb = CORE_FLOOR_RGB[Math.max(0, Math.min(11, (dungeonFloor || 1) - 1))]; // 項目15：コアの光の色も階の色に合わせる
@@ -10365,7 +10352,7 @@ function netProcessReq(q) {
       if (f4 && REBUILD_COST[q.ftype] && rc4 && !f4.broken && !f4.repairing && f4.hp < f4.maxhp && netVerifyBoxPay(q, rc4)) { // 巌窟2: コアは修理不可
         netDeductBox(q.boxCost);
         f4.repairing = { t: 0 };
-        netSendEvent(q.u, { type: 'toast', msg: '🔧 ' + f4.label + ' を修復中（3秒）' });
+        netSendEvent(q.u, { type: 'toast', msg: '🔧 ' + f4.label + ' を修復中' });
       } else {
         netRefundHand(q.u, q.cost, q.boxCost);
         netSendEvent(q.u, { type: 'toast', msg: '🔧 修復できず…材料は戻した' });
@@ -10420,7 +10407,7 @@ function netProcessReq(q) {
         netDeductBox(q.boxCost);
         fR2.relight = { t: 0 };
         toast('🔥 誰かが焚き火の再点火を始めた', 2000);
-        netSendEvent(q.u, { type: 'toast', msg: '🔥 再点火中（20秒）' });
+        netSendEvent(q.u, { type: 'toast', msg: '🔥 再点火中' });
       } else {
         netRefundHand(q.u, q.cost, q.boxCost);
         netSendEvent(q.u, { type: 'toast', msg: '🔥 再点火できず…材料は戻した' });
