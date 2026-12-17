@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.52";
+const APP_VERSION = "1.00.53";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -2934,8 +2934,10 @@ async function loadSupervisor() {
   // 自分のセッションは自分で承認できない（仕様）ので、進行中・承認待ちはペア相手の分だけ出す
   const partnerRows = rows.filter((s) => s.performer_id !== currentUser.id);
   // 休憩中の表示: 直近のサイクル記録に break_started があれば休憩中。
-  // break_ended が届いた後も、終了予定＋5分までは「開始待ち」として残す
-  // （短い休憩を見逃さないため。次セット開始で新しいセッションが最新になり消える）
+  // 予定どおり休憩が終わった場合は、終了予定＋5分までは「開始待ち」として残す
+  // （短い休憩を見逃さないため。次セット開始で新しいセッションが最新になり消える）。
+  // ただし終了予定より前に break_ended が届いた場合（サイクルをやめる／
+  // 長休憩終了／もう一度等で途中で終えた）は、もう休憩ではないので表示しない
   let breakRowsHtml = "";
   const shownBreak = new Set();
   const cycPending = partnerRows.filter((s) => ["pending_approval", "approved"].includes(s.status));
@@ -2964,8 +2966,14 @@ async function loadSupervisor() {
       const startAt = new Date(e.created_at).getTime();
       const endAt = Number.isFinite(mins) ? startAt + mins * 60000 : startAt;
       if (nowMs > endAt + 5 * 60000) continue; // 終了予定＋5分を過ぎたら古い情報として消す
-      const breakEnded = (lastBreakEvent[s.id] && lastBreakEvent[s.id].type === "break_ended")
-        || nowMs >= endAt;
+      const endedEvent = lastBreakEvent[s.id] && lastBreakEvent[s.id].type === "break_ended"
+        ? lastBreakEvent[s.id] : null;
+      const endedAt = endedEvent ? new Date(endedEvent.created_at).getTime() : null;
+      // 終了予定より前に終わらせた（途中でやめた）ら表示しない。
+      // 予定どおりの終了は端末側タイマーとサーバー記録の時刻差で数秒ずれるため、
+      // 終了予定の10秒前までに届いたものだけを「途中でやめた」とみなす
+      if (endedAt !== null && endedAt >= startAt && endedAt < endAt - 10000) continue;
+      const breakEnded = endedEvent !== null || nowMs >= endAt;
       const breakLabel = breakEnded
         ? (isLongBreak ? "長休憩終了" : "休憩終了・開始待ち")
         : (isLongBreak ? "長休憩中" : "休憩中");
