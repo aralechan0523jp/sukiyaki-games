@@ -292,6 +292,7 @@
         📦 共有ボックス：みんなで使う倉庫<br />
         🍄 菜園：🖐️で植えて水をやると育つ。育ったら🖐️で収穫<br />
         🌵 サボテン：万屋で種を買って地面に植えると、昼は芽のまま、夜に育って戦ってくれる（緑＝剣・青＝弓・赤＝火吹き）。朝になると枯れて消える<br />
+        🗝️ 宝箱：マップに7個。キノコ・ミミック・催眠ガス・ゼリー・樽爆弾・空っぽ・サボテンの種（緑・青・赤のどれか）が1個ずつ入っている<br />
         🪙 換金所・🏮 万屋：マップのどこかに1つずつあって、朝ごとに場所が変わる。換金所で売れるのは手持ちアイテムだけで、共有ボックスの中身は売れない。万屋ではゴールドで買い物ができる
         <div style="text-align:center;margin-top:14px;"><button class="bigBtn" id="btnHelpClose" style="font-size:16px;min-height:48px;padding:8px 30px;">とじる</button></div>
       </div>
@@ -1648,7 +1649,6 @@ var SHOP_ITEMS = [
   { key: 'bombCry', name: 'クリスタル爆弾×3', price: 370 },
   { key: 'lantern', name: 'ランタン', price: 450 },
   { key: 'compass', name: '方位磁石', price: 260 },
-  { key: 'medal', name: '幸せのメダル', price: 105 },
   { key: 'seedGreen', name: '緑サボテンの種', price: 100, desc: '地面に植えると夜に育って剣で戦う。朝に枯れる' },
   { key: 'seedBlue', name: '青サボテンの種', price: 150, desc: '地面に植えると夜に育って弓で戦う。朝に枯れる' },
   { key: 'seedRed', name: '赤サボテンの種', price: 200, desc: '地面に植えると夜に育って火を噴く。朝に枯れる' }
@@ -2216,7 +2216,7 @@ function genMap() {
   // 中身は固定配分をシャッフル：空っぽ×2、アーティファクト×1、ミミック×1、催眠ガス×2、青いゼリー×1
   chests = [];
   var candTiles = chestCandidateTiles();
-  var chestContents = ['mushroomRandom', 'mimic', 'gas', 'jellyRandom', 'bombs', 'empty', 'medal']; /* 巌窟2 */ // 1階に7個：アーティファクト・ミミック・ガス×2・ゼリー・爆弾・空っぽ
+  var chestContents = ['mushroomRandom', 'mimic', 'gas', 'jellyRandom', 'bombs', 'empty', 'seedRandom']; /* 巌窟2 */ // 宝箱7個：キノコ・ミミック・催眠ガス・ゼリー・樽爆弾・空っぽ・サボテンの種（2026-12-17 ユーザー指定で幸せのメダルから変更）
   for (i = chestContents.length - 1; i > 0; i--) { var cj = irnd(0, i); var ctmp = chestContents[i]; chestContents[i] = chestContents[cj]; chestContents[cj] = ctmp; }
   for (i = 0; i < chestContents.length && candTiles.length; i++) {
     var pickI = irnd(0, candTiles.length - 1);
@@ -3740,18 +3740,16 @@ function damageSlime(s, dmg, dir, volMul, by) {
     s.dead = true; killCount++;
     burst(s.x, s.y, scol.burst, 16, 130);
     if (s.kind === 'goblin') {
-      // ゴブリンは消滅せず、60秒後に番人の位置で復活する（ドロップはゼリー×2＋キノコ1〜4個＋肉1〜3個＋金10%）
+      // ゴブリンは消滅せず、60秒後に番人の位置で復活する（ドロップはゼリー×2＋キノコ1〜2個＋肉1個。幸せのメダルは落とさない。2026-12-17 ユーザー指定）
       s.respawnT = GOBLIN_RESPAWN;
       spawnDrop(s.x, s.y, 'jelly', 2);
       spawnDrop(s.x, s.y, rollMushroom(), irnd(1, 2));
       spawnDrop(s.x, s.y, 'meat', 1); // 肉は1個固定（2026-12-10 ユーザー指定）
-      if (Math.random() < 0.1) spawnDrop(s.x, s.y, 'gold', 1);
       toast('🏹 ゴブリン撃破！（60秒で復活）');
     } else if (s.kind === 'mimic') {
-      // ミミックはお宝モンスター：金は70%で1個＋クリスタル1個は確定（ゼリー・キノコ・赤いゼリーは落とさない）
-      if (Math.random() < 0.7) spawnDrop(s.x, s.y, 'gold', 1);
+      // ミミックはお宝モンスター：クリスタル1個は確定（幸せのメダル・ゼリー・キノコ・赤いゼリーは落とさない。2026-12-17 ユーザー指定）
       spawnDrop(s.x, s.y, 'crystal', 1);
-      toast('🎉 ミミック撃破！🏅メダルGET！');
+      toast('🎉 ミミック撃破！');
     } else if (s.kind === 'blue') {
       // 青い大スライム：ゼリー×10＋クリスタル×10＋赤・青・黄ゼリー各25%
       spawnDrop(s.x, s.y, 'jelly', 10);
@@ -3768,10 +3766,9 @@ function damageSlime(s, dmg, dir, volMul, by) {
       if (Math.random() < 0.25) spawnDrop(s.x, s.y, 'yellowJelly', 1);
       toast('👑 ' + (s.kind === 'redL' ? '赤い大スライム' : s.kind === 'yellowL' ? '黄色い大スライム' : '紫の大スライム') + '撃破！クリスタル×10');
     } else if (s.kind === 'black') {
-      // 黒スライム：ゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー1%
+      // 黒スライム：ゼリー5〜10＋クリスタル1〜5＋赤いゼリー1%（幸せのメダルは落とさない。2026-12-17 ユーザー指定）
       spawnDrop(s.x, s.y, 'jelly', irnd(5, 10));
       spawnDrop(s.x, s.y, 'crystal', irnd(1, 5));
-      if (Math.random() < 0.03) spawnDrop(s.x, s.y, 'gold', 1);
       if (Math.random() < 0.01) spawnDrop(s.x, s.y, 'redJelly', 1);
       toast('⬛ 黒スライムを倒した！');
     } else if (s.kind === 'bat') {
@@ -4752,8 +4749,9 @@ function openChest(ch, openerUid) {
       SE.pickup();
       toast('樽爆弾×3 GET！', 2600);
     }
-  } else if (ch.content === 'mushroomRandom' || ch.content === 'medal') {
-    var gk = ch.content === 'medal' ? 'gold' : MUSH_KEYS[irnd(0, 3)];
+  } else if (ch.content === 'mushroomRandom' || ch.content === 'seedRandom') {
+    // サボテンの種は緑・青・赤のどれか1個（開封時に決まる。キノコと同じ付与の流儀）
+    var gk = ch.content === 'seedRandom' ? ['seedGreen', 'seedBlue', 'seedRed'][irnd(0, 2)] : MUSH_KEYS[irnd(0, 3)];
     if (openerUid && typeof netGive === 'function') {
       netGive(openerUid, gk, 1);
       netSendEvent(openerUid, { type: 'toast', msg: ITEMS[gk].name + 'GET！' });
@@ -5137,7 +5135,7 @@ function openPanel(type) {
       { key: 'enhSword' + (enhSword + 1), icon: itemIconHtml('sword3_' + (enhSword + 1)), name: 'クリスタルの剣+' + (enhSword + 1), desc: '', cost: enhCost('sword3', enhSword), show: swordTier >= 3 && enhSword < 7, done: false },
       { key: 'enhBoots' + (enhBoots + 1), icon: itemIconHtml('boots3_' + (enhBoots + 1)), name: 'クリスタルの靴+' + (enhBoots + 1), desc: '', cost: enhCost('boots3', enhBoots), show: bootsTier >= 3 && enhBoots < 7, done: false },
       { key: 'enhGloves' + (enhGloves + 1), icon: itemIconHtml('gloves3_' + (enhGloves + 1)), name: 'クリスタルのグローブ+' + (enhGloves + 1), desc: '', cost: enhCost('gloves3', enhGloves), show: glovesTier >= 3 && enhGloves < 7, done: false }
-    ]; /* 巌窟2: 柵・トラバサミ・弓・爆弾・ランタン・方位磁石・メダルは万屋へ移した */
+    ]; /* 巌窟2: 柵・トラバサミ・弓・爆弾・ランタン・方位磁石は万屋へ移した（幸せのメダルは万屋では買えない） */
     recipes.forEach(function (rc) {
       if (!rc.show && !rc.done) return;
       if (rc.done) { row(rc.icon, rc.name, rc.doneText, '✓', function () {}, true); return; }
@@ -10574,7 +10572,7 @@ function netTickFetchJobs(dt) {
    ゲストは手持ち分だけ先に払い、ボックス分（boxCost）をリクエストに含めて送ってくる。
    ホストは実コストとボックス残量を検証してから差し引く（ゲストのスナップショットだけで先行消費しない）。
    共有ボックスが壊れている間はボックス払い不可。 */
-var CRAFT_COSTS = { pick1: { wood: 1, stone: 5 }, pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, boots1: { copperIngot: 10, stone: 30 }, boots2: { ironIngot: 20, stone: 60 }, boots3: { crystal: 30, stone: 90 }, gloves1: { copperIngot: 10, stone: 30 }, gloves2: { ironIngot: 20, stone: 60 }, gloves3: { crystal: 30, stone: 90 }, enhSword1: { sword3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword2: { sword3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword3: { sword3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword4: { sword3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword5: { sword3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword6: { sword3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword7: { sword3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots1: { boots3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots2: { boots3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots3: { boots3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots4: { boots3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots5: { boots3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots6: { boots3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots7: { boots3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves1: { gloves3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves2: { gloves3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves3: { gloves3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves4: { gloves3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves5: { gloves3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves6: { gloves3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves7: { gloves3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } }; /* 巌窟2: 柵・トラバサミ・弓・爆弾・ランタン・方位磁石・メダルは万屋へ移したので作業台検証表からも削除 */
+var CRAFT_COSTS = { pick1: { wood: 1, stone: 5 }, pick2: { copperIngot: 10, stone: 30 }, pick3: { ironIngot: 20, stone: 50 }, pick4: { crystal: 30, stone: 80 }, sword1: { copperIngot: 10, stone: 30 }, sword2: { ironIngot: 20, stone: 60 }, sword3: { crystal: 30, stone: 90 }, boots1: { copperIngot: 10, stone: 30 }, boots2: { ironIngot: 20, stone: 60 }, boots3: { crystal: 30, stone: 90 }, gloves1: { copperIngot: 10, stone: 30 }, gloves2: { ironIngot: 20, stone: 60 }, gloves3: { crystal: 30, stone: 90 }, enhSword1: { sword3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword2: { sword3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword3: { sword3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword4: { sword3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword5: { sword3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword6: { sword3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhSword7: { sword3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots1: { boots3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots2: { boots3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots3: { boots3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots4: { boots3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots5: { boots3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots6: { boots3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhBoots7: { boots3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves1: { gloves3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves2: { gloves3_1: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves3: { gloves3_2: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves4: { gloves3_3: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves5: { gloves3_4: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves6: { gloves3_5: 1, crystal: 30, stone: 90, blueJelly: 1 }, enhGloves7: { gloves3_6: 1, crystal: 30, stone: 90, blueJelly: 1 }, htorch: { wood: 1, stone: 4 }, torch3: { jelly: 15, stone: 45, wood: 1 } }; /* 巌窟2: 柵・トラバサミ・弓・爆弾・ランタン・方位磁石は万屋へ移したので作業台検証表からも削除 */
 function netVerifyBoxPay(q, realCost) {
   var bp = q.boxCost || {};
   var bf = facByType('box');
