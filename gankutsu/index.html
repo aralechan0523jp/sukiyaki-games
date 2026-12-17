@@ -2654,10 +2654,10 @@ function frontTile() {
   return { tx: Math.floor(fx / T), ty: Math.floor(fy / T), x: fx, y: fy };
 }
 /* ---------------- 防護柵・トラバサミ（2026-12-14） ----------------
-   柵：マス吸着・固体・味方も通れない。配置に3秒作業（離れたら中断）。
+   柵：マス吸着・固体・味方も通れない。配置作業（離れたら中断）。
    HP 木26／銅56／鉄168。小型は回り道があれば回り込み、なければ噛んで壊す。
    青・ミミック・大型は壊して通過。青・大型のホップは柵を越えられず手前に着地し、着地で柵が削れる。
-   トラバサミ：マス吸着・配置に1秒作業（離れたら中断）。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
+   トラバサミ：マス吸着・配置作業（離れたら中断）。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
    味方が踏んでも発動し、殴って壊す（HP30）まで動けない。使い捨て */
 var FENCE_HP = { 1: 26, 2: 56, 3: 168 };
 var FENCE_KEY = { 1: 'fence1', 2: 'fence2', 3: 'fence3' };
@@ -2847,7 +2847,7 @@ function doHandAction() {
   initAudio();
   if (panelType) { closePanel(); return; }
   var downRemote = netNearestDownRemote(58);
-  if (downRemote) { NET.revivingTarget = downRemote.uid; toast('🖐️ ' + downRemote.name + ' 復活中（15秒）', 2800); return; }
+  if (downRemote) { NET.revivingTarget = downRemote.uid; toast('🖐️ ' + downRemote.name + ' 復活中', 2800); return; }
   // 気絶した仲間が近くにいれば復活作業を開始（施設メニューより優先。開始済みの場合は下の処理へ進む）
   var downMate = null, dmD = 62 * 62;
   companions.forEach(function (c) { if (!c.down || c.out) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < dmD) { dmD = d; downMate = c; } });
@@ -2856,7 +2856,7 @@ function doHandAction() {
     downMate.revive.helpers[netSelfKey()] = Date.now();
     if (isGuestMode()) netReq({ t: 'reviveMate', i: companions.indexOf(downMate) });
     SE.craft();
-    toast('🖐️ ' + downMate.name + ' 復活中（15秒）', 2800);
+    toast('🖐️ ' + downMate.name + ' 復活中', 2800);
     return;
   }
   if (downMate && downMate.revive) {
@@ -2871,7 +2871,7 @@ function doHandAction() {
     }
   }
   var sleepRemote = netNearestSleepRemote(58);
-  if (sleepRemote) { NET.wakingTarget = sleepRemote.uid; toast('🖐️ ' + sleepRemote.name + ' を起こし中（5秒）', 2400); return; }
+  if (sleepRemote) { NET.wakingTarget = sleepRemote.uid; toast('🖐️ ' + sleepRemote.name + ' を起こし中', 2400); return; }
   // 寝ている仲間が近くにいれば起こす作業を開始（復活の次・施設メニューより先。開始済みの場合は下の処理へ進む）
   var sleepMate = null, smD = 62 * 62;
   companions.forEach(function (c) { if (c.down || !(c.sleepT > 0) || c.wake) return; var d = dist2(player.x, player.y, c.x, c.y); if (d < smD) { smD = d; sleepMate = c; } });
@@ -2879,7 +2879,7 @@ function doHandAction() {
     sleepMate.wake = { t: 0, by: NET.mode === 'guest' ? NET.uid : 'host' };
     if (NET.mode === 'guest') netReq({ t: 'wakeMate', i: companions.indexOf(sleepMate) });
     SE.reviveStart(); // 2026-12-10：起こす開始音は蘇生開始音「プクプク」に変更（ユーザー指定）
-    toast('🖐️ ' + sleepMate.name + ' を起こし中（5秒）', 2400);
+    toast('🖐️ ' + sleepMate.name + ' を起こし中', 2400);
     return;
   }
   // 🖐️専用施設のメニュー（近くでは施設が優先）
@@ -3125,7 +3125,7 @@ function useSelectedItem() {
     var ftF = frontTile();
     if (!placeTileFree(ftF.tx, ftF.ty, false)) { toast('ここには置けない'); return true; }
     placeWork = { key: selKey, kind: selKey === 'fence1' ? 1 : selKey === 'fence2' ? 2 : 3, tx: ftF.tx, ty: ftF.ty, t: 0 };
-    toast(ITEMS[selKey].name + ' を設置中…（' + FENCE_PLACE_TIME + '秒）');
+    toast(ITEMS[selKey].name + ' を設置中…');
     return true;
   }
   // トラバサミを置く（1秒作業。離れたら中断）
@@ -3134,7 +3134,7 @@ function useSelectedItem() {
     var ftT = frontTile();
     if (!placeTileFree(ftT.tx, ftT.ty, true)) { toast('ここには置けない'); return true; }
     placeWork = { key: 'trap', kind: 0, tx: ftT.tx, ty: ftT.ty, t: 0 };
-    toast('トラバサミを設置中…（' + TRAP_PLACE_TIME + '秒）');
+    toast('トラバサミを設置中…');
     return true;
   }
   // 篝火を置く
@@ -3298,7 +3298,7 @@ function damageSlime(s, dmg, dir, volMul, by) {
       spawnDrop(s.x, s.y, rollMushroom(), irnd(1, 2));
       spawnDrop(s.x, s.y, 'meat', 1); // 肉は1個固定（2026-12-10 ユーザー指定）
       if (Math.random() < 0.1) spawnDrop(s.x, s.y, 'gold', 1);
-      toast('🏹 ゴブリン撃破！（60秒で復活）');
+      toast('🏹 ゴブリン撃破！');
     } else if (s.kind === 'mimic') {
       // ミミックはお宝モンスター：金は70%で1個＋クリスタル1個は確定（ゼリー・キノコ・赤いゼリーは落とさない）
       if (Math.random() < 0.7) spawnDrop(s.x, s.y, 'gold', 1);
@@ -3852,7 +3852,7 @@ function bombHurtPlayer(dmg) {
   SE.hurt();
   var hf = document.getElementById('hurtFlash'); if (hf) { hf.style.opacity = 1; setTimeout(function () { hf.style.opacity = 0; }, 130); }
   addFloater(player.x, player.y - 28, '-' + dmg, '#ff8a7a');
-  if (player.hp <= 0) startDownPlayer('💥 爆風で気絶！助けを待とう（60秒）');
+  if (player.hp <= 0) startDownPlayer('💥 爆風で気絶！助けを待とう');
 }
 /* 1回の爆発（中心 x,y／idx は連鎖の何発目か。音の音量と見た目の seed に使う） */
 function doBlast(x, y, idx, big, cry) {
@@ -4065,7 +4065,7 @@ function hurtPlayer(dmg) {
   var hf = document.getElementById('hurtFlash'); hf.style.opacity = 1;
   setTimeout(function () { hf.style.opacity = 0; }, 130);
   addFloater(player.x, player.y - 28, '-' + dmg, '#ff8a7a');
-  if (player.hp <= 0) startDownPlayer('😵 気絶！助けを待とう（60秒）');
+  if (player.hp <= 0) startDownPlayer('😵 気絶！助けを待とう');
   if (typeof netNoteSaveDamage === 'function') netNoteSaveDamage(); // セーブのカウントダウン判定用（被弾）
 }
 /* プレイヤーが気絶：60秒間、移動も行動もできない。仲間が近くで15秒かけて復活させてくれる */
@@ -4083,7 +4083,7 @@ function revivePlayer() {
   player.down = false; player.hp = 50; player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
   burst(player.x, player.y, '#7ee787', 16, 120); SE.reviveDone();
-  toast('🖐️ 復活した！（HP50）', 2800);
+  toast('🖐️ 復活した！', 2800);
 }
 /* 60秒以内に助けてもらえなかった：所持アイテムをその場に全部ドロップし、その階では復活しない（脱落）。
    体は倒れた場所に横たわったまま残り（player.down は true のまま）、本人の画面は観戦モード（netchunk 側）になる。
@@ -4511,7 +4511,7 @@ function openPanel(type) {
         payCostPlus(repCost);
         if (!startRepairWork(facObj)) return;
         SE.craft();
-        toast('🔧 ' + facObj.label + ' を修復中（' + REPAIR_TIME + '秒）');
+        toast('🔧 ' + facObj.label + ' を修復中');
         refreshHotbar(); openPanel(type);
       }, !canAffordPlus(repCost));
     }
@@ -4545,10 +4545,10 @@ function openPanel(type) {
     var recipes = [
       { key: 'htorch', icon: itemIconHtml('htorch'), name: 'たいまつ', desc: '一定時間自分のまわりが明るくなる', cost: { wood: 1, stone: 4 }, show: true, done: false },
       { key: 'torch3', icon: itemIconHtml('torch'), name: '篝火 ×5', desc: '地面に置いて明かりにする', cost: { jelly: 15, stone: 45, wood: 1 }, show: true, done: false }, // 2026-12-02：材料に木材1を追加
-      { key: 'fence1', icon: itemIconHtml('fence1'), name: '防護柵（木）×3', desc: '置いて敵の進路を塞ぐ（配置に3秒）', cost: { wood: 10, stone: 30 }, show: true, done: false },
-      { key: 'fence2', icon: itemIconHtml('fence2'), name: '防護柵（銅）×3', desc: '木より頑丈な柵（配置に3秒）', cost: { wood: 10, copperIngot: 20 }, show: true, done: false },
-      { key: 'fence3', icon: itemIconHtml('fence3'), name: '防護柵（鉄）×3', desc: '一番頑丈な柵（配置に3秒）', cost: { wood: 10, ironIngot: 20 }, show: true, done: false },
-      { key: 'trap', icon: itemIconHtml('trap'), name: 'トラバサミ×3', desc: '踏んだ敵を止める（味方もかかる・配置に1秒）', cost: { wood: 10, ironIngot: 5, stone: 20 }, show: true, done: false },
+      { key: 'fence1', icon: itemIconHtml('fence1'), name: '防護柵（木）×3', desc: '置いて敵の進路を塞ぐ', cost: { wood: 10, stone: 30 }, show: true, done: false },
+      { key: 'fence2', icon: itemIconHtml('fence2'), name: '防護柵（銅）×3', desc: '木より頑丈な柵', cost: { wood: 10, copperIngot: 20 }, show: true, done: false },
+      { key: 'fence3', icon: itemIconHtml('fence3'), name: '防護柵（鉄）×3', desc: '一番頑丈な柵', cost: { wood: 10, ironIngot: 20 }, show: true, done: false },
+      { key: 'trap', icon: itemIconHtml('trap'), name: 'トラバサミ×3', desc: '踏んだ敵を止める（味方もかかる）', cost: { wood: 10, ironIngot: 5, stone: 20 }, show: true, done: false },
       { key: 'pick1', icon: itemIconHtml('pick1'), name: '石のピッケル', desc: '無くした時の予備に', cost: { wood: 1, stone: 5 }, show: true, done: false },
       { key: 'pick2', icon: itemIconHtml('pick2'), name: '銅のピッケル', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
       { key: 'sword1', icon: itemIconHtml('sword1'), name: '銅の剣', desc: '', cost: { copperIngot: 10, stone: 30 }, show: true, done: false },
@@ -4633,7 +4633,7 @@ function openPanel(type) {
         payCostPlus({ wood: 1 });
         fireFac.relight = { t: 0 };
         SE.craft();
-        toast('🔥 再点火中（20秒）');
+        toast('🔥 再点火中');
         refreshHotbar(); openPanel('fire');
       }, !canAffordPlus({ wood: 1 }));
     }
@@ -4688,14 +4688,14 @@ function openPanel(type) {
     coreUpHead.addEventListener('click', function () { coreUpSecOpen = !coreUpSecOpen; openPanel(type); });
     body.appendChild(coreUpHead);
     if (coreUpSecOpen) {
-    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回／10回（光の範囲 +' + (facObj ? (facObj.up || 0) * 15 : 0) + 'px／そばの回復 +' + (facObj ? ((facObj.up || 0) * 0.3).toFixed(1) : '0.0') + '/秒）' + (facObj && (facObj.up || 0) >= CORE_UP_MAX ? '（最大）' : '') + '</div>'));
+    body.appendChild(el('<div style="font-size:13.5px;margin-bottom:6px;">現在の強化：' + (facObj ? (facObj.up || 0) : 0) + '回／10回' + (facObj && (facObj.up || 0) >= CORE_UP_MAX ? '（最大）' : '') + '</div>'));
     if (facObj && facObj.upgrading) {
       var cuct = Math.floor(facObj.upgrading.t / UPGRADE_TIME * 100);
       body.appendChild(el('<div style="font-size:14px;line-height:1.7;">⬆️ <b>コアを強化中…</b></div>'));
       body.appendChild(el('<div id="coreProgOuter"><div id="coreProgFill" style="width:' + cuct + '%;background:linear-gradient(90deg,#e8a33d,#ffd94d);"></div></div>'));
       body.appendChild(el('<div style="font-size:13px;color:#bdb2dd;">進みぐあい ' + cuct + '%（あと約 ' + Math.ceil(UPGRADE_TIME - facObj.upgrading.t) + ' 秒）</div>'));
     } else if (facObj) {
-      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }) + '<br>光の範囲+15px／そばの回復+0.3/秒', '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }) || !facUpRoom(facObj, 'core'));
+      row(itemIconHtml('crystal'), 'クリスタルで強化', costText({ crystal: 30 }), '強化', function () { orderFacUpgrade(facObj, 'core'); }, !canAffordPlus({ crystal: 30 }) || !facUpRoom(facObj, 'core'));
     }
     }
     // セーブして中断（オンラインのホストだけ）：コアのパネルから行う
@@ -5904,7 +5904,7 @@ function updateCompanions(dt) {
         c.down = false; c.hp = 50; c.revive = null; c.state = 'idle'; c.target = null;
         burst(c.x, c.y, '#7ee787', 14, 110); SE.reviveDone();
         sayBubble(c, 'ありがとう！助かった…');
-        toast('🖐️ ' + c.name + ' を復活させた！（HP50）', 2600);
+        toast('🖐️ ' + c.name + ' を復活させた！', 2600);
         updateHUD();
         return;
       }
@@ -9655,7 +9655,7 @@ function netProcessReq(q) {
       if (f4 && rc4 && !f4.broken && !f4.repairing && f4.hp < f4.maxhp && netVerifyBoxPay(q, rc4)) {
         netDeductBox(q.boxCost);
         f4.repairing = { t: 0 };
-        netSendEvent(q.u, { type: 'toast', msg: '🔧 ' + f4.label + ' を修復中（3秒）' });
+        netSendEvent(q.u, { type: 'toast', msg: '🔧 ' + f4.label + ' を修復中' });
       } else {
         netRefundHand(q.u, q.cost, q.boxCost);
         netSendEvent(q.u, { type: 'toast', msg: '🔧 修復できず…材料は戻した' });
@@ -9710,7 +9710,7 @@ function netProcessReq(q) {
         netDeductBox(q.boxCost);
         fR2.relight = { t: 0 };
         toast('🔥 誰かが焚き火の再点火を始めた', 2000);
-        netSendEvent(q.u, { type: 'toast', msg: '🔥 再点火中（20秒）' });
+        netSendEvent(q.u, { type: 'toast', msg: '🔥 再点火中' });
       } else {
         netRefundHand(q.u, q.cost, q.boxCost);
         netSendEvent(q.u, { type: 'toast', msg: '🔥 再点火できず…材料は戻した' });
