@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.56";
+const APP_VERSION = "1.00.57";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -4460,10 +4460,29 @@ function stepReserveAt(minutes) {
   reserveTimeInvalid = false;
   renderReserveAt();
 }
+/* 分±は5分キリ番へ: ＋は次のキリ番（03:27→03:30、03:30→03:35）、
+   −は前のキリ番（03:27→03:25、03:30→03:25）。日付の繰り上がり/下がりは
+   setMinutes が処理する（23:58＋→翌0:00、0:02−→前日23:55）。 */
+function snapReserveMinute(date, dir) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate(),
+    date.getHours(), date.getMinutes(), 0, 0);
+  const rest = d.getMinutes() % 5;
+  // −で分が0〜4のときは前時の55分へ（0:02→前日23:55、0:00→前日23:55）
+  const delta = dir > 0
+    ? (rest === 0 ? 5 : 5 - rest)
+    : (d.getMinutes() < 5 ? -(d.getMinutes() + 5) : -(rest === 0 ? 5 : rest));
+  d.setMinutes(d.getMinutes() + delta);
+  return d;
+}
+function stepReserveMinute(dir) {
+  reserveAtDate = snapReserveMinute(reserveAtDate, dir);
+  reserveTimeInvalid = false;
+  renderReserveAt();
+}
 $("reserve-hour-minus").addEventListener("click", () => stepReserveAt(-60));
 $("reserve-hour-plus").addEventListener("click", () => stepReserveAt(60));
-$("reserve-min-minus").addEventListener("click", () => stepReserveAt(-5));
-$("reserve-min-plus").addEventListener("click", () => stepReserveAt(5));
+$("reserve-min-minus").addEventListener("click", () => stepReserveMinute(-1));
+$("reserve-min-plus").addEventListener("click", () => stepReserveMinute(1));
 $("reserve-cal-prev").addEventListener("click", () => {
   reserveCalMonth--;
   if (reserveCalMonth < 0) { reserveCalMonth = 11; reserveCalYear--; }

@@ -1204,22 +1204,23 @@ body.dark button.reserve-cal-day.today{color:var(--theme-bright)}
 button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on);font-weight:800}
 body.dark button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on)}
 button.reserve-cal-day.past{opacity:.3}
-.reserve-time-input{width:100%;margin-top:8px;padding:2px 8px;font-size:46px;font-weight:800;text-align:center;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:inherit;font-variant-numeric:tabular-nums}
-body.dark .reserve-time-input{background:transparent;color:#f5f5f5}
+.reserve-time-input{width:100%;margin-top:8px;padding:2px 8px;font-size:64px;font-weight:800;text-align:center;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 55%,transparent);font-variant-numeric:tabular-nums}
+body.dark .reserve-time-input{background:transparent;color:color-mix(in srgb,var(--theme-bright) 65%,transparent)}
 .reserve-time-input:focus{outline:none;border-color:var(--theme-pale-border)}
 .reserve-time-input.invalid{border-color:#dc2626;color:#b91c1c}
 body.dark .reserve-time-input.invalid{border-color:#f87171;color:#fca5a5}
-.reserve-time-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:340px;margin:2px auto 0;text-align:center}
-.reserve-step-label{grid-column:span 2;font-size:12px;color:#6b7280}
+.reserve-time-steps{display:grid;grid-template-columns:repeat(4,auto);gap:4px 10px;justify-content:center;margin:2px auto 0;text-align:center}
+.reserve-step-label{grid-column:span 2;font-size:11px;color:#6b7280}
 body.dark .reserve-step-label{color:#9ca3af}
-button.reserve-step-btn{width:48px;height:48px;margin:0 auto;padding:0;font-size:22px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
+button.reserve-step-btn{width:36px;height:36px;margin:0 auto;padding:0;font-size:18px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
 body.dark button.reserve-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
-.reserve-at-summary{margin:8px 0 0;text-align:center;font-size:14px;font-weight:700;color:var(--theme-text)}
+.reserve-at-summary{margin:10px 0 0;text-align:center;font-size:28px;font-weight:800;color:var(--theme-text)}
 body.dark .reserve-at-summary{color:var(--theme-bright)}
 .reserve-at-summary.past{color:#b91c1c}
 body.dark .reserve-at-summary.past{color:#fca5a5}
 @media (max-height:500px){
-  .reserve-time-input{font-size:34px}
+  .reserve-time-input{font-size:42px}
   button.reserve-cal-day{width:32px;height:32px;font-size:13px}
-  button.reserve-step-btn{width:40px;height:40px}
+  button.reserve-step-btn{width:32px;height:32px;font-size:16px}
+  .reserve-at-summary{font-size:22px}
 }
