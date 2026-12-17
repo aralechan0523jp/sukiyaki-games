@@ -328,6 +328,22 @@ function irnd(a, b) { return Math.floor(rnd(a, b + 1)); }
 function oreDropN() { var r = Math.random(); return r < 0.5 ? 1 : r < 0.75 ? 2 : r < 0.9 ? 3 : 5; } // 鉄鉱石・クリスタルのドロップ数（2026-12-02決定：1個50%／2個25%／3個15%／5個10%）
 function dist2(x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1; return dx * dx + dy * dy; }
 function hash2(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+/* ひび割れの向き：タイル座標から決まる疑似ランダムで、同じひび画像を90度回転×反転の8パターンに見せる（2026-12-17 ユーザー指定）。
+   座標だけで決まるので毎フレーム・ひび段階が上がっても・ゲスト画面でも同じ向きになる（ちらつかない） */
+function crackVariant(tx, ty) {
+  var n = (tx * 374761393 + ty * 668265263) | 0;
+  n = (n ^ (n >> 13)) | 0; n = Math.imul(n, 1274126177);
+  return ((n ^ (n >> 16)) >>> 0) % 8;
+}
+function drawCrack(img, px, py, tx, ty) {
+  var v = crackVariant(tx, ty);
+  ctx.save();
+  ctx.translate(px + T / 2, py + T / 2);
+  ctx.rotate((v % 4) * Math.PI / 2);
+  if (v >= 4) ctx.scale(-1, 1);
+  ctx.drawImage(img, -T / 2, -T / 2, T, T);
+  ctx.restore();
+}
 
 /* ---------------- 音（WebAudio簡易シンセ） ---------------- */
 var AC = null, muted = false, ambientNodes = null;
@@ -7291,12 +7307,9 @@ function render() {
       var maxHp = TILE_HP[t];
       if (maxHp < 1e8 && tileHp[tIdx(tx, ty)] < maxHp) {
         var hpR = tileHp[tIdx(tx, ty)] / maxHp; // 項目17：劣化表示（残りHP割合：75%以下＝少し／45%以下＝多め／20%以下＝ボロボロ）
-        if (t === 5) { // クリスタルはヒビではなく色を暗くする
-          var dkA = hpR <= 0.20 ? 0.55 : hpR <= 0.45 ? 0.38 : hpR <= 0.75 ? 0.20 : 0;
-          if (dkA > 0) { ctx.fillStyle = 'rgba(24,28,48,' + dkA + ')'; ctx.fillRect(px, py, T, T); }
-        } else if (t >= 1 && t <= 4) { // 岩・土・銅・鉄は共通の黒ヒビ画像（累積式）を重ねる。岩盤・木ブロックは劣化表示なし
+        if (t >= 1 && t <= 5) { // 岩・土・銅・鉄・クリスタルは共通の黒ヒビ画像（累積式）を重ねる。クリスタルも暗くせず他ブロックと同じダメージビジュアル（2026-12-17 ユーザー指定）。岩盤・木ブロックは劣化表示なし
           var cStage = hpR <= 0.20 ? 2 : hpR <= 0.45 ? 1 : hpR <= 0.75 ? 0 : -1;
-          if (cStage >= 0 && imgReady(crackImgs[cStage])) ctx.drawImage(crackImgs[cStage], px, py, T, T);
+          if (cStage >= 0 && imgReady(crackImgs[cStage])) drawCrack(crackImgs[cStage], px, py, tx, ty); // 向きはタイル座標で決まる8パターン（回転・反転。2026-12-17 ユーザー指定）
         }
       }
     } else ctx.drawImage(tileImgFor(0, tx, ty), px, py);
