@@ -3988,7 +3988,6 @@ function damageSlime(s, dmg, dir, volMul, by) {
   burst(s.x, s.y, scol.burst, 6, 90); SE.slime(volMul);
   if (s.hp <= 0 && !s.dead) {
     s.dead = true; killCount++;
-    if (ZOMBIE_KINDS[s.kind]) zombieVoiceAt(s, 1); // 巌窟2: ゾンビが倒れた時の声
     burst(s.x, s.y, scol.burst, 16, 130);
     if (s.kind === 'goblin') {
       // ゴブリンは消滅せず、60秒後に番人の位置で復活する（ドロップはゼリー×2＋キノコ1〜2個＋肉1個。幸せのメダルは落とさない。2026-12-17 ユーザー指定）
@@ -6157,7 +6156,6 @@ function update(dt) {
           if (td < (s.r + 27) * (s.r + 27) && !losBlocked(s.x, s.y, targetCactus.x, targetCactus.y)) { s.atkCd = 1.0; damageCactus(targetCactus, s.atk || 8); }
         } else if (td < (s.r + 16) * (s.r + 16) && !losBlocked(s.x, s.y, target.x, target.y)) {
           s.atkCd = 1.0;
-          if (ZOMBIE_KINDS[s.kind]) zombieVoiceAt(s, 0.9); // 巌窟2: ゾンビが攻撃した時の声
           if (target === p) hurtPlayer(s.atk || 8);
           else if (target.isRemote) netSendEvent(target.uid, { type: 'hurt', dmg: s.atk || 8 });
           else hurtCompanion(target, s.atk || 8);
