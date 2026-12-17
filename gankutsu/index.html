@@ -319,9 +319,6 @@ function resize() {
   var vv = window.visualViewport; // 実際に見えている領域を使う（PWAで黒帯が出ないよう大きい方を取る）
   W = Math.max(vv ? Math.round(vv.width) : 0, window.innerWidth);
   H = Math.max(vv ? Math.round(vv.height) : 0, window.innerHeight);
-  if (window.navigator.standalone && window.innerHeight > window.innerWidth) { // ホーム画面アプリ（縦画面のみ）：画面全体を使う。横画面でやると中心がずれる
-    H = Math.max(H, Math.max(window.screen.width, window.screen.height));
-  }
   cv.width = W * DPR; cv.height = H * DPR;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
