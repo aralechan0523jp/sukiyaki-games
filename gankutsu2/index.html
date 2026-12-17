@@ -20,7 +20,7 @@
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
     <style>
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-      html, body { height: 100%; height: 100dvh; }
+      html, body { height: 100%; } /* 100dvh は iOS PWA で上下に黒帯が出ることがあるため使わない */
       body {
         margin: 0; background: #14101f; color: #f2eefc;
         font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
@@ -332,9 +332,12 @@ var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  var vv = window.visualViewport; // 実際に見えている領域を使う
-  W = vv ? Math.round(vv.width) : window.innerWidth;
-  H = vv ? Math.round(vv.height) : window.innerHeight;
+  var vv = window.visualViewport; // 実際に見えている領域を使う（PWAで黒帯が出ないよう大きい方を取る）
+  W = Math.max(vv ? Math.round(vv.width) : 0, window.innerWidth);
+  H = Math.max(vv ? Math.round(vv.height) : 0, window.innerHeight);
+  if (window.navigator.standalone) { // ホーム画面アプリ：画面全体を使う
+    H = Math.max(H, window.screen.height > window.screen.width ? window.screen.height : H);
+  }
   cv.width = W * DPR; cv.height = H * DPR;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
