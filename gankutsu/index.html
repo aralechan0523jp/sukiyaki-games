@@ -12255,7 +12255,6 @@ document.querySelectorAll('img.lanternImg').forEach(function (im) { im.src = LAN
 buildTileImgs();
 refreshHotbar();
 (function () { var L = document.getElementById('loading'); if (!L) return; try { var sp = SPRITE_URLS.ichigo; if (sp) { L.querySelector('img.f1').src = sp.f; L.querySelector('img.f2').src = sp.fw; } } catch (e) {} var t0 = Date.now(); function hide() { var wait = Math.max(0, 700 - (Date.now() - t0)); setTimeout(function () { L.classList.add('done'); setTimeout(function () { L.remove(); }, 500); }, wait); } if (document.readyState === 'complete') hide(); else window.addEventListener('load', hide); setTimeout(hide, 6000); })();
-(function () { var dbg = document.createElement('div'); dbg.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:200;color:#8f8;font-size:10px;pointer-events:none;'; function upd() { var vv = window.visualViewport; dbg.textContent = 'iw' + window.innerWidth + ' ih' + window.innerHeight + ' vv' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) : '-') + ' scr' + window.screen.width + 'x' + window.screen.height + ' dpr' + window.devicePixelRatio + ' sa' + (window.navigator.standalone ? 1 : 0); } upd(); window.addEventListener('resize', upd); document.body.appendChild(dbg); })();
 drawTitlePreviews();
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
