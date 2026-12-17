@@ -5297,6 +5297,18 @@ function update(dt) {
           else hurtCompanion(target, s.atk || 8);
         }
       }
+      // 回り道があっても、少し近い（2マス以内）防護柵・篝火は噛んで壊す
+      if (!blueBlock && !facBlock && !fenBlock && s.atkCd <= 0 && !s.jump && target && s.aggroT > 0) {
+        var nearFen = null, nearFenD = 80 * 80;
+        fences.forEach(function (f) { var d = dist2(s.x, s.y, f.x, f.y); if (d < nearFenD) { nearFenD = d; nearFen = f; } });
+        var nearTorch = null, nearTorchD = 80 * 80;
+        torches.forEach(function (tc) { var d = dist2(s.x, s.y, tc.x, tc.y); if (d < nearTorchD) { nearTorchD = d; nearTorch = tc; } });
+        if (nearFen && (!nearTorch || nearFenD <= nearTorchD)) { s.atkCd = 1.0; damageFence(nearFen, s.atk || 8); }
+        else if (nearTorch) {
+          s.atkCd = 1.0; nearTorch.hp -= (s.atk || 8);
+          if (nearTorch.hp <= 0) { torches.splice(torches.indexOf(nearTorch), 1); spawnDrop(nearTorch.x, nearTorch.y, 'jelly', 1); spawnDrop(nearTorch.x, nearTorch.y, 'stone', 5); burst(nearTorch.x, nearTorch.y, '#ffb066', 8, 90); }
+        }
+      }
       // 進路確保のブロック破壊は専用クールダウン（SLIME_BREAK_CD 0.25秒）で攻撃とは独立に進める
       if (blueBlock && s.brkCd <= 0) {
         // 青スライム・ミミック・大型だけ：ターゲットに届かず進路も塞がれているなら、障害物の壁／木ブロックを壊して進む
