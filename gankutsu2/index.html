@@ -55,14 +55,14 @@
       .roundBtn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #00000066; background: #241d40e6; color: #fff; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
       .roundBtn:active { transform: scale(.93); }
       /* ---------- Hotbar ---------- */
-      #hotbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 5px; max-width: 96vw; flex-wrap: nowrap; overflow-x: auto; padding: 4px; scrollbar-width: none; }
-      #equipbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 4px; max-width: 96vw; flex-wrap: nowrap; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+      #hotbar { touch-action: pan-x; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 5px; max-width: 96vw; flex-wrap: nowrap; overflow-x: auto; padding: 4px; scrollbar-width: none; }
+      #equipbar { touch-action: pan-x; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 4px; max-width: 96vw; flex-wrap: nowrap; overflow-x: auto; padding: 2px; scrollbar-width: none; }
       #equipbar::-webkit-scrollbar { display: none; }
-      #equipbar .slot { width: 40px; height: 44px; border-radius: 8px; }
-      #equipbar .slot .ic { font-size: 19px; }
-      #equipbar .slot .ic img { width: 26px; height: 26px; }
-      #equipbar .slot .ct { font-size: 10px; bottom: 9px; }
-      #equipbar .slot .nm { font-size: 7px; }
+      #equipbar .slot { width: 34px; height: 38px; border-radius: 8px; }
+      #equipbar .slot .ic { font-size: 16px; }
+      #equipbar .slot .ic img { width: 22px; height: 22px; }
+      #equipbar .slot .ct { font-size: 10px; bottom: 1px; }
+      #equipbar .slot .nm { display: none; }
       #hotbar::-webkit-scrollbar { display: none; }
       .slot { touch-action: pan-x; flex: 0 0 auto; width: 52px; height: 58px; background: #1d1833d9; border: 2px solid #453a6e; border-radius: 10px; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; }
       .slot.sel { border-color: #ffd94d; box-shadow: 0 0 10px #ffd94d88; background: #2c2450e6; }
@@ -80,13 +80,13 @@
       /* ---------- Controls ---------- */
       #padBase { position: fixed; left: 16px; bottom: calc(86px + env(safe-area-inset-bottom)); width: 124px; height: 124px; border-radius: 50%; background: #ffffff08; border: 2px solid #ffffff1a; z-index: 6; touch-action: none; }
       #padKnob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; background: #ffffff1a; border: 2px solid #ffffff30; transform: translate(-50%, -50%); pointer-events: none; }
-      #btnAction { position: fixed; right: 18px; bottom: calc(92px + env(safe-area-inset-bottom)); width: 82px; height: 82px; border-radius: 50%; border: 3px solid #00000055; background: radial-gradient(circle at 35% 30%, #ffd94d, #ef8f2c); font-size: 38px; z-index: 6; cursor: pointer; box-shadow: 0 4px 14px #000a; display: flex; align-items: center; justify-content: center; }
+      #btnAction { position: fixed; right: 18px; bottom: calc(130px + env(safe-area-inset-bottom)); width: 82px; height: 82px; border-radius: 50%; border: 3px solid #00000055; background: radial-gradient(circle at 35% 30%, #ffd94d, #ef8f2c); font-size: 38px; z-index: 6; cursor: pointer; box-shadow: 0 4px 14px #000a; display: flex; align-items: center; justify-content: center; }
       #btnAction:active { transform: scale(.92); }
       #btnAction.holding { transform: scale(.9); box-shadow: 0 0 0 5px #ffd94d66, 0 4px 14px #000a; filter: brightness(1.12); }
       #btnAction.hit { background: radial-gradient(circle at 35% 30%, #ff5f4d, #c22e1f); animation: pulse .3s infinite alternate; }
-      #btnHand { position: fixed; right: 18px; bottom: calc(186px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; border: 3px solid #00000055; background: radial-gradient(circle at 35% 30%, #9be8d8, #2fa38a); font-size: 29px; z-index: 6; cursor: pointer; box-shadow: 0 4px 12px #000a; display: flex; align-items: center; justify-content: center; }
+      #btnHand { position: fixed; right: 18px; bottom: calc(224px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; border: 3px solid #00000055; background: radial-gradient(circle at 35% 30%, #9be8d8, #2fa38a); font-size: 29px; z-index: 6; cursor: pointer; box-shadow: 0 4px 12px #000a; display: flex; align-items: center; justify-content: center; }
       #btnHand:active { transform: scale(.92); }
-      #btnSword { position: fixed; right: 112px; bottom: calc(102px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; border: 3px solid #00000055; background: radial-gradient(circle at 35% 30%, #6db3f2, #1c4fa8); font-size: 29px; z-index: 6; cursor: pointer; box-shadow: 0 4px 12px #000a; display: flex; align-items: center; justify-content: center; }
+      #btnSword { position: fixed; right: 112px; bottom: calc(140px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; border: 3px solid #00000055; background: radial-gradient(circle at 35% 30%, #6db3f2, #1c4fa8); font-size: 29px; z-index: 6; cursor: pointer; box-shadow: 0 4px 12px #000a; display: flex; align-items: center; justify-content: center; }
       #btnSword:active { transform: scale(.92); }
       #btnSword.holding { transform: scale(.9); filter: brightness(1.15); }
       .btnImg { width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -214,9 +214,9 @@
 @media (max-width:560px){.logoText{font-size:31px}}
 @media (max-width: 560px) {
         #padBase { width: 108px; height: 108px; bottom: calc(84px + env(safe-area-inset-bottom)); }
-        #btnAction { width: 74px; height: 74px; font-size: 33px; bottom: calc(88px + env(safe-area-inset-bottom)); }
-        #btnHand { width: 56px; height: 56px; font-size: 26px; bottom: calc(172px + env(safe-area-inset-bottom)); right: 18px; }
-        #btnSword { width: 56px; height: 56px; font-size: 26px; bottom: calc(97px + env(safe-area-inset-bottom)); right: 102px; }
+        #btnAction { width: 74px; height: 74px; font-size: 33px; bottom: calc(126px + env(safe-area-inset-bottom)); }
+        #btnHand { width: 56px; height: 56px; font-size: 26px; bottom: calc(212px + env(safe-area-inset-bottom)); right: 18px; }
+        #btnSword { width: 56px; height: 56px; font-size: 26px; bottom: calc(135px + env(safe-area-inset-bottom)); right: 102px; }
         .slot { width: 47px; height: 54px; }
       }
     </style>
@@ -2838,7 +2838,7 @@ function equipbarRank(k) { // 下段の並び：剣→グローブ→靴→た�
   if (b.indexOf('sword') === 0) return 0;
   if (b.indexOf('gloves') === 0) return 1;
   if (b.indexOf('boots') === 0) return 2;
-  if (b === 'htorch' || b === 'torch') return 3;
+  if (b === 'htorch') return 3; // たいまつだけ下段。篝火(torch)は設置系なので上段
   if (b === 'lantern') return 4;
   if (b === 'compass') return 5;
   return -1;
@@ -2860,9 +2860,16 @@ function refreshHotbar() {
     d.addEventListener('pointerdown', function (ev) {
       // preventDefault しない：横スワイプでアイテム欄をスクロールできるようにする（縦の上スワイプだけ捨てる判定）
       slotDrag = null;
-      slotDrag = { x: ev.clientX, y: ev.clientY, wasSel: selKey === e.key, dropped: false };
+      slotDrag = { x: ev.clientX, y: ev.clientY, lastX: ev.clientX, wasSel: selKey === e.key, dropped: false, scrolled: false };
     });
     d.addEventListener('pointermove', function (ev) {
+      // 横スワイプはアイテム欄を手動スクロール（body の touch-action:none でネイティブスクロールが効かない端末向け）
+      if (slotDrag && !slotDrag.captured && Math.abs(ev.clientX - slotDrag.x) > 6 && Math.abs(ev.clientX - slotDrag.x) >= Math.abs(ev.clientY - slotDrag.y)) {
+        slotDrag.scrolled = true;
+        var bar = d.parentElement;
+        if (bar) bar.scrollLeft -= (ev.clientX - slotDrag.lastX);
+      }
+      if (slotDrag) slotDrag.lastX = ev.clientX;
       // スロットから上へスワイプ（フリック）でそのアイテムを1個捨てる。縦方向が優勢な時だけ指を捕まえる（横はスクロール優先）
       if (slotDrag && !slotDrag.captured && ev.clientY - slotDrag.y < -10 && Math.abs(ev.clientY - slotDrag.y) > Math.abs(ev.clientX - slotDrag.x)) {
         slotDrag.captured = true;
@@ -2875,8 +2882,8 @@ function refreshHotbar() {
     });
     d.addEventListener('pointerup', function (ev) {
       if (!slotDrag) return;
-      var wasSel = slotDrag.wasSel, dropped = slotDrag.dropped; slotDrag = null;
-      if (dropped) return;
+      var wasSel = slotDrag.wasSel, dropped = slotDrag.dropped, scrolled = slotDrag.scrolled; slotDrag = null;
+      if (dropped || scrolled) return;
       selKey = e.key; refreshHotbar();
       // 選択中のアイテムをもう一度タップしたら使う（👊の使用と同じ。1タップ＝1回だけ実行）
       // 施設パネル表示中は発動しない（パネル操作を優先）。使用動作のないアイテムは何も起きない
