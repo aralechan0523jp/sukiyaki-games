@@ -3762,7 +3762,7 @@ function doSwingOnly() {
   initAudio();
   // 振る（攻撃 or 採掘）
   if (player.swingCd > 0) return;
-  player.swingCd = Math.max(0.1, GLOVE_SWING[glovesTier] - (glovesTier >= 3 ? enhGloves * 0.02 : 0)); player.swingT = 0.22; // 空振り音は対象に当たらなかった時だけ、最後に鳴らす
+  player.swingCd = Math.max(0.1, GLOVE_SWING[glovesTier] - (glovesTier >= 3 ? enhGloves * 0.02 : 0)); player.swingT = 0.22; player.swingToolKey = selKey; // 振った道具の見た目（剣ボタンでも剣に見えるように） // 空振り音は対象に当たらなかった時だけ、最後に鳴らす
   // 振りが確定したこの箇所が消費の唯一の入口（木ブロック・攻撃・採掘・空振りすべてここを通る）。
   // ピッケル／剣を選択中の振りだけ空腹−0.3。オンラインでも各クライアントが自キャラ分だけ減らす
   if (isPickKey(selKey) || isSwordKey(selKey)) player.hu = clamp(player.hu - SWING_HUNGER_COST, 0, pMaxHu());
@@ -8506,8 +8506,8 @@ function render() {
     } });
   });
   drawables.push({ y: player.y, fn: function () {
-    var toolKind = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(selKey) ? 'sword' : (selKey === 'lantern' ? 'lantern' : (isPickKey(selKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチ（フライパン優先）
-    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(selKey) : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
+    var dispKey = (player.swingT > 0 && player.swingToolKey) ? player.swingToolKey : selKey; var toolKind = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチ（フライパン優先）
+    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(dispKey) : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
     if (player.ifr > 0 && Math.floor(gameTime * 14) % 2 === 0) {
       ctx.fillStyle = 'rgba(255,80,60,0.25)';
       ctx.beginPath(); ctx.arc(player.x - ox, player.y - oy - 4, 20, 0, 7); ctx.fill();
