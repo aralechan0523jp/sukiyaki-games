@@ -35,7 +35,7 @@
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
     <style>
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-      html, body { height: 100%; } /* 100dvh は iOS PWA で上下に黒帯が出ることがあるため使わない */
+      html, body { height: 100%; height: 100lvh; } /* iOS PWA の下帯対策：lvh で画面全体を使う */
       body {
         margin: 0; background: #14101f; color: #f2eefc;
         font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
