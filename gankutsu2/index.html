@@ -675,7 +675,7 @@ var SE = {
     if (muted || typeof REGISTER_SE_URL === 'undefined' || !REGISTER_SE_URL) return;
     try {
       var a = new Audio(REGISTER_SE_URL);
-      a.volume = 0.4; // 元音源はピーク0dBなので、他SEに合わせて抑える
+      a.volume = 0.2; // 元音源はピーク0dBなので、他SEに合わせて抑える（2026-12-18に0.4から半分）
       var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
     } catch (e) {}
@@ -8765,7 +8765,7 @@ function render() {
   var cutActive = (typeof startCut !== 'undefined' && !!startCut) || (typeof offerCut !== 'undefined' && !!offerCut);
   if (!cutActive) {
     for (var ty2 = ty0; ty2 <= ty1; ty2++) for (var tx2 = tx0; tx2 <= tx1; tx2++) {
-      if (grid[tIdx(tx2, ty2)] === 5) punch(tx2 * T + T / 2 - ox, ty2 * T + T / 2 - oy, 32, 0.28);
+      if (grid[tIdx(tx2, ty2)] === 5) punch(tx2 * T + T / 2 - ox, ty2 * T + T / 2 - oy, 44, 0.4); // クリスタル壁はキノコ（32/0.2）よりはっきり光る（2026-12-18、32/0.28から増光。金のタイル種8は光らない）
     }
     shrooms.forEach(function (s) { if (!s.taken) punch(s.x - ox, s.y - oy, 32, 0.2); });
   }
@@ -10860,14 +10860,15 @@ setInterval(function () {
   if (NET.mode === 'solo' || !NET.roomRef) return;
   NET.pubCount++;
   if (state === 'play' && player && NET.myRef) {
-    var tk = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(selKey) ? 'sword' : (selKey === 'lantern' ? 'lantern' : (isPickKey(selKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチを持っていることを全員へ同期する（フライパン優先）
+    var dispKey = ((player.swingT > 0 || player.swingCd > 0) && player.swingToolKey) ? player.swingToolKey : selKey; // 剣ボタン長押し中は振っている剣の見た目を他プレイヤーにも同期する（自分の画面の dispKey 判定と同じ）
+    var tk = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチを持っていることを全員へ同期する（フライパン優先）
     NET.myRef.update({
       name: myName, char: myCharIdx,
       x: Math.round(player.x), y: Math.round(player.y), fx: player.face.x, fy: player.face.y,
       hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, mhu: (typeof pMaxHu === 'function') ? pMaxHu() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
       downT: Math.round(player.downT * 10) / 10, reviveP: player.down ? Math.round(player.reviveT / REVIVE_TIME * 100) / 100 : 0,
       slp: player.sleepT > 0 ? 1 : 0, wakeP: player.sleepT > 0 ? Math.round((player.wakeT || 0) / WAKE_TIME * 100) / 100 : 0,
-      tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(selKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
+      tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(dispKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
     });
   } else if (NET.pubCount % 20 === 0 && NET.myRef) {
     NET.myRef.update({ name: myName, char: myCharIdx, lastSeen: Date.now() });
