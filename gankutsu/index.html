@@ -9635,12 +9635,13 @@ function netProcessReq(q) {
       if (q.boxCost && Object.keys(q.boxCost).length) {
         if (netVerifyBoxPay(q, { revive: 1 })) {
           netDeductBox(q.boxCost);
+          if (allDownShown) clearAllDownFrozen(); // 全滅中に復活の実を使った：全員解凍
           netSendEvent(q.u, { type: 'reviveOk' });
         } else {
           netRefundHand(q.u, { revive: 1 }, q.boxCost);
           netSendEvent(q.u, { type: 'toast', msg: '復活の実が足りなくて復活できず…返却' });
         }
-      }
+      } else if (allDownShown) clearAllDownFrozen(); // 全額手持ち払いでも全滅中なら全員解凍
       break;
     }
     case 'reviveRestart': {
@@ -9656,6 +9657,7 @@ function netProcessReq(q) {
         break;
       }
       if (q.boxCost) netDeductBox(q.boxCost);
+      if (allDownShown) clearAllDownFrozen();
       reviveRestartFloor();
       break;
     }
@@ -11613,10 +11615,28 @@ function buildAllDownModal() {
   bYes.addEventListener('click', function () { resolveAllDown(true); });
   bNo.addEventListener('click', function () { resolveAllDown(false); });
   row.appendChild(bYes); row.appendChild(bNo);
+  // 全滅時も復活の実を使えるようにする（持っている本人が押せる。ホストの決定待ちでも可）
+  var fruitLine = document.createElement('div');
+  fruitLine.style.fontSize = '14px'; fruitLine.style.margin = '16px 0 8px'; fruitLine.style.color = '#a5f0ff'; fruitLine.style.fontWeight = '800';
+  var fruitRow = document.createElement('div');
+  fruitRow.style.display = 'flex'; fruitRow.style.gap = '12px'; fruitRow.style.justifyContent = 'center'; fruitRow.style.flexWrap = 'wrap';
+  function fruitBtn(label, fn) {
+    var b = document.createElement('button');
+    b.textContent = label;
+    b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '12px 18px';
+    b.style.borderRadius = '12px'; b.style.border = '2px solid #7ee0ff'; b.style.cursor = 'pointer';
+    b.style.background = '#173a4d'; b.style.color = '#d8f6ff';
+    b.addEventListener('click', fn);
+    return b;
+  }
+  var bFruitRevive = fruitBtn('復活の実1個で 復活', function () { allDownFruit(false); });
+  var bFruitRestart = fruitBtn('復活の実1個で リスタート', function () { allDownFruit(true); });
+  fruitRow.appendChild(bFruitRevive); fruitRow.appendChild(bFruitRestart);
   card.appendChild(msg); card.appendChild(sub); card.appendChild(row);
+  card.appendChild(fruitLine); card.appendChild(fruitRow);
   wrap.appendChild(card);
   document.body.appendChild(wrap);
-  allDownEls = { wrap: wrap, sub: sub, bYes: bYes, bNo: bNo };
+  allDownEls = { wrap: wrap, sub: sub, bYes: bYes, bNo: bNo, fruitLine: fruitLine, fruitRow: fruitRow };
 }
 function showAllDownDialog(canDecide) {
   buildAllDownModal();
@@ -11629,6 +11649,10 @@ function showAllDownDialog(canDecide) {
   allDownEls.bNo.disabled = !canDecide;
   allDownEls.bYes.style.opacity = canDecide ? '1' : '0.45';
   allDownEls.bNo.style.opacity = canDecide ? '1' : '0.45';
+  var fn = (typeof reviveCountPlus === 'function') ? reviveCountPlus() : 0;
+  allDownEls.fruitLine.textContent = '復活の実 ×' + fn + '（手持ち＋共有ボックス）';
+  allDownEls.fruitLine.style.display = fn >= 1 ? '' : 'none';
+  allDownEls.fruitRow.style.display = fn >= 1 ? 'flex' : 'none';
   allDownEls.wrap.style.display = 'flex';
 }
 function hideAllDownDialog() {
@@ -11652,6 +11676,18 @@ function triggerAllDown() {
   WORLD_FROZEN = true; allDownShown = true;
   showAllDownDialog(true);
   if (NET.mode === 'host' && NET.roomRef) { NET.roomRef.child('meta').update({ frozen: 1 }); netDeleteSave(); } // ゲームオーバー確定：セーブは消す（セーブでやり直しはできない）
+}
+/* 全滅の時間停止を解除する（復活の実で復活／リスタートする時。ホストは全員へ frozen:0 を伝える） */
+function clearAllDownFrozen() {
+  hideAllDownDialog(); allDownShown = false;
+  WORLD_FROZEN = false; allDownLatch = true;
+  if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta').update({ frozen: 0 });
+}
+function allDownFruit(restart) {
+  if (!player || !player.down || player.out || reviveCountPlus() < 1) return;
+  if (NET.mode !== 'guest') clearAllDownFrozen(); // ゲストはホストの frozen:0 で全員解凍（下の reviveSelf/reviveRestart 受信時）
+  else hideAllDownDialog();
+  if (restart) giveUpReviveRestart(); else giveUpReviveSelf();
 }
 /* choice=true: 最初からやりなおし / false: 時間停止を解除して再開 */
 function resolveAllDown(choice) {
