@@ -2815,7 +2815,7 @@ function farFloorSpot(minTiles) {
    大型（解禁日から各種1体だけ）・黒スライム初期10体（9日目〜）・カラス初期18体＝6グループ×3体（2日目〜）。
    いずれも拠点から離れた床に置く。動的スポーンの上限カウントには含めない（出現管理は update 側の専用タイマー）。
    呼ばれるのは開始時（gameTime=0で1日目）と朝のマップ更新時（回収猶予の開始で gameTime が新日の頭に
-   固定済み）なので、g2DayNum() がその日を指す */
+   固定済み）と、セーブ復元時（netApplySaveHost がセーブ時刻を戻した後）なので、g2DayNum() がその日を指す */
 function placeSpecialMonsters() {
   var day = g2DayNum();
   if (day >= 3) { var e1 = farFloorSpot(25); if (e1) slimes.push(makeSlime(e1.x, e1.y, 'redL')); }
@@ -4672,11 +4672,11 @@ function updateBombs(dt) {
   for (var fi2 = fusedBombs.length - 1; fi2 >= 0; fi2--) { var fb = fusedBombs[fi2]; fb.t += dt; if (Math.random() < dt * 7) burst(fb.x + 6, fb.y - 12, Math.random() < 0.5 ? '#ffd94d' : '#ff8a3c', 1, 40); if (fb.t >= (fb.cry ? BOMB_CRY_FUSE_TIME : fb.big ? BOMB_BIG_FUSE_TIME : BOMB_FUSE_TIME)) { fusedBombs.splice(fi2, 1); startBombChain(fb.x, fb.y, 0, fb.big, fb.cry); } } // 導火線：火花を散らしながら3秒待って爆発
 }
 /* 施設（製錬炉・作業台・焚き火・共有ボックス）はスライムに壊される。施設HPは100、攻撃力は人への攻撃と同じ */
-/* 巌窟2: スライムが篝火を殴る。篝火HP3に対し、雑魚（緑系・赤）は2撃、強敵（黄・紫・青・大型・ミミック等）は1撃で壊れる */
+/* 巌窟2: スライムが篝火を殴る。篝火HP3に対し、雑魚（緑系・赤・カラス）は2撃、強敵（黄・紫・青・大型・ミミック等）は1撃で壊れる */
 function damageTorchBySlime(tc, s) {
   var idx = torches.indexOf(tc);
   if (idx < 0) return;
-  var strong = s.elite || (s.kind !== 'green' && s.kind !== 'green2' && s.kind !== 'green3' && s.kind !== 'green4' && s.kind !== 'red'); // 緑系・赤は雑魚（篝火2撃）
+  var strong = s.elite || (s.kind !== 'green' && s.kind !== 'green2' && s.kind !== 'green3' && s.kind !== 'green4' && s.kind !== 'red' && s.kind !== 'bat'); // 緑系・赤・カラス（bat）は雑魚（篝火2撃。2026-12-18ユーザー決定）
   tc.hp = (tc.hp == null ? 3 : tc.hp) - (strong ? 3 : 2);
   burst(tc.x, tc.y, '#ffb066', 6, 90); SE.hitRock();
   if (typeof netNoteSaveDamage === 'function') netNoteSaveDamage();
@@ -5927,7 +5927,9 @@ function update(dt) {
         // ゴブリンは消滅しない：60秒で番人の位置（home）に復活する
         s.respawnT -= dt;
         if (s.respawnT <= 0) {
-          s.dead = false; s.hp = s.maxhp;
+          s.dead = false;
+          if (isNight() && !s.g2Boost) { s.g2Boost = 1; s.maxhp *= 3; } /* 巌窟2: 夕方に倒れて夜に復活したゲロゾンビも夜のHP3倍（夜入り時の3倍は生存個体だけが対象のため、復活時に掛ける） */
+          s.hp = s.maxhp;
           // 持ち場が塞がれている（木ブロック・施設・宝箱など）場合は、近くの空きタイル中央へずらして復活させる
           var ghpos = findSpawnPos(Math.floor(s.homeX / T), Math.floor(s.homeY / T), s.r, 4);
           if (ghpos) { s.x = ghpos.x; s.y = ghpos.y; } else { s.x = s.homeX; s.y = s.homeY; }
@@ -9261,7 +9263,7 @@ function attachNetListeners() {
       if (m.grace && m.grace.t && m.grace.t !== NET.lastGrace) { NET.lastGrace = m.grace.t; g2GraceDay = m.grace.day || g2DayNum(); g2GraceT = Math.max(0, (m.grace.sec || 10) - (Date.now() - m.grace.t) / 1000); slimes = []; arrows = []; cacti = []; cactusMap = {}; firePatches = []; } /* 巌窟2: 回収猶予（ホスト権威で全員同じタイミング。サボテンは朝に枯れる） */
       if (m.dawn && m.dawn.t && m.dawn.t !== NET.lastDawn) { NET.lastDawn = m.dawn.t; NET.tileDirty = {}; g2GraceT = 0; updateGraceHud(); g2DawnRegen(m.dawn.seed || 1); g2FadeDay(m.dawn.day || g2DayNum()); } /* 巌窟2: 朝のマップ更新 */
       if (m.saveCd && m.saveCd !== NET.lastSaveCd) { NET.lastSaveCd = m.saveCd; showSaveCountdown(m.saveCd); } // セーブのカウントダウン開始
-      if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
+      if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveNight ? '🌙 夜になったのでセーブは中止になった' : m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
       if (m.saveHold && !NET._saveHold) { NET._saveHold = true; WORLD_FROZEN = true; hideSaveCountdown(); toast('💾 ホストがセーブの確認中…', 2600); } // 最終確認中は世界停止に追随
       if (!m.saveHold && NET._saveHold) { NET._saveHold = false; if (!m.frozen) WORLD_FROZEN = false; }
       if (m.offer && m.offer !== NET.lastOffer) { NET.lastOffer = m.offer; startOfferCutscene(true, !!m.offerEnd); } // 献上演出を全員で同期再生
@@ -9441,6 +9443,10 @@ function netApplySaveHost(sv) {
   if (!sv) return;
   dungeonFloor = sv.floor || 1;
   gameTime = sv.time || 0; dayPrev = Math.floor(gameTime / dayLen) + 1;
+  if (typeof isNight === 'function' && typeof g2DayElapsed === 'function') { /* 巌窟2: 夜時刻の旧セーブでも夜入り判定を再発火させない（波の二重湧き防止） */
+    g2NightPrev = isNight();
+    g2WaveIdx = g2NightPrev ? Math.min(3, Math.floor((g2DayElapsed() - G2_NIGHT_START) / 120)) : -1;
+  }
   killCount = sv.kills || 0; minedCount = sv.mined || 0;
   netApplySaveTiles(sv);
   netSaveCopyInto(box, JSON.parse(JSON.stringify(sv.box || {})));
@@ -9480,6 +9486,16 @@ function netApplySaveHost(sv) {
   (sv.wood || []).forEach(function (a, i) { var w = woodBlocks[i]; if (!w) return; w.hp = a[0]; w.taken = !!a[1]; w.respawnT = a[2] || 0; });
   if (typeof cleared !== 'undefined') cleared = !!sv.cleared;
   if (typeof ended !== 'undefined') ended = !!sv.ended;
+  /* 巌窟2: 開始処理は gameTime=0（1日目）の状態で洞モンスターを置くため、セーブ時刻を戻した後に
+     その日の特殊モンスター（大型・カラス・黒）を置き直し、既存の洞モンスター（青・ゲロゾンビ）の
+     HPも日数スケールで再計算する（3日目以降の昼セーブ再開で大型が出ない／洞のHPが1日目基準のままになる不整合の修正）。
+     特殊モンスターは未配置の時だけ置く（二重湧き防止。通常開始＝セーブなしではここを通らない） */
+  slimes.forEach(function (s) {
+    if (s.kind !== 'blue' && s.kind !== 'goblin') return;
+    var fresh = makeSlime(s.x, s.y, s.kind);
+    s.hp = fresh.hp; s.maxhp = fresh.maxhp; s.g2Boost = fresh.g2Boost;
+  });
+  if (!slimes.some(function (s) { return s.elite || s.kind === 'bat' || s.kind === 'black'; })) placeSpecialMonsters();
   updateHUD();
 }
 function netApplySaveGuest(sv) { // ゲスト：マップ差分はセーブから当てる。ボックス・施設・仲間は world スナップショットで届く（手持ちはボックスから取り直す）
@@ -9615,14 +9631,22 @@ function netStartSaveGuard() {
   if (boxFac0 && boxFac0.broken) { toast('📦 共有ボックスが壊れている間はセーブできない（直してから）', 3400); return; } // 壊れていると中身が地面に散っていて、セーブに残らないため
   NET.lastDmgT = 0;
   NET.saveGuard = { start: Date.now() };
-  NET.roomRef.child('meta').update({ saveCd: NET.saveGuard.start, saveAbort: 0, saveHold: 0, saveFar: 0, saveLow: 0 });
+  NET.roomRef.child('meta').update({ saveCd: NET.saveGuard.start, saveAbort: 0, saveHold: 0, saveFar: 0, saveLow: 0, saveNight: 0 });
   showSaveCountdown(NET.saveGuard.start);
   saveGuardTimer = setInterval(function () {
     if (!NET.saveGuard) { clearInterval(saveGuardTimer); saveGuardTimer = null; return; }
+    if ((typeof isNight === 'function' && isNight()) || (typeof g2GraceT !== 'undefined' && g2GraceT > 0)) { // カウントダウン中に夜（22時）を跨いだら中止（夜セーブ→再開時の波二重湧き防止）
+      clearInterval(saveGuardTimer); saveGuardTimer = null;
+      NET.saveGuard = null;
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0, saveNight: 1 });
+      hideSaveCountdown();
+      toast('🌙 夜になったのでセーブを中止した', 3200);
+      return;
+    }
     if (NET.lastDmgT && NET.lastDmgT >= NET.saveGuard.start) { // 被弾したので中止
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0 });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0, saveNight: 0 });
       hideSaveCountdown();
       toast('⚠️ ダメージを受けたのでセーブを中止した', 3200);
       return;
@@ -9630,7 +9654,7 @@ function netStartSaveGuard() {
     { var far1 = netFarPlayerFromCore(); if (far1) { // カウントダウン中に誰かがコアから離れたら中止（1人プレイでもホスト本人を監視する。人数ゲートがあるとソロで離れ放題だった）
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: far1, saveLow: 0 });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: far1, saveLow: 0, saveNight: 0 });
       hideSaveCountdown();
       toast('🚶 ' + far1 + ' がコアから離れたのでセーブを中止した', 3200);
       return;
@@ -9639,7 +9663,7 @@ function netStartSaveGuard() {
     if (low1) { // カウントダウン中に誰かのHPか空腹が25以下になったら中止（空腹は時間で減るので開始時チェックだけでは抜ける）
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: low1 });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: low1, saveNight: 0 });
       hideSaveCountdown();
       toast('💔 ' + low1 + ' のHPか空腹が25以下になったのでセーブを中止した', 3200);
       return;
@@ -9648,7 +9672,7 @@ function netStartSaveGuard() {
     if (boxFac1 && boxFac1.broken) { // カウントダウン中に（爆弾などで）ボックスが壊れたら中止
       clearInterval(saveGuardTimer); saveGuardTimer = null;
       NET.saveGuard = null;
-      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0 });
+      NET.roomRef.child('meta').update({ saveCd: 0, saveAbort: Date.now(), saveFar: 0, saveLow: 0, saveNight: 0 });
       hideSaveCountdown();
       toast('📦 共有ボックスが壊れたのでセーブを中止した', 3200);
       return;
