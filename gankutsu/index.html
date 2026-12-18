@@ -3403,8 +3403,10 @@ function doSwingOnly() {
     return;
   }
   var ft = frontTile();
-  // 壁タイル（岩・土・銅・鉄・クリスタル）の採掘はピッケル選択中だけ。剣や他アイテム選択中の👊は壁に対して素振りになる
+  // 壁タイルの採掘はピッケル選択中。土（2）と岩（1）は素手（ピッケル・剣以外を選択中）でも掘れる（2026-12-18決定、1・2共通）
   if (isPickKey(selKey) && isWallTile(tileAt(ft.tx, ft.ty))) { mineTile(ft.tx, ft.ty, tierOfKey(selKey), player); return; }
+  var ftTile = tileAt(ft.tx, ft.ty);
+  if (!isSwordKey(selKey) && (ftTile === 1 || ftTile === 2)) { mineTile(ft.tx, ft.ty, 0, player); return; }
   // 宝箱を開ける・水を汲むのは🖐️専用（doHandAction 側）。👊では開けず、通常の振りになる
   SE.swing(); // ここまで来た＝何にも当たらなかった（空振り）時だけ空振り音を鳴らす。当たった時は当たった音だけ（2026-12-02）
 }
@@ -3418,6 +3420,7 @@ var MINE_HITS = {
   5: { 1: 280, 2: 60, 3: 8, 4: 3 }   // クリスタル
 };
 function mineDamage(t, tier) {
+  if (tier === 0) return 0.5; // 素手（土・岩だけ）：石ピッケルの半分の速さ
   var hits = MINE_HITS[t];
   if (hits) return (TILE_HP[t] || 1) / (hits[tier] || hits[1]);
   return PICK_POWER[tier] || 1;
@@ -9524,7 +9527,7 @@ function netProcessReq(q) {
   if (!q || state !== 'play') return;
   var rq = NET.players[q.u];
   switch (q.t) {
-    case 'mine': mineTile(q.tx, q.ty, q.tier || 1, null); break;
+    case 'mine': mineTile(q.tx, q.ty, q.tier == null ? 1 : q.tier, null); break; // tier0=素手（土・岩）
     case 'dmgPing': NET.lastDmgT = Date.now(); break; // ゲストの被弾通知（セーブのカウントダウン判定用）
     case 'needTiles': { // 途中参加者へ現在の全差分を送る（掘った壁・壁の残HP・階・経過時間）
       var td = [], th = [];
