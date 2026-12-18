@@ -352,7 +352,7 @@
         🗝️ 宝箱：マップに7個。キノコ・ミミック・催眠ガス・ゼリー・樽爆弾・空っぽ・タレット（緑・青・赤のどれか）が1個ずつ入っている<br />
         🪙 換金所・🏮 万屋：マップのどこかに1つずつあって、朝ごとに場所が変わる。換金所で売れるのは手持ちアイテムだけで、共有ボックスの中身は売れない。万屋ではゴールドで買い物ができる。夜はどちらも営業時間外で開かない<br />
         ✨ 金鉱石：拠点から遠い場所に少しだけある金の結晶。鉄のピッケル以上で掘れて、換金所で高く売れる。製錬炉で金インゴットにするとさらに高く売れる（売る専用）<br />
-        🔷 換金レア：岩を掘るとたまに宝石の原石、土を掘るとたまに化石、水を汲むとたまに真珠、鉱石を掘るとたまにダイアモンドが出る。換金所で売れる
+        🔷 換金レア：岩を掘るとたまに宝石の原石、土を掘るとたまに化石、水を汲むとたまに真珠、鉱石を掘るとたまにダイヤモンドが出る。換金所で売れる
         <div style="text-align:center;margin-top:14px;"><button class="bigBtn" id="btnHelpClose" style="font-size:16px;min-height:48px;padding:8px 30px;">とじる</button></div>
       </div>
     </div>
@@ -1206,7 +1206,7 @@ var ITEMS = {
   gem:          { name: '宝石の原石', icon: '🔷' }, /* 巌窟2: 岩から1%。売る専用 */
   fossil:       { name: '化石',       icon: '🐚' }, /* 巌窟2: 土から1%。売る専用 */
   pearl:        { name: '真珠',       icon: '🦪' }, /* 巌窟2: 水汲みで1%。売る専用 */
-  diamond:      { name: 'ダイアモンド', icon: '💎' }, /* 巌窟2: 鉱石系から1%。売る専用 */
+  diamond:      { name: 'ダイヤモンド', icon: '💎' }, /* 巌窟2: 鉱石系から1%。売る専用 */
   gold:         { name: '幸せのメダル',       icon: '🏅' },
   copperIngot:  { name: '銅インゴット', icon: '🟧' },
   ironIngot:    { name: '鉄インゴット', icon: '⬜' },
@@ -1760,7 +1760,7 @@ function facByType(type) { for (var i = 0; i < facilities.length; i++) if (facil
 /* ===== 巌窟2: 換金所・万屋・ゴールド ===== */
 var partyGold = 0; // 全員共有のお財布（上限なし・死んでも落とさない）
 var SELL_PRICES = { stone: 1, wood: 4, jelly: 7, copperOre: 100, copperIngot: 275, ironOre: 350, ironIngot: 875, crystal: 1310, goldOre: 1660, goldIngot: 4192,
-  redJelly: 1010, yellowJelly: 2020, blueJelly: 5050, mushroom: 20, mushroomP: 170, mushroomY: 360, mushroomB: 680, gem: 500, fossil: 800, pearl: 600, diamond: 3000 }; /* ダイアモンド売値3000は仮（2026-12-18） */ /* 2026-12-18 ユーザー指定の売値 */
+  redJelly: 1010, yellowJelly: 2020, blueJelly: 5050, mushroom: 20, mushroomP: 170, mushroomY: 360, mushroomB: 680, gem: 500, fossil: 800, pearl: 600, diamond: 3000 }; /* ダイヤモンド売値3000は仮（2026-12-18） */ /* 2026-12-18 ユーザー指定の売値 */
 var SELL_ORDER = ['wood', 'stone', 'jelly', 'redJelly', 'yellowJelly', 'blueJelly', 'copperOre', 'copperIngot', 'ironOre', 'ironIngot', 'crystal', 'goldOre', 'goldIngot', 'mushroom', 'mushroomP', 'mushroomY', 'mushroomB', 'gem', 'fossil', 'pearl', 'diamond'];
 var SHOP_ITEMS = [
   { key: 'fence1', name: '防護柵（木）×3', price: 75, desc: '置いて敵の進路を塞ぐ' },
@@ -3988,10 +3988,10 @@ function mineTile(tx, ty, tier, who) {
     var cxp = tx * T + T / 2, cyp = ty * T + T / 2;
     if (t === 1) { spawnDrop(cxp, cyp, 'stone', Math.random() < 0.85 ? 1 : 2); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'gem', 1); } // 岩：人間の採掘だけ1%で宝石の原石（巌窟2）
     else if (t === 2) { if (Math.random() < 0.65) spawnDrop(cxp, cyp, 'stone', 1); if (Math.random() < 0.04) spawnDrop(cxp, cyp, rollMushroom(), 1); if ((who === player || who === null) && Math.random() < 0.002) spawnDrop(cxp, cyp, 'redJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'fossil', 1); } // 土：人間の採掘だけ0.2%で赤いゼリー、1%で化石（巌窟2）
-    else if (t === 3) { spawnDrop(cxp, cyp, 'copperOre', irnd(1, 2)); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'yellowJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); } // 鉱石共通：人間の採掘だけ1%で黄色いゼリー＋別抽選1%でダイアモンド（巌窟2）
+    else if (t === 3) { spawnDrop(cxp, cyp, 'copperOre', irnd(1, 2)); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'yellowJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); } // 鉱石共通：人間の採掘だけ1%で黄色いゼリー＋別抽選1%でダイヤモンド（巌窟2）
     else if (t === 4) { spawnDrop(cxp, cyp, 'ironOre', oreDropN()); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'yellowJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); }
-    else if (t === 5) { spawnDrop(cxp, cyp, 'crystal', oreDropN()); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'blueJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); } // クリスタル壁：人間の採掘だけ青いゼリー1%＋別抽選1%でダイアモンド（黄ゼリーは出ない。2026-12-18ユーザー指定。who===null はホストが受けるゲストの採掘分。仲間・モンスターの破壊では出ない）
-    else if (t === 8) { spawnDrop(cxp, cyp, 'goldOre', oreDropN()); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'yellowJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); } // 金鉱石（巌窟2: 売る専用。人間の採掘だけ1%で黄色いゼリー＋別抽選1%でダイアモンド。銅・鉄と同じ。2026-12-18ユーザー指定）
+    else if (t === 5) { spawnDrop(cxp, cyp, 'crystal', oreDropN()); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'blueJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); } // クリスタル壁：人間の採掘だけ青いゼリー1%＋別抽選1%でダイヤモンド（黄ゼリーは出ない。2026-12-18ユーザー指定。who===null はホストが受けるゲストの採掘分。仲間・モンスターの破壊では出ない）
+    else if (t === 8) { spawnDrop(cxp, cyp, 'goldOre', oreDropN()); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'yellowJelly', 1); if ((who === player || who === null) && Math.random() < 0.01) spawnDrop(cxp, cyp, 'diamond', 1); } // 金鉱石（巌窟2: 売る専用。人間の採掘だけ1%で黄色いゼリー＋別抽選1%でダイヤモンド。銅・鉄と同じ。2026-12-18ユーザー指定）
   }
   return true;
 }
