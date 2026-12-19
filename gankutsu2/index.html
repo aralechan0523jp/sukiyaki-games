@@ -2498,7 +2498,8 @@ function g2DawnRegen(seed) {
   slimes = []; arrows = []; drops = []; /* 巌窟2: 取り残した地面アイテムは朝のマップ更新で消える */
   if (seed && typeof mapSeed !== 'undefined') { mapSeed = seed; rngState = (seed >>> 0) || 1; }
   var spots = genMap();
-  if (typeof mapSeed !== 'undefined') mapSeed = null;
+  /* シードは関数の最後まで有効にする：宝箱の置き直し・店のずらし先も
+     オンラインで全員同じ場所になるように（2026-12-19。以前は店のずらし先だけ各自バラバラになりえた） */
   /* 巌窟2: 換金所・万屋は朝ごとに新しいランダム配置へ（genMap が置いた分を採用し、拠点施設は引き継ぐ） */
   var newShops = facilities.filter(function (f) { return f.type === 'exchange' || f.type === 'yorozuya'; });
   facilities = keepFac.filter(function (f) { return f.type !== 'exchange' && f.type !== 'yorozuya'; }).concat(newShops);
@@ -2511,6 +2512,30 @@ function g2DawnRegen(seed) {
   plots = keepPlots; plots.forEach(function (p) { grid[tIdx(p.tx, p.ty)] = 0; });
   cacti = keepCacti; cactusMap = {};
   cacti.forEach(function (c) { cactusMap[c.tx + ',' + c.ty] = c; grid[tIdx(c.tx, c.ty)] = 0; tileHp[tIdx(c.tx, c.ty)] = 0; }); /* 巌窟2: タレットのマスは床に戻す */
+  /* genMap は引き継いだ柵・タレット・トラバサミ・篝火・菜園を知らないので、
+     新しく置いた木材ブロック・野生キノコ・宝箱がその上に重なることがある。
+     木とキノコは重なった分を取り除き、宝箱は重ならない場所へ置き直す（2026-12-19） */
+  (function dawnOverlapFix() {
+    var occ = {};
+    fences.forEach(function (f) { occ[f.tx + ',' + f.ty] = 1; });
+    cacti.forEach(function (c) { occ[c.tx + ',' + c.ty] = 1; });
+    traps.forEach(function (t) { occ[t.tx + ',' + t.ty] = 1; });
+    torches.forEach(function (t) { occ[t.tx + ',' + t.ty] = 1; });
+    plots.forEach(function (p) { occ[p.tx + ',' + p.ty] = 1; });
+    woodBlocks = woodBlocks.filter(function (wb) {
+      if (!occ[wb.tx + ',' + wb.ty]) return true;
+      if (woodTileMap[wb.tx + ',' + wb.ty] === wb) delete woodTileMap[wb.tx + ',' + wb.ty];
+      return false;
+    });
+    shrooms = shrooms.filter(function (s) { return !occ[Math.floor(s.x / T) + ',' + Math.floor(s.y / T)]; });
+    chests.forEach(function (c) {
+      if (!occ[c.tx + ',' + c.ty]) return;
+      var cands = chestCandidateTiles().filter(function (t) { return !occ[t.tx + ',' + t.ty]; });
+      if (!cands.length) return;
+      var spot = cands[irnd(0, cands.length - 1)];
+      c.tx = spot.tx; c.ty = spot.ty; c.x = spot.tx * T + T / 2; c.y = spot.ty * T + T / 2;
+    });
+  })();
   /* 店が引き継いだ柵・トラバサミ・篝火・菜園と重なったら、配置ルールに合う場所へずらす */
   facilities.forEach(function (f) {
     if (f.type !== 'exchange' && f.type !== 'yorozuya') return;
@@ -2568,6 +2593,7 @@ function g2DawnRegen(seed) {
     c.face = { x: 0, y: 1 }; c.target = null; c.trappedBy = null; c.state = 'idle'; c.stateT = 0;
     unstickEntity(c);
   });
+  if (typeof mapSeed !== 'undefined') mapSeed = null;
   return spots;
 }
 function g2SpawnWave(waveIdx) {
@@ -2582,7 +2608,7 @@ function g2SpawnWave(waveIdx) {
     var kind = kinds[irnd(0, kinds.length - 1)];
     if (kind === 'green') kind = g2GreenKind(); // 巌窟2: 緑枠は緑・緑2・緑3・緑4に分散
     if (waveIdx === 3 && i === 0 && day >= 2) kind = 'blue'; // 青は最後の波（4回目）に1体
-    var s = makeSlime(spot.x, spot.y, kind);
+    var s = makeSlime(spot.x, spot.y, kind, 1); // 夜の波の敵だけHP3倍（2026-12-20ユーザー指定。元々いた敵は3倍にしない）
     s.aggroT = 9999; // 夜はコアを狙って拠点へ向かう（近くのプレイヤー・仲間がいればそちら優先）
     slimes.push(s);
   }
@@ -2603,8 +2629,7 @@ function g2TickDayNight(dt) {
   }
   var night = isNight(), day = g2DayNum();
   if (night && !g2NightPrev) {
-    // 夜になった途端、既存の敵もHP3倍（攻撃はそのまま。2026-12-18に5倍から変更）
-    slimes.forEach(function (s) { if (!s.dead && !s.g2Boost) { s.g2Boost = 1; s.hp *= 3; s.maxhp *= 3; } });
+    // 元々いた敵はHP3倍にしない（2026-12-20ユーザー指定。HP3倍は夜の波で出る敵だけ）
     g2WaveIdx = 0; g2SpawnWave(0);
   }
   if (night && (panelType === 'core' || shopClosedAtNight(panelType))) closePanel(); /* 巌窟2: 夜になったらコア・店のパネルは閉じる（開いている最中でも） */
@@ -2717,7 +2742,7 @@ function g2GreenKind() {
   if (r < 0.90 - sh / 2) return 'green3';
   return 'green4';
 }
-function makeSlime(x, y, kind) {
+function makeSlime(x, y, kind, boost) { // boost=1 の時だけHP3倍（夜の波専用。2026-12-20）
   var baseHp = 6 + Math.floor(Math.floor(gameTime / dayLen) / 5); // 基礎HP = 6 + 5日ごとのステップ（2026-12-06：階数スケーリング廃止＋日数も5日毎に緩和）
   var defs = {
     green:  { r: 13, hp1: 6,   speed: 80,  atk: 4,  big: false },
@@ -2738,7 +2763,7 @@ function makeSlime(x, y, kind) {
   };
   var d = defs[kind] || defs.green;
   var hp = d.fixed ? d.hp1 : Math.round(d.hp1 * baseHp / 6);
-  var g2Boost = (typeof isNight === 'function' && isNight()) ? 1 : 0; if (g2Boost) hp *= 3; /* 巌窟2: 夜はHP3倍（2026-12-18に5倍から変更） */ // HPスケーリング：1日目（基礎HP6）で基準値と完全一致。全種が5日毎に伸びる（2026-12-06：エリートも固定をやめて同ルールに）
+  var g2Boost = boost ? 1 : 0; if (g2Boost) hp *= 3; /* 巌窟2: HP3倍は夜の波で出る敵だけ（2026-12-20ユーザー指定。元々いた敵・夜に宝箱から出るミミック・ゲロ復活などは3倍にしない） */ // HPスケーリング：1日目（基礎HP6）で基準値と完全一致。全種が5日毎に伸びる（2026-12-06：エリートも固定をやめて同ルールに）
   return {
     sid: ++SLIME_SID,
     x: x, y: y, r: d.r, big: d.big, kind: kind || 'green',
@@ -3033,7 +3058,8 @@ function bestWeaponKey() {
   if (inv.pick4 > 0) return 'pick4';
   if (inv.pick3 > 0) return 'pick3';
   if (inv.pick2 > 0) return 'pick2';
-  return 'pick1';
+  if (inv.pick1 > 0) return 'pick1';
+  return 'none'; // 剣もピッケルも持っていない時は素手（持ってないピッケルにならない。2026-12-20バグ修正）
 }
 function beginHold(id, mode) {
   if (holdSources[id]) return;
@@ -5961,9 +5987,7 @@ function update(dt) {
         // ゴブリンは消滅しない：60秒で番人の位置（home）に復活する
         s.respawnT -= dt;
         if (s.respawnT <= 0) {
-          s.dead = false;
-          if (isNight() && !s.g2Boost) { s.g2Boost = 1; s.maxhp *= 3; } /* 巌窟2: 夕方に倒れて夜に復活したゲロゾンビも夜のHP3倍（夜入り時の3倍は生存個体だけが対象のため、復活時に掛ける） */
-          s.hp = s.maxhp;
+          s.dead = false; s.hp = s.maxhp; // ゲロゾンビは元々いる番人なので夜に復活してもHP3倍にしない（2026-12-20ユーザー指定。3倍は夜の波だけ）
           // 持ち場が塞がれている（木ブロック・施設・宝箱など）場合は、近くの空きタイル中央へずらして復活させる
           var ghpos = findSpawnPos(Math.floor(s.homeX / T), Math.floor(s.homeY / T), s.r, 4);
           if (ghpos) { s.x = ghpos.x; s.y = ghpos.y; } else { s.x = s.homeX; s.y = s.homeY; }
