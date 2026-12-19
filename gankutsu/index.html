@@ -2630,7 +2630,8 @@ function bestWeaponKey() {
   if (inv.pick4 > 0) return 'pick4';
   if (inv.pick3 > 0) return 'pick3';
   if (inv.pick2 > 0) return 'pick2';
-  return 'pick1';
+  if (inv.pick1 > 0) return 'pick1';
+  return 'none'; // 剣もピッケルも持っていない時は素手（持ってないピッケルにならない。2026-12-20バグ修正）
 }
 function beginHold(id, mode) {
   if (holdSources[id]) return;
