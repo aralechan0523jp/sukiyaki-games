@@ -1334,6 +1334,24 @@ body.dark .ob-input{background:#1c1a18;border-color:#44403c}
 .ob-code{font-size:16px;font-weight:800;letter-spacing:.04em}
 .ob-arrow{font-size:24px;font-weight:800}
 .ob-arrow.blue{color:#0284c7}.ob-arrow.pink{color:#ec4899}
+.ob-device{position:relative;width:min(80vw,308px);margin:6px auto 0;padding:10px;border-radius:48px;background:#1c1917;box-shadow:0 16px 32px rgba(41,37,36,.18),inset 0 0 0 1px rgba(255,255,255,.14);box-sizing:border-box}
+body.dark .ob-device{background:#292524;box-shadow:0 16px 32px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.16)}
+.ob-device-screen{position:relative;overflow:hidden;border-radius:38px;padding:14px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box}
+.ob-device.perf .ob-device-screen{background:linear-gradient(180deg,#fff7fa,#fff)}
+.ob-device.sup .ob-device-screen{background:linear-gradient(180deg,#f2f9fd,#fff)}
+body.dark .ob-device.perf .ob-device-screen{background:linear-gradient(180deg,#2a2026,#211f1b)}
+body.dark .ob-device.sup .ob-device-screen{background:linear-gradient(180deg,#1d2830,#211f1b)}
+.ob-home-bar{display:block;width:112px;height:5px;border-radius:99px;background:#292524;opacity:.82;margin-top:2px;flex:none}
+body.dark .ob-home-bar{background:#f5f5f4}
+.ob-device .onboarding-ring{width:min(58vw,208px);margin-top:2px;background:radial-gradient(closest-side,#fff7fa 79%,transparent 80% 100%),conic-gradient(from -18deg,#ec4899 0 78%,#f3ead9 78% 100%)}
+body.dark .ob-device .onboarding-ring{background:radial-gradient(closest-side,#2a2026 79%,transparent 80% 100%),conic-gradient(from -18deg,#ec4899 0 78%,#3a362f 78% 100%)}
+.ob-device .onboarding-ring span{font-size:44px}
+.ob-device .ob-start{width:100%;max-width:none;margin-top:0;padding:13px 10px;font-size:15px}
+.ob-device .onboarding-live{width:100%;margin-top:2px;padding:16px 16px 18px;border-radius:22px}
+.ob-device .ob-live-ring{width:148px;height:148px;margin-top:12px}
+.ob-device .onboarding-live-time{font-size:34px}
+.ob-device .ob-chips{gap:7px}
+.ob-device .ob-chips span{font-size:12px;padding:7px 13px}
 .onboarding-ring{width:min(72vw,272px);aspect-ratio:1;border-radius:50%;margin:8px auto 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:radial-gradient(closest-side,#fffdf8 79%,transparent 80% 100%),conic-gradient(from -18deg,#ec4899 0 78%,#f3ead9 78% 100%)}
 body.dark .onboarding-ring{background:radial-gradient(closest-side,#171614 79%,transparent 80% 100%),conic-gradient(from -18deg,#ec4899 0 78%,#3a362f 78% 100%)}
 .onboarding-ring span{font-size:56px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
@@ -1368,6 +1386,13 @@ body.dark button.onboarding-next{background:#ec4899;color:#fff}
   .onboarding-char{width:170px;border-radius:24px}
   .onboarding-char.small{width:84px;height:84px}
   .onboarding-ring{width:150px}.onboarding-ring span{font-size:34px}
+  .ob-device{width:236px;padding:8px;border-radius:40px}
+  .ob-device-screen{padding:10px 12px 12px;gap:9px;border-radius:32px}
+  .ob-home-bar{width:88px;height:4px}
+  .ob-device .onboarding-ring{width:132px}.ob-device .onboarding-ring span{font-size:32px}
+  .ob-device .ob-start{padding:10px;font-size:14px}
+  .ob-device .ob-live-ring{width:104px;height:104px}
+  .ob-device .onboarding-live-time{font-size:27px}
   .ob-live-ring{width:120px;height:120px}
   .onboarding-foot{padding-bottom:12px}
   .onboarding-dots{margin-bottom:10px}
