@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.65";
+const APP_VERSION = "1.00.66";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -217,6 +217,7 @@ function syncOnboarding() {
     d.setAttribute("aria-selected", i === onboardingIndex ? "true" : "false");
   });
   $("btn-onboarding-next").textContent = last ? "はじめる" : "つぎへ";
+  const pn = $("onboarding-page-num"); if (pn) pn.textContent = String(onboardingIndex + 1).padStart(2, "0");
   $("btn-onboarding-skip").classList.toggle("invisible", last);
 }
 function goOnboardingPage(i, smooth) {

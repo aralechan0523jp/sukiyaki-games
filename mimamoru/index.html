@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261221g">
+<link rel="stylesheet" href="style.css?v=20261221h">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -622,60 +622,67 @@
 
 <!-- 初回案内（5ページ）。初回起動時だけ自動表示、設定の ? からいつでも開ける -->
 <div id="onboarding" class="hidden" role="dialog" aria-modal="true" aria-label="使い方">
+  <div class="onboarding-top">
+    <span class="onboarding-pagenum" id="onboarding-page-num">01</span>
+    <button type="button" id="btn-onboarding-skip" class="onboarding-skip">スキップ</button>
+  </div>
   <div class="onboarding-track" id="onboarding-track">
-    <section class="onboarding-page">
+    <section class="onboarding-page ob-intro">
       <img class="onboarding-char" src="icons/saboran-guide.jpg" alt="サボらん">
       <h2>監視でスマホデトックス！？</h2>
-      <p>スマホを置いて集中するタイマーです。<br>知ってる人が、サボってないかみまもります。</p>
+      <p class="ob-subtitle">みまもりサボらんタイマー</p>
+      <p>スマホを置いて、集中しよう。<br>知ってる人が、サボってないか<br>見ていてくれます。</p>
     </section>
     <section class="onboarding-page">
-      <h2>登録の仕方</h2>
-      <p>名前を入れて、役割を選ぶだけ。<br>メールアドレスは不要です。</p>
+      <img class="onboarding-char small" src="icons/saboran-guide.jpg" alt="" aria-hidden="true">
+      <h2>登録は、名前と役割だけ</h2>
+      <div class="ob-name" aria-hidden="true"><span>名前</span><strong>サボちゃん</strong></div>
       <div class="onboarding-roles">
         <div class="onboarding-role perf"><strong>サボらん</strong><span>タイマーを使う</span></div>
         <div class="onboarding-role sup"><strong>みまもり</strong><span>サボってないか監視</span></div>
       </div>
-      <p class="muted">役割はあとから設定で変更できます。</p>
     </section>
-    <section class="onboarding-page">
+    <section class="onboarding-page ob-pair-page">
       <h2>ペアの作り方</h2>
-      <p class="muted">どちらでもOK！ サボらん側から、みまもりを招待します</p>
+      <p class="ob-lead">どちらでもOK！<br>サボらん側から、みまもりを招待します</p>
       <div class="onboarding-pair sup">
         <h3>招待リンクで登録</h3>
-        <ol>
-          <li>登録タブで「招待リンクを送る」</li>
-          <li>相手がリンクを開く</li>
-          <li>名前を入れてペア完成！</li>
-        </ol>
+        <div class="ob-phones" aria-hidden="true">
+          <div class="ob-phone"><i></i><b class="pink">サボらん</b><span class="ob-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M10 14 20 4"/><path d="M14 4h6v6"/></svg></span></div>
+          <span class="ob-arrow blue">→</span>
+          <div class="ob-phone"><i></i><b class="blue">みまもり</b><span class="ob-input">名前を入力</span></div>
+        </div>
+        <p>リンクを送って、開いてもらうだけ</p>
       </div>
       <div class="onboarding-pair perf">
         <h3>コードでペア登録</h3>
-        <ol>
-          <li>登録タブでコードを表示して伝える</li>
-          <li>相手が登録タブでコードを入力</li>
-          <li>ペア完成！</li>
-        </ol>
+        <div class="ob-phones" aria-hidden="true">
+          <div class="ob-phone"><i></i><b class="pink">サボらん</b><span class="ob-code">A1B2C3</span></div>
+          <span class="ob-arrow pink">→</span>
+          <div class="ob-phone"><i></i><b class="blue">みまもり</b><span class="ob-code">A1B2C3</span></div>
+        </div>
+        <p>コードを見せて、入れてもらう</p>
       </div>
     </section>
     <section class="onboarding-page">
-      <div class="onboarding-ring" aria-hidden="true"><span>25:00</span></div>
       <h2>サボらん側</h2>
-      <p>タイマーをはじめたら、画面はつけたまま<br>スマホを置いてね。</p>
-      <p>離れると記録に残ります。<br>キャンセルできない予約もできます。</p>
+      <p class="ob-lead">画面を表示したまま<br>スマホを置いてね。</p>
+      <div class="onboarding-ring" aria-hidden="true"><span>25:00</span><small>♪ チャイム</small></div>
+      <div class="ob-start" aria-hidden="true">サボらんをはじめる</div>
+      <p class="ob-bold">離れると、みまもり側にバレちゃうぞ</p>
     </section>
     <section class="onboarding-page">
-      <div class="onboarding-live" aria-hidden="true">
-        <span class="onboarding-live-name">サボちゃん</span>
-        <span class="onboarding-live-time">18:24</span>
-        <span class="onboarding-live-sub">サボらん中</span>
-      </div>
       <h2>みまもり側</h2>
-      <p>監視タブで、相手の残り時間が<br>そのまま見えます。</p>
-      <p>離脱・サボり・ランクも記録されます。<br>相手に予約を入れることもできます。</p>
+      <p class="ob-lead">相手の残り時間が、<br>そのまま見えます</p>
+      <div class="onboarding-live" aria-hidden="true">
+        <div class="ob-live-head"><span class="onboarding-live-name">サボちゃん</span><span class="onboarding-live-sub">サボらん中</span></div>
+        <div class="ob-live-ring"><span class="onboarding-live-time">18:24</span></div>
+      </div>
+      <div class="ob-chips" aria-hidden="true"><span class="leave">離脱</span><span class="sabo">サボり</span><span class="rank">ランク S</span></div>
+      <p>予約も、みまもり側から<br>入れられます。</p>
     </section>
   </div>
   <div class="onboarding-foot">
-    <button type="button" id="btn-onboarding-skip" class="onboarding-skip">スキップ</button>
     <div class="onboarding-dots" id="onboarding-dots" role="tablist" aria-label="ページ"></div>
     <button type="button" id="btn-onboarding-next" class="onboarding-next">つぎへ</button>
   </div>
@@ -683,6 +690,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261221g"></script>
+<script src="app.js?v=20261221h"></script>
 </body>
 </html>
