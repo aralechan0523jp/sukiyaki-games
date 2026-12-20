@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261221a">
+<link rel="stylesheet" href="style.css?v=20261221b">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -80,7 +80,7 @@
 
         <div id="timer-idle">
           <div class="timer-preview-row">
-            <button type="button" class="task-step-btn" id="timer-task-plus" aria-label="タスク時間を5分増やす">＋</button>
+            <button type="button" class="task-step-btn" id="timer-task-minus" aria-label="タスク時間を5分減らす">−</button>
             <div class="timer-wrap preview-wrap">
               <svg class="timer-ring preview-ring" width="144" height="144" viewBox="0 0 180 180">
                 <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
@@ -93,7 +93,7 @@
                 <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
               </div>
             </div>
-            <button type="button" class="task-step-btn" id="timer-task-minus" aria-label="タスク時間を5分減らす">−</button>
+            <button type="button" class="task-step-btn" id="timer-task-plus" aria-label="タスク時間を5分増やす">＋</button>
           </div>
           <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
             <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
@@ -358,7 +358,7 @@
             <button type="button" class="reserve-step-btn" id="reserve-min-plus" aria-label="5分進める">＋</button>
           </div>
           <div class="reserve-preview-row">
-            <button type="button" class="reserve-task-step-btn" id="reserve-task-plus" aria-label="タスク時間を5分増やす">＋</button>
+            <button type="button" class="reserve-task-step-btn" id="reserve-task-minus" aria-label="タスク時間を5分減らす">−</button>
             <div class="timer-wrap preview-wrap reserve-preview-wrap" id="reserve-preview-wrap">
             <svg class="timer-ring preview-ring reserve-preview-ring" width="144" height="144" viewBox="0 0 180 180" aria-hidden="true">
               <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
@@ -372,7 +372,7 @@
               <button type="button" class="reserve-sound-chip" id="reserve-preview-sound" aria-label="終了時の音の切り替え">♪ チャイム</button>
             </div>
             </div>
-            <button type="button" class="reserve-task-step-btn" id="reserve-task-minus" aria-label="タスク時間を5分減らす">−</button>
+            <button type="button" class="reserve-task-step-btn" id="reserve-task-plus" aria-label="タスク時間を5分増やす">＋</button>
           </div>
         </div>
         <div id="reserve-accent-row" class="accent-row reserve-accent-row" role="group" aria-label="タイマーの色">
@@ -618,6 +618,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261221a"></script>
+<script src="app.js?v=20261221b"></script>
 </body>
 </html>

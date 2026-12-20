@@ -531,13 +531,20 @@ body.dark .form-grid .cell { border-color: #333; }
 body.dark .form-grid .cell label { color: #9ca3af; }
 body.dark .form-grid .cell .custom-min { border-top-color: #333; }
 
-/* 待機画面のプレビューリング */
-.preview-wrap { width: 144px; height: 144px; margin: 0 auto 2px; }
+/* 待機画面・予約フォームのプレビューリング: 画面幅に合わせて大きく。
+   左右の±ボタン(36px×2)と間隔(14px×2)＋カード余白を引いた幅が上限 */
+.preview-wrap {
+  width: min(240px, calc(100vw - 152px));
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto 2px;
+}
 #timer-idle .preview-ring .track { stroke: var(--accent); }
 body.dark #timer-idle .preview-ring .track { stroke: var(--accent); }
 .preview-ring .prog { stroke: #e5e7eb; transition: none; }
 body.dark .preview-ring .prog { stroke: #333; }
-.preview-wrap .timer-time { font-size: 34px; }
+.preview-wrap .timer-time { font-size: clamp(34px, 13.5vw, 54px); }
+.preview-wrap .timer-time > span { font-weight: 800; }
 
 /* 下部タブメニュー */
 .tabbar {
@@ -1211,10 +1218,10 @@ body.dark .reserve-time-input{background:transparent;color:color-mix(in srgb,var
 .reserve-time-input:focus{outline:none;border-color:var(--theme-pale-border)}
 .reserve-time-input.invalid{border-color:#dc2626;color:#b91c1c}
 body.dark .reserve-time-input.invalid{border-color:#f87171;color:#fca5a5}
-.reserve-time-steps{display:grid;grid-template-columns:repeat(4,auto);gap:4px 8px;justify-content:end;margin:2px 0 0;text-align:center}
+.reserve-time-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 6px;width:3.4em;max-width:100%;margin:2px 0 0 auto;font-size:clamp(34px,10.5vw,46px);text-align:center}
 .reserve-step-label{grid-column:span 2;font-size:11px;color:#6b7280}
 body.dark .reserve-step-label{color:#9ca3af}
-button.reserve-step-btn{width:36px;height:36px;margin:0 auto;padding:0;font-size:18px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
+button.reserve-step-btn{width:100%;max-width:32px;aspect-ratio:1;height:auto;margin:0 auto;padding:0;font-size:16px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
 body.dark button.reserve-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
 button.reserve-at-summary{display:flex;align-items:center;gap:6px;width:auto;min-height:44px;margin:0;padding:8px 4px;white-space:nowrap;font-size:clamp(21px,6.8vw,30px);font-weight:800;font-family:inherit;text-align:left;background:transparent;border:none;box-shadow:none;color:var(--theme-text);cursor:pointer}
 .reserve-at-summary svg{width:1em;height:1em;flex:none}
@@ -1242,9 +1249,11 @@ body.dark .reserve-at-box.past .reserve-time-input{color:#f87171}
   .reserve-at-row{margin-top:6px}
   .reserve-time-input{font-size:34px}
   .reserve-preview-row,.timer-preview-row{margin-top:6px;gap:10px}
-  .reserve-preview-wrap,#timer-idle .preview-wrap{width:112px;height:112px}
-  .reserve-preview-wrap .timer-time,#timer-idle .preview-wrap .timer-time{font-size:27px}
+  .reserve-preview-wrap,#timer-idle .preview-wrap{width:min(180px,42vh,calc(100vw - 136px));height:auto}
+  .reserve-preview-wrap .timer-time,#timer-idle .preview-wrap .timer-time{font-size:min(40px,9.5vh)}
   button.reserve-cal-day{width:32px;height:32px;font-size:13px}
-  button.reserve-step-btn,button.reserve-task-step-btn,button.task-step-btn{width:32px;height:32px;font-size:16px}
+  button.reserve-task-step-btn,button.task-step-btn{width:32px;height:32px;font-size:16px}
+  .reserve-time-steps{font-size:34px}
+  button.reserve-step-btn{font-size:14px}
   button.reserve-at-summary{font-size:21px;min-height:40px;padding:6px 4px}
 }
