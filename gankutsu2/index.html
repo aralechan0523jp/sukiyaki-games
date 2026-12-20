@@ -2607,7 +2607,7 @@ function g2SpawnWave(waveIdx) {
     if (!spot) continue;
     var kind = kinds[irnd(0, kinds.length - 1)];
     if (kind === 'green') kind = g2GreenKind(); // 巌窟2: 緑枠は緑・緑2・緑3・緑4に分散
-    if (waveIdx === 3 && i === 0 && day >= 2) kind = 'blue'; // 青は最後の波（4回目）に1体
+    if (waveIdx === 3 && i === 0) kind = 'blue'; // 青い巨人は1日目から、最後の波（4時）に1体（2026-12-20ユーザー決定）
     var s = makeSlime(spot.x, spot.y, kind, 1); // 夜の波の敵だけHP3倍（2026-12-20ユーザー指定。元々いた敵は3倍にしない）
     s.aggroT = 9999; // 夜はコアを狙って拠点へ向かう（近くのプレイヤー・仲間がいればそちら優先）
     slimes.push(s);
@@ -2630,7 +2630,8 @@ function g2TickDayNight(dt) {
   var night = isNight(), day = g2DayNum();
   if (night && !g2NightPrev) {
     // 元々いた敵はHP3倍にしない（2026-12-20ユーザー指定。HP3倍は夜の波で出る敵だけ）
-    g2WaveIdx = 0; g2SpawnWave(0);
+    // 22時の波は無し（元々いるモンスターが襲ってくるため。2026-12-20ユーザー決定。波は0時・2時・4時）
+    g2WaveIdx = 0;
   }
   if (night && (panelType === 'core' || shopClosedAtNight(panelType))) closePanel(); /* 巌窟2: 夜になったらコア・店のパネルは閉じる（開いている最中でも） */
   if (!night && g2NightPrev) {
@@ -2638,7 +2639,7 @@ function g2TickDayNight(dt) {
     g2StartGrace(day);
   }
   if (night) {
-    // 波は2分ごと4回（22時・0時・2時・4時）。タイマー加算だと境界で波番号がずれるため時刻から決める
+    // 波は0時・2時・4時の3回（22時は無し。数は現行2〜4波目のまま）。タイマー加算だと境界で波番号がずれるため時刻から決める
     var wi = Math.min(3, Math.floor((g2DayElapsed() - G2_NIGHT_START) / 120));
     if (wi > g2WaveIdx) { g2WaveIdx = wi; g2SpawnWave(wi); }
   }
