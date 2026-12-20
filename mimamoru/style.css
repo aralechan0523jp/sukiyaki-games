@@ -1212,18 +1212,19 @@ body.dark button.reserve-cal-day.today{color:var(--theme-bright)}
 button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on);font-weight:800}
 body.dark button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on)}
 button.reserve-cal-day.past{opacity:.3}
-.reserve-at-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
-.reserve-time-input{flex:none;width:3.4em;margin-top:0;padding:2px 4px;font-size:clamp(34px,10.5vw,46px);font-weight:800;text-align:right;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 65%,transparent);font-variant-numeric:tabular-nums}
+.reserve-at-row{--reserve-at-font:clamp(24px,8.6vw,38px);display:flex;align-items:flex-start;justify-content:center;gap:12px;margin-top:12px}
+.reserve-time-col{display:flex;flex-direction:column}
+.reserve-time-input{flex:none;width:3.4em;margin-top:0;padding:2px 4px;font-size:var(--reserve-at-font);font-weight:800;text-align:right;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 65%,transparent);font-variant-numeric:tabular-nums}
 body.dark .reserve-time-input{background:transparent;color:color-mix(in srgb,var(--theme-bright) 75%,transparent)}
 .reserve-time-input:focus{outline:none;border-color:var(--theme-pale-border)}
 .reserve-time-input.invalid{border-color:#dc2626;color:#b91c1c}
 body.dark .reserve-time-input.invalid{border-color:#f87171;color:#fca5a5}
-.reserve-time-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 6px;width:3.4em;max-width:100%;margin:2px 0 0 auto;font-size:clamp(34px,10.5vw,46px);text-align:center}
+.reserve-time-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 6px;width:3.4em;max-width:100%;margin:2px 0 0;font-size:var(--reserve-at-font);text-align:center}
 .reserve-step-label{grid-column:span 2;font-size:11px;color:#6b7280}
 body.dark .reserve-step-label{color:#9ca3af}
 button.reserve-step-btn{width:100%;max-width:32px;aspect-ratio:1;height:auto;margin:0 auto;padding:0;font-size:16px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
 body.dark button.reserve-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
-button.reserve-at-summary{display:flex;align-items:center;gap:6px;width:auto;min-height:44px;margin:0;padding:8px 4px;white-space:nowrap;font-size:clamp(21px,6.8vw,30px);font-weight:800;font-family:inherit;text-align:left;background:transparent;border:none;box-shadow:none;color:var(--theme-text);cursor:pointer}
+button.reserve-at-summary{display:flex;align-items:center;gap:6px;width:auto;min-height:44px;margin:0;padding:2px 4px;white-space:nowrap;font-size:var(--reserve-at-font);font-weight:800;font-family:inherit;text-align:left;background:transparent;border:none;box-shadow:none;color:var(--theme-text);cursor:pointer}
 .reserve-at-summary svg{width:1em;height:1em;flex:none}
 body.dark button.reserve-at-summary{background:transparent;color:var(--theme-bright)}
 /* 予約プレビュー円: タイマーメニューと同じ形、色はカラーチップ。
@@ -1247,13 +1248,13 @@ body.dark .reserve-at-box.past .reserve-time-input{color:#f87171}
 }
 @media (max-height:500px){
   .reserve-at-row{margin-top:6px}
-  .reserve-time-input{font-size:34px}
+  .reserve-at-row{--reserve-at-font:34px}
   .reserve-preview-row,.timer-preview-row{margin-top:6px;gap:10px}
-  .reserve-preview-wrap,#timer-idle .preview-wrap{width:min(180px,42vh,calc(100vw - 136px));height:auto}
-  .reserve-preview-wrap .timer-time,#timer-idle .preview-wrap .timer-time{font-size:min(40px,9.5vh)}
+  /* 横画面でも縦画面並みに大きく（最大240px）。下はスクロールで見る前提 */
+  .reserve-preview-wrap,#timer-idle .preview-wrap{width:min(240px,calc(100vw - 136px));height:auto}
+  .reserve-preview-wrap .timer-time,#timer-idle .preview-wrap .timer-time{font-size:min(54px,15vw)}
   button.reserve-cal-day{width:32px;height:32px;font-size:13px}
   button.reserve-task-step-btn,button.task-step-btn{width:32px;height:32px;font-size:16px}
-  .reserve-time-steps{font-size:34px}
   button.reserve-step-btn{font-size:14px}
-  button.reserve-at-summary{font-size:21px;min-height:40px;padding:6px 4px}
+  button.reserve-at-summary{min-height:40px;padding:6px 4px}
 }
