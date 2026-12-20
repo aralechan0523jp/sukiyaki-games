@@ -1,7 +1,7 @@
 {
-  "name": "画像トリミングツール",
-  "short_name": "トリミング",
-  "description": "黒フチ消し・グリッド分割・切り抜きができる画像トリミングツール",
+  "name": "フチ消し",
+  "short_name": "フチ消し",
+  "description": "スクショの黒い部分・白い余白を自動で消すアプリ",
   "lang": "ja",
   "start_url": ".",
   "scope": ".",
