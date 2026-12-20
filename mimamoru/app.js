@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.62";
+const APP_VERSION = "1.00.63";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -2823,7 +2823,8 @@ $("btn-join").addEventListener("click", async () => {
 async function loadSupervisor() {
   // ペア一覧
   const { data: pairs } = await sb.from("pairs")
-    .select("*").eq("supervisor_id", currentUser.id);
+    .select("*").eq("supervisor_id", currentUser.id)
+    .order("created_at", { ascending: true }).order("id", { ascending: true });
   const pairBox = $("pair-list-supervisor");
   let pairHtml = "";
   mainPerformerIds = new Set((pairs || []).filter((p) => p.is_main).map((p) => p.performer_id));
@@ -2869,9 +2870,7 @@ async function loadSupervisor() {
     }
     sel.value = supFilterPerformer || "";
     sel.addEventListener("change", async () => {
-      supFilterPerformer = sel.value;
-      if (sel.value) localStorage.setItem("mimamoru-sup-filter", sel.value);
-      else localStorage.removeItem("mimamoru-sup-filter");
+      saveSupPersonSelection(sel.value);
       supHistPage = 0;
       calState.sup.all = {};
       await refreshCalendar("sup");
@@ -3256,8 +3255,29 @@ function ensureLiveTicker() {
 let supHistPage = 0;
 let mainPerformerIds = new Set();
 let supFilterPerformer = localStorage.getItem("mimamoru-sup-filter") || "";
+// 旧・予約専用の相手選択は履歴・統計の選択へ統一したので、残っていたら消す（移行）
+localStorage.removeItem("mimamoru-reserve-target");
 let supPartners = [];
 let supPartnersLoaded = false;
+/* みまもり側の相手選択は履歴・統計・予約で共通（""=全員、端末保存は
+   mimamoru-sup-filter のみ）。予約の対象はこの選択から決まる。
+   相手1人のときはプルダウン非表示で、その人が予約対象になる。 */
+function saveSupPersonSelection(id) {
+  supFilterPerformer = id || "";
+  if (supFilterPerformer) localStorage.setItem("mimamoru-sup-filter", supFilterPerformer);
+  else localStorage.removeItem("mimamoru-sup-filter");
+  syncReserveTargetId();
+}
+function syncReserveTargetId() {
+  if (supPartnersLoaded && supPartners.length === 1) {
+    reserveTargetId = supPartners[0].id;
+  } else if (supFilterPerformer &&
+      (!supPartnersLoaded || supPartners.some((p) => p.id === supFilterPerformer))) {
+    reserveTargetId = supFilterPerformer;
+  } else {
+    reserveTargetId = ""; // 全員（予約は新規作成不可、一覧は全員分）
+  }
+}
 
 function renderSupHistory(done, rowHtml) {
   const box = $("history-supervisor");
@@ -3712,9 +3732,7 @@ async function loadMotibe() {
     if (wsBtn) wsBtn.addEventListener("click", () => { toggleWeekStart(); loadMotibe(); });
     const personSel = $("motibe-person");
     if (personSel) personSel.addEventListener("change", async () => {
-      supFilterPerformer = personSel.value;
-      if (personSel.value) localStorage.setItem("mimamoru-sup-filter", personSel.value);
-      else localStorage.removeItem("mimamoru-sup-filter");
+      saveSupPersonSelection(personSel.value);
       supHistPage = 0;
       calState.sup.all = {};
       loadMotibe();
@@ -3871,8 +3889,8 @@ let editingReserveId = null; // 編集中の予約ID（null=新規）
 let editingReserveTargetId = ""; // みまもり側で編集中の予約の相手（プルダウン変更に影響されないため）
 let firingReserveId = null;
 let serverReservations = []; // サボらん側: 自分宛てのサーバー予約（正規化済み）
-let supServerReservations = []; // みまもり側: 選択中の相手のサーバー予約
-let reserveTargetId = localStorage.getItem("mimamoru-reserve-target") || ""; // みまもり側で予約する相手
+let supServerReservations = []; // みまもり側: 選択中の相手（全員のときは全員分）のサーバー予約
+let reserveTargetId = supFilterPerformer || ""; // みまもり側で予約する相手（共通選択から syncReserveTargetId で決まる。""=全員）
 let reserveFetchSeq = 0; // 相手を切り替えたときの古い取得結果を捨てるため
 let supReserveError = ""; // みまもり側の一覧取得エラー表示
 const firedServerReserveIds = new Set(); // 発火済み（削除失敗時に再取得で復活させない）
@@ -3977,20 +3995,26 @@ async function fetchServerReservations() {
     console.error("サーバー予約の取得に失敗しました:", e);
   }
 }
-/* みまもり側: 選択中の相手のサーバー予約を取得する（相手が自分で作った分も含む） */
+/* みまもり側: 選択中の相手のサーバー予約を取得する（相手が自分で作った分も含む）。
+   全員が選ばれているときは、みまもっている全員分をまとめて表示する。 */
 async function fetchSupReservations() {
   if (!sb || !currentUser || !isSupervisorRole()) return;
-  if (!reserveTargetId) {
+  if (!supPartnersLoaded) return; // 相手一覧が来たら loadSupervisor 側で取り直す
+  syncReserveTargetId();
+  if (supPartners.length === 0) {
     supServerReservations = [];
     supReserveError = "";
     renderReserveList();
     return;
   }
-  const target = reserveTargetId;
+  const target = reserveTargetId; // ""=全員
   const seq = ++reserveFetchSeq;
   try {
-    const { data, error } = await sb.from("reservations")
-      .select("*").eq("performer_id", target).order("at", { ascending: true });
+    let query = sb.from("reservations").select("*").order("at", { ascending: true });
+    query = target
+      ? query.eq("performer_id", target)
+      : query.in("performer_id", supPartners.map((p) => p.id));
+    const { data, error } = await query;
     if (error) throw error;
     if (seq !== reserveFetchSeq || target !== reserveTargetId) return; // 相手切替後の古い結果は捨てる
     supServerReservations = (data || [])
@@ -4004,7 +4028,9 @@ async function fetchSupReservations() {
   }
   renderReserveList();
 }
-/* みまもり側の相手プルダウン（統計・履歴の人別プルダウンと同じ水色ピル。相手2人以上の時だけ表示） */
+/* みまもり側の相手プルダウン（履歴・統計と共通の選択。相手2人以上の時だけ表示。
+   「全員」は表示するが予約対象にはできないのでグレーで選択不可にし、
+   全員が選ばれている間は新規予約ボタンを押せなくする） */
 function renderReserveTargetSelect() {
   const box = $("reserve-person-filter");
   if (!box) return;
@@ -4016,12 +4042,7 @@ function renderReserveTargetSelect() {
     $("btn-reserve-new").disabled = true;
     return;
   }
-  if (!supPartners.some((p) => p.id === reserveTargetId)) {
-    reserveTargetId = supPartners.length > 0 ? supPartners[0].id : "";
-    if (reserveTargetId) localStorage.setItem("mimamoru-reserve-target", reserveTargetId);
-    else localStorage.removeItem("mimamoru-reserve-target");
-    supServerReservations = [];
-  }
+  syncReserveTargetId();
   $("btn-reserve-new").disabled = !reserveTargetId;
   if (supPartners.length === 0) {
     box.innerHTML = '<p class="muted">みまもる相手がいません。登録タブでペアを作ってください。</p>';
@@ -4032,17 +4053,20 @@ function renderReserveTargetSelect() {
     box.innerHTML = "";
     return;
   }
-  box.innerHTML = `<select id="reserve-person" class="person-select" aria-label="予約する相手を選ぶ">${
-    supPartners.map((p) => `<option value="${esc(p.id)}"${p.id === reserveTargetId ? " selected" : ""}>${esc(p.name)}</option>`).join("")
-  }</select>`;
-  $("reserve-person").addEventListener("change", (e) => {
-    reserveTargetId = e.target.value;
-    localStorage.setItem("mimamoru-reserve-target", reserveTargetId);
+  const all = !supFilterPerformer;
+  box.innerHTML = `<select id="reserve-person" class="person-select${all ? " is-all" : ""}" aria-label="予約する相手を選ぶ">${
+    supPartners.map((p) => `<option value="${esc(p.id)}"${p.id === supFilterPerformer ? " selected" : ""}>${esc(p.name)}</option>`).join("")
+  }<option value="" disabled${all ? " selected" : ""}>全員</option></select>`;
+  $("reserve-person").addEventListener("change", async (e) => {
+    saveSupPersonSelection(e.target.value);
     supServerReservations = [];
     supReserveError = "";
+    supHistPage = 0;
+    calState.sup.all = {};
     closeReserveForm();
     renderReserveList();
-    fetchSupReservations();
+    // 履歴・統計側の表示と予約一覧（loadSupervisor 内で取得）も新しい選択に合わせる
+    await loadSupervisor();
   });
 }
 function captureTimerSettings() {
@@ -4416,24 +4440,22 @@ async function fetchCycleStateEndMs(targetId) {
 function isMyServerReservation(r) {
   return !!(r.server && currentUser && r.createdBy === currentUser.id);
 }
-function isSelectedPartnerReservation(r) {
-  return !!(r.server && r.performerId && r.performerId === reserveTargetId);
+function isPartnerReservation(r) {
+  return !!(r.server && r.performerId &&
+    supPartners.some((p) => p.id === r.performerId) &&
+    (!reserveTargetId || r.performerId === reserveTargetId));
 }
 function canEditReservation(r) {
-  return isSupervisorRole() ? isSelectedPartnerReservation(r) : (r.cancelable && isMyServerReservation(r));
+  return isSupervisorRole() ? isPartnerReservation(r) : (r.cancelable && isMyServerReservation(r));
 }
 function canCancelReservation(r) {
-  return isSupervisorRole() ? isSelectedPartnerReservation(r) : !!r.cancelable;
+  return isSupervisorRole() ? isPartnerReservation(r) : !!r.cancelable;
 }
 function renderReserveList() {
   const box = $("reserve-list");
   if (!box) return;
   const sup = isSupervisorRole();
-  if (sup && supPartnersLoaded && !reserveTargetId) {
-    box.innerHTML = "";
-    return;
-  }
-  // みまもり側は選択中の相手のサーバー予約、サボらん側は自分宛てのサーバー予約
+  // みまもり側は選択中の相手（全員なら全員分）のサーバー予約、サボらん側は自分宛てのサーバー予約
   const list = sup ? supServerReservations : allReservations();
   const errHtml = sup && supReserveError ? `<p class="error">${esc(supReserveError)}</p>` : "";
   if (list.length === 0) {
@@ -4445,7 +4467,8 @@ function renderReserveList() {
       <div class="reserve-card-ring" style="border-color:${reserveAccent(r)}">${esc(fmtReserveTime(r.at))}</div>
       <div class="reserve-card-main">
         <div class="reserve-card-task">${esc(reserveTaskName(r))}</div>
-        <div class="reserve-card-sub">${esc(fmtReserveDate(r.at))} ${esc(reserveModeSummary(r))}</div>
+        <div class="reserve-card-sub">${sup && supPartners.length >= 2 && !reserveTargetId
+          ? `${esc((supPartners.find((p) => p.id === r.performerId) || {}).name || "")}・` : ""}${esc(fmtReserveDate(r.at))} ${esc(reserveModeSummary(r))}</div>
         <div class="reserve-card-actions">
           ${r.cancelable ? "" : '<span class="badge theme">サボれない</span>'}
           ${!sup && r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
@@ -4676,6 +4699,7 @@ setInterval(() => {
 }, 1000);
 /* フォームを開く。editId があればその予約を編集、なければ新規 */
 function openReserveForm(editId) {
+  if (!editId && isSupervisorRole() && !reserveTargetId) return; // 全員・相手なしでは新規予約できない
   openReservePanel();
   $("reserve-error").textContent = "";
   if (editId) {
@@ -4780,8 +4804,14 @@ $("btn-reserve-add").addEventListener("click", async () => {
   const settings = captureReserveSettings();
   const candidate = reserveRange(at.getTime(), settings);
   const sup = isSupervisorRole();
-  // 重なりチェック: どちらもサーバー予約に対して行う
-  const existing = sup ? supServerReservations : serverReservations;
+  // サボらん側は自分宛て、みまもり側は選んだ相手宛てでサーバー保存する
+  const targetId = sup
+    ? (editingReserveId ? editingReserveTargetId : reserveTargetId)
+    : (currentUser && currentUser.id);
+  // 重なりチェック: 対象者のサーバー予約に対して行う（全員一覧表示でも他人分は除く）
+  const existing = sup
+    ? supServerReservations.filter((r) => r.performerId === targetId)
+    : serverReservations;
   const overlapping = candidate && existing.find((r) => {
     if (r.id === editingReserveId) return false; // 編集中の自分自身とは重ならない
     const range = reserveRange(new Date(r.at).getTime(), r.settings);
@@ -4800,10 +4830,6 @@ $("btn-reserve-add").addEventListener("click", async () => {
     renderReserveList();
     return;
   }
-  // サボらん側は自分宛て、みまもり側は選んだ相手宛てでサーバー保存する
-  const targetId = sup
-    ? (editingReserveId ? editingReserveTargetId : reserveTargetId)
-    : (currentUser && currentUser.id);
   if (!targetId) {
     $("reserve-error").textContent = sup
       ? "予約する相手を選んでください。"

@@ -1258,3 +1258,7 @@ body.dark .reserve-at-box.past .reserve-time-input{color:#f87171}
   button.reserve-step-btn{font-size:14px}
   button.reserve-at-summary{min-height:40px;padding:6px 4px}
 }
+
+/* 予約プルダウンで「全員」が選ばれているときはグレー表示（選択自体は不可） */
+.person-select.is-all { color: #9ca3af; }
+body.dark .person-select.is-all { color: #6b7280; }
