@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.63";
+const APP_VERSION = "1.00.64";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -187,7 +187,9 @@ $("btn-settings-open").addEventListener("click", openSettingsDrawer);
 $("btn-settings-close").addEventListener("click", () => closeSettingsDrawer(false));
 $("settings-backdrop").addEventListener("click", () => closeSettingsDrawer(false));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && document.body.classList.contains("drawer-open")) closeSettingsDrawer(false);
+  if (e.key !== "Escape") return;
+  if (!$("onboarding").classList.contains("hidden")) { closeOnboarding(); return; }
+  if (document.body.classList.contains("drawer-open")) closeSettingsDrawer(false);
 });
 $("btn-privacy").addEventListener("click", () => {
   $("privacy-card").classList.remove("hidden");
@@ -198,6 +200,74 @@ $("btn-privacy-back").addEventListener("click", () => {
   $("privacy-card").classList.add("hidden");
   setSettingsListHidden(false);
 });
+
+/* ---------- 初回案内（5ページ） ----------
+   初回起動時だけ自動表示（mimamoru-onboarding-seen）。
+   招待リンクで来た人は邪魔しない（自動表示しない・既読にもしない）。
+   設定ドロワーの ? からいつでも開き直せる。 */
+const ONBOARDING_SEEN_KEY = "mimamoru-onboarding-seen";
+let onboardingIndex = 0;
+function onboardingPageCount() {
+  return document.querySelectorAll("#onboarding-track .onboarding-page").length;
+}
+function syncOnboarding() {
+  const last = onboardingIndex >= onboardingPageCount() - 1;
+  document.querySelectorAll("#onboarding-dots .onboarding-dot").forEach((d, i) => {
+    d.classList.toggle("active", i === onboardingIndex);
+    d.setAttribute("aria-selected", i === onboardingIndex ? "true" : "false");
+  });
+  $("btn-onboarding-next").textContent = last ? "はじめる" : "つぎへ";
+  $("btn-onboarding-skip").classList.toggle("invisible", last);
+}
+function goOnboardingPage(i, smooth) {
+  const track = $("onboarding-track");
+  onboardingIndex = Math.max(0, Math.min(onboardingPageCount() - 1, i));
+  track.scrollTo({ left: onboardingIndex * track.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  syncOnboarding();
+}
+function openOnboarding() {
+  $("onboarding").classList.remove("hidden");
+  document.body.classList.add("onboarding-open");
+  goOnboardingPage(0, false);
+}
+function closeOnboarding() {
+  $("onboarding").classList.add("hidden");
+  document.body.classList.remove("onboarding-open");
+  try { localStorage.setItem(ONBOARDING_SEEN_KEY, "1"); } catch (e) { /* 保存できなくても閉じる */ }
+}
+(function buildOnboardingDots() {
+  const dots = $("onboarding-dots");
+  for (let i = 0; i < onboardingPageCount(); i++) {
+    const d = document.createElement("button");
+    d.type = "button";
+    d.className = "onboarding-dot";
+    d.setAttribute("role", "tab");
+    d.setAttribute("aria-label", `${i + 1}ページ目`);
+    d.addEventListener("click", () => goOnboardingPage(i, true));
+    dots.appendChild(d);
+  }
+  syncOnboarding();
+})();
+$("onboarding-track").addEventListener("scroll", () => {
+  const track = $("onboarding-track");
+  if (!track.clientWidth) return;
+  const i = Math.round(track.scrollLeft / track.clientWidth);
+  if (i !== onboardingIndex) { onboardingIndex = i; syncOnboarding(); }
+}, { passive: true });
+$("btn-onboarding-next").addEventListener("click", () => {
+  if (onboardingIndex >= onboardingPageCount() - 1) closeOnboarding();
+  else goOnboardingPage(onboardingIndex + 1, true);
+});
+$("btn-onboarding-skip").addEventListener("click", closeOnboarding);
+$("btn-help-open").addEventListener("click", openOnboarding);
+/* 初回起動（未ログイン・招待リンクなし・未読）のときだけ自動で出す。
+   既存ユーザーはログイン済みなので出ない。 */
+function maybeShowOnboarding(inviteAtLoad) {
+  if (inviteAtLoad || currentUser) return;
+  let seen = null;
+  try { seen = localStorage.getItem(ONBOARDING_SEEN_KEY); } catch (e) { seen = null; }
+  if (!seen) openOnboarding();
+}
 
 
 /* ---------- テーマカラー（全体のアクセント色） ----------
@@ -744,6 +814,7 @@ async function init() {
     window.POMODORO_CONFIG.SUPABASE_ANON_KEY
   );
 
+  const inviteAtLoad = !!sessionStorage.getItem("mimamoru-invite");
   const { data } = await sb.auth.getSession();
   currentUser = data.session ? data.session.user : null;
   sb.auth.onAuthStateChange((_event, session) => {
@@ -752,6 +823,7 @@ async function init() {
   });
   await refresh();
   document.getElementById("loading")?.classList.add("done");
+  maybeShowOnboarding(inviteAtLoad);
 }
 
 async function refresh() {
@@ -3887,6 +3959,8 @@ const RESERVE_EXPIRE_MS = 3 * 60 * 60 * 1000; // 3時間以上過ぎた予約は
 let prepReserveId = null;
 let editingReserveId = null; // 編集中の予約ID（null=新規）
 let editingReserveTargetId = ""; // みまもり側で編集中の予約の相手（プルダウン変更に影響されないため）
+let reserveFormTargetId = ""; // フォームを開いた時点の予約対象（新規・編集共通）
+let reserveFormTargetName = ""; // 相手一覧の更新で名前が引けなくなっても見出しに残すため
 let firingReserveId = null;
 let serverReservations = []; // サボらん側: 自分宛てのサーバー予約（正規化済み）
 let supServerReservations = []; // みまもり側: 選択中の相手（全員のときは全員分）のサーバー予約
@@ -3969,6 +4043,24 @@ function normalizeServerReservation(row) {
 function isSupervisorRole() {
   return !!(myProfile && myProfile.role !== "performer");
 }
+function reservePartnerName(id) {
+  const partner = supPartners.find((p) => p.id === id);
+  return partner ? partner.name : "";
+}
+/* みまもり側は新規・編集ともフォーム見出しに対象名を出す（全員表示で
+   編集しても、スクロール後に誰の予約か分かるように）。 */
+function updateReserveFormTitle() {
+  const title = $("reserve-form-title");
+  if (!title) return;
+  const base = editingReserveId ? "予約を編集" : "新規予約";
+  if (isSupervisorRole() && reserveFormTargetId) {
+    const name = reservePartnerName(reserveFormTargetId) || reserveFormTargetName;
+    if (name) reserveFormTargetName = name;
+    title.textContent = name ? `${base}（${name}）` : base;
+  } else {
+    title.textContent = base;
+  }
+}
 /* サボらん側の全予約（サーバーのみ）を開始順に */
 function allReservations() {
   return [...serverReservations]
@@ -4029,7 +4121,7 @@ async function fetchSupReservations() {
   renderReserveList();
 }
 /* みまもり側の相手プルダウン（履歴・統計と共通の選択。相手2人以上の時だけ表示。
-   「全員」は表示するが予約対象にはできないのでグレーで選択不可にし、
+   「全員」も選べて全員分の予約一覧を見られるが、予約対象にはできないので
    全員が選ばれている間は新規予約ボタンを押せなくする） */
 function renderReserveTargetSelect() {
   const box = $("reserve-person-filter");
@@ -4043,6 +4135,7 @@ function renderReserveTargetSelect() {
     return;
   }
   syncReserveTargetId();
+  updateReserveFormTitle();
   $("btn-reserve-new").disabled = !reserveTargetId;
   if (supPartners.length === 0) {
     box.innerHTML = '<p class="muted">みまもる相手がいません。登録タブでペアを作ってください。</p>';
@@ -4054,9 +4147,9 @@ function renderReserveTargetSelect() {
     return;
   }
   const all = !supFilterPerformer;
-  box.innerHTML = `<select id="reserve-person" class="person-select${all ? " is-all" : ""}" aria-label="予約する相手を選ぶ">${
+  box.innerHTML = `<select id="reserve-person" class="person-select" aria-label="予約する相手を選ぶ">${
     supPartners.map((p) => `<option value="${esc(p.id)}"${p.id === supFilterPerformer ? " selected" : ""}>${esc(p.name)}</option>`).join("")
-  }<option value="" disabled${all ? " selected" : ""}>全員</option></select>`;
+  }<option value=""${all ? " selected" : ""}>全員</option></select>`;
   $("reserve-person").addEventListener("change", async (e) => {
     saveSupPersonSelection(e.target.value);
     supServerReservations = [];
@@ -4462,6 +4555,7 @@ function renderReserveList() {
     box.innerHTML = errHtml;
     return;
   }
+  const nowMs = Date.now();
   box.innerHTML = errHtml + list.map((r) => `
     <div class="reserve-card${r.cancelable ? "" : " reserve-card-locked"}">
       <div class="reserve-card-ring" style="border-color:${reserveAccent(r)}">${esc(fmtReserveTime(r.at))}</div>
@@ -4470,6 +4564,8 @@ function renderReserveList() {
         <div class="reserve-card-sub">${sup && supPartners.length >= 2 && !reserveTargetId
           ? `${esc((supPartners.find((p) => p.id === r.performerId) || {}).name || "")}・` : ""}${esc(fmtReserveDate(r.at))} ${esc(reserveModeSummary(r))}</div>
         <div class="reserve-card-actions">
+          ${new Date(r.at).getTime() < nowMs
+            ? '<span class="badge overdue">予約時間過ぎてる</span>' : ""}
           ${r.cancelable ? "" : '<span class="badge theme">サボれない</span>'}
           ${!sup && r.server && r.createdBy && currentUser && r.createdBy !== currentUser.id
             ? '<span class="badge main">みまもりから</span>' : ""}
@@ -4507,6 +4603,12 @@ let reserveCalYear = reserveAtDate.getFullYear();
 let reserveCalMonth = reserveAtDate.getMonth();
 let reserveTimeInvalid = false;
 const RESERVE_WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+/* 開始3分前を切った予約は作れない（新規・編集とも）。
+   ちょうど3分前は可。過去時刻もここに含まれる。 */
+const RESERVE_MIN_LEAD_MS = 3 * 60000;
+function reserveAtTooSoon(atMs, nowMs = Date.now()) {
+  return atMs < nowMs + RESERVE_MIN_LEAD_MS;
+}
 function reservePad2(n) { return String(n).padStart(2, "0"); }
 function reserveSameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -4603,8 +4705,8 @@ function renderReserveAt() {
   $("reserve-at-date-text").textContent =
     `${reserveAtDate.getMonth() + 1}/${reserveAtDate.getDate()}(${RESERVE_WEEKDAYS[reserveAtDate.getDay()]})`;
   summary.setAttribute("aria-expanded", String(reserveCalOpen));
-  summary.classList.toggle("past", reserveAtDate.getTime() <= Date.now());
-  $("reserve-at-box").classList.toggle("past", reserveAtDate.getTime() <= Date.now());
+  summary.classList.toggle("past", reserveAtTooSoon(reserveAtDate.getTime()));
+  $("reserve-at-box").classList.toggle("past", reserveAtTooSoon(reserveAtDate.getTime()));
 }
 /* 「カレンダー」チップと日付表示（⏱12/21(月)）共通の開閉 */
 function toggleReserveCal() {
@@ -4689,9 +4791,9 @@ $("reserve-time-input").addEventListener("blur", (e) => {
   renderReserveAt();
 });
 renderReserveAt();
-/* フォームを開いたまま予約時刻を過ぎたら、その場で赤点滅に切り替える */
+/* フォームを開いたまま開始3分前を切ったら、その場で赤点滅に切り替える */
 setInterval(() => {
-  const past = reserveAtDate.getTime() <= Date.now();
+  const past = reserveAtTooSoon(reserveAtDate.getTime());
   const summary = $("reserve-at-summary");
   if (summary) summary.classList.toggle("past", past);
   const box = $("reserve-at-box");
@@ -4708,17 +4810,21 @@ function openReserveForm(editId) {
     if (!r || !canEditReservation(r)) { renderReserveList(); return; }
     editingReserveId = r.id;
     editingReserveTargetId = r.performerId || "";
+    reserveFormTargetId = editingReserveTargetId;
+    reserveFormTargetName = isSupervisorRole() ? reservePartnerName(reserveFormTargetId) : "";
     setReserveAt(new Date(r.at));
     fillReserveForm(r.settings || {});
     setReserveCancelToggle(r.cancelable);
-    $("reserve-form-title").textContent = "予約を編集";
+    updateReserveFormTitle();
     $("btn-reserve-add").textContent = "保存する";
   } else {
     editingReserveId = null;
     editingReserveTargetId = "";
+    reserveFormTargetId = isSupervisorRole() ? reserveTargetId : (currentUser && currentUser.id) || "";
+    reserveFormTargetName = isSupervisorRole() ? reservePartnerName(reserveFormTargetId) : "";
     setReserveAt(defaultReserveAt());
     setReserveCancelToggle(true); // 初期はオフ（キャンセル可）
-    $("reserve-form-title").textContent = "新規予約";
+    updateReserveFormTitle();
     $("btn-reserve-add").textContent = "予約する";
   }
   $("reserve-form").classList.remove("hidden");
@@ -4727,6 +4833,8 @@ function openReserveForm(editId) {
 function closeReserveForm() {
   editingReserveId = null;
   editingReserveTargetId = "";
+  reserveFormTargetId = "";
+  reserveFormTargetName = "";
   $("reserve-form").classList.add("hidden");
   $("reserve-error").textContent = "";
 }
@@ -4735,8 +4843,14 @@ $("btn-reserve-form-close").addEventListener("click", closeReserveForm);
 function cancelReservation(id) {
   const target = [...serverReservations, ...supServerReservations].find((r) => r.id === id);
   if (!target || !canCancelReservation(target)) return;
-  // 誤タップ防止: 一覧のキャンセルボタン・準備中の中断とも確認してから消す（両役割共通）
-  if (!window.confirm(`この予約をキャンセルしますか？\n${fmtReserveDate(target.at)} ${fmtReserveTime(target.at)} ${reserveTaskName(target)}`)) return;
+  // 誤タップ防止: 一覧のキャンセルボタン・準備中の中断とも確認してから消す（両役割共通）。
+  // みまもり側は全員表示でも取り違えないよう相手名も出す。
+  const partnerName = isSupervisorRole()
+    ? reservePartnerName(target.performerId) ||
+      (editingReserveId === id ? reserveFormTargetName : "")
+    : "";
+  const who = partnerName ? `${partnerName}の予約\n` : "";
+  if (!window.confirm(`この予約をキャンセルしますか？\n${who}${fmtReserveDate(target.at)} ${fmtReserveTime(target.at)} ${reserveTaskName(target)}`)) return;
   // 予約はサーバー保存のみ。delete_reservation で消す（両役割共通）
   firedServerReserveIds.add(id); // 削除完了まで再取得で復活・再発火させない
   serverReservations = serverReservations.filter((x) => x.id !== id);
@@ -4756,6 +4870,21 @@ function cancelReservation(id) {
   if (prepReserveId === id) endReservePrep();
   renderReserveList();
   showToast("予約をキャンセルしました");
+}
+/* 編集中の旧予約がサーバーにまだあるか確認する。編集中に相手（または
+   自分）がキャンセル／発火で消していたら、編集保存で復活させない。
+   戻り値: true=ある / false=消えた / null=確認できなかった */
+async function reservationStillExists(id) {
+  if (!sb || !id) return null;
+  try {
+    const { data, error } = await sb.from("reservations")
+      .select("id").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return !!data;
+  } catch (e) {
+    console.error("編集中の予約の確認に失敗しました:", e);
+    return null;
+  }
 }
 /* 予約作成RPC。編集時は編集中の旧予約IDを除外指定して、サーバー側の
    重なりチェック（同時作成競合対策）で自分自身と重なって拒否されない
@@ -4787,6 +4916,11 @@ $("btn-reserve-add").addEventListener("click", async () => {
     $("reserve-error").textContent = "未来の時刻を選んでください。";
     return;
   }
+  if (reserveAtTooSoon(at.getTime())) {
+    $("reserve-error").textContent =
+      "開始まで3分を切っているため保存できません。3分以上先の時刻を選んでください。";
+    return;
+  }
   const cycle = $("reserve-task-mode").value === "cycle";
   const minutes = cycle
     ? readMinutes("reserve-task-focus-minutes", "reserve-task-focus-custom")
@@ -4806,7 +4940,7 @@ $("btn-reserve-add").addEventListener("click", async () => {
   const sup = isSupervisorRole();
   // サボらん側は自分宛て、みまもり側は選んだ相手宛てでサーバー保存する
   const targetId = sup
-    ? (editingReserveId ? editingReserveTargetId : reserveTargetId)
+    ? (editingReserveId ? editingReserveTargetId : reserveFormTargetId || reserveTargetId)
     : (currentUser && currentUser.id);
   // 重なりチェック: 対象者のサーバー予約に対して行う（全員一覧表示でも他人分は除く）
   const existing = sup
@@ -4824,12 +4958,7 @@ $("btn-reserve-add").addEventListener("click", async () => {
     return;
   }
   const cancelable = !$("reserve-cancelable").classList.contains("on");
-  if (!sup && editingReserveId && !existing.some((r) => r.id === editingReserveId)) {
-    $("reserve-error").textContent = "この予約はもうありません。";
-    closeReserveForm();
-    renderReserveList();
-    return;
-  }
+  const editingId = editingReserveId; // 保存中のフォーム開閉に影響されないよう固定
   if (!targetId) {
     $("reserve-error").textContent = sup
       ? "予約する相手を選んでください。"
@@ -4855,17 +4984,48 @@ $("btn-reserve-add").addEventListener("click", async () => {
     $("btn-reserve-add").disabled = false;
     return;
   }
+  // 編集保存の直前に旧予約がまだあるかサーバーで確認する（両役割）。
+  // 編集中に消されていたら保存せず知らせてフォームを閉じる（復活防止）。
+  if (editingId) {
+    const stillExists = await reservationStillExists(editingId);
+    if (editingReserveId !== editingId) { // 確認中にフォームが閉じられた
+      $("btn-reserve-add").disabled = false;
+      return;
+    }
+    if (stillExists === false) {
+      closeReserveForm();
+      if (sup) await fetchSupReservations();
+      else await fetchServerReservations();
+      showToast("この予約は消されました");
+      $("btn-reserve-add").disabled = false;
+      return;
+    }
+    if (stillExists === null) {
+      $("reserve-error").textContent =
+        "予約を確認できませんでした。通信を確認してもう一度保存してください。";
+      $("btn-reserve-add").disabled = false;
+      return;
+    }
+  }
+  // 確認待ちの間に開始3分前を切っていたら、ここでも保存を止める
+  if (reserveAtTooSoon(at.getTime())) {
+    $("reserve-error").textContent = at.getTime() <= Date.now()
+      ? "未来の時刻を選んでください。"
+      : "開始まで3分を切っているため保存できません。3分以上先の時刻を選んでください。";
+    $("btn-reserve-add").disabled = false;
+    return;
+  }
   try {
     // 編集は新規作成してから旧予約を消す（作成に失敗しても元の予約が残る）
     const { error } = await createReservationRpc(
-      targetId, at.toISOString(), { ...settings, cancelable }, editingReserveId
+      targetId, at.toISOString(), { ...settings, cancelable }, editingId
     );
     if (error) throw error;
-    if (editingReserveId) {
-      const { error: delError } = await sb.rpc("delete_reservation", { p_id: editingReserveId });
+    if (editingId) {
+      const { error: delError } = await sb.rpc("delete_reservation", { p_id: editingId });
       if (delError) throw delError;
     }
-    const wasEditing = !!editingReserveId;
+    const wasEditing = !!editingId;
     closeReserveForm();
     if (sup) await fetchSupReservations();
     else await fetchServerReservations(); // 一覧更新＋発火判定（1分前以内なら準備画面へ）
@@ -5033,15 +5193,21 @@ function checkReservations() {
 }
 setInterval(checkReservations, 1000);
 setInterval(fetchServerReservations, 30000); // サーバー予約を取り込む（移行の再試行も兼ねる）
-// みまもり側の予約一覧も自動で取り直す（開いたまま別端末で作られた分や、
-// 取得に失敗した分が、開き直さなくても出るように）。予約タブ表示中だけ。
+// みまもり側は予約タブ表示中も30秒ごとに相手一覧ごと取り直す
+// （相手の増減・名前変更・全員/特定の選択可否が開いたままでも反映される。
+// loadSupervisor 内で予約一覧も取得する）。画面に戻った時も同じ。
 setInterval(() => {
-  if (!document.hidden && currentTab === "reserve") fetchSupReservations();
+  if (document.hidden || currentTab !== "reserve" || !currentUser) return;
+  if (isSupervisorRole()) loadSupervisor();
+  else fetchSupReservations();
 }, 30000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
     checkReservations();
     fetchServerReservations();
-    if (currentTab === "reserve") fetchSupReservations();
+    if (currentTab === "reserve" && currentUser) {
+      if (isSupervisorRole()) loadSupervisor();
+      else fetchSupReservations();
+    }
   }
 });

@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261221e">
+<link rel="stylesheet" href="style.css?v=20261221f">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -83,9 +83,9 @@
             <button type="button" class="task-step-btn" id="timer-task-minus" aria-label="タスク時間を5分減らす">−</button>
             <div class="timer-wrap preview-wrap">
               <svg class="timer-ring preview-ring" width="144" height="144" viewBox="0 0 180 180">
-                <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
+                <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3"></circle>
                 <circle class="prog" cx="90" cy="90" r="80" fill="none"
-                  stroke-width="5" stroke-linecap="butt"
+                  stroke-width="3" stroke-linecap="butt"
                   stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
               </svg>
               <div class="timer-time">
@@ -362,9 +362,9 @@
             <button type="button" class="reserve-task-step-btn" id="reserve-task-minus" aria-label="タスク時間を5分減らす">−</button>
             <div class="timer-wrap preview-wrap reserve-preview-wrap" id="reserve-preview-wrap">
             <svg class="timer-ring preview-ring reserve-preview-ring" width="144" height="144" viewBox="0 0 180 180" aria-hidden="true">
-              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
+              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="3"></circle>
               <circle class="prog" cx="90" cy="90" r="80" fill="none"
-                stroke-width="5" stroke-linecap="butt"
+                stroke-width="3" stroke-linecap="butt"
                 stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
             </svg>
             <div class="timer-time">
@@ -490,7 +490,10 @@
 </main>
 <div id="settings-backdrop" class="drawer-backdrop hidden"></div>
 <aside id="settings-drawer" class="drawer" aria-hidden="true" aria-label="設定">
-  <button type="button" id="btn-settings-close" class="drawer-close" aria-label="設定を閉じる">×</button>
+  <div class="drawer-top-btns">
+    <button type="button" id="btn-help-open" class="drawer-help" aria-label="使い方を見る">?</button>
+    <button type="button" id="btn-settings-close" class="drawer-close" aria-label="設定を閉じる">×</button>
+  </div>
   <!-- 設定（両役割共通） -->
   <section id="view-settings" class="hidden">
     <div class="card settings-list-card">
@@ -616,9 +619,70 @@
 
 <div id="countdown" class="hidden"><div id="countdown-num">3</div><p>スマホを置いてね</p><button id="btn-countdown-cancel" type="button">キャンセル</button></div>
 <div id="done-modal" class="hidden"><div class="done-card"><div class="done-title">タスク完了</div><button id="btn-done-ok" type="button">OK</button></div></div>
+
+<!-- 初回案内（5ページ）。初回起動時だけ自動表示、設定の ? からいつでも開ける -->
+<div id="onboarding" class="hidden" role="dialog" aria-modal="true" aria-label="使い方">
+  <div class="onboarding-track" id="onboarding-track">
+    <section class="onboarding-page">
+      <img class="onboarding-char" src="icons/saboran-guide.jpg" alt="サボらん">
+      <h2>監視でスマホデトックス！？</h2>
+      <p>スマホを置いて集中するタイマーです。<br>知ってる人が、サボってないかみまもります。</p>
+    </section>
+    <section class="onboarding-page">
+      <h2>登録の仕方</h2>
+      <p>名前を入れて、役割を選ぶだけ。<br>メールアドレスは不要です。</p>
+      <div class="onboarding-roles">
+        <div class="onboarding-role perf"><strong>サボらん</strong><span>タイマーを使う</span></div>
+        <div class="onboarding-role sup"><strong>みまもり</strong><span>サボってないか監視</span></div>
+      </div>
+      <p class="muted">役割はあとから設定で変更できます。</p>
+    </section>
+    <section class="onboarding-page">
+      <h2>ペアの作り方</h2>
+      <p class="muted">どちらでもOK！ サボらん側から、みまもりを招待します</p>
+      <div class="onboarding-pair sup">
+        <h3>招待リンクで登録</h3>
+        <ol>
+          <li>登録タブで「招待リンクを送る」</li>
+          <li>相手がリンクを開く</li>
+          <li>名前を入れてペア完成！</li>
+        </ol>
+      </div>
+      <div class="onboarding-pair perf">
+        <h3>コードでペア登録</h3>
+        <ol>
+          <li>登録タブでコードを表示して伝える</li>
+          <li>相手が登録タブでコードを入力</li>
+          <li>ペア完成！</li>
+        </ol>
+      </div>
+    </section>
+    <section class="onboarding-page">
+      <div class="onboarding-ring" aria-hidden="true"><span>25:00</span></div>
+      <h2>サボらん側</h2>
+      <p>タイマーをはじめたら、画面はつけたまま<br>スマホを置いてね。</p>
+      <p>離れると記録に残ります。<br>キャンセルできない予約もできます。</p>
+    </section>
+    <section class="onboarding-page">
+      <div class="onboarding-live" aria-hidden="true">
+        <span class="onboarding-live-name">そばちゃん</span>
+        <span class="onboarding-live-time">18:24</span>
+        <span class="onboarding-live-sub">サボらん中</span>
+      </div>
+      <h2>みまもり側</h2>
+      <p>監視タブで、相手の残り時間が<br>そのまま見えます。</p>
+      <p>離脱・サボり・ランクも記録されます。<br>相手に予約を入れることもできます。</p>
+    </section>
+  </div>
+  <div class="onboarding-foot">
+    <button type="button" id="btn-onboarding-skip" class="onboarding-skip">スキップ</button>
+    <div class="onboarding-dots" id="onboarding-dots" role="tablist" aria-label="ページ"></div>
+    <button type="button" id="btn-onboarding-next" class="onboarding-next">つぎへ</button>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261221e"></script>
+<script src="app.js?v=20261221f"></script>
 </body>
 </html>
