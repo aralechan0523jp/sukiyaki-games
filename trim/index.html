@@ -70,8 +70,7 @@ header p{margin:2px 0 0;font-size:13px;color:var(--sub);line-height:1.5}
 }
 .dropzone b{color:var(--ink);font-size:17px}
 .dropzone:hover{border-color:var(--teal)}
-.sub-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.sub-actions .btn{flex:1}
+.sub-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:flex-end}
 
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:4px}
 .seg button{min-height:52px;border:none;border-radius:10px;background:transparent;font-weight:900;font-size:15px;color:var(--sub);padding:6px 4px;line-height:1.35}
@@ -175,8 +174,8 @@ input[type="range"]{flex:1;min-width:0;height:44px;accent-color:var(--accent)}
       複数まとめてOK。ドラッグ＆ドロップ・貼り付け（Ctrl+V）もできます
     </button>
     <div class="sub-actions">
-      <button class="btn" id="sampleBtn" type="button">サンプルで試す</button>
-      <button class="btn ghost" id="clearBtn" type="button">全部消す</button>
+      <button class="btn small ghost" id="sampleBtn" type="button">サンプルで試す</button>
+      <button class="btn small ghost" id="clearBtn" type="button">全部消す</button>
     </div>
   </section>
 
@@ -207,7 +206,7 @@ input[type="range"]{flex:1;min-width:0;height:44px;accent-color:var(--accent)}
       「写真に保存」→共有シートの<b>「画像を保存」</b>で写真アプリへ入ります。
       うまくいかない場合は各画像の<b>「長押し保存用に表示」</b>を開き、画像を長押しして<b>「写真に追加」</b>でも保存できます。</div>
     <div class="cards" id="cards" style="margin-top:14px"></div>
-    <div class="empty" id="empty">画像を追加すると、ここに「消す前 → 消した後」が並びます。<br>まずは「サンプルで試す」を押してみてください。</div>
+    <div class="empty" id="empty">画像を追加すると、ここに「消す前 → 消した後」が並びます。</div>
   </section>
 </div>
 
@@ -839,7 +838,7 @@ window.addEventListener("paste",function(ev){
 if(IS_IOS){
   $("zipBtn").textContent="まとめてZIPを保存（共有シート）";
 }
-addSamples();
+render();
 })();
 </script>
 
