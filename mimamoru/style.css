@@ -1175,8 +1175,6 @@ body.dark .token-plan-btn{background:transparent;color:var(--theme-bright);borde
 
 /* 予約開始時刻UI: 日付チップ＋ミニカレンダー＋大きな時刻 */
 .reserve-at-box{margin-top:10px}
-.reserve-at-label{display:block;font-size:13px;color:#444;margin:0 0 6px}
-body.dark .reserve-at-label{color:#ccc}
 .reserve-date-chips{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto}
 button.reserve-date-chip{flex:none;width:auto;margin:0;padding:4px 6px;font-size:9px;font-weight:700;border-radius:999px;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text);white-space:nowrap}
 button.reserve-date-chip.on{background:var(--theme);color:var(--theme-on)}
@@ -1207,28 +1205,46 @@ body.dark button.reserve-cal-day.today{color:var(--theme-bright)}
 button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on);font-weight:800}
 body.dark button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on)}
 button.reserve-cal-day.past{opacity:.3}
-.reserve-time-input{width:100%;margin-top:0;padding:2px 8px;font-size:64px;font-weight:800;text-align:center;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 55%,transparent);font-variant-numeric:tabular-nums}
-body.dark .reserve-time-input{background:transparent;color:color-mix(in srgb,var(--theme-bright) 65%,transparent)}
+.reserve-at-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.reserve-time-input{flex:none;width:3.4em;margin-top:0;padding:2px 4px;font-size:clamp(34px,10.5vw,46px);font-weight:800;text-align:right;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 65%,transparent);font-variant-numeric:tabular-nums}
+body.dark .reserve-time-input{background:transparent;color:color-mix(in srgb,var(--theme-bright) 75%,transparent)}
 .reserve-time-input:focus{outline:none;border-color:var(--theme-pale-border)}
 .reserve-time-input.invalid{border-color:#dc2626;color:#b91c1c}
 body.dark .reserve-time-input.invalid{border-color:#f87171;color:#fca5a5}
-.reserve-time-steps{display:grid;grid-template-columns:repeat(4,auto);gap:4px 10px;justify-content:center;margin:2px auto 0;text-align:center}
+.reserve-time-steps{display:grid;grid-template-columns:repeat(4,auto);gap:4px 8px;justify-content:end;margin:2px 0 0;text-align:center}
 .reserve-step-label{grid-column:span 2;font-size:11px;color:#6b7280}
 body.dark .reserve-step-label{color:#9ca3af}
 button.reserve-step-btn{width:36px;height:36px;margin:0 auto;padding:0;font-size:18px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
 body.dark button.reserve-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
-.reserve-at-summary{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0 0;text-align:center;font-size:28px;font-weight:800;color:var(--reserve-accent-text,var(--theme-text))}
+button.reserve-at-summary{display:flex;align-items:center;gap:6px;width:auto;min-height:44px;margin:0;padding:8px 4px;white-space:nowrap;font-size:clamp(21px,6.8vw,30px);font-weight:800;font-family:inherit;text-align:left;background:transparent;border:none;box-shadow:none;color:var(--theme-text);cursor:pointer}
 .reserve-at-summary svg{width:1em;height:1em;flex:none}
-body.dark .reserve-at-summary{color:var(--reserve-accent-bright,var(--theme-bright))}
-.reserve-at-summary.past{color:#dc2626;animation:reserve-past-blink 1s ease-in-out infinite}
-body.dark .reserve-at-summary.past{color:#f87171}
+body.dark button.reserve-at-summary{background:transparent;color:var(--theme-bright)}
+/* 予約プレビュー円: タイマーメニューと同じ形、色はカラーチップ。
+   円の外側 左＋・右− でタスク時間を5分刻みで変える（タイマー待機画面も同じ） */
+.reserve-preview-row,.timer-preview-row{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+.reserve-preview-row .reserve-preview-wrap,.timer-preview-row .preview-wrap{margin:0}
+button.reserve-task-step-btn,button.task-step-btn{flex:none;width:36px;height:36px;margin:0;padding:0;font-size:18px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
+body.dark button.reserve-task-step-btn,body.dark button.task-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
+button.reserve-task-step-btn:disabled,button.task-step-btn:disabled{opacity:.3}
+.reserve-preview-ring .track{stroke:var(--reserve-ring,#16a34a)}
+body.dark .reserve-preview-ring .track{stroke:var(--reserve-ring-bright,var(--reserve-ring,#16a34a))}
+button.reserve-sound-chip{width:auto;margin:4px 0 0;padding:2px 8px;font-size:12px;font-weight:400;line-height:1.3;color:#6b7280;background:transparent;border:none;box-shadow:none;border-radius:999px}
+body.dark button.reserve-sound-chip{background:transparent;color:#9ca3af;border:none}
+button.reserve-at-summary.past{color:#dc2626;animation:reserve-past-blink 1s ease-in-out infinite}
+body.dark button.reserve-at-summary.past{color:#f87171}
+.reserve-at-box.past .reserve-time-input{color:#dc2626;animation:reserve-past-blink 1s ease-in-out infinite}
+body.dark .reserve-at-box.past .reserve-time-input{color:#f87171}
 @keyframes reserve-past-blink{0%,100%{opacity:1}50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){
-  .reserve-at-summary.past{animation:none}
+  .reserve-at-summary.past,.reserve-at-box.past .reserve-time-input{animation:none}
 }
 @media (max-height:500px){
-  .reserve-time-input{font-size:42px}
+  .reserve-at-row{margin-top:6px}
+  .reserve-time-input{font-size:34px}
+  .reserve-preview-row,.timer-preview-row{margin-top:6px;gap:10px}
+  .reserve-preview-wrap,#timer-idle .preview-wrap{width:112px;height:112px}
+  .reserve-preview-wrap .timer-time,#timer-idle .preview-wrap .timer-time{font-size:27px}
   button.reserve-cal-day{width:32px;height:32px;font-size:13px}
-  button.reserve-step-btn{width:32px;height:32px;font-size:16px}
-  .reserve-at-summary{font-size:22px}
+  button.reserve-step-btn,button.reserve-task-step-btn,button.task-step-btn{width:32px;height:32px;font-size:16px}
+  button.reserve-at-summary{font-size:21px;min-height:40px;padding:6px 4px}
 }

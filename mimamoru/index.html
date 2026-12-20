@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261220a">
+<link rel="stylesheet" href="style.css?v=20261221a">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -79,17 +79,21 @@
         <p id="reserve-late-note" class="reserve-late-note hidden"></p>
 
         <div id="timer-idle">
-          <div class="timer-wrap preview-wrap">
-            <svg class="timer-ring preview-ring" width="144" height="144" viewBox="0 0 180 180">
-              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
-              <circle class="prog" cx="90" cy="90" r="80" fill="none"
-                stroke-width="5" stroke-linecap="butt"
-                stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
-            </svg>
-            <div class="timer-time">
-              <span id="preview-text">25:00</span>
-              <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
+          <div class="timer-preview-row">
+            <button type="button" class="task-step-btn" id="timer-task-plus" aria-label="タスク時間を5分増やす">＋</button>
+            <div class="timer-wrap preview-wrap">
+              <svg class="timer-ring preview-ring" width="144" height="144" viewBox="0 0 180 180">
+                <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
+                <circle class="prog" cx="90" cy="90" r="80" fill="none"
+                  stroke-width="5" stroke-linecap="butt"
+                  stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
+              </svg>
+              <div class="timer-time">
+                <span id="preview-text">25:00</span>
+                <button type="button" class="sound-chip" aria-label="終了時の音の切り替え">♪ チャイム</button>
+              </div>
             </div>
+            <button type="button" class="task-step-btn" id="timer-task-minus" aria-label="タスク時間を5分減らす">−</button>
           </div>
           <div id="accent-row" class="accent-row" role="group" aria-label="タイマーの色">
             <button type="button" class="accent-dot" data-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
@@ -328,7 +332,6 @@
         <div id="reserve-form" class="hidden">
         <h2 id="reserve-form-title">新規予約</h2>
         <div class="reserve-at-box" id="reserve-at-box">
-          <span class="reserve-at-label" id="reserve-at-label">開始時刻</span>
           <div class="reserve-date-chips" id="reserve-date-chips" role="group" aria-label="開始日"></div>
           <div class="reserve-cal hidden" id="reserve-cal">
             <div class="reserve-cal-head">
@@ -341,9 +344,11 @@
             </div>
             <div class="reserve-cal-grid" id="reserve-cal-grid"></div>
           </div>
-          <p class="reserve-at-summary" id="reserve-at-summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span id="reserve-at-date-text"></span></p>
-          <input id="reserve-time-input" class="reserve-time-input" type="text" inputmode="numeric"
-                 autocomplete="off" aria-label="開始時刻（数字入力可）" maxlength="5">
+          <div class="reserve-at-row">
+            <button type="button" class="reserve-at-summary" id="reserve-at-summary" aria-expanded="false" aria-controls="reserve-cal" aria-label="カレンダーを開閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span id="reserve-at-date-text"></span></button>
+            <input id="reserve-time-input" class="reserve-time-input" type="text" inputmode="numeric"
+                   autocomplete="off" aria-label="開始時刻（数字入力可）" maxlength="5">
+          </div>
           <div class="reserve-time-steps">
             <span class="reserve-step-label">時</span>
             <span class="reserve-step-label">分</span>
@@ -351,6 +356,23 @@
             <button type="button" class="reserve-step-btn" id="reserve-hour-plus" aria-label="1時間進める">＋</button>
             <button type="button" class="reserve-step-btn" id="reserve-min-minus" aria-label="5分戻す">−</button>
             <button type="button" class="reserve-step-btn" id="reserve-min-plus" aria-label="5分進める">＋</button>
+          </div>
+          <div class="reserve-preview-row">
+            <button type="button" class="reserve-task-step-btn" id="reserve-task-plus" aria-label="タスク時間を5分増やす">＋</button>
+            <div class="timer-wrap preview-wrap reserve-preview-wrap" id="reserve-preview-wrap">
+            <svg class="timer-ring preview-ring reserve-preview-ring" width="144" height="144" viewBox="0 0 180 180" aria-hidden="true">
+              <circle class="track" cx="90" cy="90" r="80" fill="none" stroke-width="5"></circle>
+              <circle class="prog" cx="90" cy="90" r="80" fill="none"
+                stroke-width="5" stroke-linecap="butt"
+                stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
+            </svg>
+            <div class="timer-time">
+              <span id="reserve-preview-text">25:00</span>
+              <small id="reserve-preview-sets" class="hidden"></small>
+              <button type="button" class="reserve-sound-chip" id="reserve-preview-sound" aria-label="終了時の音の切り替え">♪ チャイム</button>
+            </div>
+            </div>
+            <button type="button" class="reserve-task-step-btn" id="reserve-task-minus" aria-label="タスク時間を5分減らす">−</button>
           </div>
         </div>
         <div id="reserve-accent-row" class="accent-row reserve-accent-row" role="group" aria-label="タイマーの色">
@@ -596,6 +618,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261220a"></script>
+<script src="app.js?v=20261221a"></script>
 </body>
 </html>
