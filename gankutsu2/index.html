@@ -4055,14 +4055,14 @@ function damageSlime(s, dmg, dir, volMul, by) {
       if (g2DropRoll(0.25)) spawnDrop(s.x, s.y, 'redJelly', 1);
       if (g2DropRoll(0.25)) spawnDrop(s.x, s.y, 'blueJelly', 1);
       if (g2DropRoll(0.25)) spawnDrop(s.x, s.y, 'yellowJelly', 1);
-      toast('👑 クマゾンビ撃破！クリスタル×10');
+      toast('👑 クマゾンビ撃破！');
     } else if (s.elite) {
       // 大型（エリート）：クリスタル×10＋赤・青・黄ゼリー各25%（ゼリー・キノコは落とさない）
       if (g2DropRoll(1)) spawnDrop(s.x, s.y, 'crystal', 10);
       if (g2DropRoll(0.25)) spawnDrop(s.x, s.y, 'redJelly', 1);
       if (g2DropRoll(0.25)) spawnDrop(s.x, s.y, 'blueJelly', 1);
       if (g2DropRoll(0.25)) spawnDrop(s.x, s.y, 'yellowJelly', 1);
-      toast('👑 ' + (s.kind === 'redL' ? 'ワニゾンビ' : s.kind === 'yellowL' ? 'ライオンゾンビ' : 'ゾウゾンビ') + '撃破！クリスタル×10');
+      toast('👑 ' + (s.kind === 'redL' ? 'ワニゾンビ' : s.kind === 'yellowL' ? 'ライオンゾンビ' : 'ゾウゾンビ') + '撃破！');
     } else if (s.kind === 'black') {
       // 蜘蛛ゾンビ（black）：ゼリー5〜10＋クリスタル1〜5＋赤いゼリー1%（幸せのメダルは落とさない。2026-12-17 ユーザー指定）
       if (g2DropRoll(1)) spawnDrop(s.x, s.y, 'jelly', irnd(5, 10));
@@ -4077,7 +4077,7 @@ function damageSlime(s, dmg, dir, volMul, by) {
       if (g2DropRoll(1)) spawnDrop(s.x, s.y, 'jelly', s.kind === 'purple' ? irnd(5, 10) : s.kind === 'yellow' ? irnd(3, 6) : s.kind === 'red' ? irnd(2, 4) : irnd(1, 2));
       if (s.kind === 'purple') toast('🟣 毒ゾンビを倒した！');
       else if (s.kind === 'yellow') toast('🟡 ヘルメットゾンビを倒した！');
-      else if (s.kind === 'red') toast('🔴 走るゾンビを倒した！');
+      else if (s.kind === 'red') toast('🔴 陸上ゾンビを倒した！');
       if (g2DropRoll(0.06)) spawnDrop(s.x, s.y, rollMushroom(), 1);
       if (g2DropRoll(0.01)) spawnDrop(s.x, s.y, 'redJelly', 1);
     }
@@ -4954,7 +4954,6 @@ function downTimeoutPlayer() {
   if (typeof hideGiveUpDialog === 'function') hideGiveUpDialog(); // カウントダウン中はあきらめ窓を出さない
   if (typeof giveUpLatch !== 'undefined') giveUpLatch = true;
   refreshHotbar(); updateRespawnHud();
-  toast('💀 アイテムを全部落とした…30秒後にコアから復活', 4600);
 }
 /* 巌窟2: コア復活カウントダウン表示の更新 */
 function updateRespawnHud() {
@@ -6906,7 +6905,7 @@ function updateCompanions(dt) {
         Object.keys(c.bag || {}).forEach(function (k) { if (c.bag[k] > 0) spawnDrop(c.x, c.y, k, c.bag[k]); });
         c.bag = {}; c.bagN = 0;
         c.out = true; c.revive = null; c.downT = 0; c.respawnT = 30; c.state = 'down'; c.target = null; c.wtarget = null;
-        toast('💀 ' + c.name + ' は助けられなかった…30秒後にコアから復活', 3400);
+        toast('💀 ' + c.name + ' は助けられなかった…', 3400);
       }
       return;
     }
@@ -9199,7 +9198,7 @@ function startGameCore(seed, humans) {
   document.getElementById('titleScr').style.display = 'none';
   refreshHotbar(); updateHUD();
   toast('1日目', 3400);
-  if (companions.length > 0) setTimeout(function () { if (state === 'play') toast('仲間も一緒にがんばってるよ🤝', 2600); }, 3800);
+  if (companions.length > 0) setTimeout(function () { if (state === 'play') toast('夜の襲撃に備えよ', 2600); }, 3800);
 }
 var _bs = document.getElementById('btnStart'); if (_bs) _bs.addEventListener('click', startGame);
 document.getElementById('btnHelp').addEventListener('click', function () { initAudio(); if (typeof openSettingsMenu === 'function') openSettingsMenu(); else document.getElementById('helpScr').classList.add('open'); });
@@ -9572,7 +9571,7 @@ function startOnlineGame(seed) {
     else NET.roomRef.child('save').once('value').then(function (svs) { var sv2 = svs.val(); if (sv2) netApplySaveGuest(sv2); });
   }
   if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('world').set(netBuildWorld());
-  toast(NET.mode === 'host' ? '🏠 開始！アーティファクトを探そう' : '🌐 オンライン開始！ホストと同期中…', 3000);
+  toast(NET.mode === 'host' ? '夜の襲撃に備えよ' : '🌐 オンライン開始！ホストと同期中…', 3000);
 }
 
 /* ---------------- セーブして中断（ホスト権威・Firebase の rooms/<code>/save に保存） ----------------
@@ -12830,7 +12829,7 @@ function netSpectateCam() {
   if (specEls) {
     specEls.label.style.display = 'block';
     specEls.btn.style.display = list.length > 1 ? 'block' : 'none';
-    specEls.label.textContent = cur ? ('👀 ' + cur.name + ' を観戦中（この階では復活できません）') : '👀 観戦中（この階では復活できません）';
+    specEls.label.textContent = cur ? ('👀 ' + cur.name + ' を観戦中') : '👀 観戦中';
   }
   if (cur) {
     camX = clamp(cur.x - W / 2, 0, Math.max(0, MW * T - W));
