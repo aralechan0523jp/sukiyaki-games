@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.57";
+const APP_VERSION = "1.00.58";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -1605,13 +1605,56 @@ function updateWorkingMode() {
 }
 
 /* 作業中で画面に収まっているときはスクロールを固定する（収まらないときは通常通りスクロール可） */
+function viewportHeight() {
+  return (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+}
 function updateScrollLock() {
   const working = document.body.classList.contains("working");
-  const fits = document.documentElement.scrollHeight <= window.innerHeight + 1;
-  document.body.classList.toggle("locked", working && fits);
+  const fits = document.documentElement.scrollHeight <= viewportHeight() + 1;
+  const lock = working && fits;
+  // 固定する前に先頭へ戻す（ずれたスクロール位置のまま overflow:hidden にすると戻せなくなる）
+  if (lock && window.scrollY !== 0) window.scrollTo(0, 0);
+  document.body.classList.toggle("locked", lock);
 }
-window.addEventListener("resize", updateScrollLock);
-window.addEventListener("orientationchange", () => setTimeout(updateScrollLock, 300));
+
+/* iPhone（特にホーム画面アプリ）では回転後にスクロール位置・表示領域が古い向きのまま残り、
+   上部が見えなくなってスクロールもできず、タップ位置までずれることがある。
+   向きが変わったらレイアウトが落ち着くまで数回、スクロール位置を正しい範囲へ補正する。 */
+let lastOrientation = window.innerWidth >= window.innerHeight ? "landscape" : "portrait";
+let rotateFixTimers = [];
+function clampScrollPosition() {
+  // レイアウト再計算を強制してから測る
+  void document.documentElement.offsetHeight;
+  const maxY = Math.max(0, document.documentElement.scrollHeight - viewportHeight());
+  const y = window.scrollY;
+  const vvOffset = window.visualViewport ? window.visualViewport.offsetTop : 0;
+  if (maxY <= 1) {
+    // 画面に収まるのにずれている場合は先頭へ戻す
+    if (y !== 0 || vvOffset !== 0) window.scrollTo(0, 0);
+  } else if (y > maxY + 1 || y < 0) {
+    window.scrollTo(0, Math.min(Math.max(y, 0), maxY));
+  }
+  updateScrollLock();
+}
+function scheduleRotateFix() {
+  rotateFixTimers.forEach(clearTimeout);
+  rotateFixTimers = [0, 60, 160, 320, 600].map((ms) =>
+    setTimeout(() => requestAnimationFrame(clampScrollPosition), ms)
+  );
+}
+function onViewportChange() {
+  const now = window.innerWidth >= window.innerHeight ? "landscape" : "portrait";
+  if (now !== lastOrientation) {
+    lastOrientation = now;
+    scheduleRotateFix();
+  } else {
+    // 向きが同じリサイズ（キーボード等）では位置を奪わず、範囲外のときだけ補正する
+    requestAnimationFrame(clampScrollPosition);
+  }
+}
+window.addEventListener("resize", onViewportChange);
+window.addEventListener("orientationchange", scheduleRotateFix);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", onViewportChange);
 
 function setCurrentSession(s) {
   currentSession = s;
@@ -4033,9 +4076,20 @@ const RESERVE_CUSTOM_PAIRS = [
 function syncReserveCustomInputs() {
   for (const [s, c] of RESERVE_CUSTOM_PAIRS) $(c).classList.toggle("hidden", $(s).value !== "custom");
 }
+/* 予約の色ドット→日付表示の色。タイマー色と同じ12色なので
+   テーマカラー定義の text / bright（白・黄・黒等でも読める濃さ）を使う。 */
+function applyReserveAccentColor(color) {
+  const t = THEME_COLORS.find((c) => c.main === color) || themeColorById("green");
+  const box = $("reserve-at-box");
+  if (!box || !t) return;
+  box.style.setProperty("--reserve-accent-text", t.text);
+  box.style.setProperty("--reserve-accent-bright", t.bright);
+}
 function selectReserveAccent(color) {
+  const valid = THEME_COLORS.some((c) => c.main === color) ? color : "#16a34a";
   document.querySelectorAll(".reserve-accent-dot").forEach((el) =>
-    el.classList.toggle("selected", el.dataset.reserveAccent === color));
+    el.classList.toggle("selected", el.dataset.reserveAccent === valid));
+  applyReserveAccentColor(valid);
 }
 function reservePresetMatches(p) {
   let on = $("reserve-task-mode").value === p.mode && $("reserve-task-longbreak").value === p.longBreak;
@@ -4439,10 +4493,13 @@ function renderReserveAt() {
     input.value = `${reservePad2(reserveAtDate.getHours())}:${reservePad2(reserveAtDate.getMinutes())}`;
   }
   input.classList.toggle("invalid", reserveTimeInvalid);
+  const selectedAccent = document.querySelector(".reserve-accent-dot.selected");
+  applyReserveAccentColor(selectedAccent
+    ? selectedAccent.dataset.reserveAccent
+    : (localStorage.getItem("pomodoro-accent") || "#16a34a"));
   const summary = $("reserve-at-summary");
-  summary.textContent =
-    `${reserveAtDate.getMonth() + 1}/${reserveAtDate.getDate()}（${RESERVE_WEEKDAYS[reserveAtDate.getDay()]}）` +
-    `${reservePad2(reserveAtDate.getHours())}:${reservePad2(reserveAtDate.getMinutes())} から`;
+  $("reserve-at-date-text").textContent =
+    `${reserveAtDate.getMonth() + 1}/${reserveAtDate.getDate()}（${RESERVE_WEEKDAYS[reserveAtDate.getDay()]}）`;
   summary.classList.toggle("past", reserveAtDate.getTime() <= Date.now());
 }
 function setReserveAt(date) {
@@ -4518,6 +4575,11 @@ $("reserve-time-input").addEventListener("blur", (e) => {
   renderReserveAt();
 });
 renderReserveAt();
+/* フォームを開いたまま予約時刻を過ぎたら、その場で赤点滅に切り替える */
+setInterval(() => {
+  const summary = $("reserve-at-summary");
+  if (summary) summary.classList.toggle("past", reserveAtDate.getTime() <= Date.now());
+}, 1000);
 /* フォームを開く。editId があればその予約を編集、なければ新規 */
 function openReserveForm(editId) {
   openReservePanel();

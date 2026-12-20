@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
-<link rel="stylesheet" href="style.css?v=20261217g">
+<link rel="stylesheet" href="style.css?v=20261220a">
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -341,6 +341,7 @@
             </div>
             <div class="reserve-cal-grid" id="reserve-cal-grid"></div>
           </div>
+          <p class="reserve-at-summary" id="reserve-at-summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span id="reserve-at-date-text"></span></p>
           <input id="reserve-time-input" class="reserve-time-input" type="text" inputmode="numeric"
                  autocomplete="off" aria-label="開始時刻（数字入力可）" maxlength="5">
           <div class="reserve-time-steps">
@@ -351,7 +352,6 @@
             <button type="button" class="reserve-step-btn" id="reserve-min-minus" aria-label="5分戻す">−</button>
             <button type="button" class="reserve-step-btn" id="reserve-min-plus" aria-label="5分進める">＋</button>
           </div>
-          <p class="reserve-at-summary" id="reserve-at-summary"></p>
         </div>
         <div id="reserve-accent-row" class="accent-row reserve-accent-row" role="group" aria-label="タイマーの色">
           <button type="button" class="reserve-accent-dot" data-reserve-accent="#ef4444" style="--dot:#ef4444" aria-label="赤"></button>
@@ -596,6 +596,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- config.js が無い場合は読み込みエラーになるだけ（画面は真っ白にしない） -->
 <script src="config.js?v=20261207a"></script>
-<script src="app.js?v=20261217g"></script>
+<script src="app.js?v=20261220a"></script>
 </body>
 </html>

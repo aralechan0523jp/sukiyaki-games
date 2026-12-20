@@ -18,6 +18,9 @@ body.role-sup{
 
 body {
   margin: 0;
+  /* 回転後に古い向きの高さが残らないよう、固定高さではなく最小高さで画面いっぱいにする */
+  min-height: 100vh;
+  min-height: 100svh;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
     "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
   background: #fff;
@@ -30,7 +33,7 @@ body {
   touch-action: manipulation;
 }
 input, textarea { -webkit-user-select: text; user-select: text; }
-html, body { overscroll-behavior: none; overflow-x: clip; }
+html, body { overscroll-behavior: none; overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body.locked { overflow: hidden; }
 
 main {
@@ -1204,7 +1207,7 @@ body.dark button.reserve-cal-day.today{color:var(--theme-bright)}
 button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on);font-weight:800}
 body.dark button.reserve-cal-day.on{background:var(--theme);color:var(--theme-on)}
 button.reserve-cal-day.past{opacity:.3}
-.reserve-time-input{width:100%;margin-top:8px;padding:2px 8px;font-size:64px;font-weight:800;text-align:center;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 55%,transparent);font-variant-numeric:tabular-nums}
+.reserve-time-input{width:100%;margin-top:0;padding:2px 8px;font-size:64px;font-weight:800;text-align:center;letter-spacing:1px;border:2px solid transparent;border-radius:14px;background:transparent;color:color-mix(in srgb,var(--theme-text) 55%,transparent);font-variant-numeric:tabular-nums}
 body.dark .reserve-time-input{background:transparent;color:color-mix(in srgb,var(--theme-bright) 65%,transparent)}
 .reserve-time-input:focus{outline:none;border-color:var(--theme-pale-border)}
 .reserve-time-input.invalid{border-color:#dc2626;color:#b91c1c}
@@ -1214,10 +1217,15 @@ body.dark .reserve-time-input.invalid{border-color:#f87171;color:#fca5a5}
 body.dark .reserve-step-label{color:#9ca3af}
 button.reserve-step-btn{width:36px;height:36px;margin:0 auto;padding:0;font-size:18px;line-height:1;border-radius:50%;border:none;box-shadow:none;background:var(--theme-pale);color:var(--theme-text)}
 body.dark button.reserve-step-btn{background:rgba(var(--theme-tint-rgb),.22);color:var(--theme-bright)}
-.reserve-at-summary{margin:10px 0 0;text-align:center;font-size:28px;font-weight:800;color:var(--theme-text)}
-body.dark .reserve-at-summary{color:var(--theme-bright)}
-.reserve-at-summary.past{color:#b91c1c}
-body.dark .reserve-at-summary.past{color:#fca5a5}
+.reserve-at-summary{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0 0;text-align:center;font-size:28px;font-weight:800;color:var(--reserve-accent-text,var(--theme-text))}
+.reserve-at-summary svg{width:1em;height:1em;flex:none}
+body.dark .reserve-at-summary{color:var(--reserve-accent-bright,var(--theme-bright))}
+.reserve-at-summary.past{color:#dc2626;animation:reserve-past-blink 1s ease-in-out infinite}
+body.dark .reserve-at-summary.past{color:#f87171}
+@keyframes reserve-past-blink{0%,100%{opacity:1}50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){
+  .reserve-at-summary.past{animation:none}
+}
 @media (max-height:500px){
   .reserve-time-input{font-size:42px}
   button.reserve-cal-day{width:32px;height:32px;font-size:13px}
