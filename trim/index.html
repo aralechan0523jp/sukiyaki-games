@@ -61,8 +61,8 @@ button:disabled{opacity:.45;cursor:default}
 /* ---------- tab bar ---------- */
 .tabbar{
   position:sticky;top:0;z-index:40;
-  background:color-mix(in srgb,var(--panel) 94%,transparent);
-  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
 }
 .tabbar-in{
   max-width:1460px;margin:0 auto;padding:8px 12px;display:grid;
@@ -88,22 +88,18 @@ button:disabled{opacity:.45;cursor:default}
   grid-template-areas:"images" "stage" "side" "results";
 }
 @media (max-width:1023px){
-  /* preview stays pinned under the tab bar while settings scroll beneath it */
-  .panel-stage{position:sticky;top:82px;z-index:30}
+  /* single-column normal flow: cards stack, nothing overlaps */
   .stage-viewport{max-height:44vh}
   .img-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .img-item .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dropzone{padding:12px}
 }
-@media (max-width:480px){.panel-stage{top:78px}}
 @media (min-width:1024px){
   .layout{grid-template-columns:260px minmax(0,1fr) 336px;
     grid-template-areas:"images stage side" "images results results"}
-  .panel-images{position:sticky;top:90px}
-  .panel-stage{position:sticky;top:90px}
   .stage-viewport{max-height:calc(100vh - 230px)}
 }
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px}
+.panel{position:static;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px}
 .panel-images{grid-area:images}.panel-stage{grid-area:stage}
 .panel-controls,.panel-output{grid-area:side}.panel-results{grid-area:results}
 .panel h2{margin:0 0 12px;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px}
@@ -238,7 +234,7 @@ input[type="range"]{flex:1;min-width:130px;height:40px;accent-color:var(--accent
   padding:0 16px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
 }
 .save-overlay-head{
-  position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;
+  display:flex;align-items:center;gap:12px;
   background:var(--bg);padding:14px 0 10px;
 }
 .save-overlay-head strong{flex:1;font-size:17px;font-weight:900}
