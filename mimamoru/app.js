@@ -46,14 +46,14 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.61";
+const APP_VERSION = "1.00.62";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
 })();
 
 /* ---------- トークン（試作） ----------
-   最大10000ポイント・初期10000。アプリを表示している間、タイマー使用時
+   最大10000ポイント・初期3000（既存の保存残量は変えない）。アプリを表示している間、タイマー使用時
    （サボらん中・休憩中・カウントダウン・予約準備 = body.working）
    以外は1秒で1ポイント減る（約166分）。みまもり側も減る。
    閉じている間・裏に回っている間は減らない（1秒未満の端数は持ち越し）。
@@ -62,6 +62,7 @@ const APP_VERSION = "1.00.61";
    保存は localStorage "mimamoru-tokens" に JSON
    { v:2, value, carryMs, updatedAt }。旧100制（vなし）は100倍して移行。 */
 const TOKEN_MAX = 10000;
+const TOKEN_INITIAL = 3000;
 const TOKEN_AD_REWARD = 300;
 const TOKEN_MS_PER = 1000;
 function loadTokenState() {
@@ -75,7 +76,7 @@ function loadTokenState() {
     }
   } catch (e) { st = null; }
   if (!st || typeof st !== "object") {
-    return { v: 2, value: TOKEN_MAX, carryMs: 0, updatedAt: now };
+    return { v: 2, value: TOKEN_INITIAL, carryMs: 0, updatedAt: now };
   }
   let value = Math.floor(Number(st.value));
   if (!isFinite(value)) value = TOKEN_MAX;
@@ -4003,17 +4004,12 @@ async function fetchSupReservations() {
   }
   renderReserveList();
 }
-/* みまもり側の相手プルダウン（統計・履歴の人別プルダウンと同じ水色ピル。1人でも表示） */
+/* みまもり側の相手プルダウン（統計・履歴の人別プルダウンと同じ水色ピル。相手2人以上の時だけ表示） */
 function renderReserveTargetSelect() {
   const box = $("reserve-person-filter");
   if (!box) return;
   const sup = isSupervisorRole();
   box.classList.toggle("hidden", !sup);
-  const note = $("reserve-note");
-  if (note) {
-    note.textContent = "1分前になると準備画面になります。";
-    note.classList.toggle("hidden", sup);
-  }
   if (!sup) { box.innerHTML = ""; $("btn-reserve-new").disabled = false; return; }
   if (!supPartnersLoaded) {
     box.innerHTML = '<p class="muted">読み込み中…</p>';
@@ -4029,6 +4025,11 @@ function renderReserveTargetSelect() {
   $("btn-reserve-new").disabled = !reserveTargetId;
   if (supPartners.length === 0) {
     box.innerHTML = '<p class="muted">みまもる相手がいません。登録タブでペアを作ってください。</p>';
+    return;
+  }
+  if (supPartners.length === 1) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
     return;
   }
   box.innerHTML = `<select id="reserve-person" class="person-select" aria-label="予約する相手を選ぶ">${
@@ -4429,14 +4430,14 @@ function renderReserveList() {
   if (!box) return;
   const sup = isSupervisorRole();
   if (sup && supPartnersLoaded && !reserveTargetId) {
-    box.innerHTML = '<p class="muted">予約はありません。</p>';
+    box.innerHTML = "";
     return;
   }
   // みまもり側は選択中の相手のサーバー予約、サボらん側は自分宛てのサーバー予約
   const list = sup ? supServerReservations : allReservations();
   const errHtml = sup && supReserveError ? `<p class="error">${esc(supReserveError)}</p>` : "";
   if (list.length === 0) {
-    box.innerHTML = errHtml + '<p class="muted">予約はありません。</p>';
+    box.innerHTML = errHtml;
     return;
   }
   box.innerHTML = errHtml + list.map((r) => `
