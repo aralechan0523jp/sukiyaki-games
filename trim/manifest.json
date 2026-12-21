@@ -1,7 +1,7 @@
 {
-  "name": "フチ消し",
-  "short_name": "フチ消し",
-  "description": "スクショの黒い部分・白い余白を自動で消すアプリ",
+  "name": "まとめて余白カット",
+  "short_name": "余白カット",
+  "description": "スクショなどの黒い部分・白い余白をまとめて自動カットして保存",
   "lang": "ja",
   "start_url": ".",
   "scope": ".",
