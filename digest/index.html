@@ -731,7 +731,7 @@ $("toStep3Btn").addEventListener("click",function(){
 });
 $("fsAdClose").addEventListener("click",function(){
   var ad=$("fsAd"); ad.classList.remove("open"); ad.setAttribute("aria-hidden","true");
-  showStep(3); preparePreview();
+  showStep(3); preparePreview(); render(); /* no extra start screen */
 });
 $("back2Btn").addEventListener("click",function(){ if(!state.rendering) showStep(2); });
 /* ---------- step 3: render ---------- */
