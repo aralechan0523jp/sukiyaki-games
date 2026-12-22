@@ -638,7 +638,7 @@ input[type="range"]{height:26px}
     <div class="scroll-area" id="saveScroll">
     <div class="summary-line"><span id="statCount">0枚</span><span class="sep">・</span><span id="doneSub"></span><span class="sep">・</span><span class="teal-num">合計 <span id="statPct">0%</span> 削減</span></div>
     <div class="thumbs" id="thumbs"></div>
-    <p class="save-help">「写真に保存」→共有シートの<strong>「画像を保存」</strong>で写真アプリへ。うまくいかない時は下の<strong>「長押し」</strong>からも保存できます。</p>
+    <p class="save-help">「写真に保存」→共有シートの<strong>「画像を保存」</strong>で写真アプリへ。</p>
     <details class="indiv" id="indivWrap">
       <summary>1枚ずつ保存</summary>
       <div id="indivList"></div>
@@ -1027,18 +1027,6 @@ function render(){
     save.setAttribute("aria-label",img.filename+" を保存");
     save.addEventListener("click",function(){saveImage(img)});
     row.appendChild(save);
-    var dl=document.createElement("button");
-    dl.type="button"; dl.className="btn small"; dl.textContent=IS_IOS?"共有":"DL";
-    dl.setAttribute("aria-label",img.filename+" をダウンロード");
-    dl.addEventListener("click",function(){downloadImage(img)});
-    row.appendChild(dl);
-    if(IS_IOS){
-      var lp=document.createElement("button");
-      lp.type="button"; lp.className="btn small"; lp.textContent="長押し";
-      lp.setAttribute("aria-label",img.filename+" を長押し保存用に表示");
-      lp.addEventListener("click",function(){previewImages([img])});
-      row.appendChild(lp);
-    }
     indiv.appendChild(row);
   });
 }
@@ -1144,13 +1132,6 @@ function previewBlobs(blobs,names){
     });
   });
 }
-function previewImages(imgs){
-  toast("保存用に大きく表示します");
-  Promise.all(imgs.map(imageBlob)).then(function(blobs){
-    previewBlobs(blobs,imgs.map(function(p){return p.filename}));
-  }).catch(function(){toast("画像を表示できませんでした")});
-}
-
 function saveImage(img){
   imageBlob(img).then(function(blob){
     var file=new File([blob],img.filename,{type:"image/png"});
@@ -1167,18 +1148,6 @@ function saveImage(img){
       }
     });
   }).catch(function(){toast("保存できませんでした。もう一度お試しください")});
-}
-function downloadImage(img){
-  if(IS_IOS){
-    /* iOS webviews silently drop anchor downloads; the share sheet is the
-       way to reach both Photos (「画像を保存」) and Files (「ファイルに保存」). */
-    saveImage(img);
-    return;
-  }
-  imageBlob(img).then(function(blob){
-    downloadBlob(blob,img.filename);
-    toast("ダウンロードしました");
-  }).catch(function(){toast("ダウンロードできませんでした")});
 }
 function shareAll(){
   if(!state.images.length){toast("保存する画像がありません");return}
