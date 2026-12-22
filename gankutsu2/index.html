@@ -177,6 +177,7 @@
       .helpCard { background: #1d1833; border: 2px solid #57489a; border-radius: 18px; padding: 20px 22px; max-width: 480px; width: 100%; max-height: 84vh; overflow-y: auto; font-size: 14px; line-height: 1.8; }
       .helpCard h2 { margin: 0 0 8px; font-size: 20px; }
       .helpCard b { color: #ffd94d; }
+      .helpCloseTop { position: sticky; top: 0; float: right; z-index: 2; width: 44px; height: 44px; margin: -6px -8px 0 8px; border-radius: 50%; border: 2px solid #8a7a5c; background: #241a38; color: #ffe9c9; font-size: 20px; font-weight: 900; cursor: pointer; line-height: 1; }
       #hurtFlash { position: fixed; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, #ff2d1e66 100%); opacity: 0; pointer-events: none; z-index: 7; transition: opacity .1s; }
       /* 低HP・低空腹の警告：画面端パルス（クラス hp=赤／hu=オレンジ。両方低い時は赤優先） */
       #lowWarn { position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0; transition: opacity .35s; }
@@ -236,6 +237,8 @@
 #titleScr #inCode{min-width:0}
 #btnSolo{margin-top:10px}
 #btnHelpTitle{margin-top:8px}
+.titleLinks{margin-top:12px;font-size:11.5px;color:#9fb6d8;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.titleLinks a{color:#c9d8ea;text-decoration:underline}
 #titleScr .note{color:#c9d8ea;font-size:11.5px;line-height:1.55;margin-top:11px;text-align:center}
 .lobbyPanel{margin:auto 0;width:92%;max-width:480px;background:rgba(9,16,30,.88);border:2px solid rgba(120,160,220,.55);border-radius:16px;padding:20px 18px 15px;box-shadow:0 12px 34px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center}
 .lobbyPanel .ttl2{font-size:24px;font-weight:900;color:#ffd94d;text-align:center}
@@ -316,6 +319,7 @@
       <button class="bigBtn sub2" id="btnSolo">1人で練習</button>
       <button class="bigBtn sub2" id="btnHelpTitle">❓ 遊び方</button>
     </div>
+    <div class="titleLinks"><a href="https://aralechan0523jp.github.io/sukiyaki-games/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://aralechan0523jp.github.io/sukiyaki-games/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
   </div>
 </div>
 <div class="overlay" id="lobbyScr">
@@ -332,27 +336,23 @@
 </div>
 <div class="overlay" id="helpScr">
       <div class="helpCard">
+        <button class="helpCloseTop" id="btnHelpCloseTop" aria-label="閉じる">✕</button>
         <h2>⛏️ あそびかた</h2>
         <b>【目的】</b><br />
-        朝6時から昼、22時から夜。夜は敵が強くなって波で押し寄せ、コアを狙ってくる（近くにいる人はそちらを攻撃される）。コアHPは1000で、コアが壊れたらゲームオーバー、1日目からやり直し。コアは修理できない。朝6時になるとモンスターは消え、10秒のアイテム回収タイムの後に暗転してマップが更新され、コアHPも全回復する。地面に残したアイテムは消える。倒れたら「助けを待つ／諦める」を選べる。諦めるか、助けてもらえないまま時間が経つとアイテムを全部落として、30秒後にコアから復活する（お助けCPUも同じ）。お助けCPUは気絶した人を助けに行かないので、復活作業はプレイヤー同士で。全員気絶しても終わらない。<br /><br />
+        昼に集めて備え、22時からの夜は波で来る敵からコアを守ろう。コアが壊れたらゲームオーバー。朝6時で敵は消え、マップ更新・コア全回復。倒れたらアイテムを落としてコアから復活。<br /><br />
         <b>【操作】</b><br />
         移動：左下のスライドパッド／WASD・矢印キー<br />
         👊／スペース：掘る・たたく・食べる<br />
         🖐️／Eキー：施設メニューを開く・宝箱を開ける・水を汲む<br />
         アイテム選択：下のアイテム欄をタップ／数字キー<br /><br />
         <b>【拠点の施設】</b><br />
-        💎 コア：HP1000。昼は施設と同じくらい、夜は最優先でモンスターに狙われる。修理はできず、朝になるとHP全回復。強化すると明かりと回復が強くなる。コアはずっと光っていて、焚き火が消えても消えない（夜はメニューは開けない）<br />
-        🔨 作業台：道具や装備を作る<br />
-        🔥 製錬炉：鉱石をインゴットに変える<br />
-        🔥 焚き火：料理ができる<br />
-        📦 共有ボックス：みんなで使う倉庫<br />
-        🍄 菜園：キノコはどの色でも🖐️で植えられて、水をやると育つ。育ったら🖐️で植えた色のまま収穫できる（選択中の色を優先して植える）<br />
-        🔫 タレット：万屋で買って地面に設置すると、昼も夜も自動で戦ってくれる（緑＝回転刃・青＝マシンガン・赤＝火炎放射）。朝になっても残り、壊れるまで働く<br />
-        🗝️ 宝箱：マップに7個。キノコ・ミミック・催眠ガス・ゼリー・樽爆弾・空っぽ・タレット（緑・青・赤のどれか）が1個ずつ入っている<br />
-        🪙 換金所・🏮 万屋：マップのどこかに1つずつあって、朝ごとに場所が変わる。換金所で売れるのは手持ちアイテムだけで、共有ボックスの中身は売れない。万屋ではゴールドで買い物ができる。夜はどちらも営業時間外で開かない<br />
-        ✨ 金鉱石：拠点から遠い場所に少しだけある金の結晶。鉄のピッケル以上で掘れて、換金所で高く売れる。製錬炉で金インゴットにするとさらに高く売れる（売る専用）<br />
-        🔷 換金レア：岩を掘るとたまに宝石の原石、土を掘るとたまに化石、水を汲むとたまに真珠、鉱石を掘るとたまにダイヤモンドが出る。換金所で売れる
-        <div style="text-align:center;margin-top:14px;"><button class="bigBtn" id="btnHelpClose" style="font-size:16px;min-height:48px;padding:8px 30px;">とじる</button></div>
+        💎 コア：守る対象。修理不可、朝に全回復<br />
+        🔨 作業台・製錬炉・焚き火・共有ボックス：作る・精錬・料理・倉庫<br />
+        🍄 菜園：キノコはどの色でも植えられて、水をやると育つ<br />
+        🔫 タレット：万屋で買って設置、自動で戦う（緑・青・赤）<br />
+        🗝️ 宝箱：7個あって、タレットなど色々入っている<br />
+        🪙 換金所・🏮 万屋：朝ごとに場所が変わる。手持ちアイテムを売ってゴールドで買い物。夜は営業時間外<br />
+        ✨ 金鉱石・換金レア：換金所で高く売れる（金インゴットはさらに高い）
       </div>
     </div>
 
@@ -1480,8 +1480,11 @@ function cheatOn() { return CHEAT; }
 /* メダル献上の累積ボーナス（そのラン中永続：階移動・メダルリスタートでも保持し、ゲームオーバーで地下1階からやり直す時にリセット）。
    オンラインではホストが保持し、world スナップショット（pb）で全員に同期する */
 var partyBonus = { hp: 0, hunger: 0, atk: 0, speed: 0 };
-function pMaxHp() { return (CHEAT ? 1000 : 100) + partyBonus.hp; } // プレイヤーの最大HP（神モードで1000＋献上ボーナス）
-function pMaxHu() { return (CHEAT ? 1000 : 100) + partyBonus.hunger; } // プレイヤーの空腹最大（同上）
+/* 1人で練習だけのサービス（2026-12-22ユーザー指定。1・2共通）：プレイヤーのHP上限3倍・空腹上限2倍。
+   オンライン（ホスト／ゲスト）は従来通り。NET はオンライン層（netchunk.js）が定義するので typeof で守る */
+function soloPractice() { return typeof NET !== 'undefined' && NET.mode === 'solo'; }
+function pMaxHp() { return ((CHEAT ? 1000 : 100) + partyBonus.hp) * (soloPractice() ? 3 : 1); } // プレイヤーの最大HP（神モードで1000＋献上ボーナス、1人で練習は3倍）
+function pMaxHu() { return ((CHEAT ? 1000 : 100) + partyBonus.hunger) * (soloPractice() ? 2 : 1); } // プレイヤーの空腹最大（同上、1人で練習は2倍）
 /* 仲間の最大HPを基礎値（通常100・ガド200・神モード1000）＋献上HPボーナスに合わせ直す（現在HPは増えない） */
 function refreshCompanionMaxHp() {
   companions.forEach(function (c) {
@@ -9201,7 +9204,12 @@ function startGameCore(seed, humans) {
 var _bs = document.getElementById('btnStart'); if (_bs) _bs.addEventListener('click', startGame);
 document.getElementById('btnHelp').addEventListener('click', function () { initAudio(); if (typeof openSettingsMenu === 'function') openSettingsMenu(); else document.getElementById('helpScr').classList.add('open'); });
 var _btnHelpTitle = document.getElementById('btnHelpTitle'); if (_btnHelpTitle) _btnHelpTitle.addEventListener('click', function () { initAudio(); document.getElementById('helpScr').classList.add('open'); });
-document.getElementById('btnHelpClose').addEventListener('click', function () { document.getElementById('helpScr').classList.remove('open'); });
+/* 遊び方の閉じ方（2026-12-22。1・2共通）：一番下の「とじる」だけだと長文スクロールの末尾まで行かないと閉じられないので、
+   右上に常に見える✕（sticky）と、外側タップでも閉じられるようにする */
+function closeHelpScr() { document.getElementById('helpScr').classList.remove('open'); }
+var _btnHelpClose = document.getElementById('btnHelpClose'); if (_btnHelpClose) _btnHelpClose.addEventListener('click', closeHelpScr); // 下の「とじる」は削除済み（2026-12-22、右上✕だけ）
+var _btnHelpCloseTop = document.getElementById('btnHelpCloseTop'); if (_btnHelpCloseTop) _btnHelpCloseTop.addEventListener('click', closeHelpScr);
+document.getElementById('helpScr').addEventListener('click', function (e) { if (e.target === this) closeHelpScr(); });
 document.getElementById('btnContinue').addEventListener('click', function () { document.getElementById('clearScr').classList.remove('open'); });
 /* 音量オン/オフの切り替え（⚙️設定メニューのトグルから呼ばれる。旧HUDボタン #btnMute は撤去済み） */
 function toggleMute() {
