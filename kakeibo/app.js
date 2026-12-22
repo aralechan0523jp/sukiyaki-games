@@ -955,7 +955,7 @@ async function showTokenZeroDialog() {
   tokenZeroDialogOpen = true;
   const watchAd = await confirmDialog(
     'トークンがなくなりました。広告を見るとトークンが回復します',
-    '広告を見る', '有料（近日公開）'); // 「あとで」はなし。逃げ道は有料プランのみ
+    '広告を見る', '有料プラン（近日公開）'); // 「あとで」はなし。逃げ道は有料プランのみ
   tokenZeroDialogOpen = false;
   if (watchAd) chargeTokens(); // web試作なので実際の広告はなしで+300
   else { toast('準備中'); showTokenZeroDialog(); } // 有料は近日公開なのでダイアログに戻る
