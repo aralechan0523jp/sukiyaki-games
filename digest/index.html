@@ -298,6 +298,11 @@ setTimeout(hide,4000);
           <div class="progress-bar"><i id="renderBar"></i></div>
           <p class="progress-txt" id="renderTxt"></p>
         </div>
+        <div class="ad-card-inline" id="renderAd" hidden>
+          <span class="ad-tag">広告</span>
+          <b>サボらんからのお知らせ</b>
+          <p>ここにバナー広告が入ります</p>
+        </div>
         <p class="note" id="renderNote">「作成スタート」を押すと、等速と超倍速を切り替えながら1本に録画します。音声も超倍速になります笑</p>
         <div class="err-box" id="errBox3" hidden></div>
       </div>
@@ -729,8 +734,8 @@ function preparePreview(){
   cx.textAlign="center"; cx.textBaseline="middle";
   cx.fillText("ここに完成イメージが出るよ",size.w/2,size.h/2);
   $("resultVideo").hidden=true; cv.hidden=false;
-  $("renderFoot").hidden=false; $("cancelFoot").hidden=true; $("saveFoot").hidden=true;
-  $("renderProgress").hidden=true; $("errBox3").hidden=true;
+  $("renderFoot").hidden=false; $("cancelFoot").hidden=true; $("renderAd").hidden=true; $("saveFoot").hidden=true;
+  $("renderProgress").hidden=true; $("errBox3").hidden=true; $("renderAd").hidden=true;
   $("renderNote").hidden=false;
 }
 function pickMime(){
@@ -769,7 +774,7 @@ function render(){
   }
   state.rendering=true; state.cancelRender=false;
   $("renderFoot").hidden=true; $("cancelFoot").hidden=false; $("saveFoot").hidden=true;
-  $("renderProgress").hidden=false; $("errBox3").hidden=true; $("renderNote").hidden=true;
+  $("renderProgress").hidden=false; $("errBox3").hidden=true; $("renderNote").hidden=true; $("renderAd").hidden=false;
   $("resultVideo").hidden=true; $("renderCanvas").hidden=false;
   if(navigator.wakeLock&&navigator.wakeLock.request){
     navigator.wakeLock.request("screen").then(function(wl){state.wakeLock=wl}).catch(function(){});
@@ -873,7 +878,7 @@ function render(){
     }
     if(state.wakeLock){ try{state.wakeLock.release()}catch(e){} state.wakeLock=null; }
     state.rendering=false;
-    $("cancelFoot").hidden=true;
+    $("cancelFoot").hidden=true; $("renderAd").hidden=true;
     if(state.cancelRender){
       toast("作成をやめたよ");
       preparePreview();
@@ -896,7 +901,7 @@ function render(){
     toast("完成したよ！");
   }).catch(function(){
     state.rendering=false;
-    $("cancelFoot").hidden=true;
+    $("cancelFoot").hidden=true; $("renderAd").hidden=true;
     var e=$("errBox3"); e.hidden=false;
     e.textContent="作成中に問題が起きました。動画を減らすか、目標を短くして試してみてね。";
     preparePreview();
