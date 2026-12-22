@@ -527,10 +527,7 @@ function sheetAmount() {
   const v = $('amount-input').value.replace(/[^0-9]/g, '');
   return v ? parseInt(v, 10) : 0;
 }
-// 0円は保存可。空欄の時だけ保存不可
-function sheetAmountEntered() {
-  return /[0-9]/.test($('amount-input').value);
-}
+// 空欄は0円として保存する
 function renderSheet() {
   if (!sheetState) return;
   const dateEl = $('sheet-date');
@@ -555,7 +552,6 @@ function renderSheet() {
       timer = setTimeout(() => {
         longPressed = true;
         const amount = sheetAmount();
-        if (!sheetAmountEntered()) { toast('金額を入れてから長押ししてね'); return; }
         const memo = $('memo-input').value.trim();
         presets[i] = {
           icon: p.icon,
@@ -621,7 +617,6 @@ function renderSheet() {
     chip.addEventListener('click', () => { sheetState.who = name; renderSheet(); });
     who.appendChild(chip);
   }
-  $('btn-save').disabled = !sheetAmountEntered();
 }
 for (const btn of $('type-seg').querySelectorAll('button')) {
   btn.addEventListener('click', () => {
@@ -635,7 +630,6 @@ for (const btn of $('type-seg').querySelectorAll('button')) {
 $('amount-input').addEventListener('input', () => {
   if (sheetState) sheetState.presetIndex = -1;
   renderSheetPresetsOnly();
-  $('btn-save').disabled = !sheetAmountEntered();
 });
 function renderSheetPresetsOnly() {
   const row = $('preset-row');
@@ -646,7 +640,6 @@ function renderSheetPresetsOnly() {
 
 $('btn-save').addEventListener('click', async () => {
   if (!sheetState) return;
-  if (!sheetAmountEntered()) return;
   const amount = sheetAmount();
   const dup = entries.find((e) =>
     e.id !== sheetState.id && e.date === sheetState.date &&
