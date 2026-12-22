@@ -827,13 +827,17 @@ function render(){
       var playP=video.play();
       if(playP&&playP.catch) playP.catch(function(){});
       return new Promise(function(resolve){
-        var lastRate=rate;
+        var curRate=rate,lastRateSet=0;
         function tick(){
           if(state.cancelRender){ video.pause(); resolve(); return; }
           var t=video.currentTime||0;
           var want=inHighlight(item,t)?1:state.speed;
-          if(Math.abs(want-lastRate)>0.01){
-            video.playbackRate=want; lastRate=want;
+          /* ramp the rate instead of jumping, so iOS does not freeze at switches */
+          if(Math.abs(want-curRate)>0.02&&Date.now()-lastRateSet>70){
+            var step=Math.max(-0.9,Math.min(0.9,Math.log(want/curRate)));
+            curRate=curRate*Math.exp(step);
+            if(Math.abs(want-curRate)<=0.02)curRate=want;
+            video.playbackRate=curRate; lastRateSet=Date.now();
             if(want>1) actualSpeed=video.playbackRate||want;
           }
           drawFrame(cx,cv,item,video.playbackRate||want);
