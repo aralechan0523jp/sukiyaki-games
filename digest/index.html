@@ -487,8 +487,9 @@ function seekTo(v,t){
   return new Promise(function(resolve){
     var done=false;
     function finish(){ if(done)return; done=true; v.removeEventListener("seeked",finish); resolve(); }
+    if(Math.abs((v.currentTime||0)-t)<0.05&&v.readyState>=2){finish();return;}
     v.addEventListener("seeked",finish);
-    setTimeout(finish,1200);
+    setTimeout(finish,450);
     try{ v.currentTime=t; }catch(e){ finish(); }
   });
 }
@@ -496,11 +497,12 @@ function loadVideo(item){
   return new Promise(function(resolve,reject){
     var done=false;
     function ok(){ if(done)return; done=true; resolve(); }
-    video.onloadedmetadata=ok;
+    video.onloadeddata=ok;
+    video.oncanplay=ok;
     video.onerror=function(){ if(!done){done=true;reject(new Error("load"));} };
     setTimeout(ok,6000);
     if(video.src!==item.url){ video.src=item.url; }
-    else if(video.readyState>=1){ ok(); }
+    else if(video.readyState>=2){ ok(); }
   });
 }
 function sampleVideo(item,onProgress){
@@ -748,6 +750,7 @@ function inHighlight(item,t){
   return false;
 }
 function drawFrame(cx,cv,item,rate){
+  if(video.readyState<2) return; /* hold last frame, never flash black */
   cx.fillStyle="#000"; cx.fillRect(0,0,cv.width,cv.height);
   var vw=video.videoWidth||cv.width, vh=video.videoHeight||cv.height;
   var scale=Math.min(cv.width/vw,cv.height/vh);
@@ -806,10 +809,13 @@ function render(){
   }
   recorder.ondataavailable=function(ev){ if(ev.data&&ev.data.size)chunks.push(ev.data); };
   var stopped=new Promise(function(res){ recorder.onstop=res; });
-  recorder.start(1000);
   video.preservesPitch=false;
   try{ video.webkitPreservesPitch=false; }catch(e){}
   var startAt=Date.now(), srcDone=0, actualSpeed=state.speed;
+  function startRecorder(){
+    startAt=Date.now();
+    try{ recorder.start(1000); }catch(e){}
+  }
   function playItem(item,idx){
     if(state.cancelRender) return Promise.resolve();
     return loadVideo(item).then(function(){
@@ -843,7 +849,12 @@ function render(){
       });
     }).then(function(){ srcDone+=item.duration; });
   }
-  var chain=Promise.resolve();
+  var chain=loadVideo(state.items[0]).then(function(){
+    return seekTo(video,0);
+  }).then(function(){
+    drawFrame(cx,cv,state.items[0],1);
+    startRecorder();
+  }).catch(function(){ startRecorder(); });
   state.items.forEach(function(item,i){
     chain=chain.then(function(){ return playItem(item,i); });
   });
