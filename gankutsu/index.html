@@ -3191,8 +3191,10 @@ function doHandAction() {
 /* スロットから上へスワイプで捨てる（1個、足元に落とす。🖐️での捨てるは廃止） */
 function dropItemFromSlot(dropKey) {
   if (ITEMS[dropKey] && (inv[dropKey] || 0) > 0) {
-    var dropX = player.x + player.face.x * 40, dropY = player.y + player.face.y * 40;
-    if (isSolidTile(Math.floor(dropX / T), Math.floor(dropY / T))) { dropX = player.x; dropY = player.y; } // 1マス前に障害物があったら足元に落とす
+    var dropDist = dropKey === 'water' ? 40 : 60; // 水は従来どおり前方40px（濡れる範囲）、他アイテムは60px（2026-12-23。1・2共通）
+    var dropX = player.x + player.face.x * dropDist, dropY = player.y + player.face.y * dropDist;
+    var dropMidX = player.x + player.face.x * 40, dropMidY = player.y + player.face.y * 40;
+    if (isSolidTile(Math.floor(dropMidX / T), Math.floor(dropMidY / T)) || isSolidTile(Math.floor(dropX / T), Math.floor(dropY / T))) { dropX = player.x; dropY = player.y; } // 途中・着地点に障害物があったら足元に落とす（壁越し・壁埋まり防止）
     var dropBurn = dropKey === 'htorch' ? htorchT : 0; // たいまつは燃焼中の残り時間を落とした実物に持たせる（拾っても続きから燃える。2026-12-05）
     addInv(dropKey, -1);
     if (dropKey === 'htorch') htorchT = HTORCH_TIME; // 燃えていた1本が手から離れたので、次に持つ1本は満タンから
@@ -4286,7 +4288,7 @@ function downTimeoutPlayer() {
     // ドロップはホスト権威：ゲストはホストに登録を依頼する（落下位置はホスト側の登録座標＝本人の配信座標）
     if (dropList.length) netReq({ t: 'dropAll', items: dropList });
   } else {
-    dropList.forEach(function (kv) { spawnDrop(player.x, player.y, kv[0], kv[1]); });
+    dropList.forEach(function (kv) { if (kv[0] === 'water') wetPatches.push({ x: player.x, y: player.y, t: 60, seed: (Math.random() * 99999) | 0 }); else spawnDrop(player.x, player.y, kv[0], kv[1]); }); // 死亡時の水は捨てた時と同じく拾えるアイテムにならず、水しぶき（濡れ跡）で消える（2026-12-23。1・2共通）
   }
   player.out = true; player.downT = 0; player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0; player.sleepT = 0; player.wakeT = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
@@ -6113,6 +6115,7 @@ function updateCompanions(dt) {
       if (!cReviving) c.downT -= dt;
       if (c.down && c.downT <= 0) {
         // 60秒以内に助けられなかった：その階では復活しない（脱落）。体は倒れた場所に残り、次の階で復帰する
+        if ((c.bag.water || 0) > 0) { wetPatches.push({ x: c.x, y: c.y, t: 60, seed: (Math.random() * 99999) | 0 }); c.bagN = Math.max(0, c.bagN - c.bag.water); delete c.bag.water; } // 仲間の水も死亡時にこぼれて消える（拾えるアイテムにしない。2026-12-23。1・2共通）
         c.out = true; c.revive = null; c.downT = 0; c.state = 'down'; c.target = null; c.wtarget = null;
         toast('💀 ' + c.name + ' は助けられなかった…', 3400);
       }
@@ -7503,11 +7506,11 @@ function render() {
   // 菜園・キノコ畑（未植え＝空の土だけ／植えると芽が出る／水をあげると土が黒くなる／収穫可能はキノコ絵。2026-12-22簡素化）
   plots.forEach(function (pl) {
     var px = pl.x - ox, py = pl.y - oy;
-    ctx.fillStyle = pl.wet ? '#20140b' : (pl.planted ? '#7a6248' : '#5d4630'); ctx.fillRect(px - 17, py - 13, 34, 26); // 水をあげると土が黒くなる（2026-12-22ユーザー指定）
-    ctx.strokeStyle = pl.wet ? '#3a2817' : '#6b4e33'; ctx.lineWidth = 3; ctx.strokeRect(px - 17, py - 13, 34, 26);
+    ctx.fillStyle = pl.wet ? '#4a2f1a' : (pl.planted ? '#9a7a52' : '#7d6244'); ctx.fillRect(px - 17, py - 13, 34, 26); // 土は小さい方（34×26）に固定・水やりで暗くなるが床に溶けない明るさ（2026-12-23ユーザー指定）
+    ctx.strokeStyle = '#d8b078'; ctx.lineWidth = 3; ctx.strokeRect(px - 17, py - 13, 34, 26); // 枠は水やり前後・成長段階で同じ色・同じ大きさに固定
     if (!pl.planted) return; // 未植えは空の土だけ（芽もキノコも出ない）
     if (pl.stage >= 3) { var plIm = itemSpriteImg(pl.key || 'mushroom'); if (plIm) ctx.drawImage(plIm, px - 11, py - 11, 22, 22); else { ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', px, py); } }
-    else { var spIm = facSpriteImgs.gardenSprout; if (imgReady(spIm)) { var spH = 20, spW = spH * spIm.naturalWidth / spIm.naturalHeight; ctx.drawImage(spIm, px - spW / 2, py + 9 - spH, spW, spH); } else { ctx.font = '16px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌱', px, py); } } // 植えたら芽（生成画像・小さめ20px。成長段階で大きさは変えない）
+    else { var spIm = facSpriteImgs.gardenSprout; if (imgReady(spIm)) { var spH = 20, spW = spH * spIm.naturalWidth / spIm.naturalHeight; ctx.drawImage(spIm, px - spW / 2, py - 1 - spH, spW, spH); } else { ctx.font = '16px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌱', px, py - 10); } } // 植えたら芽（生成画像・小さめ20px。成長段階で大きさは変えない）
     if (pl.stage >= 3) { ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#ffd94d'; ctx.fillText('収穫できる！', px, py - 22); }
     else if (!pl.wet) { ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.fillText('💧 水が必要（🖐️）', px, py - 22); }
   });
@@ -9995,8 +9998,10 @@ function netProcessReq(q) {
       if (rq && !rq.down && ITEMS[q.key]) {
         var dfx = (typeof q.fx === 'number' && q.fx >= -1 && q.fx <= 1) ? q.fx : (rq.fx || 0);
         var dfy = (typeof q.fy === 'number' && q.fy >= -1 && q.fy <= 1) ? q.fy : (rq.fy || 1);
-        var ddx = rq.x + dfx * 40, ddy = rq.y + dfy * 40;
-        if (isSolidTile(Math.floor(ddx / T), Math.floor(ddy / T))) { ddx = rq.x; ddy = rq.y; } // 障害物があったら足元
+        var ddist = q.key === 'water' ? 40 : 60; // 水は従来どおり前方40px（濡れる範囲）、他アイテムは60px（2026-12-23。1・2共通）
+        var ddx = rq.x + dfx * ddist, ddy = rq.y + dfy * ddist;
+        var ddmx = rq.x + dfx * 40, ddmy = rq.y + dfy * 40;
+        if (isSolidTile(Math.floor(ddmx / T), Math.floor(ddmy / T)) || isSolidTile(Math.floor(ddx / T), Math.floor(ddy / T))) { ddx = rq.x; ddy = rq.y; } // 途中・着地点に障害物があったら足元（壁越し・壁埋まり防止）
         if (q.key === 'water') wetPatches.push({ x: ddx, y: ddy, t: 60, seed: (Math.random() * 99999) | 0 });
         else { spawnDrop(ddx, ddy, q.key, 1); if (drops.length) { drops[drops.length - 1].pickCd = 2; if (q.key === 'htorch') { drops[drops.length - 1].lit = 1; drops[drops.length - 1].burn = (typeof q.burn === 'number' && q.burn > 0) ? q.burn : HTORCH_TIME; } } } // 落とした直後2秒は本人が拾い直せない。たいまつは明かりになり、残り時間が尽きたら消える（残り燃焼時間を保持）
       }
@@ -10007,7 +10012,7 @@ function netProcessReq(q) {
       // （out フラグの伝播より req が先に届くことがあるため、条件は「気絶中であること」で判定する）
       if (rq && rq.down && Array.isArray(q.items)) {
         q.items.forEach(function (kv) {
-          if (ITEMS[kv[0]] && kv[1] > 0) spawnDrop(rq.x, rq.y, kv[0], Math.min(kv[1], 999));
+          if (ITEMS[kv[0]] && kv[1] > 0) { if (kv[0] === 'water') wetPatches.push({ x: rq.x, y: rq.y, t: 60, seed: (Math.random() * 99999) | 0 }); else spawnDrop(rq.x, rq.y, kv[0], Math.min(kv[1], 999)); } // ゲスト死亡時の水も捨てた時と同じく水しぶき（濡れ跡）で消える（2026-12-23。1・2共通）
         });
       }
       break;
