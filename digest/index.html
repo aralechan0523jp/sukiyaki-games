@@ -270,17 +270,14 @@ setTimeout(hide,4000);
             <div class="sum-card"><div class="v" id="sumSrc">-</div><div class="k">元の合計</div></div>
             <div class="sum-card"><div class="v" id="sumOut">-</div><div class="k">完成予定</div></div>
             <div class="sum-card"><div class="v" id="sumHl">-</div><div class="k">等速カット</div></div>
-            <div class="sum-card"><div class="v" id="sumSpeed">-</div><div class="k">早送り倍率</div></div>
+            <div class="sum-card"><div class="v" id="sumSpeed">-</div><div class="k">早送り</div></div>
           </div>
           <p class="note" id="speedNote" hidden></p>
-          <p class="cap">早送り倍率</p>
-          <div class="chips" id="speedChips">
-            <button class="chip on" type="button" data-speed="0">おまかせ</button>
-            <button class="chip" type="button" data-speed="2">×2</button>
-            <button class="chip" type="button" data-speed="4">×4</button>
-            <button class="chip" type="button" data-speed="8">×8</button>
-            <button class="chip" type="button" data-speed="16">×16</button>
-            <button class="chip" type="button" data-speed="32">×32</button>
+          <p class="cap">早送り</p>
+          <div class="target-row">
+            <button class="chip on" id="speedAutoBtn" type="button">おまかせ</button>
+            <input type="range" id="speedRange" min="0" max="8" step="1" value="2" aria-label="早送り">
+            <span class="target-val" id="speedVal">おまかせ</span>
           </div>
           <div id="timelines"></div>
           <p class="tl-legend"><span class="sw" style="background:var(--teal-deep)"></span>等速で見せる所<span class="sw" style="background:#e7e2d2"></span>超倍速の所</p>
@@ -500,11 +497,17 @@ $("targetAutoBtn").addEventListener("click",function(){
   $("targetVal").textContent="おまかせ";
   renderFileList();
 });
-$("speedChips").addEventListener("click",function(e){
-  var btn=e.target.closest(".chip"); if(!btn)return;
-  Array.prototype.forEach.call(this.querySelectorAll(".chip"),function(c){c.classList.remove("on")});
-  btn.classList.add("on");
-  state.speedMode=parseInt(btn.getAttribute("data-speed"),10);
+var SPEED_STEPS=[2,3,4,6,8,12,16,24,32];
+$("speedRange").addEventListener("input",function(){
+  state.speedMode=SPEED_STEPS[parseInt(this.value,10)];
+  $("speedVal").textContent="×"+state.speedMode;
+  $("speedAutoBtn").classList.remove("on");
+  if(state.items.length) recalc();
+});
+$("speedAutoBtn").addEventListener("click",function(){
+  state.speedMode=0;
+  this.classList.add("on");
+  $("speedVal").textContent="おまかせ";
   if(state.items.length) recalc();
 });
 /* ---------- step 2: analyze ---------- */
