@@ -62,6 +62,9 @@ section.step.on{display:flex}
 .note{font-size:12px;color:#b07a2e;font-weight:800;line-height:1.6;margin:10px 2px 0}
 .cap{font-size:12.5px;font-weight:800;color:var(--sub);margin:16px 2px 8px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
+.target-row{display:flex;align-items:center;gap:12px}
+.target-row input[type=range]{flex:1;accent-color:var(--teal-deep);height:36px}
+.target-val{font-weight:900;color:var(--teal-deep);min-width:64px;text-align:right;font-size:17px}
 .chip{min-height:40px;padding:7px 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14.5px;color:#7d9296}
 .chip.on{border-color:transparent;background:linear-gradient(145deg,#17c6bd,var(--teal-deep));color:#fff;box-shadow:0 5px 13px rgba(13,179,171,.32)}
 .file-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -223,12 +226,10 @@ setTimeout(hide,4000);
         <div class="file-list" id="fileList"></div>
         <p class="total-line" id="totalLine" hidden></p>
         <p class="cap">目標の長さ</p>
-        <div class="chips" id="targetChips">
-          <button class="chip" type="button" data-target="0">おまかせ</button>
-          <button class="chip" type="button" data-target="30">30秒</button>
-          <button class="chip" type="button" data-target="60">1分</button>
-          <button class="chip" type="button" data-target="180">3分</button>
-          <button class="chip on" type="button" data-target="300">5分</button>
+        <div class="target-row">
+          <button class="chip" id="targetAutoBtn" type="button">おまかせ</button>
+          <input type="range" id="targetRange" min="10" max="600" step="5" value="300" aria-label="目標の長さ">
+          <span class="target-val" id="targetVal">5:00</span>
         </div>
         <p class="note">※ 作成は「再生しながら録画」するので、完成の長さくらい時間がかかります。作っている間はこの画面を開いたままにしてね。</p>
         <div class="mascot-bottom">
@@ -487,10 +488,16 @@ function renderFileList(){
   }else tl.hidden=true;
   $("toStep2Btn").disabled=!state.items.length||state.items.some(function(it){return !it.duration});
 }
-$("targetChips").addEventListener("click",function(e){
-  var btn=e.target.closest(".chip"); if(!btn)return;
-  Array.prototype.forEach.call(this.children,function(c){c.classList.toggle("on",c===btn)});
-  state.target=parseInt(btn.getAttribute("data-target"),10);
+$("targetRange").addEventListener("input",function(){
+  state.target=parseInt(this.value,10);
+  $("targetVal").textContent=fmt(state.target);
+  $("targetAutoBtn").classList.remove("on");
+  renderFileList();
+});
+$("targetAutoBtn").addEventListener("click",function(){
+  state.target=0;
+  this.classList.add("on");
+  $("targetVal").textContent="おまかせ";
   renderFileList();
 });
 $("speedChips").addEventListener("click",function(e){
