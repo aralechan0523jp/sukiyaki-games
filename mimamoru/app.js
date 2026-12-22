@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.72";
+const APP_VERSION = "1.00.73";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -61,7 +61,8 @@ const APP_VERSION = "1.00.72";
    0になっても止めない（表示だけ）。
    保存は localStorage "mimamoru-tokens" に JSON
    { v:2, value, carryMs, updatedAt }。旧100制（vなし）は100倍して移行。 */
-const TOKEN_MAX = 10000;
+const TOKEN_MAX = 50000;
+const TOKEN_BASE = 10000; // 100%の基準
 const TOKEN_INITIAL = 3000;
 const TOKEN_AD_REWARD = 300;
 const TOKEN_MS_PER = 1000;
@@ -102,9 +103,11 @@ function renderTokens() {
   const count = $("token-count");
   const bar = $("token-bar");
   const fill = $("token-bar-fill");
-  if (count) count.textContent = `${Math.round((tokenState.value / TOKEN_MAX) * 100)}%`;
+  if (count) count.textContent = tokenState.value >= TOKEN_MAX ? '500%(MAX)' : `${Math.round((tokenState.value / TOKEN_BASE) * 100)}%`;
   if (bar) bar.setAttribute("aria-valuenow", String(tokenState.value));
-  if (fill) fill.style.width = `${(tokenState.value / TOKEN_MAX) * 100}%`;
+  if (fill) fill.style.width = `${Math.min(100, (tokenState.value / TOKEN_BASE) * 100)}%`;
+  const adBtn = $("btn-token-ad");
+  if (adBtn) adBtn.disabled = tokenState.value >= TOKEN_BASE * 4.98;
 }
 /* countTime を省略すると「表示中かつタイマー使用時でない」ときだけ減らす。
    裏に回る瞬間（visibilitychange）は直前まで表示していたので true を渡す。 */
