@@ -561,7 +561,7 @@ input[type="range"]{height:26px}
   #splash .splash-icon{animation:none}
   #splash .splash-spinner{animation-duration:1.6s}
 }
-</style>
+.dev-app-row{display:flex;flex-direction:column;gap:2px;padding:12px 4px;border-bottom:1px solid #eee5d2}.dev-app-row b{font-size:16px}.dev-app-row small{color:#8a9a94;font-size:12.5px}</style>
 <noscript><style>#splash{display:none !important}</style></noscript>
 
 <link rel="manifest" href="manifest.json">
@@ -634,6 +634,11 @@ input[type="range"]{height:26px}
     <button class="menu-row" type="button" data-sheet="terms">
       <span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg></span>
       <span class="m-txt">利用規約<small>ご利用のルール</small></span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
+    <button class="menu-row" type="button" data-sheet="apps">
+      <span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>
+      <span class="m-txt">開発者アプリ<small>ほかのアプリも見てみてね</small></span>
       <span class="chev" aria-hidden="true">›</span>
     </button>
   </nav>
@@ -1447,6 +1452,7 @@ var SHEETS={
     "<p>ご意見・ご要望・不具合のご報告は、メールでお気軽にどうぞ。</p>"+
     "<p><a href=\"mailto:odimaimai.0102@gmail.com\">odimaimai.0102@gmail.com</a></p>"+
     "<p>不具合の場合は、使っている端末と、どの画面で起きたかを書いていただけると助かります。返信まで数日かかる場合があります。</p>"},
+  apps:{title:"開発者アプリ",body:"<div><div class=\"dev-app-row\"><b>岩窟サバイバー</b></div><div class=\"dev-app-row\"><b>岩窟サバイバー2</b></div><div class=\"dev-app-row\"><b>見守りサボらんタイマー</b></div><div class=\"dev-app-row\"><b>まとめて余白カット</b></div><div class=\"dev-app-row\"><b>ベストショット切り出し</b></div><div class=\"dev-app-row\"><b>超倍速ダイジェスト</b></div></div>"},
   terms:{title:"利用規約",body:
     "<p>本アプリをご利用いただく際のルールです。</p>"+
     "<ul><li>加工する画像の権利は、ご自身でご確認ください。第三者の権利を侵害する利用はできません。</li>"+
