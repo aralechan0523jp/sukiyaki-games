@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.69";
+const APP_VERSION = "1.00.70";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -102,7 +102,7 @@ function renderTokens() {
   const count = $("token-count");
   const bar = $("token-bar");
   const fill = $("token-bar-fill");
-  if (count) count.textContent = `${tokenState.value} / ${TOKEN_MAX}`;
+  if (count) count.textContent = `${Math.round((tokenState.value / TOKEN_MAX) * 100)}%`;
   if (bar) bar.setAttribute("aria-valuenow", String(tokenState.value));
   if (fill) fill.style.width = `${(tokenState.value / TOKEN_MAX) * 100}%`;
 }
