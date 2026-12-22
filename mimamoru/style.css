@@ -1398,3 +1398,6 @@ body.dark button.onboarding-next{background:#ec4899;color:#fff}
   .onboarding-dots{margin-bottom:10px}
   button.onboarding-next{padding:12px}
 }
+.dev-app-row{display:flex;align-items:center;gap:14px;padding:12px 2px;border-bottom:1px solid var(--border,#e7dfc8);font-weight:700}
+.dev-app-row:last-child{border-bottom:none}
+.dev-app-row img{width:44px;height:44px;border:1px solid #000;border-radius:10px;object-fit:cover;flex:none;box-sizing:border-box}

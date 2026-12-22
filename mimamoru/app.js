@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.71";
+const APP_VERSION = "1.00.72";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -154,6 +154,15 @@ $("btn-token-ad")?.addEventListener("click", () => {
   saveTokenState();
 });
 $("btn-token-plan")?.addEventListener("click", () => showToast("準備中"));
+$("btn-dev-apps")?.addEventListener("click", () => {
+  $("dev-apps-card").classList.remove("hidden");
+  setSettingsListHidden(true);
+  $("settings-drawer").scrollTop = 0;
+});
+$("btn-dev-apps-back")?.addEventListener("click", () => {
+  $("dev-apps-card").classList.add("hidden");
+  setSettingsListHidden(false);
+});
 /* ---------- /トークン ---------- */
 function openSettingsDrawer() {
   if (!currentUser || !myProfile) return;
@@ -177,6 +186,7 @@ function closeSettingsDrawer(immediate) {
     $("eval-edit-card").classList.add("hidden");
     $("goal-edit-card")?.classList.add("hidden");
     $("privacy-card").classList.add("hidden");
+    $("dev-apps-card")?.classList.add("hidden");
     setSettingsListHidden(false);
     drawerCloseTimer = null;
   };
