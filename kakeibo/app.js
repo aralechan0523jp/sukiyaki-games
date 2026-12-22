@@ -25,6 +25,7 @@ const DEFAULT_CATEGORIES = {
 };
 const CAT_COLORS = ['#f48fb1', '#90caf9', '#a5d6a7', '#ffcc80', '#ce93d8', '#80cbc4', '#e6cf7a', '#b0bec5'];
 const CAT_NAME_MAX = 8;
+const PRESET_NAME_MAX = 8;
 const THEME_COLORS = [
   { theme: '#ec7fa8', text: '#c2437a', pale: '#fde7ef', paleDark: '#4a2b3a' },
   { theme: '#64b5f6', text: '#1565c0', pale: '#e3f2fd', paleDark: '#1d3448' },
@@ -556,8 +557,9 @@ function renderSheet() {
         const amount = sheetAmount();
         const memo = $('memo-input').value.trim();
         presets[i] = {
-          icon: p.icon,
-          name: memo || p.name,
+          // アイコンは選択中カテゴリのもの、名前はメモ（なければカテゴリ名）に合わせる
+          icon: catIcon(sheetState.type, sheetState.category),
+          name: [...(memo || sheetState.category)].slice(0, PRESET_NAME_MAX).join(''),
           amount, type: sheetState.type, category: sheetState.category,
         };
         savePresets();
@@ -917,6 +919,153 @@ $('btn-cat-reset').addEventListener('click', async () => {
   afterCategoriesChanged();
   toast('カテゴリを初期値に戻したよ');
 });
+
+/* ---------- プリセット編集（設定ドロワーから） ---------- */
+function openPresetEditor() {
+  presetWarning('');
+  renderPresetEditor();
+  $('preset-sheet').classList.remove('hidden');
+  $('preset-sheet-backdrop').classList.remove('hidden');
+}
+function closePresetEditor() {
+  $('preset-sheet').classList.add('hidden');
+  $('preset-sheet-backdrop').classList.add('hidden');
+  // 設定ドロワーは開いたままに戻る
+  $('drawer').classList.add('open');
+  $('drawer').setAttribute('aria-hidden', 'false');
+  $('drawer-backdrop').classList.remove('hidden');
+  if (sheetState) renderSheet();
+}
+$('btn-drawer-preset-edit').addEventListener('click', openPresetEditor);
+$('btn-preset-close').addEventListener('click', closePresetEditor);
+$('btn-preset-back').addEventListener('click', closePresetEditor);
+$('preset-sheet-backdrop').addEventListener('click', closePresetEditor);
+
+function presetWarning(msg) {
+  const el = $('preset-editor-warning');
+  el.textContent = msg || '';
+  el.classList.toggle('hidden', !msg);
+}
+function validatePresetName(rawName, excludeIndex) {
+  const name = rawName.trim();
+  if (!name) return 'プリセット名を入れてね';
+  if (charCount(name) > PRESET_NAME_MAX) {
+    return 'プリセット名は' + PRESET_NAME_MAX + '文字までだよ（いま' + charCount(name) + '文字）';
+  }
+  const dup = presets.some((p, i) => i !== excludeIndex && p.name === name);
+  if (dup) return '「' + name + '」はもうあるよ';
+  return '';
+}
+function renderPresetEditor() {
+  const container = $('preset-editor-list');
+  container.innerHTML = '';
+  presets.forEach((preset, i) => {
+    const block = document.createElement('div');
+    block.className = 'preset-edit-block';
+
+    const row = document.createElement('div');
+    row.className = 'preset-edit-row';
+
+    const iconInput = document.createElement('input');
+    iconInput.type = 'text';
+    iconInput.className = 'preset-icon-input';
+    iconInput.value = preset.icon;
+    iconInput.setAttribute('aria-label', preset.name + 'のアイコン');
+    iconInput.addEventListener('input', () => {
+      const v = iconInput.value.trim();
+      const bad = !v || firstGrapheme(v) !== v;
+      iconInput.classList.toggle('invalid', bad);
+      presetWarning(bad ? 'アイコンは絵文字1つにしてね' : '');
+    });
+    iconInput.addEventListener('change', () => {
+      const v = iconInput.value.trim();
+      if (!v || firstGrapheme(v) !== v) { iconInput.value = preset.icon; return; }
+      iconInput.classList.remove('invalid');
+      presetWarning('');
+      if (v !== preset.icon) { preset.icon = v; savePresets(); }
+    });
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'preset-name-input';
+    nameInput.value = preset.name;
+    nameInput.placeholder = 'プリセット名';
+    nameInput.setAttribute('aria-label', 'プリセット名');
+    nameInput.addEventListener('input', () => {
+      const err = validatePresetName(nameInput.value, i);
+      nameInput.classList.toggle('invalid', !!err);
+      presetWarning(err);
+    });
+    nameInput.addEventListener('change', () => {
+      const name = nameInput.value.trim();
+      const err = validatePresetName(name, i);
+      if (err) {
+        nameInput.value = preset.name;
+        nameInput.classList.add('invalid');
+        presetWarning(err);
+        return;
+      }
+      nameInput.classList.remove('invalid');
+      presetWarning('');
+      nameInput.value = name;
+      if (name !== preset.name) { preset.name = name; savePresets(); }
+    });
+
+    const amountInput = document.createElement('input');
+    amountInput.type = 'text';
+    amountInput.inputMode = 'numeric';
+    amountInput.pattern = '[0-9]*';
+    amountInput.className = 'preset-amount-input';
+    amountInput.value = String(preset.amount);
+    amountInput.placeholder = '0';
+    amountInput.setAttribute('aria-label', preset.name + 'の金額');
+    amountInput.addEventListener('input', () => {
+      // 空欄は0円。即時保存する（再描画はしないので入力は途切れない）
+      const digits = amountInput.value.replace(/[^0-9]/g, '');
+      preset.amount = digits ? parseInt(digits, 10) : 0;
+      savePresets();
+    });
+    amountInput.addEventListener('change', () => {
+      amountInput.value = String(preset.amount);
+    });
+
+    row.append(iconInput, nameInput, amountInput);
+
+    // カテゴリ（支出／収入のグループ付きプルダウン。選ぶとタイプも合う）
+    const catRow = document.createElement('div');
+    catRow.className = 'preset-cat-row';
+    const catLabel = document.createElement('span');
+    catLabel.className = 'preset-cat-label';
+    catLabel.textContent = 'カテゴリ';
+    const select = document.createElement('select');
+    select.className = 'preset-cat-select';
+    select.setAttribute('aria-label', preset.name + 'のカテゴリ');
+    for (const type of ['out', 'in']) {
+      const group = document.createElement('optgroup');
+      group.label = type === 'out' ? '支出' : '収入';
+      for (const c of categories[type]) {
+        const opt = document.createElement('option');
+        opt.textContent = c.icon + ' ' + c.name;
+        opt.dataset.type = type;
+        opt.dataset.category = c.name;
+        if (preset.type === type && preset.category === c.name) opt.selected = true;
+        group.appendChild(opt);
+      }
+      select.appendChild(group);
+    }
+    select.addEventListener('change', () => {
+      const opt = select.options[select.selectedIndex];
+      if (!opt) return;
+      preset.type = opt.dataset.type;
+      preset.category = opt.dataset.category;
+      savePresets();
+    });
+    catRow.append(catLabel, select);
+
+    block.append(row, catRow);
+    container.appendChild(block);
+  });
+}
 
 /* ---------- トークン（タイマー版と同じ数値・挙動） ---------- */
 const TOKEN_MAX = 50000;      // 500%

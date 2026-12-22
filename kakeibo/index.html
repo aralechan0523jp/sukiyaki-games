@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#fdf2f7">
 <meta name="apple-mobile-web-app-title" content="サボらん家計簿">
-<link rel="stylesheet" href="style.css?v=20261223j">
+<link rel="stylesheet" href="style.css?v=20261223k">
 </head>
 <body>
 <header class="topbar">
@@ -132,6 +132,7 @@
   <div class="field-label">表示</div>
   <button type="button" id="btn-drawer-dark" class="ghost-btn left">🌙 ダークにする</button>
   <button type="button" id="btn-drawer-cat-edit" class="ghost-btn left">カテゴリ編集</button>
+  <button type="button" id="btn-drawer-preset-edit" class="ghost-btn left">プリセット編集</button>
   <div class="drawer-sep"></div>
   <button type="button" id="btn-clear-sample" class="ghost-btn left danger">サンプルデータを消す</button>
   <p class="note small">初回に入っている記録はサンプルです。消すと自分の記録だけになります。</p>
@@ -193,6 +194,20 @@
   <button type="button" id="btn-cat-back" class="primary-btn">入力に戻る</button>
 </div>
 
+<!-- プリセット編集シート -->
+<div id="preset-sheet-backdrop" class="backdrop preset-sheet-backdrop hidden"></div>
+<div id="preset-sheet" class="sheet preset-sheet hidden" role="dialog" aria-modal="true">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <div class="sheet-title">プリセット編集</div>
+    <button type="button" id="btn-preset-close" class="icon-btn" aria-label="閉じる">✕</button>
+  </div>
+  <div id="preset-editor-list"></div>
+  <div id="preset-editor-warning" class="cat-warning hidden" role="alert"></div>
+  <p class="note small">入力画面でプリセットを長押しすると、今の入力で上書きもできるよ。</p>
+  <button type="button" id="btn-preset-back" class="primary-btn">設定に戻る</button>
+</div>
+
 <!-- 確認ダイアログ -->
 <div id="dialog-backdrop" class="backdrop dialog-backdrop hidden">
   <div class="dialog" role="alertdialog" aria-modal="true">
@@ -206,6 +221,6 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js?v=20261223j"></script>
+<script src="app.js?v=20261223k"></script>
 </body>
 </html>
