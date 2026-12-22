@@ -271,6 +271,14 @@ setTimeout(hide,4000);
             <div class="sum-card"><div class="v" id="sumSpeed">-</div><div class="k">早送り倍率</div></div>
           </div>
           <p class="note" id="speedNote" hidden></p>
+          <p class="cap">早送り倍率</p>
+          <div class="chips" id="speedChips">
+            <button class="chip on" type="button" data-speed="0">おまかせ</button>
+            <button class="chip" type="button" data-speed="4">×4</button>
+            <button class="chip" type="button" data-speed="8">×8</button>
+            <button class="chip" type="button" data-speed="16">×16</button>
+            <button class="chip" type="button" data-speed="32">×32</button>
+          </div>
           <div id="timelines"></div>
           <p class="tl-legend"><span class="sw" style="background:var(--teal-deep)"></span>等速で見せる所<span class="sw" style="background:#e7e2d2"></span>超倍速の所</p>
           <p class="cap">等速カット（タップでON/OFF）</p>
@@ -389,7 +397,7 @@ var $=function(id){return document.getElementById(id)};
 var video=$("workVideo"), fileInput=$("fileInput");
 var HL_SEC=3, MAX_SPEED=32, MIN_SPEED=2;
 var state={
-  items:[], target:300, speed:8, estimate:0, hlTotal:0, srcTotal:0,
+  items:[], target:300, speed:8, speedMode:0, estimate:0, hlTotal:0, srcTotal:0,
   analyzing:false, rendering:false, cancelRender:false,
   resultBlob:null, resultUrl:null, resultName:"", wakeLock:null,
   audioCtx:null, audioSrc:null, monitorGain:null
@@ -480,6 +488,13 @@ function renderFileList(){
 $("targetChips").addEventListener("click",function(e){
   var btn=e.target.closest(".chip"); if(!btn)return;
   Array.prototype.forEach.call(this.children,function(c){c.classList.toggle("on",c===btn)});
+$("speedChips").addEventListener("click",function(e){
+  var btn=e.target.closest(".chip"); if(!btn)return;
+  Array.prototype.forEach.call(this.querySelectorAll(".chip"),function(c){c.classList.remove("on")});
+  btn.classList.add("on");
+  state.speedMode=parseInt(btn.getAttribute("data-speed"),10);
+  if(state.items.length) recalc();
+});
   state.target=parseInt(btn.getAttribute("data-target"),10);
   renderFileList();
 });
@@ -614,6 +629,7 @@ function recalc(){
   else if(D-H<=5) speed=MAX_SPEED;
   else speed=(T-H)/(D-H);
   speed=Math.max(MIN_SPEED,Math.min(MAX_SPEED,speed));
+  if(state.speedMode>0) speed=state.speedMode;
   state.speed=speed;
   state.estimate=H+(T-H)/speed;
   $("sumSrc").textContent=fmt(T);
@@ -622,7 +638,8 @@ function recalc(){
   $("sumHl").textContent=hlCount+"カット";
   $("sumSpeed").textContent="×"+(Math.round(speed*10)/10);
   var note=$("speedNote");
-  if(T>D&&state.estimate>D*1.08){
+  if(state.speedMode>0){ note.hidden=true; }
+  else if(T>D&&state.estimate>D*1.08){
     note.hidden=false;
     note.textContent="※ 元の動画が長くて目標に収まりきらないので、完成は約"+fmt(state.estimate)+"になります。目標を長くするか、動画を減らすと収まるよ。";
   }else if(T<=D){
