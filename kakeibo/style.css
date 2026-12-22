@@ -312,7 +312,7 @@ body.dark .rhythm-bubble-text { fill: #f8bbd0; }
   font-size: 12px; font-weight: 700;
 }
 .cat-sheet-backdrop { z-index: 54; }
-.cat-sheet { z-index: 55; }
+.sheet.cat-sheet { z-index: 55; }
 .cat-sheet .sheet-head { margin-bottom: 14px; }
 .cat-seg { margin-bottom: 10px; }
 .cat-seg button.active[data-cat-type="out"] { background: var(--theme); color: #fff; }
