@@ -224,6 +224,7 @@ setTimeout(hide,4000);
         <p class="total-line" id="totalLine" hidden></p>
         <p class="cap">目標の長さ</p>
         <div class="chips" id="targetChips">
+          <button class="chip" type="button" data-target="0">おまかせ</button>
           <button class="chip" type="button" data-target="30">30秒</button>
           <button class="chip" type="button" data-target="60">1分</button>
           <button class="chip" type="button" data-target="180">3分</button>
@@ -482,22 +483,22 @@ function renderFileList(){
   var tl=$("totalLine");
   if(state.items.length){
     tl.hidden=false;
-    tl.innerHTML="合計 <b>"+fmt(state.srcTotal)+"</b>（"+state.items.length+"本）→ 目標 "+fmt(state.target)+" のダイジェストにします";
+    tl.innerHTML="合計 <b>"+fmt(state.srcTotal)+"</b>（"+state.items.length+"本）→ "+(state.target?"目標 "+fmt(state.target):"おまかせの長さ")+" のダイジェストにします";
   }else tl.hidden=true;
   $("toStep2Btn").disabled=!state.items.length||state.items.some(function(it){return !it.duration});
 }
 $("targetChips").addEventListener("click",function(e){
   var btn=e.target.closest(".chip"); if(!btn)return;
   Array.prototype.forEach.call(this.children,function(c){c.classList.toggle("on",c===btn)});
+  state.target=parseInt(btn.getAttribute("data-target"),10);
+  renderFileList();
+});
 $("speedChips").addEventListener("click",function(e){
   var btn=e.target.closest(".chip"); if(!btn)return;
   Array.prototype.forEach.call(this.querySelectorAll(".chip"),function(c){c.classList.remove("on")});
   btn.classList.add("on");
   state.speedMode=parseInt(btn.getAttribute("data-speed"),10);
   if(state.items.length) recalc();
-});
-  state.target=parseInt(btn.getAttribute("data-target"),10);
-  renderFileList();
 });
 /* ---------- step 2: analyze ---------- */
 $("back1Btn").addEventListener("click",function(){ if(!state.analyzing) showStep(1); });
@@ -579,8 +580,9 @@ function sampleVideo(item,onProgress){
     return next();
   });
 }
+function effTarget(){ return state.target||Math.min(300,Math.max(30,state.srcTotal*0.35)); }
 function pickHighlights(){
-  var total=state.srcTotal, target=state.target;
+  var total=state.srcTotal, target=effTarget();
   var n=Math.round(target*0.35/HL_SEC);
   n=Math.max(2,Math.min(50,n));
   if(total<target) n=Math.max(1,Math.round(total/18));
@@ -624,7 +626,7 @@ function mergedHl(item){
 }
 function recalc(){
   state.hlTotal=state.items.reduce(function(a,it){return a+mergedHl(it)},0);
-  var T=state.srcTotal,H=state.hlTotal,D=state.target;
+  var T=state.srcTotal,H=state.hlTotal,D=effTarget();
   var speed;
   if(T<=D) speed=4;
   else if(D-H<=5) speed=MAX_SPEED;
