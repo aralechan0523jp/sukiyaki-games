@@ -1,0 +1,31 @@
+{
+  "name": "超倍速ダイジェスト",
+  "short_name": "超倍速",
+  "description": "良いカットは等速、それ以外は超倍速で1本のダイジェスト動画に",
+  "lang": "ja",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#fdf6e7",
+  "theme_color": "#fdf6e7",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/png" sizes="1024x1024" href="icon-1024.png">
-<link rel="apple-touch-icon" sizes="1024x1024" href="icon-1024.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#fdf6e7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="超倍速ダイジェスト">
 <title>超倍速ダイジェスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -129,9 +133,60 @@ section.step.on{display:flex}
 .doc-view h3{font-size:14.5px;margin:16px 0 4px;color:var(--ink)}
 .doc-view a{color:var(--teal-dark);font-weight:800}
 .sheet-foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));font-size:12px;font-weight:800;color:var(--sub);border-top:1px solid var(--line)}
+
+#appSplash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:radial-gradient(circle at 88% -40px,rgba(13,179,171,.16),transparent 260px),linear-gradient(180deg,#fffaf0 0%,#fdf6e7 340px);color:#2c3a33;font-family:"M PLUS Rounded 1c","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;transition:opacity .28s ease;animation:appSplashFailsafe .45s ease 4s forwards}
+#appSplash.is-done{opacity:0;pointer-events:none}
+#appSplash img{width:96px;height:96px;border-radius:22px;box-shadow:0 14px 34px rgba(7,158,151,.22)}
+#appSplash .splash-title{font-size:20px;font-weight:800;letter-spacing:.04em}
+#appSplash .splash-dots{display:flex;gap:7px}
+#appSplash .splash-dots span{width:7px;height:7px;border-radius:50%;background:#0db3ab;animation:splashDot .9s ease-in-out infinite}
+#appSplash .splash-dots span:nth-child(2){animation-delay:.15s}
+#appSplash .splash-dots span:nth-child(3){animation-delay:.3s}
+@keyframes splashDot{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-4px);opacity:1}}
+@keyframes appSplashFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+.ad-card-inline{margin-top:16px;background:#fff;border:1.5px dashed var(--line);border-radius:18px;padding:14px;text-align:center}
+.ad-card-inline .ad-tag{font-size:10.5px;font-weight:900;color:var(--sub);border:1.5px solid var(--line);border-radius:999px;padding:2px 10px}
+.ad-card-inline b{display:block;margin-top:8px;font-size:14.5px}
+.ad-card-inline p{margin:3px 0 0;font-size:12px;color:var(--sub);font-weight:700}
+.analyze-head{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:8px}
+.analyze-head .saboran{height:110px}
+.analyze-head h3{margin:8px 0 2px;font-size:18px;font-family:"M PLUS Rounded 1c",sans-serif}
+.analyze-head p{margin:0;font-size:12.5px;color:var(--sub);font-weight:700}
+.menu-item .m-icon{width:38px;height:38px;border-radius:12px;background:var(--mint);color:var(--teal-deep);display:grid;place-items:center;flex:none}
+.menu-item .m-txt{flex:1}
+.menu-item .m-txt small{display:block;font-size:11.5px;color:var(--sub);font-weight:700;margin-top:1px}
+.drawer-head{display:flex;align-items:center;gap:11px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.drawer-head img{width:44px;height:44px;border-radius:12px}
+.drawer-head .d-title{flex:1}
+.drawer-head .d-title b{display:block;font-size:15px;font-family:"M PLUS Rounded 1c",sans-serif}
+.drawer-head .d-title span{font-size:11.5px;color:var(--sub);font-weight:800}
+.step-item .lbl-short{display:none}
+@media(max-width:460px){.step-item .lbl-full{display:none}.step-item .lbl-short{display:inline}.step-item .lbl{font-size:12.5px}}
+.dropzone .dz-accent{flex:none;color:var(--teal-deep);margin-left:4px;display:grid;place-items:center}
 </style>
 </head>
 <body>
+<div id="appSplash" role="status" aria-label="読み込み中">
+  <img src="icon-1024.png" alt="" width="96" height="96">
+  <div class="splash-title">超倍速ダイジェスト</div>
+  <div class="splash-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+</div>
+<script>
+(function(){
+"use strict";
+var splash=document.getElementById("appSplash");
+if(!splash)return;
+var done=false;
+function hide(){
+  if(done)return;done=true;
+  splash.classList.add("is-done");
+  setTimeout(function(){if(splash.parentNode)splash.parentNode.removeChild(splash);},320);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",hide,{once:true});
+else hide();
+setTimeout(hide,4000);
+})();
+</script>
 <input type="file" id="fileInput" accept="video/*" multiple hidden>
 <video id="workVideo" muted playsinline preload="auto" disablepictureinpicture style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0"></video>
 
@@ -140,11 +195,11 @@ section.step.on{display:flex}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
   </button>
   <nav class="steps" aria-label="ステップ">
-    <div class="step-item active" id="nav1"><span class="dot">1</span><span class="lbl">動画を選ぶ</span></div>
+    <div class="step-item active" id="nav1"><span class="dot">1</span><span class="lbl lbl-full">動画を選ぶ</span><span class="lbl lbl-short">動画</span></div>
     <span class="step-arrow">›</span>
-    <div class="step-item" id="nav2"><span class="dot">2</span><span class="lbl">確認</span></div>
+    <div class="step-item" id="nav2"><span class="dot">2</span><span class="lbl lbl-full">カットを確認</span><span class="lbl lbl-short">確認</span></div>
     <span class="step-arrow">›</span>
-    <div class="step-item" id="nav3"><span class="dot">3</span><span class="lbl">作成・保存</span></div>
+    <div class="step-item" id="nav3"><span class="dot">3</span><span class="lbl lbl-full">作成・保存</span><span class="lbl lbl-short">保存</span></div>
   </nav>
 
   <div class="stage">
@@ -152,11 +207,16 @@ section.step.on{display:flex}
     <section class="step on" id="step1">
       <div class="scroll">
         <button class="dropzone" id="pickBtn" type="button">
-          <span class="plus">＋</span>
-          <span><b>動画を選ぶ</b><span class="dz-sub">複数OK・選んだ順につながります</span></span>
+          <span class="plus">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </span>
+          <span class="dz-text"><b>動画を選択</b><span class="dz-sub">タップして動画を選択（複数OK）</span></span>
+          <span class="dz-accent" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5v13l8-6.5zM12 5.5v13l8-6.5z"/></svg>
+          </span>
         </button>
         <div class="info-box">
-          <span class="shield">🛡</span>
+          <span class="shield"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
           <span><b>処理は全部この端末の中だけ</b>
           <p>動画をアップロードしません。良いカットは等速、それ以外は超倍速（音声も超倍速！）で1本のダイジェストにします。</p></span>
         </div>
@@ -188,13 +248,19 @@ section.step.on{display:flex}
       </div>
       <div class="scroll">
         <div id="analyzePane">
+          <div class="analyze-head">
+            <div class="saboran" role="img" aria-label="サボらん"></div>
+            <h3>良いカットを探してるよ…</h3>
+            <p>ブレてない・動きのある場面を探しています。端末の中だけで処理してるよ。</p>
+          </div>
           <div class="progress-wrap">
             <div class="progress-bar"><i id="analyzeBar"></i></div>
             <p class="progress-txt" id="analyzeTxt">動画を見ています…</p>
           </div>
-          <div class="mascot-bottom">
-            <div class="speech-bubble">ブレてない・動きのある場面を探してるよ</div>
-            <div class="saboran" role="img" aria-label="サボらん"></div>
+          <div class="ad-card-inline">
+            <span class="ad-tag">広告</span>
+            <b>サボらんからのお知らせ</b>
+            <p>ここにバナー広告が入ります</p>
           </div>
         </div>
         <div id="confirmPane" hidden>
@@ -273,15 +339,16 @@ section.step.on{display:flex}
 <!-- gear menu -->
 <div class="sheet-backdrop" id="sheetBackdrop"></div>
 <aside class="menu-sheet" id="menuSheet" role="dialog" aria-modal="true" aria-label="メニュー" aria-hidden="true">
-  <div class="sheet-head">
-    <h2 id="sheetTitle">メニュー</h2>
+  <div class="drawer-head">
+    <img src="icon-1024.png" alt="サボらん">
+    <div class="d-title"><b>超倍速ダイジェスト</b><span id="sheetTitle">メニュー</span></div>
     <button class="sheet-close" id="sheetCloseBtn" type="button" aria-label="メニューを閉じる">✕</button>
   </div>
   <div class="sheet-body" id="sheetBody">
     <div id="menuList">
-      <button class="menu-item" type="button" data-doc="privacy"><span class="cap">プライバシーポリシー</span><span class="arr">›</span></button>
-      <button class="menu-item" type="button" data-doc="contact"><span class="cap">お問い合わせ</span><span class="arr">›</span></button>
-      <button class="menu-item" type="button" data-doc="terms"><span class="cap">利用規約</span><span class="arr">›</span></button>
+      <button class="menu-item" type="button" data-doc="privacy"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="m-txt">プライバシーポリシー<small>動画の取り扱いについて</small></span><span class="arr">›</span></button>
+      <button class="menu-item" type="button" data-doc="contact"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></span><span class="m-txt">お問い合わせ<small>メールで受け付けています</small></span><span class="arr">›</span></button>
+      <button class="menu-item" type="button" data-doc="terms"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg></span><span class="m-txt">利用規約<small>ご利用のルール</small></span><span class="arr">›</span></button>
     </div>
     <div class="doc-view" id="docView" hidden>
       <button class="btn" id="docBackBtn" type="button" style="min-height:40px;padding:7px 14px;font-size:13.5px;margin-bottom:8px">‹ メニューに戻る</button>
@@ -888,5 +955,6 @@ Array.prototype.forEach.call(list.querySelectorAll(".menu-item"),function(item){
 });
 })();
 </script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
 </html>
