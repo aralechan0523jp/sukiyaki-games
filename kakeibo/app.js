@@ -184,9 +184,10 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.add('hidden'), 2200);
 }
 let dialogResolve = null;
-function confirmDialog(message, okLabel) {
+function confirmDialog(message, okLabel, cancelLabel) {
   $('dialog-message').textContent = message;
   $('dialog-ok').textContent = okLabel || 'OK';
+  $('dialog-cancel').textContent = cancelLabel || 'やめる';
   $('dialog-backdrop').classList.remove('hidden');
   return new Promise((resolve) => { dialogResolve = resolve; });
 }
@@ -929,19 +930,41 @@ function renderTokens() {
   $('token-fill').style.width = Math.min(100, pct) + '%'; // ゲージは100%で止まる
   $('btn-token-ad').disabled = tokens >= TOKEN_MAX; // MAXの時だけ押せない
 }
-$('btn-token-ad').addEventListener('click', () => {
+function chargeTokens() {
   if (tokens >= TOKEN_MAX) return;
   tokens = Math.min(TOKEN_MAX, tokens + 300);
   saveTokens();
   renderTokens();
   toast('+300チャージしたよ');
-});
+}
+$('btn-token-ad').addEventListener('click', chargeTokens);
 $('btn-token-paid').addEventListener('click', () => toast('準備中'));
+
+/* トークン0のダイアログ。
+   0になった瞬間と、0のまま開いた時に出す。「あとで」で閉じたら
+   次のタブ切替でまた出す。入力シートを開いている間は出さず、
+   シートを閉じたあとのタブ切替まで待つ。 */
+let tokenZeroDialogOpen = false;
+let tokenZeroPending = false; // 次のタブ切替で出す分
+async function showTokenZeroDialog() {
+  if (tokens > 0) { tokenZeroPending = false; return; }
+  if (tokenZeroDialogOpen) return;
+  if (sheetState || dialogResolve) { tokenZeroPending = true; return; }
+  tokenZeroPending = false;
+  tokenZeroDialogOpen = true;
+  const watchAd = await confirmDialog(
+    'トークンがなくなりました。広告を見るとトークンが回復します',
+    '広告を見る', 'あとで');
+  tokenZeroDialogOpen = false;
+  if (watchAd) chargeTokens(); // web試作なので実際の広告はなしで+300
+  else if (tokens <= 0) tokenZeroPending = true; // 次のタブ切替でまた出す
+}
 setInterval(() => {
   if (document.visibilityState !== 'visible' || tokens <= 0) return;
-  tokens -= 1; // 表示中は1秒1ポイント、0で止まる（止めず表示のみ）
+  tokens -= 1; // 表示中は1秒1ポイント、0で止まる（マイナスにならない）
   saveTokens();
   renderTokens();
+  if (tokens === 0) showTokenZeroDialog();
 }, 1000);
 
 /* ---------- 設定ドロワー・テーマ ---------- */
@@ -1038,11 +1061,14 @@ function renderAll() {
 }
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => {
+    const switched = !tab.classList.contains('active');
     for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t === tab);
     for (const view of document.querySelectorAll('.view')) view.classList.add('hidden');
     $('view-' + tab.dataset.tab).classList.remove('hidden');
     renderAll();
     window.scrollTo(0, 0);
+    // トークン0で「あとで」にしていたら、タブ切替のタイミングでまた出す
+    if (switched && tokenZeroPending) showTokenZeroDialog();
   });
 }
 
@@ -1050,3 +1076,4 @@ renderCatEditor();
 applyTheme();
 renderTokens();
 renderAll();
+if (tokens <= 0) showTokenZeroDialog(); // 0のまま開いたらすぐ出す
