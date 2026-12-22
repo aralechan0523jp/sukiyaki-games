@@ -121,12 +121,25 @@ section.step.on{display:flex}
   background:linear-gradient(90deg,#17c6bd,var(--teal-deep));transition:width .2s linear}
 
 /* step 1 */
-.dropzone{width:100%;border:2px dashed var(--teal);border-radius:22px;background:var(--mint);
-  padding:26px 12px 22px;text-align:center;color:var(--sub);font-size:13px;line-height:1.8;font-weight:700}
-.dropzone:hover,.dropzone.over{background:#dcf4f0}
-.dropzone .plus{width:62px;height:62px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;
+.dropzone{width:100%;min-height:110px;border:2px dashed rgba(13,179,171,.55);border-radius:999px;
+  background:linear-gradient(90deg,#ffffff 0%,#f2fbf8 55%,#e2f5f0 100%);
+  padding:18px 24px;display:flex;align-items:center;justify-content:center;gap:16px;
+  color:var(--sub);font-weight:700;box-shadow:0 10px 26px rgba(7,158,151,.10)}
+.dropzone:hover,.dropzone.over{background:linear-gradient(90deg,#ffffff 0%,#eafaf5 55%,#d8f2ec 100%)}
+.dropzone .plus{width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;
   background:linear-gradient(145deg,#17c6bd,var(--teal-deep));color:#fff;box-shadow:0 10px 20px rgba(13,179,171,.35)}
-.dropzone b{display:block;color:var(--ink);font-size:20px;font-weight:800;font-family:"M PLUS Rounded 1c",sans-serif}
+.dropzone .dz-text{text-align:left;min-width:0}
+.dropzone b{display:block;color:var(--ink);font-size:27px;line-height:1.25;font-weight:800;letter-spacing:.02em;
+  font-family:"M PLUS Rounded 1c",sans-serif;white-space:nowrap}
+.dropzone .dz-sub{display:block;font-size:13px;line-height:1.5;margin-top:2px;white-space:nowrap}
+.dropzone .dz-accent{flex:none;color:var(--teal-deep);margin-left:6px;display:grid;place-items:center}
+@media (max-width:380px){
+  .dropzone{min-height:98px;padding:14px 18px;gap:12px}
+  .dropzone .plus{width:54px;height:54px}
+  .dropzone b{font-size:23px}
+  .dropzone .dz-sub{font-size:12px}
+  .dropzone .dz-accent{margin-left:0}
+}
 .info-box{display:flex;gap:12px;align-items:flex-start;margin-top:12px;background:#e4f3f1;
   border-radius:20px;padding:15px 16px;text-align:left}
 .info-box .shield{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;color:var(--teal-deep)}
@@ -360,10 +373,15 @@ input[type="range"]{flex:1;min-width:0;height:42px;accent-color:var(--teal);marg
         <div id="pickPane">
           <button class="dropzone" id="dropzone" type="button">
             <span class="plus">
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="15" height="14" rx="3"/><path d="m17.5 10.5 4-2.5v8l-4-2.5"/></svg>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </span>
-            <b>動画を選ぶ</b>
-            タップして動画を選択
+            <span class="dz-text">
+              <b>動画を選択</b>
+              <span class="dz-sub">タップして動画を選択</span>
+            </span>
+            <span class="dz-accent" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5 15 9"/><circle cx="17.6" cy="6.4" r="2.7" fill="#fff"/><path d="M17.6 1.8v1.6M21.8 3.4l-1.2 1.1M22.2 8.6h-1.7"/></svg>
+            </span>
           </button>
           <div class="info-box">
             <span class="shield">
