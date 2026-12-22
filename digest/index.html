@@ -770,6 +770,9 @@ function drawFrame(cx,cv,item,rate){
   }
 }
 $("renderBtn").addEventListener("click",function(){ render(); });
+$("monitorChk").addEventListener("change",function(){
+  if(state.monitorGain) state.monitorGain.gain.value=this.checked?1:0;
+});
 $("cancelRenderBtn").addEventListener("click",function(){ state.cancelRender=true; });
 function render(){
   if(state.rendering)return;
