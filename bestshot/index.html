@@ -31,7 +31,7 @@
   #appSplash{transition:none}
   #appSplash .splash-dots span{animation:none;opacity:.7}
 }
-</style>
+.dev-app-row{display:flex;flex-direction:column;gap:2px;padding:12px 4px;border-bottom:1px solid #eee5d2}.dev-app-row b{font-size:16px}.dev-app-row small{color:#8a9a94;font-size:12.5px}</style>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet"></noscript>
 <style>
@@ -645,6 +645,10 @@ setTimeout(hide,4000);
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
         <span class="cap">利用規約</span><span class="arr">›</span>
       </button>
+      <button class="menu-item" type="button" data-doc="apps">
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>
+        <span class="cap">開発者アプリ</span><span class="arr">›</span>
+      </button>
     </div>
 
     <div id="docView" hidden>
@@ -673,6 +677,8 @@ setTimeout(hide,4000);
         <p><a class="btn primary" style="width:100%;text-decoration:none" href="mailto:odimaimai.0102@gmail.com?subject=ベストショット切り出し%20お問い合わせ">メールを作成する</a></p>
         <p>内容によっては、返信までお時間をいただく場合や、返信できない場合があります。あらかじめご了承ください。</p>
       </div>
+
+      <div class="doc-card" id="doc-apps" hidden><div class="dev-app-row"><b>岩窟サバイバー</b></div><div class="dev-app-row"><b>岩窟サバイバー2</b></div><div class="dev-app-row"><b>見守りサボらんタイマー</b></div><div class="dev-app-row"><b>まとめて余白カット</b></div><div class="dev-app-row"><b>ベストショット切り出し</b></div><div class="dev-app-row"><b>超倍速ダイジェスト</b></div></div>
 
       <div class="doc-card" id="doc-terms" hidden>
         <h3>利用条件</h3>
@@ -1902,7 +1908,7 @@ document.addEventListener("gesturestart",function(e){ e.preventDefault(); });
 var $=function(id){return document.getElementById(id)};
 var gear=$("gearBtn"), sheet=$("menuSheet"), backdrop=$("sheetBackdrop");
 var title=$("sheetTitle"), body=$("sheetBody"), list=$("menuList"), docView=$("docView");
-var TITLES={privacy:"プライバシーポリシー",contact:"お問い合わせ",terms:"利用規約"};
+var TITLES={privacy:"プライバシーポリシー",contact:"お問い合わせ",terms:"利用規約",apps:"開発者アプリ"};
 function showList(){
   list.hidden=false; docView.hidden=true; title.textContent="メニュー"; body.scrollTop=0;
 }
@@ -1928,7 +1934,7 @@ document.addEventListener("keydown",function(e){
 Array.prototype.forEach.call(list.querySelectorAll(".menu-item"),function(item){
   item.addEventListener("click",function(){
     var key=item.getAttribute("data-doc");
-    ["privacy","contact","terms"].forEach(function(k){ $("doc-"+k).hidden = k!==key; });
+    ["privacy","contact","terms","apps"].forEach(function(k){ $("doc-"+k).hidden = k!==key; });
     list.hidden=true; docView.hidden=false;
     title.textContent=TITLES[key]||"メニュー"; body.scrollTop=0;
   });
