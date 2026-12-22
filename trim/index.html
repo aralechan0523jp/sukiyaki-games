@@ -1376,7 +1376,7 @@ var SHEETS={
     "<p>本ポリシーは予告なく変更される場合があります。</p>"},
   contact:{title:"お問い合わせ",body:
     "<p>ご意見・ご要望・不具合のご報告は、メールでお気軽にどうぞ。</p>"+
-    "<p><a href=\"mailto:support@example.com\">support@example.com</a></p>"+
+    "<p><a href=\"mailto:odimaimai.0102@gmail.com\">odimaimai.0102@gmail.com</a></p>"+
     "<p>不具合の場合は、使っている端末と、どの画面で起きたかを書いていただけると助かります。返信まで数日かかる場合があります。</p>"},
   terms:{title:"利用規約",body:
     "<p>本アプリをご利用いただく際のルールです。</p>"+
@@ -1453,10 +1453,6 @@ render();
 })();
 </script>
 
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(()=>{}));
-}
-</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
 </body>
 </html>
