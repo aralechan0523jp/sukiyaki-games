@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.73";
+const APP_VERSION = "1.00.75";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -57,8 +57,9 @@ const APP_VERSION = "1.00.73";
    （サボらん中・休憩中・カウントダウン・予約準備 = body.working）
    以外は1秒で1ポイント減る（約166分）。みまもり側も減る。
    閉じている間・裏に回っている間は減らない（1秒未満の端数は持ち越し）。
-   勝手な回復はなし。回復は「広告を見て +300」（仮、押すと増えるだけ）。
-   0になっても止めない（表示だけ）。
+   勝手な回復はなし。回復は「広告を見てチャージ」+300（仮、押すと増えるだけ）。
+   0になったら強制ダイアログ（広告を見る／有料プラン（近日開放）、「あとで」はなし）。
+   ただしサボらん中・休憩中・カウントダウン・予約準備中と、ログイン前・初回案内中は出さない。
    保存は localStorage "mimamoru-tokens" に JSON
    { v:2, value, carryMs, updatedAt }。旧100制（vなし）は100倍して移行。 */
 const TOKEN_MAX = 50000;
@@ -103,11 +104,11 @@ function renderTokens() {
   const count = $("token-count");
   const bar = $("token-bar");
   const fill = $("token-bar-fill");
-  if (count) count.textContent = tokenState.value >= TOKEN_MAX ? '500%(MAX)' : `${Math.round((tokenState.value / TOKEN_BASE) * 100)}%`;
+  if (count) count.textContent = tokenState.value >= TOKEN_MAX ? '500%(MAX)' : `${Math.floor((tokenState.value / TOKEN_BASE) * 100)}%`;
   if (bar) bar.setAttribute("aria-valuenow", String(tokenState.value));
   if (fill) fill.style.width = `${Math.min(100, (tokenState.value / TOKEN_BASE) * 100)}%`;
   const adBtn = $("btn-token-ad");
-  if (adBtn) adBtn.disabled = tokenState.value >= TOKEN_BASE * 4.98;
+  if (adBtn) adBtn.disabled = tokenState.value >= TOKEN_MAX;
 }
 /* countTime を省略すると「表示中かつタイマー使用時でない」ときだけ減らす。
    裏に回る瞬間（visibilitychange）は直前まで表示していたので true を渡す。 */
@@ -117,9 +118,11 @@ function tokenTick(now, countTime) {
   tokenLastCheck = now;
   if (elapsed < 0) elapsed = 0;
   let changed = false;
-  const counting = (countTime !== undefined)
+  // ログイン前はトークンの概念がないので減らさない（ログイン後に「?」で案内を見直す時は減る）
+  const tokenActive = !!currentUser && !!myProfile;
+  const counting = tokenActive && ((countTime !== undefined)
     ? countTime
-    : (!document.hidden && !document.body.classList.contains("working"));
+    : (!document.hidden && !document.body.classList.contains("working")));
   if (counting && elapsed > 0) {
     // 睡眠・フリーズ明けにまとめて減らないよう、1回で数えるのは最大5秒まで
     tokenState.carryMs += Math.min(elapsed, 5000);
@@ -131,6 +134,7 @@ function tokenTick(now, countTime) {
   }
   if (changed) renderTokens();
   if (changed || now - tokenLastSave >= 15000) saveTokenState();
+  maybeShowTokenZeroDialog();
 }
 saveTokenState();
 renderTokens();
@@ -144,6 +148,7 @@ document.addEventListener("visibilitychange", () => {
     // 裏にいた時間は数えない
     tokenLastCheck = Date.now();
     renderTokens();
+    maybeShowTokenZeroDialog();
   }
 });
 window.addEventListener("pagehide", () => {
@@ -151,12 +156,76 @@ window.addEventListener("pagehide", () => {
   saveTokenState();
 });
 /* 広告・有料プランは仮。広告は押すと増えるだけ、有料は準備中トースト */
-$("btn-token-ad")?.addEventListener("click", () => {
+function chargeTokens() {
   tokenState.value = Math.min(TOKEN_MAX, tokenState.value + TOKEN_AD_REWARD);
   renderTokens();
   saveTokenState();
-});
+}
+$("btn-token-ad")?.addEventListener("click", chargeTokens);
 $("btn-token-plan")?.addEventListener("click", () => showToast("準備中"));
+
+/* トークン0の強制ダイアログ（家計簿と同じ形。「あとで」はなし）。
+   判定は tokenTick（1秒ごと）と裏から戻った時に行うので、
+   0になった瞬間・0のまま開いた時・後回し条件が解けた時に出る。
+   後回し条件:
+   - ログイン前（開始・ログイン・プロフィール作成画面、招待リンクで来た人も含む）
+   - 初回案内表示中
+   - サボらん中・休憩中・開始カウントダウン・予約準備中（body.working。
+     0のまま予約が発火したら、開いていたダイアログを閉じてタイマーを開始させ、
+     終わったあとにまた出す）
+   - 終了音・点滅中（body.flashing）
+   - 他のモーダル表示中（自前入力モーダル・タスク完了）。
+     標準の confirm/prompt/alert 表示中はJS自体が止まるので、閉じた次の判定で出る
+   - 裏に回っている間（戻った時に出す） */
+let tokenZeroOverlay = null;
+function tokenZeroBlocked() {
+  if (!currentUser || !myProfile) return true;
+  if (document.hidden) return true;
+  if (document.body.classList.contains("working")) return true;
+  if (document.body.classList.contains("flashing")) return true;
+  if (!$("onboarding").classList.contains("hidden")) return true;
+  if (!$("done-modal").classList.contains("hidden")) return true;
+  if (document.querySelector(".modal-overlay:not(.token-zero-overlay)")) return true;
+  return false;
+}
+function closeTokenZeroDialog() {
+  if (tokenZeroOverlay) { tokenZeroOverlay.remove(); tokenZeroOverlay = null; }
+}
+function maybeShowTokenZeroDialog() {
+  if (tokenState.value > 0 || tokenZeroBlocked()) {
+    // 回復した／作業中に入った等で条件が変わったら、開いていても閉じる
+    closeTokenZeroDialog();
+    return;
+  }
+  if (tokenZeroOverlay) return; // 二重表示防止
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay token-zero-overlay";
+  overlay.innerHTML = `
+    <div class="modal-box" role="alertdialog" aria-modal="true">
+      <p class="modal-title">トークンがなくなりました。広告を見るとトークンが回復します</p>
+      <div class="modal-btns">
+        <button type="button" class="modal-cancel">有料プラン（近日開放）</button>
+        <button type="button" class="modal-ok">広告を見る</button>
+      </div>
+    </div>`;
+  overlay.querySelector(".modal-ok").addEventListener("click", () => {
+    chargeTokens(); // web版は実際の広告なしで+300
+    closeTokenZeroDialog();
+  });
+  overlay.querySelector(".modal-cancel").addEventListener("click", () => {
+    showToast("準備中"); // 有料は近日公開なのでダイアログはそのまま
+  });
+  // 背景タップ・Escapeでは閉じない（強制）
+  document.body.appendChild(overlay);
+  tokenZeroOverlay = overlay;
+}
+/* 別タブでチャージされたら残量を取り直し、ダイアログも閉じる（二重チャージ防止） */
+window.addEventListener("storage", (e) => {
+  if (e.key !== "mimamoru-tokens") return;
+  tokenState = loadTokenState();
+  renderTokens();
+  maybeShowTokenZeroDialog();
+});
 $("btn-dev-apps")?.addEventListener("click", () => {
   $("dev-apps-card").classList.remove("hidden");
   setSettingsListHidden(true);
@@ -201,6 +270,7 @@ $("btn-settings-close").addEventListener("click", () => closeSettingsDrawer(fals
 $("settings-backdrop").addEventListener("click", () => closeSettingsDrawer(false));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  if (tokenZeroOverlay) return; // トークン0ダイアログはEscapeでも閉じない
   if (!$("onboarding").classList.contains("hidden")) { closeOnboarding(); return; }
   if (document.body.classList.contains("drawer-open")) closeSettingsDrawer(false);
 });
