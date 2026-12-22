@@ -299,7 +299,6 @@ setTimeout(hide,4000);
           <p class="progress-txt" id="renderTxt"></p>
         </div>
         <p class="note" id="renderNote">「作成スタート」を押すと、等速と超倍速を切り替えながら1本に録画します。音声も超倍速になります笑</p>
-        <label class="check-row"><input type="checkbox" id="badgeChk" checked>「▶▶ ×16」みたいな倍率テロップを入れる</label>
         <div class="err-box" id="errBox3" hidden></div>
       </div>
       <div class="foot">
@@ -754,19 +753,6 @@ function drawFrame(cx,cv,item,rate){
   var scale=Math.min(cv.width/vw,cv.height/vh);
   var w=vw*scale,h=vh*scale;
   try{ cx.drawImage(video,(cv.width-w)/2,(cv.height-h)/2,w,h); }catch(e){}
-  if($("badgeChk").checked){
-    var label=rate<=1.01?"等速":"▶▶ ×"+(Math.round(rate*10)/10);
-    var fs=Math.max(20,Math.round(cv.width*0.038));
-    cx.font="900 "+fs+"px 'M PLUS Rounded 1c',sans-serif";
-    var tw=cx.measureText(label).width, pad=fs*0.55;
-    var bw=tw+pad*2, bh=fs*1.7, bx=cv.width-bw-fs*0.6, by=fs*0.6;
-    cx.fillStyle=rate<=1.01?"rgba(7,158,151,.92)":"rgba(44,58,51,.78)";
-    cx.beginPath();
-    if(cx.roundRect) cx.roundRect(bx,by,bw,bh,bh/2); else cx.rect(bx,by,bw,bh);
-    cx.fill();
-    cx.fillStyle="#fff"; cx.textAlign="center"; cx.textBaseline="middle";
-    cx.fillText(label,bx+bw/2,by+bh/2+1);
-  }
 }
 $("renderBtn").addEventListener("click",function(){ render(); });
 $("cancelRenderBtn").addEventListener("click",function(){ state.cancelRender=true; });
