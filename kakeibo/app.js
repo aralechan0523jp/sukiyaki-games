@@ -445,7 +445,6 @@ function renderRhythm() {
     '<circle class="rhythm-dot" cx="' + x + '" cy="' + ys[i] + '" r="' + (i === maxIdx ? 4 : 3.5) + '"/>'
   ).join('');
   const amounts = xs.map((x, i) => {
-    if (i === maxIdx) return '';
     const ly = ys[i] > 95 ? ys[i] - 9 : ys[i] + 17;
     return '<text class="rhythm-amount" x="' + x + '" y="' + ly + '">' + yen(avgs[i]) + '</text>';
   }).join('');
