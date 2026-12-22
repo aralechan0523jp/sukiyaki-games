@@ -811,7 +811,7 @@ function render(){
       state.monitorGain.connect(state.audioCtx.destination);
     }
     state.audioCtx.resume();
-    state.monitorGain.gain.value=0;
+    state.monitorGain.gain.value=1; /* always audible while rendering; device mute handles silence */
     var dest=state.audioCtx.createMediaStreamDestination();
     state.audioSrc.connect(dest);
     var vStream=cv.captureStream(30);
