@@ -209,7 +209,7 @@ function entryRow(e) {
   const whoText = e.who + (e.createdBy && e.createdBy !== e.who ? '（入れた人: ' + e.createdBy + '）' : '');
   if (e.memo) {
     btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + e.memo;
-    btn.querySelector('.entry-sub').textContent = whoText;
+    btn.querySelector('.entry-sub').textContent = ' ' + whoText;
   } else {
     // メモが無い記録はアイコン＋払った人のみ（カテゴリ名は出さない）
     btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + whoText;
