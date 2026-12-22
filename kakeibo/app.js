@@ -188,6 +188,7 @@ function confirmDialog(message, okLabel, cancelLabel) {
   $('dialog-message').textContent = message;
   $('dialog-ok').textContent = okLabel || 'OK';
   $('dialog-cancel').textContent = cancelLabel || 'やめる';
+  $('dialog-cancel').classList.toggle('hidden', cancelLabel === null);
   $('dialog-backdrop').classList.remove('hidden');
   return new Promise((resolve) => { dialogResolve = resolve; });
 }
@@ -954,10 +955,9 @@ async function showTokenZeroDialog() {
   tokenZeroDialogOpen = true;
   const watchAd = await confirmDialog(
     'トークンがなくなりました。広告を見るとトークンが回復します',
-    '広告を見る', 'あとで');
+    '広告を見る', null); // 「あとで」はなし（広告を見ないと進めない）
   tokenZeroDialogOpen = false;
   if (watchAd) chargeTokens(); // web試作なので実際の広告はなしで+300
-  else if (tokens <= 0) tokenZeroPending = true; // 次のタブ切替でまた出す
 }
 setInterval(() => {
   if (document.visibilityState !== 'visible' || tokens <= 0) return;
