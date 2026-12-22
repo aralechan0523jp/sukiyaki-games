@@ -166,7 +166,7 @@ section.step.on{display:flex}
 .step-item .lbl-short{display:none}
 @media(max-width:460px){.step-item .lbl-full{display:none}.step-item .lbl-short{display:inline}.step-item .lbl{font-size:12.5px}}
 .dropzone .dz-accent{flex:none;color:var(--teal-deep);margin-left:4px;display:grid;place-items:center}
-</style>
+.dev-app-row{display:flex;flex-direction:column;gap:2px;padding:12px 4px;border-bottom:1px solid #eee5d2}.dev-app-row b{font-size:16px}.dev-app-row small{color:#8a9a94;font-size:12.5px}</style>
 </head>
 <body>
 <div id="appSplash" role="status" aria-label="読み込み中">
@@ -357,6 +357,7 @@ setTimeout(hide,4000);
       <button class="menu-item" type="button" data-doc="privacy"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="m-txt">プライバシーポリシー<small>動画の取り扱いについて</small></span><span class="arr">›</span></button>
       <button class="menu-item" type="button" data-doc="contact"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></span><span class="m-txt">お問い合わせ<small>メールで受け付けています</small></span><span class="arr">›</span></button>
       <button class="menu-item" type="button" data-doc="terms"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg></span><span class="m-txt">利用規約<small>ご利用のルール</small></span><span class="arr">›</span></button>
+    <button class="menu-item" type="button" data-doc="apps"><span class="m-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span class="m-txt">開発者アプリ<small>ほかのアプリも見てみてね</small></span><span class="arr">›</span></button>
     </div>
     <div class="doc-view" id="docView" hidden>
       <button class="btn" id="docBackBtn" type="button" style="min-height:40px;padding:7px 14px;font-size:13.5px;margin-bottom:8px">‹ メニューに戻る</button>
@@ -372,6 +373,7 @@ setTimeout(hide,4000);
         <p>ご質問・ご要望は下記メールアドレスまでお願いします。</p>
         <p><a href="mailto:odimaimai.0102@gmail.com">odimaimai.0102@gmail.com</a></p>
       </div>
+      <div id="doc-apps" hidden><div class="dev-app-row"><b>岩窟サバイバー</b></div><div class="dev-app-row"><b>岩窟サバイバー2</b></div><div class="dev-app-row"><b>見守りサボらんタイマー</b></div><div class="dev-app-row"><b>まとめて余白カット</b></div><div class="dev-app-row"><b>ベストショット切り出し</b></div><div class="dev-app-row"><b>超倍速ダイジェスト</b></div></div>
       <div id="doc-terms" hidden>
         <h3>利用について</h3>
         <p>本アプリは、ご自身で権利を持つ動画の編集にご利用ください。作成した動画の利用に関する責任は利用者にあります。</p>
@@ -969,7 +971,7 @@ document.addEventListener("gesturestart",function(e){e.preventDefault()});
 var $=function(id){return document.getElementById(id)};
 var gear=$("gearBtn"),sheet=$("menuSheet"),backdrop=$("sheetBackdrop");
 var title=$("sheetTitle"),list=$("menuList"),docView=$("docView");
-var TITLES={privacy:"プライバシーポリシー",contact:"お問い合わせ",terms:"利用規約"};
+var TITLES={privacy:"プライバシーポリシー",contact:"お問い合わせ",terms:"利用規約",apps:"開発者アプリ"};
 function showList(){list.hidden=false;docView.hidden=true;title.textContent="メニュー";}
 function openSheet(){showList();backdrop.classList.add("open");sheet.classList.add("open");sheet.setAttribute("aria-hidden","false");gear.setAttribute("aria-expanded","true");}
 function closeSheet(){backdrop.classList.remove("open");sheet.classList.remove("open");sheet.setAttribute("aria-hidden","true");gear.setAttribute("aria-expanded","false");}
@@ -981,7 +983,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet()
 Array.prototype.forEach.call(list.querySelectorAll(".menu-item"),function(item){
   item.addEventListener("click",function(){
     var key=item.getAttribute("data-doc");
-    ["privacy","contact","terms"].forEach(function(k){$("doc-"+k).hidden=k!==key;});
+    ["privacy","contact","terms","apps"].forEach(function(k){$("doc-"+k).hidden=k!==key;});
     list.hidden=true;docView.hidden=false;title.textContent=TITLES[key]||"メニュー";
   });
 });
