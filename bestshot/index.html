@@ -208,14 +208,24 @@ input[type="range"]{flex:1;min-width:0;height:42px;accent-color:var(--teal);marg
   font-size:10.5px;font-weight:800;border-radius:8px;padding:2px 7px;pointer-events:none}
 
 /* step 3 */
-.done-head{text-align:center;padding:2px 0 12px;flex:none}
-.done-head .saboran{height:62px;margin:0 auto}
-.done-head h2{margin:6px 0 2px;font-size:22px;font-weight:800}
+.done-head{text-align:center;padding:0 0 8px;flex:none}
+.done-head .saboran{height:52px;margin:0 auto}
+.done-head h2{margin:4px 0 2px;font-size:22px;font-weight:800}
 .done-head p{margin:0;color:var(--sub);font-size:13px;font-weight:700;line-height:1.65}
+.save-count{font-weight:800;font-size:14.5px;white-space:nowrap}
+.save-count b{color:var(--teal-dark);font-size:19px}
 .out-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 @media (min-width:640px){.out-grid{grid-template-columns:repeat(3,1fr)}}
-.out-card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.out-card{background:#fff;border:2.5px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.out-card.sel{border-color:var(--teal)}
+.out-toggle{position:relative;display:block;width:100%;padding:0;border:none;background:#dfe9e7}
 .out-card img{display:block;width:100%;object-fit:cover;background:#dfe9e7;-webkit-touch-callout:default}
+.out-toggle .shade{position:absolute;inset:0;background:rgba(253,246,231,.52);opacity:1;transition:.15s;pointer-events:none}
+.out-card.sel .out-toggle .shade{opacity:0}
+.out-toggle .check{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;
+  background:rgba(255,255,255,.92);border:2px solid #c9d8d4;display:grid;place-items:center;color:transparent;pointer-events:none}
+.out-card.sel .out-toggle .check{background:var(--teal);border-color:var(--teal);color:#fff}
+.out-card:not(.sel) .row{opacity:.55}
 .out-card .row{display:flex;align-items:center;gap:8px;padding:9px 11px}
 .out-card .t{flex:1;font-weight:800;font-size:13px}
 .out-card .t small{display:block;color:var(--sub);font-size:11px;font-weight:700}
@@ -475,15 +485,21 @@ input[type="range"]{flex:1;min-width:0;height:42px;accent-color:var(--teal);marg
 
     <!-- STEP 3 -->
     <section class="step" id="step3" aria-label="保存">
+      <div class="done-head">
+        <div class="saboran" role="img" aria-label="サボらん"></div>
+        <h2 id="doneTitle">切り出し中…</h2>
+        <p id="doneSub">選んだ瞬間を元の画質で切り出してるよ</p>
+      </div>
+      <div class="toolbar" id="saveToolbar" hidden>
+        <span class="save-count"><b id="saveSelCount">0</b> 枚選択中</span>
+        <span class="hint">タップで選んでね</span>
+        <button class="btn small" id="saveSelAllBtn" type="button">全部</button>
+        <button class="btn small" id="saveSelNoneBtn" type="button">解除</button>
+      </div>
       <div class="scroll">
-        <div class="done-head">
-          <div class="saboran" role="img" aria-label="サボらん"></div>
-          <h2 id="doneTitle">切り出し中…</h2>
-          <p id="doneSub">選んだ瞬間を元の画質で切り出してるよ</p>
-        </div>
         <div class="gen-note" id="genNote">ちょっと待ってね…</div>
         <div class="out-grid" id="outGrid"></div>
-        <p class="save-hint" id="saveHint" hidden>「まとめて写真に保存」で共有シートが開いたら「画像を保存」を選んでね。うまくいかないときは、写真を長押しでも保存できるよ。</p>
+        <p class="save-hint" id="saveHint" hidden>チェックが付いた写真だけ、まとめて保存できるよ。共有シートが開いたら「画像を保存」を選んでね。うまくいかないときは、写真を長押しでも保存できるよ。</p>
       </div>
       <div class="foot">
         <button class="btn primary big" id="saveAllBtn" type="button" disabled>まとめて写真に保存</button>
@@ -1667,7 +1683,10 @@ function buildOutputs(){
   $("outGrid").innerHTML="";
   $("genNote").hidden=false;
   $("saveHint").hidden=true;
+  $("saveToolbar").hidden=true;
+  $("saveSelCount").textContent="0";
   $("saveAllBtn").disabled=true;
+  $("saveAllBtn").textContent="まとめて写真に保存";
   $("doneTitle").textContent="切り出し中…";
   $("doneSub").textContent="選んだ瞬間を元の画質で切り出してるよ";
   var chosen=state.candidates.filter(function(c){return c.selected});
@@ -1684,7 +1703,7 @@ function buildOutputs(){
       cv.toBlob(function(blob){
         if(blob){
           var name="bestshot-"+fmtTime(c.t).replace(/:/g,"-")+"-"+(i+1)+".jpg";
-          state.outputs.push({t:c.t,blob:blob,url:URL.createObjectURL(blob),name:name});
+          state.outputs.push({t:c.t,blob:blob,url:URL.createObjectURL(blob),name:name,saveSelected:true});
         }
         i++; step();
       },"image/jpeg",0.92);
@@ -1699,10 +1718,23 @@ function buildOutputs(){
     var aspect=candAspect();
     state.outputs.forEach(function(o,idx){
       var card=document.createElement("div");
-      card.className="out-card";
+      card.className="out-card sel";
+      var toggle=document.createElement("button");
+      toggle.type="button"; toggle.className="out-toggle";
+      toggle.setAttribute("aria-pressed","true");
+      toggle.setAttribute("aria-label",fmtTimeTenths(o.t)+" の写真を保存対象にする／外す");
       var img=document.createElement("img");
       img.src=o.url; img.alt=fmtTimeTenths(o.t)+" のベストショット";
       img.style.aspectRatio=String(aspect);
+      var shade=document.createElement("span"); shade.className="shade";
+      var check=document.createElement("span"); check.className="check";
+      check.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>';
+      toggle.appendChild(img); toggle.appendChild(shade); toggle.appendChild(check);
+      toggle.addEventListener("click",function(){
+        o.saveSelected=!o.saveSelected;
+        refreshOutCard(o);
+        updateSaveSelection();
+      });
       var row=document.createElement("div"); row.className="row";
       var t=document.createElement("span"); t.className="t";
       t.innerHTML='<span class="mono"></span><small></small>';
@@ -1712,16 +1744,38 @@ function buildOutputs(){
         : Math.round(o.blob.size/1024)+" KB");
       var save=document.createElement("button");
       save.type="button"; save.className="btn small outline-teal save"; save.textContent="保存";
-      save.addEventListener("click",function(){ saveFiles([o]); });
+      save.addEventListener("click",function(){ if(o.saveSelected) saveFiles([o]); });
       row.appendChild(t); row.appendChild(save);
-      card.appendChild(img); card.appendChild(row);
+      card.appendChild(toggle); card.appendChild(row);
+      o._card=card; o._toggle=toggle; o._saveBtn=save;
       grid.appendChild(card);
     });
     $("saveHint").hidden=false;
-    $("saveAllBtn").disabled=state.outputs.length===0;
+    $("saveToolbar").hidden=state.outputs.length===0;
+    updateSaveSelection();
   }
   step();
 }
+function refreshOutCard(o){
+  if(o._card) o._card.classList.toggle("sel",!!o.saveSelected);
+  if(o._toggle) o._toggle.setAttribute("aria-pressed",o.saveSelected?"true":"false");
+  if(o._saveBtn) o._saveBtn.disabled=!o.saveSelected;
+}
+function updateSaveSelection(){
+  var n=state.outputs.filter(function(o){return o.saveSelected}).length;
+  $("saveSelCount").textContent=n;
+  var btn=$("saveAllBtn");
+  btn.disabled=n===0;
+  btn.textContent=n>0 ? n+"枚をまとめて写真に保存" : "保存する写真を選んでね";
+}
+$("saveSelAllBtn").addEventListener("click",function(){
+  state.outputs.forEach(function(o){ o.saveSelected=true; refreshOutCard(o); });
+  updateSaveSelection();
+});
+$("saveSelNoneBtn").addEventListener("click",function(){
+  state.outputs.forEach(function(o){ o.saveSelected=false; refreshOutCard(o); });
+  updateSaveSelection();
+});
 
 function downloadOne(o){
   var a=document.createElement("a");
@@ -1748,7 +1802,9 @@ function fallbackDownload(list){
     ? "1枚ずつダウンロードするよ。保存できないときは写真を長押ししてね"
     : "ダウンロードするよ。保存できないときは写真を長押ししてね");
 }
-$("saveAllBtn").addEventListener("click",function(){ saveFiles(state.outputs); });
+$("saveAllBtn").addEventListener("click",function(){
+  saveFiles(state.outputs.filter(function(o){return o.saveSelected}));
+});
 $("back2Btn").addEventListener("click",function(){ showStep(2); });
 $("restartBtn").addEventListener("click",function(){
   state.pool=[]; state.candidates=[];
