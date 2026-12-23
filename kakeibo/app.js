@@ -1068,24 +1068,24 @@ function renderPresetEditor() {
 }
 
 /* ---------- トークン（タイマー版と同じ数値・挙動） ---------- */
-const TOKEN_MAX = 50000;      // 500%
-const TOKEN_INITIAL = 3000;   // 30%
+const TOKEN_MAX = 50000;      // 1000%
+const TOKEN_INITIAL = 3000;   // 60%
 let tokens = store.get('tokens', null);
 if (typeof tokens !== 'number' || !isFinite(tokens)) tokens = TOKEN_INITIAL;
 tokens = Math.max(0, Math.min(TOKEN_MAX, Math.floor(tokens)));
 function saveTokens() { store.set('tokens', tokens); }
 function renderTokens() {
-  const pct = Math.floor(tokens / 100); // 10000 = 100%、切り捨て
-  $('token-percent').textContent = tokens >= TOKEN_MAX ? '500%(MAX)' : pct + '%';
+  const pct = Math.floor(tokens / 50); // 5000 = 100%、切り捨て
+  $('token-percent').textContent = tokens >= TOKEN_MAX ? '1000%(MAX)' : pct + '%';
   $('token-fill').style.width = Math.min(100, pct) + '%'; // ゲージは100%で止まる
   $('btn-token-ad').disabled = tokens >= TOKEN_MAX; // MAXの時だけ押せない
 }
 function chargeTokens() {
   if (tokens >= TOKEN_MAX) return;
-  tokens = Math.min(TOKEN_MAX, tokens + 300);
+  tokens = Math.min(TOKEN_MAX, tokens + 600);
   saveTokens();
   renderTokens();
-  toast('+300チャージしたよ');
+  toast('+600チャージしたよ');
 }
 $('btn-token-ad').addEventListener('click', chargeTokens);
 $('btn-token-paid').addEventListener('click', () => toast('準備中'));

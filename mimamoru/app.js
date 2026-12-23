@@ -46,26 +46,27 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.76";
+const APP_VERSION = "1.00.77";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
 })();
 
 /* ---------- トークン（試作） ----------
-   最大10000ポイント・初期3000（既存の保存残量は変えない）。アプリを表示している間、タイマー使用時
+   100%=5000ポイント・最大50000（1000%(MAX)）・初期3000=60%（既存の保存残量は変えない）。
+   アプリを表示している間、タイマー使用時
    （サボらん中・休憩中・カウントダウン・予約準備 = body.working）
-   以外は1秒で1ポイント減る（約166分）。みまもり側も減る。
+   以外は1秒で1ポイント減る。みまもり側も減る。
    閉じている間・裏に回っている間は減らない（1秒未満の端数は持ち越し）。
-   勝手な回復はなし。回復は「広告を見てチャージ」+300（仮、押すと増えるだけ）。
+   勝手な回復はなし。回復は「広告を見てチャージ」+600=+12%（10分ぶん）。
    0になったら強制ダイアログ（広告を見る／有料プラン（近日開放）、「あとで」はなし）。
    ただしサボらん中・休憩中・カウントダウン・予約準備中と、ログイン前・初回案内中は出さない。
    保存は localStorage "mimamoru-tokens" に JSON
    { v:2, value, carryMs, updatedAt }。旧100制（vなし）は100倍して移行。 */
 const TOKEN_MAX = 50000;
-const TOKEN_BASE = 10000; // 100%の基準
+const TOKEN_BASE = 5000; // 100%の基準
 const TOKEN_INITIAL = 3000;
-const TOKEN_AD_REWARD = 300;
+const TOKEN_AD_REWARD = 600;
 const TOKEN_MS_PER = 1000;
 function loadTokenState() {
   const now = Date.now();
@@ -104,7 +105,7 @@ function renderTokens() {
   const count = $("token-count");
   const bar = $("token-bar");
   const fill = $("token-bar-fill");
-  if (count) count.textContent = tokenState.value >= TOKEN_MAX ? '500%(MAX)' : `${Math.floor((tokenState.value / TOKEN_BASE) * 100)}%`;
+  if (count) count.textContent = tokenState.value >= TOKEN_MAX ? '1000%(MAX)' : `${Math.floor((tokenState.value / TOKEN_BASE) * 100)}%`;
   if (bar) bar.setAttribute("aria-valuenow", String(tokenState.value));
   if (fill) fill.style.width = `${Math.min(100, (tokenState.value / TOKEN_BASE) * 100)}%`;
   const adBtn = $("btn-token-ad");
@@ -155,13 +156,74 @@ window.addEventListener("pagehide", () => {
   tokenTick(Date.now(), !document.body.classList.contains("working"));
   saveTokenState();
 });
-/* 広告・有料プランは仮。広告は押すと増えるだけ、有料は準備中トースト */
+/* 広告チャージ: アプリ版はAdMobリワードを最後まで見た時だけ+600。
+   web版は実際の広告がないので押すと+600（仮）。有料は準備中トースト */
+const ADMOB_REWARD_UNIT_ID = "ca-app-pub-2730936218969824/4122968326";
+let adMobReady = null;
+let adWatching = false;
 function chargeTokens() {
   tokenState.value = Math.min(TOKEN_MAX, tokenState.value + TOKEN_AD_REWARD);
   renderTokens();
   saveTokenState();
+  const head = document.querySelector(".token-head");
+  if (head) {
+    const el = document.createElement("span");
+    el.className = "token-plus";
+    el.textContent = "+12%✨";
+    head.appendChild(el);
+    setTimeout(() => el.remove(), 1600);
+  }
+  showToast("トークン +12%");
 }
-$("btn-token-ad")?.addEventListener("click", chargeTokens);
+async function watchAdAndCharge() {
+  const cap = window.Capacitor;
+  const isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  if (!isNative) { chargeTokens(); return true; }
+  const admob = cap.Plugins && cap.Plugins.AdMob;
+  if (!admob) { showToast("広告を読み込めませんでした"); return false; }
+  if (adWatching) return false;
+  adWatching = true;
+  const adBtn = $("btn-token-ad");
+  if (adBtn) { adBtn.disabled = true; adBtn.textContent = "広告を読み込み中…"; }
+  try {
+    if (!adMobReady) {
+      adMobReady = (async () => {
+        try {
+          const consent = await admob.requestConsentInfo();
+          if (consent && consent.isConsentFormAvailable && consent.status === "REQUIRED") {
+            await admob.showConsentForm();
+          }
+        } catch (e) { /* 同意取得に失敗しても初期化は試す */ }
+        await admob.initialize();
+      })();
+    }
+    await adMobReady;
+    let earned = false;
+    const handles = [];
+    handles.push(await admob.addListener("onRewardedVideoAdReward", () => { earned = true; }));
+    const dismissed = new Promise((resolve) => {
+      admob.addListener("onRewardedVideoAdDismissed", () => resolve()).then((h) => handles.push(h)).catch(() => resolve());
+      setTimeout(resolve, 180000);
+    });
+    await admob.prepareRewardVideoAd({ adId: ADMOB_REWARD_UNIT_ID });
+    const showResult = admob.showRewardVideoAd().then((r) => { if (r) earned = true; }).catch(() => {});
+    await Promise.race([dismissed, showResult.then(() => new Promise((r) => setTimeout(r, 3000)))]);
+    handles.forEach((h) => h && h.remove && h.remove());
+    if (earned) { chargeTokens(); return true; }
+    showToast("広告を最後まで見るとチャージされます");
+    return false;
+  } catch (e) {
+    adMobReady = null;
+    showToast("広告を読み込めませんでした");
+    return false;
+  } finally {
+    adWatching = false;
+    const adBtn = $("btn-token-ad");
+    if (adBtn) { adBtn.textContent = "広告を見てチャージ"; }
+    renderTokens();
+  }
+}
+$("btn-token-ad")?.addEventListener("click", watchAdAndCharge);
 $("btn-token-plan")?.addEventListener("click", () => showToast("準備中"));
 
 /* トークン0の強制ダイアログ（家計簿と同じ形。「あとで」はなし）。
@@ -208,9 +270,8 @@ function maybeShowTokenZeroDialog() {
         <button type="button" class="modal-ok">広告を見る</button>
       </div>
     </div>`;
-  overlay.querySelector(".modal-ok").addEventListener("click", () => {
-    chargeTokens(); // web版は実際の広告なしで+300
-    closeTokenZeroDialog();
+  overlay.querySelector(".modal-ok").addEventListener("click", async () => {
+    if (await watchAdAndCharge()) closeTokenZeroDialog();
   });
   overlay.querySelector(".modal-cancel").addEventListener("click", () => {
     showToast("準備中"); // 有料は近日公開なのでダイアログはそのまま
@@ -4659,7 +4720,7 @@ function renderReserveList() {
           ${canEditReservation(r)
             ? `<button type="button" class="mini" data-reserve-edit="${esc(r.id)}">編集</button>` : ""}
           ${canCancelReservation(r)
-            ? `<button type="button" class="mini" data-reserve-del="${esc(r.id)}">キャンセル</button>` : ""}
+            ? `<button type="button" class="mini" data-reserve-del="${esc(r.id)}">削除</button>` : ""}
         </div>
       </div>
     </div>`).join("");
@@ -4937,7 +4998,7 @@ function cancelReservation(id) {
       (editingReserveId === id ? reserveFormTargetName : "")
     : "";
   const who = partnerName ? `${partnerName}の予約\n` : "";
-  if (!window.confirm(`この予約をキャンセルしますか？\n${who}${fmtReserveDate(target.at)} ${fmtReserveTime(target.at)} ${reserveTaskName(target)}`)) return;
+  if (!window.confirm(`この予約を削除しますか？\n${who}${fmtReserveDate(target.at)} ${fmtReserveTime(target.at)} ${reserveTaskName(target)}`)) return;
   // 予約はサーバー保存のみ。delete_reservation で消す（両役割共通）
   firedServerReserveIds.add(id); // 削除完了まで再取得で復活・再発火させない
   serverReservations = serverReservations.filter((x) => x.id !== id);
@@ -4948,7 +5009,7 @@ function cancelReservation(id) {
     }).catch((e) => {
       console.error("サーバー予約のキャンセルに失敗しました:", e);
       firedServerReserveIds.delete(id); // 消えていないので一覧に戻して再試行できるようにする
-      showToast("予約をキャンセルできませんでした");
+      showToast("予約を削除できませんでした");
       if (isSupervisorRole()) fetchSupReservations();
       else fetchServerReservations();
     });
@@ -4956,7 +5017,7 @@ function cancelReservation(id) {
   if (editingReserveId === id) closeReserveForm();
   if (prepReserveId === id) endReservePrep();
   renderReserveList();
-  showToast("予約をキャンセルしました");
+  showToast("予約を削除しました");
 }
 /* 編集中の旧予約がサーバーにまだあるか確認する。編集中に相手（または
    自分）がキャンセル／発火で消していたら、編集保存で復活させない。
@@ -5307,10 +5368,10 @@ document.addEventListener("visibilitychange", () => {
     if(!first){localStorage.setItem(key,String(Date.now()));return;}
     if(localStorage.getItem("mimamoru-review-asked"))return;
     if(Date.now()-Number(first) < 7*24*60*60*1000)return;
-    localStorage.setItem("mimamoru-review-asked","1");
     const cap=window.Capacitor;
-    if(cap && cap.Plugins && cap.Plugins.InAppReview){
-      cap.Plugins.InAppReview.requestReview();
-    }
+    const review=cap && cap.Plugins && (cap.Plugins.CapgoInAppReview || cap.Plugins.InAppReview);
+    if(!review)return; // プラグイン未搭載の版で「聞いたこと」にしない
+    localStorage.setItem("mimamoru-review-asked","1");
+    review.requestReview();
   }catch(e){}
 })();

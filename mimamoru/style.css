@@ -1413,3 +1413,5 @@ main{padding-top:calc(84px + env(safe-area-inset-top))}
 .person-filter,.motibe-filter{top:calc(84px + env(safe-area-inset-top))}
 .tabbar{transform:translateZ(0);will-change:transform}
 .topbar{transform:translateZ(0)}
+
+.token-head{position:relative}.token-plus{position:absolute;right:0;top:-4px;font-weight:800;color:var(--theme);animation:tokenPlus 1.6s ease forwards;pointer-events:none}@keyframes tokenPlus{0%{opacity:0;transform:translateY(6px) scale(.8)}20%{opacity:1;transform:translateY(0) scale(1.15)}100%{opacity:0;transform:translateY(-18px) scale(1)}}
