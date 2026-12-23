@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.75";
+const APP_VERSION = "1.00.76";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -1328,7 +1328,7 @@ $("btn-invite-link").addEventListener("click", async () => {
     renderInvite();
     await loadPerformer();
   }
-  const url = `${location.origin}${location.pathname}?invite=${inviteCode}`;
+  const url = `https://aralechan0523jp.github.io/sukiyaki-games/mimamoru/?invite=${inviteCode}`;
   const text = `みまもりサボらんタイマーの招待リンクです。開いて名前を入れると、みまもりペアが成立します。\n${url}`;
   if (navigator.share) {
     try { await navigator.share({ text }); } catch (e) { /* キャンセル時は何もしない */ }
@@ -3277,6 +3277,7 @@ async function loadSupervisor() {
           <circle class="prog live-prog" cx="90" cy="90" r="80" fill="none" stroke-width="3.5" stroke-linecap="butt" stroke-dasharray="502.65" stroke-dashoffset="502.65"></circle>
         </svg>
         <div class="timer-time">
+          <small class="live-end"></small>
           <span class="live-remain" data-started="${esc(s.started_at)}" data-paused-at="${esc(s.paused_at || "")}" data-pause-total="${s.pause_total_sec || 0}" data-target="${s.target_minutes}" data-status="${s.status}">--:--</span>
           <small>${esc(s.task_name)}</small>
         </div>
@@ -3389,6 +3390,8 @@ function tickLiveRings() {
     const total = Number(el.dataset.target) * 60;
     const remaining = total - elapsed;
     el.textContent = remaining > 0 ? fmtClock(remaining) : "00:00";
+    const endEl = el.closest(".timer-time")?.querySelector(".live-end");
+    if (endEl) endEl.textContent = el.dataset.status === "paused" ? "" : `${fmtEndTime(Date.now() + Math.max(0, remaining) * 1000)} 終了予定`;
     const card = el.closest(".live-card");
     const prog = card ? card.querySelector(".live-prog") : null;
     if (prog) prog.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - Math.min(1, elapsed / total)));
@@ -5295,3 +5298,19 @@ document.addEventListener("visibilitychange", () => {
     }
   }
 });
+
+/* アプリ評価: 初回起動から7日目の起動時に1回だけ */
+(function(){
+  try{
+    const key="mimamoru-first-launch";
+    let first=localStorage.getItem(key);
+    if(!first){localStorage.setItem(key,String(Date.now()));return;}
+    if(localStorage.getItem("mimamoru-review-asked"))return;
+    if(Date.now()-Number(first) < 7*24*60*60*1000)return;
+    localStorage.setItem("mimamoru-review-asked","1");
+    const cap=window.Capacitor;
+    if(cap && cap.Plugins && cap.Plugins.InAppReview){
+      cap.Plugins.InAppReview.requestReview();
+    }
+  }catch(e){}
+})();

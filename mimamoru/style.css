@@ -1406,3 +1406,10 @@ body.dark button.onboarding-next{background:#ec4899;color:#fff}
 .dev-app-row img{width:44px;height:44px;border:1px solid #000;border-radius:10px;object-fit:cover;flex:none;box-sizing:border-box}
 
 .token-ad-btn:disabled{background:#9ca3af;color:#fff;opacity:.6}
+
+/* アプリ(WKWebView)でstickyヘッダーが動く対策: fixed固定 */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:40;max-width:520px;margin:0 auto;padding-left:8px;padding-right:8px;box-sizing:border-box}
+main{padding-top:calc(84px + env(safe-area-inset-top))}
+.person-filter,.motibe-filter{top:calc(84px + env(safe-area-inset-top))}
+.tabbar{transform:translateZ(0);will-change:transform}
+.topbar{transform:translateZ(0)}
