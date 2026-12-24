@@ -8043,16 +8043,21 @@ function drawPillLabel(x, y, text, color) {
   ctx.fillStyle = color || '#ffd94d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
 }
+var charLabelQueue = []; // 名前・吹き出し・案内は全キャラ描画後の別パスで描く（ドロップや手前のキャラに隠れない）
+function flushCharLabels() { var q = charLabelQueue; charLabelQueue = []; q.forEach(function (e) { var o = {}; for (var k in e.opt) o[k] = e.opt[k]; o.__labelPass = true; drawChar(e.x, e.y, o); }); }
 function drawChar(x, y, opt) {
+  var labelPass = !!opt.__labelPass;
+  if (!labelPass && (opt.name || opt.bubble || opt.promptText || opt.down || opt.sleep || (opt.maxhp && opt.hp < opt.maxhp))) charLabelQueue.push({ x: x, y: y, opt: opt });
   if (opt.down) {
     // 気絶中：倒れ専用スプライトがあれば回転させずそのまま描き、なければ従来どおりスプライトを横倒しにして横たわる見た目にする
-    var drewDown = (typeof drawDownSpriteImg === 'function') && drawDownSpriteImg(ctx, x, y + 4, opt);
-    if (!drewDown) {
+    var drewDown = !labelPass && (typeof drawDownSpriteImg === 'function') && drawDownSpriteImg(ctx, x, y + 4, opt);
+    if (!labelPass && !drewDown) {
       ctx.save();
       ctx.translate(x, y + 4); ctx.rotate(-Math.PI / 2); ctx.translate(-x, -(y + 4));
       drawSprite(ctx, x, y + 4, opt, gameTime);
       ctx.restore();
     }
+    if (!labelPass) return;
     // 頭上に残り秒数のカウントダウン（脱落したら残り秒数ピルは出さない：その階では復活しない）
     if (!opt.out) drawPillLabel(x, y - 30, '😵 あと' + Math.max(0, Math.ceil(opt.downT || 0)) + '秒', '#ff9a8a');
     else if (opt.respawnT > 0) drawPillLabel(x, y - 30, '💎 復活まであと' + Math.ceil(opt.respawnT) + '秒', '#ffd94d'); /* 巌窟2 */
@@ -8070,14 +8075,15 @@ function drawChar(x, y, opt) {
   var lying = false;
   if (opt.sleep) {
     // 睡眠中：立ったままではなく、気絶と同じく横たわって表示する（倒れスプライト優先、なければ横倒しフォールバック）
-    var drewSleep = (typeof drawDownSpriteImg === 'function') && drawDownSpriteImg(ctx, x, y + 4, opt);
-    if (!drewSleep) {
+    var drewSleep = !labelPass && (typeof drawDownSpriteImg === 'function') && drawDownSpriteImg(ctx, x, y + 4, opt);
+    if (!labelPass && !drewSleep) {
       ctx.save();
       ctx.translate(x, y + 4); ctx.rotate(-Math.PI / 2); ctx.translate(-x, -(y + 4));
       drawSprite(ctx, x, y + 4, opt, gameTime);
       ctx.restore();
     }
     lying = true;
+    if (!labelPass) { /* ラベルは別パス */ } else
     // 起こす作業の進捗バー（復活作業と同じ見た目系統）
     if (opt.wakeP > 0) {
       var wp = clamp(opt.wakeP, 0, 1);
@@ -8087,9 +8093,10 @@ function drawChar(x, y, opt) {
       ctx.fillText('🖐️ 起こし中 ' + Math.floor(wp * 100) + '%', x, y - 48);
     }
   }
-  if (!lying) drawSprite(ctx, x, y, opt, gameTime);
+  if (!lying && !labelPass) drawSprite(ctx, x, y, opt, gameTime);
   var bob = lying ? 0 : (opt.moving ? Math.sin(opt.bobT) * 2 - 2 : Math.sin(gameTime * 2 + (opt.phase || 0)) * 0.7 - 0.7); // drawSprite 側のボブ（上方向のみ）に合わせてラベル位置を同期
   var yy = y + bob;
+  if (!labelPass) return;
   // 名前
   if (opt.name) {
     ctx.font = '700 10.5px "M PLUS Rounded 1c", sans-serif';
@@ -8461,17 +8468,95 @@ function drawPlotSprout(px, py, key) {
   var im = facSpriteImgs[PLOT_SPROUT_SPRITES[key] || 'gardenSprout'];
   if (imgReady(im)) {
     var spH = 20, spW = spH * im.naturalWidth / im.naturalHeight;
-    ctx.drawImage(im, px - spW / 2, py - 1 - spH, spW, spH);
+    ctx.drawImage(im, px - 3 - spW / 2, py + 2 - spH, spW, spH);
     return;
   }
   // 画像読込前だけ従来のCanvas芽にフォールバック
-  ctx.save(); ctx.translate(px, py - 2); // 芽は半分くらい上（2026-12-23ユーザー指定）
+  ctx.save(); ctx.translate(px - 3, py + 1); // 芽は元位置から左3・下3（A1。2026-12-25）
   ctx.strokeStyle = '#4e9a3d'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(0, -6, 0, -11); ctx.stroke(); // 茎
   ctx.fillStyle = '#58c24a'; ctx.strokeStyle = '#2f7d32'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(0, -9); ctx.quadraticCurveTo(-11, -16, -13, -7); ctx.quadraticCurveTo(-6, -3, 0, -9); ctx.closePath(); ctx.fill(); ctx.stroke(); // 左の葉
   ctx.beginPath(); ctx.moveTo(0, -11); ctx.quadraticCurveTo(11, -19, 13, -9); ctx.quadraticCurveTo(6, -5, 0, -11); ctx.closePath(); ctx.fill(); ctx.stroke(); // 右の葉
   ctx.restore();
+}
+/* 菜園A1（2026-12-25。1・2共通）：木枠42×32・土33×23。
+   garden_A.py A1をCanvas移植（木目・継ぎ目・釘・土の内側影）。描画順は現行の菜園位置のまま。 */
+function gardenRr(x, y, w, h, r, fill, stroke, lw) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+}
+function gardenSeed(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function gardenLine(x1, y1, x2, y2, col, lw) {
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+function gardenNail(px, py, x, y, r) {
+  ctx.fillStyle = '#c4bcb0'; ctx.strokeStyle = '#5a544c'; ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.arc(px + x, py + y, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f5f2eb'; ctx.beginPath(); ctx.arc(px + x - r * 0.45, py + y - r * 0.45, r * 0.38, 0, 7); ctx.fill();
+}
+function drawGardenA1(px, py, wet) {
+  var wood = '#926036', woodLight = '#b07a48', woodDark = '#684022', woodDeep = '#4a2d16', grain = 'rgba(122,78,42,0.67)';
+  var soil = wet ? { base: '#482d18', dark: '#321e0f', light: '#68462a', deep: '#26160b' }
+                 : { base: '#9a7a52', dark: '#765a38', light: '#bc9a6c', deep: '#60482c' };
+  // 落ち影
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(px, py + 15, 21, 3, 0, 0, 7); ctx.fill();
+  // 木枠（外42×32・板幅4.5）：上下横板→左右縦板
+  gardenRr(px - 21, py - 16, 42, 4.5, 1.6, wood, woodDeep, 1.3);
+  gardenRr(px - 21, py + 11.5, 42, 4.5, 1.6, wood, woodDeep, 1.3);
+  gardenRr(px - 21, py - 11.5, 4.5, 23, 1.2, wood, woodDeep, 1.3);
+  gardenRr(px + 16.5, py - 11.5, 4.5, 23, 1.2, wood, woodDeep, 1.3);
+  // 板の継ぎ目
+  [-7, 7].forEach(function (x) {
+    gardenLine(px + x, py - 16, px + x, py - 11.5, woodDark, 1.1);
+    gardenLine(px + x + 3.5, py + 11.5, px + x + 3.5, py + 16, woodDark, 1.1);
+  });
+  [-3.8, 3.8].forEach(function (y) {
+    gardenLine(px - 21, py + y, px - 16.5, py + y, woodDark, 1.1);
+    gardenLine(px + 16.5, py + y + 1.9, px + 21, py + y + 1.9, woodDark, 1.1);
+  });
+  // 木目（決定的な疑似乱数で毎フレーム同じ模様）
+  var rng = gardenSeed(101), i, a, b, yy, xx;
+  for (i = 0; i < 3; i++) { yy = -13.8 + (rng() * 3.2 - 1.6); a = -19.5 + rng() * 13.65; b = 19.5 - rng() * 13.65; gardenLine(px + a, py + yy, px + b, py + yy, grain, 0.8); }
+  rng = gardenSeed(102);
+  for (i = 0; i < 3; i++) { yy = 13.8 + (rng() * 3.2 - 1.6); a = -19.5 + rng() * 13.65; b = 19.5 - rng() * 13.65; gardenLine(px + a, py + yy, px + b, py + yy, grain, 0.8); }
+  rng = gardenSeed(103);
+  for (i = 0; i < 3; i++) { xx = -18.8 + (rng() * 3.2 - 1.6); a = -10 + rng() * 7; b = 10 - rng() * 7; gardenLine(px + xx, py + a, px + xx, py + b, grain, 0.8); }
+  rng = gardenSeed(104);
+  for (i = 0; i < 3; i++) { xx = 18.8 + (rng() * 3.2 - 1.6); a = -10 + rng() * 7; b = 10 - rng() * 7; gardenLine(px + xx, py + a, px + xx, py + b, grain, 0.8); }
+  // 上辺の照り・下辺の影
+  gardenLine(px - 20, py - 15.4, px + 20, py - 15.4, 'rgba(176,122,72,0.78)', 1.3);
+  gardenLine(px - 20, py + 15.4, px + 20, py + 15.4, 'rgba(74,45,22,0.78)', 1.3);
+  // 土33×23と内側の影
+  gardenRr(px - 16.5, py - 11.5, 33, 23, 2, soil.base, null, 0);
+  gardenLine(px - 16, py - 10.6, px + 16, py - 10.6, soil.deep, 2.2);
+  gardenLine(px - 15.8, py - 10, px - 15.8, py + 10, soil.dark, 1.6);
+  gardenLine(px - 15, py + 10.7, px + 15, py + 10.7, soil.light, 1.4);
+  rng = gardenSeed(3);
+  for (i = 0; i < 32; i++) {
+    var gx = rng() * 30 - 15, gy = rng() * 19 - 9.5, gr = 0.6 + rng() * 0.9;
+    ctx.fillStyle = [soil.dark, soil.light, soil.deep][(rng() * 3) | 0];
+    ctx.beginPath(); ctx.ellipse(px + gx, py + gy, gr, gr * 0.7, 0, 0, 7); ctx.fill();
+  }
+  if (wet) { // 水の照り（黒土）
+    rng = gardenSeed(9);
+    ctx.fillStyle = 'rgba(170,200,230,0.43)';
+    for (i = 0; i < 9; i++) {
+      var wx = rng() * 28 - 14, wy = rng() * 18 - 9, wr = 0.6 + rng() * 0.5;
+      ctx.beginPath(); ctx.ellipse(px + wx, py + wy, wr, wr * 0.6, 0, 0, 7); ctx.fill();
+    }
+  }
+  // 継ぎ目付近の釘
+  [-7, 7].forEach(function (x) { gardenNail(px, py, x - 1.8, -13.8, 0.8); gardenNail(px, py, x + 5.3, 13.8, 0.8); });
+  // 四隅の杭と釘
+  [-19.2, 19.2].forEach(function (dx) { [-14.2, 14.2].forEach(function (dy) {
+    gardenRr(px + dx - 2.8, py + dy - 2.8, 5.6, 5.6, 1.2, '#744a28', woodDeep, 1.2);
+    gardenNail(px, py, dx, dy, 0.95);
+  }); });
 }
 var lightCv = document.createElement('canvas'), lightCtx = lightCv.getContext('2d');
 function render() {
@@ -8504,8 +8589,7 @@ function render() {
   // 菜園・キノコ畑（未植え＝空の土だけ／植えると芽が出る／水をあげると土が黒くなる／収穫可能はキノコ絵。2026-12-22簡素化）
   plots.forEach(function (pl) {
     var px = pl.x - ox, py = pl.y - oy;
-    ctx.fillStyle = pl.wet ? '#4a2f1a' : (pl.planted ? '#9a7a52' : '#7d6244'); ctx.fillRect(px - 17, py - 13, 34, 26); // 土は小さい方（34×26）に固定・水やりで暗くなるが床に溶けない明るさ（2026-12-23ユーザー指定）
-    ctx.strokeStyle = '#d8b078'; ctx.lineWidth = 3; ctx.strokeRect(px - 17, py - 13, 34, 26); // 枠は水やり前後・成長段階で同じ色・同じ大きさに固定
+    drawGardenA1(px, py, pl.wet); // A1木枠42×32・土33×23（水やりで黒土。未植えも同じ枠）
     if (!pl.planted) return; // 未植えは空の土だけ（芽もキノコも出ない）
     if (pl.stage >= 3) { var plIm = itemSpriteImg(MUSH_KEYS.indexOf(pl.key) >= 0 ? pl.key : 'mushroom'); if (plIm) ctx.drawImage(plIm, px - 11, py - 11, 22, 22); else { ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', px, py); } }
     else drawPlotSprout(px, py, MUSH_KEYS.indexOf(pl.key) >= 0 ? pl.key : 'mushroom'); // 植えたら芽（色違い・小さめ。成長段階で大きさは変えない）
@@ -8696,13 +8780,13 @@ function render() {
     var rpNow = Date.now();
     for (var rpi = 0; rpi < recentPlaced.length; rpi++) {
       var rp = recentPlaced[rpi]; if (rp.until <= rpNow) continue;
-      var rpX = rp.tx * T + T / 2 - ox, rpY = rp.ty * T - oy - 14 + Math.sin(rpNow / 180) * 2;
+      var rpX = rp.tx * T + T / 2 - ox, rpY = rp.ty * T - oy - 8 + Math.sin(rpNow / 180) * 2;
       ctx.save();
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.beginPath(); ctx.arc(rpX, rpY, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(rpX - 4, rpY + 11); ctx.lineTo(rpX + 4, rpY + 11); ctx.lineTo(rpX, rpY + 18); ctx.closePath(); ctx.fill();
-      ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('🖐️', rpX, rpY + 1);
+      ctx.beginPath(); ctx.arc(rpX, rpY, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(rpX - 2, rpY + 6); ctx.lineTo(rpX + 2, rpY + 6); ctx.lineTo(rpX, rpY + 9); ctx.closePath(); ctx.fill();
+      ctx.font = '8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🖐️', rpX, rpY + 0.5);
       ctx.restore();
     }
   }
@@ -9031,6 +9115,7 @@ function render() {
   } });
   drawables.sort(function (a, b) { return a.y - b.y; });
   drawables.forEach(function (d) { d.fn(); });
+  flushCharLabels(); // 吹き出し・名前・案内はドロップ／キャラより手前
   // 施設の頭上表示（🖐️ラベル・施設HPバー・作業中ゲージ類）はキャラクターより手前に描く（キャラの後ろに隠れないように）。
   // 暗闇オーバーレイとの前後関係は従来どおり（この後段で暗闇が上から描かれる）
   facilities.forEach(function (f) {
