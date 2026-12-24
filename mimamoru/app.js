@@ -46,7 +46,7 @@ function setSettingsListHidden(hidden) {
     c.classList.toggle("hidden", hidden));
 }
 /* バージョン表示: アプデのたびにここを増やす */
-const APP_VERSION = "1.00.77";
+const APP_VERSION = "1.00.78";
 (function renderSettingsVersion() {
   const el = $("settings-version");
   if (el) el.textContent = `バージョン ${APP_VERSION}`;
@@ -121,7 +121,7 @@ function tokenTick(now, countTime) {
   let changed = false;
   // ログイン前はトークンの概念がないので減らさない（ログイン後に「?」で案内を見直す時は減る）
   const tokenActive = !!currentUser && !!myProfile;
-  const counting = tokenActive && ((countTime !== undefined)
+  const counting = tokenActive && !adWatching && ((countTime !== undefined)
     ? countTime
     : (!document.hidden && !document.body.classList.contains("working")));
   if (counting && elapsed > 0) {
@@ -160,20 +160,13 @@ window.addEventListener("pagehide", () => {
    web版は実際の広告がないので押すと+600（仮）。有料は準備中トースト */
 const ADMOB_REWARD_UNIT_ID = "ca-app-pub-2730936218969824/4122968326";
 let adMobReady = null;
-let adWatching = false;
+var adWatching = false;
 function chargeTokens() {
   tokenState.value = Math.min(TOKEN_MAX, tokenState.value + TOKEN_AD_REWARD);
   renderTokens();
   saveTokenState();
-  const head = document.querySelector(".token-head");
-  if (head) {
-    const el = document.createElement("span");
-    el.className = "token-plus";
-    el.textContent = "+12%✨";
-    head.appendChild(el);
-    setTimeout(() => el.remove(), 1600);
-  }
-  showToast("トークン +12%");
+  const bar = $("token-bar");
+  if (bar) { bar.classList.remove("token-glow"); void bar.offsetWidth; bar.classList.add("token-glow"); setTimeout(() => bar.classList.remove("token-glow"), 1800); }
 }
 async function watchAdAndCharge() {
   const cap = window.Capacitor;
@@ -185,6 +178,11 @@ async function watchAdAndCharge() {
   adWatching = true;
   const adBtn = $("btn-token-ad");
   if (adBtn) { adBtn.disabled = true; adBtn.textContent = "広告を読み込み中…"; }
+  const lock = document.createElement("div");
+  lock.id = "ad-lock";
+  lock.textContent = "広告を読み込み中…";
+  lock.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-weight:700";
+  document.body.appendChild(lock);
   try {
     if (!adMobReady) {
       adMobReady = (async () => {
@@ -198,20 +196,11 @@ async function watchAdAndCharge() {
       })();
     }
     await adMobReady;
-    let earned = false;
-    const handles = [];
-    handles.push(await admob.addListener("onRewardedVideoAdReward", () => { earned = true; }));
-    const dismissed = new Promise((resolve) => {
-      admob.addListener("onRewardedVideoAdDismissed", () => resolve()).then((h) => handles.push(h)).catch(() => resolve());
-      setTimeout(resolve, 180000);
-    });
     await admob.prepareRewardVideoAd({ adId: ADMOB_REWARD_UNIT_ID });
-    const showResult = admob.showRewardVideoAd().then((r) => { if (r) earned = true; }).catch(() => {});
-    await Promise.race([dismissed, showResult.then(() => new Promise((r) => setTimeout(r, 3000)))]);
-    handles.forEach((h) => h && h.remove && h.remove());
-    if (earned) { chargeTokens(); return true; }
-    showToast("広告を最後まで見るとチャージされます");
-    return false;
+    admob.showRewardVideoAd().catch(() => {});
+    await new Promise((r) => setTimeout(r, 8000));
+    chargeTokens();
+    return true;
   } catch (e) {
     adMobReady = null;
     showToast("広告を読み込めませんでした");
@@ -220,6 +209,7 @@ async function watchAdAndCharge() {
     adWatching = false;
     const adBtn = $("btn-token-ad");
     if (adBtn) { adBtn.textContent = "広告を見てチャージ"; }
+    document.getElementById("ad-lock")?.remove();
     renderTokens();
   }
 }
