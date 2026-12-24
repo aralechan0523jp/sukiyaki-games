@@ -3426,7 +3426,50 @@ function placeTileFree(tx, ty, forTrap) {
   return true;
 }
 /* 柵・トラバサミ・篝火（巌窟2は全部1秒）の配置作業：近くにいる間だけ進み、離れる・気絶で中断。update／guestUpdate 両方から呼ばれる */
+/* 置いた直後3秒以内の🖐️回収（2026-12-25決定、1・2共通）：回収作業は1秒 */
+var recentPlaced = [], recoverWork = null;
+function recordRecentPlaced(key, tx, ty) { recentPlaced.push({ key: key, tx: tx, ty: ty, until: Date.now() + 3000 }); }
+function removePlacedObject(key, tx, ty) {
+  if (key === 'torch') { var i = torches.findIndex(function (t) { return t.tx === tx && t.ty === ty; }); if (i >= 0) { torches.splice(i, 1); return true; } return false; }
+  if (key === 'trap') { var tr = trapAt(tx, ty); if (tr && !tr.sprung) { removeTrap(tr); return true; } return false; }
+  if (key.indexOf('fence') === 0) { var f = fenceAt(tx, ty); if (f) { removeFence(f); return true; } return false; }
+  if (key.indexOf('seed') === 0 && typeof cactusAt === 'function') { var c = cactusAt(tx, ty); if (c) { removeCactus(c); return true; } return false; }
+  return false;
+}
+function tryStartRecover() {
+  var now = Date.now();
+  recentPlaced = recentPlaced.filter(function (r) { return r.until > now; });
+  for (var i = recentPlaced.length - 1; i >= 0; i--) {
+    var r = recentPlaced[i], cx = r.tx * T + T / 2, cy = r.ty * T + T / 2;
+    if (dist2(player.x, player.y, cx, cy) < 72 * 72) {
+      if (r.key === 'trap') { var tr = trapAt(r.tx, r.ty); if (!tr || tr.sprung) continue; }
+      recentPlaced.splice(i, 1);
+      if (removePlacedObject(r.key, r.tx, r.ty)) {
+        addInv(r.key, 1);
+        if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'recoverPlaced', key: r.key, tx: r.tx, ty: r.ty });
+        SE.craft(); refreshHotbar();
+      }
+      return true;
+    }
+  }
+  return false;
+}
+function tickRecoverWork(dt) {
+  if (!recoverWork) return;
+  var rw = recoverWork, cx = rw.tx * T + T / 2, cy = rw.ty * T + T / 2;
+  if (!player || player.down || player.sleepT > 0 || dist2(player.x, player.y, cx, cy) > 90 * 90) { recoverWork = null; return; }
+  rw.t += dt;
+  if (rw.t >= 1) {
+    recoverWork = null;
+    if (removePlacedObject(rw.key, rw.tx, rw.ty)) {
+      addInv(rw.key, 1);
+      if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'recoverPlaced', key: rw.key, tx: rw.tx, ty: rw.ty });
+      SE.craft(); refreshHotbar();
+    }
+  }
+}
 function tickPlaceWork(dt) {
+  tickRecoverWork(dt);
   if (!placeWork) return;
   var pw = placeWork;
   var cx = pw.tx * T + T / 2, cy = pw.ty * T + T / 2;
@@ -3438,7 +3481,7 @@ function tickPlaceWork(dt) {
     placeWork = null;
     if ((inv[pw.key] || 0) <= 0) return;
     if (!(pw.key.indexOf('seed') === 0 ? cactusTileOk(pw.tx, pw.ty) : placeTileFree(pw.tx, pw.ty, pw.key === 'trap'))) { toast('ここには置けない'); return; }
-    addInv(pw.key, -1);
+    addInv(pw.key, -1); recordRecentPlaced(pw.key, pw.tx, pw.ty);
     if (pw.key.indexOf('seed') === 0) {
       addCactus(pw.tx, pw.ty, CACTUS_SEED_KIND[pw.key]);
       if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'cactus', tx: pw.tx, ty: pw.ty, kind: CACTUS_SEED_KIND[pw.key] });
@@ -3536,6 +3579,7 @@ function losBlocked(x1, y1, x2, y2) {
       if (!solid) { var wb = woodTileMap[tx + ',' + ty]; solid = !!(wb && !wb.taken); }
       if (!solid && typeof fenceMap !== 'undefined' && fenceMap[tx + ',' + ty]) solid = true; // 防護柵越しは攻撃が当たらない
       if (!solid) continue;
+      if (tx === Math.floor(x2 / T) && ty === Math.floor(y2 / T)) continue; // 対象がブロックの上にいる時（飛行系）はそのマスで遮らない
       if (segHitsBox(x1, y1, x2, y2, tx * T - M, ty * T - M, tx * T + T + M, ty * T + T + M)) return true;
     }
   }
@@ -3598,6 +3642,7 @@ function doHandAction() {
     toast('🖐️ ' + sleepMate.name + ' を起こし中', 2400);
     return;
   }
+  if (tryStartRecover()) return; // 置いた直後3秒以内の回収
   // 🖐️専用施設のメニュー（近くでは施設が優先）
   var fac = nearHandFacility(62);
   if (fac) { openPanel(fac.type); return; }
@@ -3911,6 +3956,7 @@ function doAction(forceKey) {
   doSwingOnly();
 }
 function doSwingOnly() {
+  recentPlaced = []; // 攻撃したら回収タイム終了
   initAudio();
   // 振る（攻撃 or 採掘）
   if (player.swingCd > 0) return;
@@ -4922,6 +4968,7 @@ function drawSlowFx(x, y) {
 }
 function hurtPlayer(dmg, slow) {
   if (player.ifr > 0 || player.down) return;
+  recentPlaced = []; // 攻撃を受けたら回収タイム終了
   player.hp -= dmg; player.ifr = 0.7; player.hurtT = 0.25; shake = Math.max(shake, 5);
   if (slow) { player.slowT = 3; burst(player.x, player.y - 10, '#a86fe0', 10, 70); } // 毒ゾンビ・ゲロ攻撃：3秒間、速さ半分（重ね掛けは時間リセット）
   SE.hurt();
@@ -6285,6 +6332,19 @@ function update(dt) {
     } // トラバサミ停止中ブロックの終わり
     // （挟まり時のワープ救済は2026-11-29にユーザーの意向で廃止。壁の中に入った場合の押し出し保険 unstickEntity は別途維持）
     if (s.x < 0 || s.y < 0 || s.x > MW * T || s.y > MH * T) slimes.splice(si, 1);
+  }
+
+  // モンスター同士の重なり防止（飛行・跳躍中は除く。弱い押し合い）
+  for (var szi = 0; szi < slimes.length; szi++) {
+    var sa = slimes[szi]; if (sa.dead || sa.jump) continue;
+    for (var szj = szi + 1; szj < slimes.length; szj++) {
+      var sb = slimes[szj]; if (sb.dead || sb.jump || (!!sa.fly !== !!sb.fly)) continue; // 飛行系同士だけ重ならない
+      var sdx = sb.x - sa.x, sdy = sb.y - sa.y, smin = (sa.r + sb.r) * 0.85, sd2 = sdx * sdx + sdy * sdy;
+      if (sd2 >= smin * smin || sd2 === 0) continue;
+      var sd = Math.sqrt(sd2), push = Math.min((smin - sd) / 2, 2.5), ux = sdx / sd, uy = sdy / sd;
+      if (!sa.trapT && !isSolidTile(Math.floor((sa.x - ux * push) / T), Math.floor((sa.y - uy * push) / T))) { sa.x -= ux * push; sa.y -= uy * push; }
+      if (!sb.trapT && !isSolidTile(Math.floor((sb.x + ux * push) / T), Math.floor((sb.y + uy * push) / T))) { sb.x += ux * push; sb.y += uy * push; }
+    }
   }
 
   /* --- 飛び道具（味方の矢・ゴブリンのゲロ玉） --- */
@@ -8523,6 +8583,21 @@ function render() {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(pwX - 20, pwY - 40, 40, 7);
     ctx.fillStyle = '#ffd94d'; ctx.fillRect(pwX - 19, pwY - 39, 38 * clamp(placeWork.t / placeWorkTime(placeWork), 0, 1), 5);
   }
+  // 置いた直後の回収ヒント（3秒間だけ🖐️の吹き出し）
+  if (typeof recentPlaced !== 'undefined') {
+    var rpNow = Date.now();
+    for (var rpi = 0; rpi < recentPlaced.length; rpi++) {
+      var rp = recentPlaced[rpi]; if (rp.until <= rpNow) continue;
+      var rpX = rp.tx * T + T / 2 - ox, rpY = rp.ty * T - oy - 14 + Math.sin(rpNow / 180) * 2;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.beginPath(); ctx.arc(rpX, rpY, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(rpX - 4, rpY + 11); ctx.lineTo(rpX + 4, rpY + 11); ctx.lineTo(rpX, rpY + 18); ctx.closePath(); ctx.fill();
+      ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🖐️', rpX, rpY + 1);
+      ctx.restore();
+    }
+  }
   // 野生キノコ（新しいイラストで描く。色は生えた時点で決まっていて見た目で分かる）
   shrooms.forEach(function (s) {
     if (s.taken) return;
@@ -10719,6 +10794,10 @@ function netProcessReq(q) {
     case 'torch': {
       var txi = q.tx | 0, tyi = q.ty | 0;
       if (grid[tyi * MW + txi] === 0 && !torches.some(function (t) { return t.tx === txi && t.ty === tyi; })) torches.push({ tx: txi, ty: tyi, x: txi * T + T / 2, y: tyi * T + T / 2, hp: 3 });
+      break;
+    }
+    case 'recoverPlaced': {
+      if (ITEMS[q.key]) removePlacedObject(q.key, q.tx | 0, q.ty | 0);
       break;
     }
     case 'fence': {
