@@ -141,6 +141,9 @@
       .pbtn { min-height: 40px; padding: 6px 13px; border: none; border-radius: 10px; background: linear-gradient(#ffd94d, #f0a62c); color: #40260a; font-family: inherit; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap; }
       .pbtn:disabled { background: #453d68; color: #8d83b5; cursor: default; }
       .pbtn.sub { background: #372d5e; color: #e8e2ff; }
+      .prow.melt { background: linear-gradient(90deg, #3d2566, #2e1a52); border: 1px solid #7b4bb5; }
+      .pbtn.melt { background: linear-gradient(#a86ee8, #7b2cbf); color: #fff; }
+      .pbtn.melt:disabled { background: #453d68; color: #8d83b5; }
       .pbtn:active:not(:disabled) { transform: scale(.95); }
       .psec { font-size: 12.5px; font-weight: 800; color: #a5f0ff; margin: 12px 0 6px; }
       #coreProgOuter { height: 16px; background: #120e24; border-radius: 8px; overflow: hidden; border: 2px solid #00000066; margin: 6px 0 4px; }
@@ -1457,7 +1460,7 @@ function refreshCompanionMaxHp() {
 }
 function jobLabel(job) {
   if (!job) return '';
-  if (job.kind === 'smelt') return itemIconHtml(job.to) + ' ' + ITEMS[job.to].name + '（精錬）';
+  if (job.kind === 'smelt') return job.melt ? itemIconHtml(job.from) + ' ' + ITEMS[job.from].name + '（溶かし）' : itemIconHtml(job.to) + ' ' + ITEMS[job.to].name + '（精錬）';
   if (job.kind === 'craft') return '🔨 ' + job.name;
   return '🍳 ' + job.name;
 }
@@ -2848,6 +2851,7 @@ function frontTile() {
    トラバサミ：マス吸着・配置作業（離れたら中断）。踏むとダメージ10＋小型10秒／大型・ミミック・青5秒停止。
    味方が踏んでも発動し、殴って壊す（HP30）まで動けない。使い捨て */
 var FENCE_HP = { 1: 26, 2: 56, 3: 168 };
+var FENCE_DROPS = { 1: [['wood', 1], ['stone', 3]], 2: [['wood', 1], ['copperIngot', 2]], 3: [['wood', 1], ['ironIngot', 2]] }; // 防護柵破壊時ドロップ（2026-12-25。1・2共通、誰が壊しても同じ）
 var FENCE_KEY = { 1: 'fence1', 2: 'fence2', 3: 'fence3' };
 var FENCE_PLACE_TIME = 3; // 防護柵配置は3秒（2026-12-17 ユーザー決定。巌窟1）
 var TRAP_PLACE_TIME = 1; // トラバサミ配置は1秒（2026-12-17 ユーザー決定。1・2共通）
@@ -2871,7 +2875,11 @@ function damageFence(f, dmg) {
   f.hp -= dmg; f.hurtT = 0.2;
   burst(f.x, f.y, '#cbb9a0', 5, 80); SE.hitRock();
   addFloater(f.x, f.y - 30, '-' + dmg, '#ffb0a0');
-  if (f.hp <= 0) { removeFence(f); burst(f.x, f.y, '#cbbffa', 12, 110); SE.brkSmall(); }
+  if (f.hp <= 0) {
+    removeFence(f); // 先に一覧から外すことで、同時ヒット・ゲスト依頼の重複でもドロップは一度だけ（ホスト／ソロ権威）
+    (FENCE_DROPS[f.kind] || []).forEach(function (kv) { spawnDrop(f.x, f.y, kv[0], kv[1]); });
+    burst(f.x, f.y, '#cbbffa', 12, 110); SE.brkSmall();
+  }
 }
 function trapAt(tx, ty) { for (var i = 0; i < traps.length; i++) if (traps[i].tx === tx && traps[i].ty === ty) return traps[i]; return null; }
 function addTrap(tx, ty, hp, sprung, allyGrace) {
@@ -3761,6 +3769,51 @@ function smashableAt(tx, ty) {
   if (f && !f.broken && REBUILD_COST[f.type]) return true;
   return false;
 }
+/* 大型モンスター範囲攻撃（2026-12-25。1・2共通）：青大・赤大・黄大・紫大だけ。
+   噛みつきは現行の噛みつき射程（本体半径+16px、壁越し不可）、着地は現行の衝撃半径（本体半径+16px）内の
+   全員（ホスト・ゲスト・CPU仲間）へ攻撃力ダメージ。気絶／脱落者は除外。
+   ホスト／ソロ権威で判定し、ゲストへは hurt イベント送信（受信側 hurtPlayer の無敵0.7秒・気絶判定を維持）。
+   施設・柵・篝火・タレット等への現行処理は変えない */
+function isBigMonster(s) { return !!s && (s.kind === 'blue' || s.kind === 'redL' || s.kind === 'yellowL' || s.kind === 'purpleL'); }
+/* 着地ノックバック（2026-12-25。1・2共通、着地のみ・噛みつきなし）：ダメージを受けた全員を
+   着地中心から外へ約1マス（T=40px）押し出す。4px刻みで tryMove するので壁・湖・施設・柵・宝箱の
+   手前で止まり、飛び越え／めり込みしない。気絶／脱落者は bigMonsterAoe 側で除外済み。
+   ゲストは hurt イベントの kbX/kbY を受信側で適用（無敵中でダメージ無効なら押し出されない） */
+function bigKnockbackVec(s, e) {
+  var dx = e.x - s.x, dy = e.y - s.y, d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1) { // 中心とほぼ重なった場合：向いている方向の逆へ
+    var fx = (e.face && e.face.x) || 0, fy = (e.face && e.face.y) || 0, fd = Math.sqrt(fx * fx + fy * fy);
+    if (fd < 0.01) { fx = 1; fy = 0; fd = 1; }
+    return { x: -fx / fd * T, y: -fy / fd * T };
+  }
+  return { x: dx / d * T, y: dy / d * T };
+}
+function applyBigKnockback(e, v) {
+  if (!e || !v) return;
+  if (e.r == null) e.r = 13;
+  for (var i = 0; i < 10; i++) tryMove(e, v.x / 10, v.y / 10); // 小刻みに衝突判定して障害物の手前で止まる
+}
+function bigMonsterAoe(s, range, slow, useLos, kb) {
+  if (!isBigMonster(s)) return 0;
+  var dmg = s.atk || 8, r2 = range * range, hit = 0;
+  var inRange = function (e) { return !!e && dist2(s.x, s.y, e.x, e.y) < r2 && (!useLos || !losBlocked(s.x, s.y, e.x, e.y)); };
+  if (typeof player !== 'undefined' && player && !player.down && !player.out && inRange(player)) {
+    var pHurt = !(player.ifr > 0); // 無敵中でダメージを受けなかった場合はノックバックもなし
+    hurtPlayer(dmg, slow); if (kb && pHurt) applyBigKnockback(player, bigKnockbackVec(s, player)); hit++;
+  }
+  if (typeof companions !== 'undefined' && companions) companions.forEach(function (c) {
+    if (c && !c.down && !c.out && inRange(c)) { hurtCompanion(c, dmg, slow); if (kb) applyBigKnockback(c, bigKnockbackVec(s, c)); hit++; }
+  });
+  if (typeof netRemoteEnts === 'function' && typeof netSendEvent === 'function') netRemoteEnts().forEach(function (e) {
+    var rr = (typeof NET !== 'undefined' && NET.players) ? NET.players[e.uid] : null;
+    if (e && !e.down && !(rr && (rr.down || rr.out)) && inRange(e)) {
+      var ev = { type: 'hurt', dmg: dmg, slow: slow ? 1 : 0 };
+      if (kb) { var v = bigKnockbackVec(s, e); ev.kbX = Math.round(v.x * 10) / 10; ev.kbY = Math.round(v.y * 10) / 10; }
+      netSendEvent(e.uid, ev); hit++;
+    }
+  });
+  return hit;
+}
 /* 着地の衝撃で、足元（半径＝本体＋16px、約4〜5マス分）の壊せるものを全部壊す。宝箱・岩盤・コアは壊れない */
 function smashLanding(s) {
   var R = s.r + 16, smashed = false;
@@ -3852,6 +3905,7 @@ function advanceJump(s, dt) {
     burst(s.x, s.y + s.r * 0.6, j.water ? '#7ab8ff' : '#cbbffa', 6, 70);
     if (s.kind === 'blue' || s.elite) { // 着地のズドン＋足元の壊せるものは全部破壊（宝箱・岩盤・コアは壊れない）
       if (!j.waterLand) smashLanding(s);
+      bigMonsterAoe(s, s.r + 16, s.kind === 'purpleL', false, true); // 着地範囲内の全員へ攻撃力ダメージ＋外へ約1マスノックバック（施設破壊は smashLanding の現行処理）
       if (typeof player !== 'undefined' && player) { var ld2 = dist2(s.x, s.y, player.x, player.y); if (ld2 < 620 * 620) { SE.land((j.waterLand ? 0.6 : 1) * (1 - Math.sqrt(ld2) / 620 * 0.55)); shake = Math.max(shake, (j.waterLand ? 2.5 : 5) * (1 - Math.sqrt(ld2) / 620 * 0.6)); } } // 着地で画面も揺らす（近いほど強い。水面は弱め）
     }
   }
@@ -4329,6 +4383,44 @@ function startSmelt(from, to, n) {
   for (var i = 0; i < n; i++) smeltQueue.push({ kind: 'smelt', from: from, to: to, t: SMELT_TIME });
   SE.smeltStart();
   toast('🔥 ' + ITEMS[to].name + ' 精錬を' + n + '件注文');
+  refreshHotbar();
+  if (panelType === 'furnace') openPanel('furnace');
+}
+/* 武具溶かし：石ピッケル（石×1）、銅/鉄/クリスタルのピッケル・剣・靴・グローブ（強化品も同量、強化分は戻らない）。
+   精錬キューに1個10秒で積み、完成品は共有ボックスへ（ボックス破壊中は精錬と同じ配送）。炉破壊時は武具がそのまま散らばる */
+var MELT_GEAR = {};
+[[['pick1'],'stone',1],[['pick2','sword1','boots1','gloves1'],'copperIngot',2],[['pick3','sword2','boots2','gloves2'],'ironIngot',4],[['pick4','sword3','boots3','gloves3'],'crystal',6]].forEach(function (g) {
+  g[0].forEach(function (k) { MELT_GEAR[k] = { to: g[1], n: g[2] }; for (var i = 1; i <= 7; i++) if (ITEMS[k + '_' + i]) MELT_GEAR[k + '_' + i] = { to: g[1], n: g[2] }; });
+});
+function startMeltGear(key, n) {
+  var mg = MELT_GEAR[key]; if (!mg) return;
+  if (NET.mode === 'guest') {
+    var roomGM = JOB_QUEUE_MAX - smeltQueue.length;
+    if (typeof CHEAT !== 'undefined' && CHEAT) {
+      var nCM = Math.min(n, Math.max(0, roomGM));
+      if (nCM < 1) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）', 2800); return; }
+      netReq({ t: 'meltGear', key: key, n: nCM, hand: 0 });
+      SE.coin(); toast('🔥 溶かすのを ' + nCM + '件お願いした'); refreshHotbar();
+      if (panelType === 'furnace') openPanel('furnace');
+      return;
+    }
+    var nGM = Math.min(n, inv[key] || 0, Math.max(0, roomGM)); // 手持ちの武具だけ
+    if (nGM < 1) { if (roomGM <= 0) toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）', 2800); return; }
+    var handGM = Math.min(inv[key] || 0, nGM);
+    if (handGM > 0) addInv(key, -handGM);
+    netReq({ t: 'meltGear', key: key, n: nGM, hand: handGM });
+    SE.coin(); toast('🔥 溶かすのを ' + nGM + '件お願いした'); refreshHotbar();
+    if (panelType === 'furnace') openPanel('furnace');
+    return;
+  }
+  var room = JOB_QUEUE_MAX - smeltQueue.length;
+  if (room <= 0) { toast('📋 注文がいっぱい！（最大' + JOB_QUEUE_MAX + '件）', 2800); return; }
+  n = CHEAT ? Math.min(n, room) : Math.min(n, inv[key] || 0, room); // 手持ちの武具だけ溶かせる（共有ボックス分は対象外）
+  if (n < 1) return;
+  if (!CHEAT) { var mc = {}; mc[key] = n; payCost(mc); }
+  for (var i = 0; i < n; i++) { var mj = { kind: 'smelt', melt: 1, from: key, to: mg.to, nOut: mg.n, t: SMELT_TIME }; if (!CHEAT) { mj.cost = {}; mj.cost[key] = 1; } smeltQueue.push(mj); }
+  SE.smeltStart();
+  toast('🔥 ' + ITEMS[key].name + ' を溶かす注文 ' + n + '件');
   refreshHotbar();
   if (panelType === 'furnace') openPanel('furnace');
 }
@@ -4874,6 +4966,21 @@ function openPanel(type) {
         r.appendChild(bAll);
       })(from, to);
     });
+    var meltKeys = Object.keys(MELT_GEAR).filter(function (key) { return (inv[key] || 0) >= 1; }); // 手持ちの武具だけ1種1行
+    if (meltKeys.length) body.appendChild(el('<div style="font-size:14.5px;font-weight:800;margin:10px 0 6px;">溶かす（手持ちの武具）</div>'));
+    meltKeys.forEach(function (key) {
+      var have = inv[key] || 0;
+      var mg = MELT_GEAR[key];
+      (function (key, mg, have) {
+        var r = row(itemIconHtml(key), ITEMS[key].name + ' ×' + have, itemIconHtml(mg.to) + ITEMS[mg.to].name + ' ×' + mg.n + '・' + SMELT_TIME + '秒', '溶かす', function () { startMeltGear(key, 1); }, smeltQueue.length >= JOB_QUEUE_MAX);
+        r.classList.add('melt');
+        r.querySelector('.pbtn').classList.add('melt');
+        var bAll = document.createElement('button');
+        bAll.className = 'pbtn melt sub'; bAll.textContent = '全部'; bAll.disabled = smeltQueue.length >= JOB_QUEUE_MAX;
+        bAll.addEventListener('click', function () { startMeltGear(key, have); });
+        r.appendChild(bAll);
+      })(key, mg, have);
+    });
   }
 
   if (type === 'fire') {
@@ -5216,9 +5323,9 @@ function update(dt) {
       job.t -= dt * facSpdMul(furnF); // 製錬炉のレベルアップで精錬が速くなる
       if (job.t <= 0) {
         smeltQueue.shift();
-        var smeltBoxed = deliverProduct(job, job.to); SE.smeltDone();
+        var smeltBoxed = false; for (var so = 0; so < (job.nOut || 1); so++) smeltBoxed = deliverProduct(job, job.to); SE.smeltDone();
         if (job.owner && typeof NET !== 'undefined' && NET.mode === 'host' && typeof netSendEvent === 'function') netSendEvent(job.owner, { type: 'smeltDone' }); // ゲストの注文は本人の画面でも鳴らす（50%）
-        addFloater(furnF.x, furnF.y - 36, ITEMS[job.to].name + ' +1' + (smeltBoxed ? ' 📦' : ''), '#ffe9a8'); // 2026-12-02：インゴットの絵文字（🟧⬜）はフローターに出さない
+        addFloater(furnF.x, furnF.y - 36, ITEMS[job.to].name + ' +' + (job.nOut || 1) + (smeltBoxed ? ' 📦' : ''), '#ffe9a8'); // 2026-12-02：インゴットの絵文字（🟧⬜）はフローターに出さない
         if (!smeltQueue.length) toast('🔥 精錬の注文が全部終わった！');
         refreshHotbar();
         if (panelType === 'furnace') openPanel('furnace');
@@ -5536,7 +5643,8 @@ function update(dt) {
           if (td < (s.r + 27) * (s.r + 27) && !losBlocked(s.x, s.y, targetFac.x, targetFac.y)) { s.atkCd = 1.0; damageFacility(targetFac, s.atk || 8); }
         } else if (td < (s.r + 16) * (s.r + 16) && !losBlocked(s.x, s.y, target.x, target.y)) {
           s.atkCd = 1.0;
-          if (target === p) hurtPlayer(s.atk || 8);
+          if (isBigMonster(s) && !targetLure) bigMonsterAoe(s, s.r + 16, false, true); // 大型の噛みつきは範囲内の全員へ（ゲスト含む）
+          else if (target === p) hurtPlayer(s.atk || 8);
           else if (targetLure) { targetLure.hp -= (s.atk || 8); burst(targetLure.x, targetLure.y, '#c77dff', 5, 80); }
           else if (target.isRemote) netSendEvent(target.uid, { type: 'hurt', dmg: s.atk || 8 });
           else hurtCompanion(target, s.atk || 8);
@@ -9091,7 +9199,8 @@ function netProcessEvent(ev) {
       if (typeof updateHUD === 'function') updateHUD();
     }
   } else if (ev.type === 'hurt') {
-    hurtPlayer(ev.dmg || 8);
+    var kbOk = !(player.ifr > 0) && !player.down; hurtPlayer(ev.dmg || 8);
+    if (kbOk && (ev.kbX || ev.kbY) && typeof applyBigKnockback === 'function') applyBigKnockback(player, { x: ev.kbX || 0, y: ev.kbY || 0 }); // 大型着地ノックバック（ダメージが通った時だけ）
   } else if (ev.type === 'sleep') {
     // 催眠ガスで眠らされた（ホスト権威）。気絶ではないので持ち物は無事。時間で自然に起きる
     player.sleepT = ev.t || SLEEP_TIME;
@@ -9491,7 +9600,7 @@ function netBuildWorld() {
     lp: lurePots.map(function (t) { return [t.tx, t.ty, Math.round(t.t * 10) / 10, Math.round(t.hp), t.touched ? 1 : 0]; }),
     wp: wetPatches.map(function (w2) { return [Math.round(w2.x), Math.round(w2.y), Math.round(w2.t), w2.seed || 1]; }),
     cq: cookQueue.map(function (j) { return [j.give, j.name, Math.round(j.t * 10) / 10]; }), // 料理キュー（ホスト権威）
-    sq: smeltQueue.map(function (j) { return [j.from, j.to, Math.round(j.t * 10) / 10]; }), // 精錬キュー（ホスト権威）
+    sq: smeltQueue.map(function (j) { return [j.from, j.to, Math.round(j.t * 10) / 10, j.nOut || 1, j.melt ? 1 : 0]; }), // 精錬キュー（ホスト権威）
     bq: craftQueue.map(function (j) { return [j.key, j.name, Math.round(j.t * 10) / 10, j.owner || '']; }), // クラフトキュー（ホスト権威。owner は作成中表示と二重注文防止用）
     pb: [partyBonus.hp, partyBonus.hunger, partyBonus.atk, partyBonus.speed], // メダル献上の累積ボーナス（ホスト権威・全員が鏡写しにする）
     pc: NET.pouchMap, // 持ち越しポーチ所持数 {uid: 個数}（ホスト権威）
@@ -9637,7 +9746,7 @@ function applyWorld(w) {
       !traps.some(function (t) { return t.tx === player.trappedBy.tx && t.ty === player.trappedBy.ty; })) player.trappedBy = null;
   wetPatches = (w.wp || []).map(function (a) { return { x: a[0], y: a[1], t: a[2], seed: a[3] || 1 }; });
   cookQueue = (w.cq || []).map(function (a) { return { kind: 'cook', give: a[0], name: a[1], t: a[2], cost: {}, owner: 'host' }; });
-  smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], owner: 'host' }; });
+  smeltQueue = (w.sq || []).map(function (a) { return { kind: 'smelt', from: a[0], to: a[1], t: a[2], nOut: a[3] || 1, melt: a[4] ? 1 : 0, owner: 'host' }; });
   craftQueue = (w.bq || []).map(function (a) { return { kind: 'craft', key: a[0], name: a[1], t: a[2], cost: {}, owner: a[3] || 'host' }; });
   if (w.fl) dungeonFloor = w.fl;
   if (w.pb) { // メダル献上の累積ボーナス（ホスト権威の鏡写し）
@@ -9874,6 +9983,26 @@ function netProcessReq(q) {
       Object.keys(handS).forEach(function (k) { var backS = handS[k] - (fitCostS[k] - needS[k]); if (backS > 0) netGive(q.u, k, backS); });
       if (fit < nQ) netSendEvent(q.u, { type: 'toast', msg: '📋 ' + (nQ - fit) + '件入らず…材料は戻した' });
       if (fit > 0) SE.craft();
+      break;
+    }
+    case 'meltGear': {
+      var mgH = (typeof MELT_GEAR !== 'undefined') ? MELT_GEAR[q.key] : null;
+      if (!mgH) { if (!CHEAT && (q.hand || 0) > 0 && ITEMS[q.key]) netGive(q.u, q.key, q.hand); break; }
+      var fM = facByType('furnace');
+      var nM = Math.max(0, q.n || 0), handM = Math.max(0, Math.min(nM, q.hand || 0));
+      if (CHEAT) {
+        var fitCM = (fM && !fM.broken) ? Math.min(nM, Math.max(0, JOB_QUEUE_MAX - smeltQueue.length)) : 0;
+        for (var ciM = 0; ciM < fitCM; ciM++) smeltQueue.push({ kind: 'smelt', melt: 1, from: q.key, to: mgH.to, nOut: mgH.n, t: SMELT_TIME, owner: q.u });
+        if (fitCM > 0) SE.craft();
+        break;
+      }
+      if (fM && fM.broken) { if (handM > 0) netGive(q.u, q.key, handM); netSendEvent(q.u, { type: 'toast', msg: '🔥 炉が壊れている…武具は戻した' }); break; }
+      var fitM = Math.min(nM, handM, Math.max(0, JOB_QUEUE_MAX - smeltQueue.length)); // 手持ちの武具だけ（共有ボックス分は受け付けない）
+      if (fitM <= 0) { if (handM > 0) netGive(q.u, q.key, handM); netSendEvent(q.u, { type: 'toast', msg: '🔥 溶かせなかった…武具は戻した' }); break; }
+      for (var siM = 0; siM < fitM; siM++) { var mjH = { kind: 'smelt', melt: 1, from: q.key, to: mgH.to, nOut: mgH.n, t: SMELT_TIME, owner: q.u, cost: {} }; mjH.cost[q.key] = 1; smeltQueue.push(mjH); }
+      var backM = handM - Math.min(handM, fitM); if (backM > 0) netGive(q.u, q.key, backM);
+      if (fitM < nM) netSendEvent(q.u, { type: 'toast', msg: '📋 ' + (nM - fitM) + '件入らず…武具は戻した' });
+      SE.craft();
       break;
     }
     case 'cook': {
@@ -12222,7 +12351,7 @@ document.getElementById('btnJoin').addEventListener('click', function () {
         enterRoom(code, true);
         return;
       }
-      titleError('そのルームはもう始まっています'); return;
+      titleError('そのルームは閉鎖されています'); return;
     }
     // ロビー状態の部屋：ホストが本当にいるかを確認する（ホストがロビーから抜けた部屋は phase が 'lobby' のまま残り、セーブがあっても復元に入れず、入った人が「ホスト不在のロビー」で待ちぼうけになる事故があった）
     netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
