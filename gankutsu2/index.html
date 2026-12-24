@@ -422,12 +422,21 @@ function drawCrack(img, px, py, tx, ty) {
 /* ---------------- 音（WebAudio簡易シンセ） ---------------- */
 var AC = null, muted = false, ambientNodes = null;
 /* スリープやアプリ切り替えから戻ったら音声を再開させる（iOSは復帰だけでは running に戻らないことがある） */
-document.addEventListener('visibilitychange', function () { if (!document.hidden) initAudio(); });
+// ホームへ戻る時に「プン」と鳴って復帰後無音になる現象（2026-12-23実機報告）：非表示でAudioContextを止め、非表示中のSE再生も禁止、復帰時に再開する
+function suspendAudio() { try { if (AC && AC.state === 'running') { var sp = AC.suspend(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {} }
+document.addEventListener('visibilitychange', function () { if (document.hidden) suspendAudio(); else initAudio(); });
+window.addEventListener('pagehide', function () { suspendAudio(); });
 window.addEventListener('focus', function () { initAudio(); });
+window.addEventListener('pageshow', function () { initAudio(); });
+// iOSアプリ(WKWebView)では参加タップで作ったAudioContextがsuspendedのまま残ることがある（ゲスト無音→画面閉じて再起動で復活、2026-12-23実機報告）。あらゆるタップで再開を試みる
+document.addEventListener('pointerdown', function () { initAudio(); }, true);
+document.addEventListener('touchend', function () { initAudio(); }, true);
 function initAudio() {
-  if (AC) { if (AC.state !== 'running') AC.resume(); return; } // 'suspended' だけでなく iOS の 'interrupted'（スリープ/アプリ切替後）でも再開する
+  if (document.hidden) return;
+  if (AC) { if (AC.state !== 'running') { try { var rp = AC.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {} } return; } // 'suspended' だけでなく iOS の 'interrupted'（スリープ/アプリ切替後）でも再開する
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') { var rp2 = AC.resume(); if (rp2 && rp2.catch) rp2.catch(function () {}); }
     // 地下の風のような環境音：ノイズ→ローパス→ゆっくりうねるゲイン
     var len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -443,7 +452,7 @@ function initAudio() {
   } catch (e) { AC = null; }
 }
 function beep(freq, dur, type, vol, slideTo) {
-  if (!AC || muted) return;
+  if (!AC || muted || document.hidden) return;
   try {
     var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
     o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
@@ -454,7 +463,7 @@ function beep(freq, dur, type, vol, slideTo) {
   } catch (e) {}
 }
 function noiseBurst(dur, vol, freq) {
-  if (!AC || muted) return;
+  if (!AC || muted || document.hidden) return;
   try {
     var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
@@ -466,7 +475,7 @@ function noiseBurst(dur, vol, freq) {
 }
 var SE = {
   swing: function () { // 空振り音（2026-12-02にパンチD「ドゥンッ」で決定）：低い帯域ノイズ（420→210Hzへ掃引）＋110Hzサインの重み。対象に当たった時は鳴らさない（doAction側で空振り時のみ呼ぶ）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       var len = Math.floor(AC.sampleRate * 0.12), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -487,7 +496,7 @@ var SE = {
     } catch (e) {}
   },
   trap: function () { // トラバサミ発動「低ドン短」（2026-12-14 案17で決定）：低域ノイズ＋55Hzサイン＋金属110/165/247Hz、約0.45秒
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       noiseBurst(0.16, 0.16, 320);
@@ -502,7 +511,7 @@ var SE = {
   },
   hitRock: function () { noiseBurst(0.09, 0.14, 500); beep(90, 0.07, 'triangle', 0.06); },
   poi: function () { // 爆弾を投げる音「ポイ」（2026-12-10：試聴サンプル throw_poi1 と同じ作り）：サイン波ポップ 700→180Hz・0.15秒
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       var o = AC.createOscillator(), g = AC.createGain();
@@ -515,7 +524,7 @@ var SE = {
     } catch (e) {}
   },
   boom: function (v) { // 爆弾の爆発音（2026-12-10：試聴サンプル bomb_c と同じ作り）：冒頭のクラックノイズ＋低いサイン130→40Hz（約0.45秒）。vは音量倍率、ピッチは毎回少し揺らす（連鎖用）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime, vol = (v == null ? 1 : v), pm = 0.94 + Math.random() * 0.12;
       var len = Math.floor(AC.sampleRate * 0.05), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -535,7 +544,7 @@ var SE = {
     } catch (e) {}
   },
   oreHit: function () { // 鉱石（銅・鉄）を叩く音（2026-12-06に別案B「ゴツッ強め」に変更）：低音ノック120Hz＋300Hz＋1500Hzの金属味少し＋LP900ノイズ
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[120, 0.10, 0.06, 0.25], [300, 0.05, 0.04, 0.2], [1500, 0.045, 0.06, 0.4]].forEach(function (pt) {
@@ -549,7 +558,7 @@ var SE = {
     } catch (e) {}
   },
   crystalHit: function () { // クリスタルを叩く音「crystal_hit_B」：ガラスのカチン。4200Hz（0.20秒・減衰率16）＋6300Hz（0.14秒・減衰率20）＋2100Hz（0.10秒・減衰率26）＋アタックノイズ
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[4200, 0.07, 16, 0.20], [6300, 0.04, 20, 0.14], [2100, 0.03, 26, 0.10]].forEach(function (pt) {
@@ -570,7 +579,7 @@ var SE = {
     } catch (e) {}
   },
   brk: function () { // ブロック破壊音（2026-12-02に案26「ザクッと一撃」の超低音版で決定）：亀裂（低め）＋破砕（LP180）＋地響きサブ（30→13Hz）。全成分を最後まで減衰させてプツッというノイズが出ないようにしている
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       function nz(ts, dur, lp, vol, tau) {
@@ -603,7 +612,7 @@ var SE = {
     } catch (e) {}
   },
   brkBig: function () { // 施設・宝箱・篝火の破壊音（2026-12-02に案23「ザザッと崖崩れ」で決定）：亀裂＋低い破砕2段（LP300/260）＋地響きサブ（40→19Hz）＋小石6個。ブロック破壊（brk）より大きく崩れる音
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       function nz(ts, dur, lp, vol, tau) {
@@ -638,7 +647,7 @@ var SE = {
     } catch (e) {}
   },
   brkSmall: function () { // 設置系（篝火・防護柵・トラバサミ）の破壊音「ボン重め」（2026-12-18案Rで決定）：丸い低音130→48Hz＋低い崩れノイズ。施設のbrkBigとは別
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       var o = AC.createOscillator(), og = AC.createGain();
@@ -658,7 +667,7 @@ var SE = {
     } catch (e) {}
   },
   land: function (v) { // 青・大型の着地音「ズドン」（2026-12-06に landg_3s で決定：ゴジラの足音風。重低音サブ105→30Hz＋胴95Hz＋地響きノイズ。0.38秒で、最後は必ず無音までフェードアウト）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       v = (v == null ? 1 : v);
@@ -694,7 +703,7 @@ var SE = {
   pickup: function () { beep(500, 0.1, 'sine', 0.07, 1400); }, // 拾う音（2026-12-01に別案3「ポップな上昇スイープ1音」で決定）
   order: function () { beep(1046, 0.16, 'sine', 0.055); }, // 料理注文の音（2026-12-01に注文案5「明るい1音」で決定。以前は食べる音と共有していた）
   register: function () { // レジの「ジャキーン」売買SE（2026-12-17ユーザー提供のオリジナル音源そのもの。assets/se_register.mp3をpatch2.pyがdata URI埋め込み）
-    if (muted || typeof REGISTER_SE_URL === 'undefined' || !REGISTER_SE_URL) return;
+    if (muted || document.hidden || typeof REGISTER_SE_URL === 'undefined' || !REGISTER_SE_URL) return;
     try {
       var a = new Audio(REGISTER_SE_URL);
       a.volume = 0.2; // 元音源はピーク0dBなので、他SEに合わせて抑える（2026-12-18に0.4から半分）
@@ -703,7 +712,7 @@ var SE = {
     } catch (e) {}
   },
   zombie: function (voice, vol) { // ゾンビの声9パターン・キャラごとに固定（2026-12-18ユーザー決定。assets/se_zombie1〜9.mp3をpatch2.pyがdata URI埋め込み）
-    if (muted || typeof ZOMBIE_SE_URLS === 'undefined' || !ZOMBIE_SE_URLS || !ZOMBIE_SE_URLS.length) return;
+    if (muted || document.hidden || typeof ZOMBIE_SE_URLS === 'undefined' || !ZOMBIE_SE_URLS || !ZOMBIE_SE_URLS.length) return;
     var nowZ = Date.now();
     if (nowZ - (SE._zLast || 0) < 450) return; // 同時再生の制限（うるさくならないよう全体で0.45秒に1回まで）
     SE._zLast = nowZ;
@@ -716,7 +725,7 @@ var SE = {
   },
   kachi: function () { noiseBurst(0.05, 0.22, 9000); setTimeout(function () { noiseBurst(0.05, 0.16, 9000); }, 50); }, // ルーレット停止ボタン「カチッ」（2026-12-18案9で決定、レジ音から変更）
   eat: function () { // 食べる音「ガブガブ案3」（2026-12-01に決定）：大きくガブッ（0.17秒）→ガブガブ2回→ゴクン。かじり＝LP1000Hzノイズ（山なり）＋歯のスナップ（HPノイズ）＋125Hzサインの沈み込み
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       function gabu(ts, dur, vol) {
@@ -756,7 +765,7 @@ var SE = {
     if (SE.cookDoneKuku) SE.cookDoneKuku();
   },
   repairDone: function () { // 修復完了音「ドン（A）」：単発の鈍いドン。本体はサイン波が150Hz→55Hzへ0.28秒で直線下降し減衰率13で消える。質感としてローパス400Hzのホワイトノイズ（本体の×2.4・減衰率22）を重ねる。音量は他のSEに合わせて調整（レシピ内の比率・タイミング・減衰率はそのまま）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     var t0 = AC.currentTime;
     try { // 本体：下降するサイン波
       var o = AC.createOscillator(), g = AC.createGain();
@@ -779,7 +788,7 @@ var SE = {
     } catch (e) {}
   },
   craft: function () { // クラフト完成音（2026-12-01に案1「トントン＋キラッ」で決定）：木を打つノック2回（LP900Hzノイズ＋180Hzサイン、時定数0.02の指数減衰）→ 0.28秒後に2093Hzベル（倍音2.76倍×0.45・5.4倍×0.2、時定数0.09）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       function knock(ts) {
@@ -809,7 +818,7 @@ var SE = {
     } catch (e) {}
   },
   artifact: function () { // アーティファクト入手音「F」：ベル音色（基本波＋2.76倍音×0.5＋5.4倍音×0.25）の2音（1175Hz→0.09秒後に1760Hz、減衰 約5.0／約4.5）。短く上品なベル
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[1175, 0, 5.0, 0.65], [1760, 0.09, 4.5, 0.75]].forEach(function (nd) {
@@ -825,7 +834,7 @@ var SE = {
     } catch (e) {}
   },
   spirit: function () { // 精霊出現音「キラキラ降ってくる」：ベル音色（基本波＋0.5×2倍音＋0.25×3倍音）の下降アルペジオ 1568→1318→1046→784Hz（0.09秒間隔、減衰率5／最後だけ4.5）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[1568, 0, 5], [1318, 0.09, 5], [1046, 0.18, 5], [784, 0.27, 4.5]].forEach(function (nd) {
@@ -841,18 +850,18 @@ var SE = {
     } catch (e) {}
   },
   rouletteTick: function (hi) { // ルーレットの爪音：短い金属チック（2900Hz／3300Hzを交互、正弦波＋少量ノイズ、0.02秒の急減衰）。▽の下のセグメントが変わるたびに鳴る
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     beep(hi ? 3300 : 2900, 0.02, 'sine', 0.05);
     noiseBurst(0.015, 0.012, 5200);
   },
   rouletteButton: function () { // ストップボタンの「ガチャン」：低いスイープ（300→160Hz、0.16秒）＋ノイズバースト＋0.07秒後に1200Hzのチック。押した本人の画面でだけ鳴る
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     beep(300, 0.16, 'sine', 0.09, 160);
     noiseBurst(0.06, 0.05, 900);
     setTimeout(function () { beep(1200, 0.03, 'sine', 0.05); }, 70);
   },
   rouletteStop: function () { // ルーレット停止音：チック＋金属リング（2637Hz、倍音2.76倍・4.1倍、減衰率6、0.55秒）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     beep(2900, 0.02, 'sine', 0.05);
     noiseBurst(0.015, 0.012, 5200);
     try {
@@ -867,7 +876,7 @@ var SE = {
     } catch (e) {}
   },
   powerUp: function () { // 能力アップ音「温かい上昇和音」：正弦波スイープ392→784Hz（0.6秒、柔らかい山なり。2倍音を薄く重ねる）＋ベル1046Hz（0.35秒〜）・1318Hz（0.45秒〜、ともに減衰率4）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[1, 1], [2, 0.35]].forEach(function (hm) {
@@ -893,7 +902,7 @@ var SE = {
     } catch (e) {}
   },
   pouchGet: function () { // ポーチ入手音「ポンッ＋キラッ2音」：ポップ音（正弦波500→1200Hz、0.09秒の急減衰）＋ベル1318Hz（0.07秒〜、減衰5.5）・1760Hz（0.15秒〜、減衰5）。本人の画面でだけ鳴る
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     beep(500, 0.09, 'sine', 0.07, 1200);
     try {
       var t0 = AC.currentTime;
@@ -910,7 +919,7 @@ var SE = {
     } catch (e) {}
   },
   reviveStart: function () { // 蘇生開始音「プクプクプクプク」：泡が上がる音。正弦波グライド（＋弱い2倍音）を sin(πt) エンベロープで包んだ4連（380→660／460→780／540→920／640→1100Hz、だんだん高く・少し大きく）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[380, 660, 0, 0.09, 0.055], [460, 780, 0.09, 0.09, 0.062], [540, 920, 0.19, 0.09, 0.07], [640, 1100, 0.30, 0.11, 0.08]].forEach(function (nd) {
@@ -932,7 +941,7 @@ var SE = {
     } catch (e) {}
   },
   reviveDone: function () { // 蘇生完了音「ふぁー」：温かい和音パッド（392／494／587／784Hz、各±2Hzデチューン2声、正弦波＋0.3×2倍音）。立ち上がり0.22秒（^1.5）、0.4秒まで持続、その後 (1-frac)^1.6 でゆっくりフェードアウト（全体約1.05秒）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime, DUR = 1.05;
       var curve = new Float32Array(65);
@@ -959,7 +968,7 @@ var SE = {
     } catch (e) {}
   },
   spill: function () { // 水をこぼした音「雫9」（2026-12-02決定）：上昇するサイン（960→2250Hzへ指数接近）＋着水の小さなノイズ。約0.14秒
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     var t0 = AC.currentTime;
     try {
       var o = AC.createOscillator(), og = AC.createGain();
@@ -981,7 +990,7 @@ var SE = {
     } catch (e) {}
   },
   sizzle: function (volMul) { // 料理中の音「シュー」（2026-12-02に完成音から分離）：ハイパス3000Hzノイズ、sin(πt)^0.7 エンベロープ、1.4秒。料理が始まった時に鳴らす。volMul＝音量倍率（クク用に0.5を指定できる）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     var t0 = AC.currentTime;
     try {
       var dur = 1.4, len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -996,7 +1005,7 @@ var SE = {
     } catch (e) {}
   },
   cookDoneKuku: function (volMul) { // 料理の完成音「チリン」（2026-12-02に料理中のシューと分離）：2637Hzベル1音（倍音2.76倍×0.45・5.4倍×0.2、減衰率7）。クク・プレイヤー共通（cookDone が委譲）。volMul＝音量倍率（ククは0.5）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     var t0 = AC.currentTime;
     try { // チリン：2637Hz のベル1音（減衰率7、約0.4秒）
       var ts = t0;
@@ -1010,7 +1019,7 @@ var SE = {
     } catch (e) {}
   },
   chestEmpty: function () { // 宝箱が空っぽだった時の音「カラカラ」：中空の木ノック2回（基音＋2.4倍×0.5＋4.1倍×0.2の倍音、減衰率26、アタックに減衰率160の微ノイズ）。1回目400Hz（t=0）→2回目320Hz（0.11秒〜・少し小さく）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[400, 0, 0.05], [320, 0.11, 0.045]].forEach(function (nd) {
@@ -1040,7 +1049,7 @@ var SE = {
   },
   hurt: function () { beep(95, 0.12, 'sine', 0.15, 45); noiseBurst(0.08, 0.1, 500); }, // ダメージ音（2026-12-01に案1「重いドスッ」の短め版で決定）
   slime: function (volMul) { // モンスターを殴った音「ドスッ上げ3」（2026-12-10決定。低音中心のドスッはスマホスピーカーで聞こえにくいため、芯を240→95Hzに上げ、520Hzのノックを足して音量も上げた版）：サイン240→95Hz（0.24秒）＋LP900Hzノイズ＋520→234Hzのノック。プレイヤー・仲間共通（damageSlimeから呼ばれる）。volMul＝音量倍率（CPU仲間は0.25）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     var t0 = AC.currentTime;
     try { // ノイズの衝撃
       var len = Math.floor(AC.sampleRate * 0.24), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -1072,7 +1081,7 @@ var SE = {
   bow: function () { noiseBurst(0.05, 0.035, 2400); beep(840, 0.07, 'sine', 0.028, 300); },
   turretShot: function () { noiseBurst(0.07, 0.09, 1800); beep(220, 0.05, 'square', 0.03, 90); }, /* 巌窟2: 青タレットの発砲音「バンッ」 */
   vomit: function () { // ゲロゾンビがゲロを吐く音「どろべちゃ」（2026-12-18ユーザー採用。assets/se_vomit.mp3をpatch2.pyがdata URI埋め込み）
-    if (muted || typeof VOMIT_SE_URL === 'undefined' || !VOMIT_SE_URL) return;
+    if (muted || document.hidden || typeof VOMIT_SE_URL === 'undefined' || !VOMIT_SE_URL) return;
     try {
       var a = new Audio(VOMIT_SE_URL);
       a.volume = 0.35; // 他SEと揃える（ゾンビの声と同じ）
@@ -1082,7 +1091,7 @@ var SE = {
   },
   levelup: function () { var n = [523, 659, 784, 1047]; for (var i = 0; i < n.length; i++) (function (f, k) { setTimeout(function () { beep(f, 0.16, 'square', 0.06); }, k * 110); })(n[i], i); },
   relight: function () { // 再点火完了音「relight_like2_C」：ものすごく低い膨らむ圧力音（約0.2秒・大きめ）。サイン波100→44Hzグライド＋40Hzサブ、遅いアタックで膨らんで急減衰
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       [[100, 44, 0.16], [40, 40, 0.11]].forEach(function (cf) {
@@ -1098,7 +1107,7 @@ var SE = {
     } catch (e) {}
   },
   gaugeUp: function () { // ゲームスタートのゲージ演出用「回復のふわっ」：523/659/784/1047Hz の和音が約1.1秒かけてふわっと広がり、0.85秒あたりから 1568/2093Hz のキラッが重なる
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t = AC.currentTime;
       [523, 659, 784, 1047].forEach(function (f, i) {
@@ -1126,7 +1135,7 @@ var SE = {
   },
   coin: function () { // 精錬の音（2026-12-01に別案2「チャリン＋ベル」で決定。注文時と焼き上がり時の2回鳴る）：矩形波1568Hzのチャリン→0.09秒後に2637Hzベル（倍音2.76倍×0.45・5.4倍×0.2、時定数0.12）
     beep(1568, 0.07, 'square', 0.045);
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var ts = AC.currentTime + 0.09;
       [[1, 1], [2.76, 0.45], [5.4, 0.2]].forEach(function (hm) {
@@ -1139,7 +1148,7 @@ var SE = {
     } catch (e) {}
   },
   smeltStart: function () { // 精錬開始（注文時）の音（2026-12-06：候補「焚き火B」ゴーっと炎に変更。従来は coin）：低い炎ノイズ1.2秒＋パチッ少なめ
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime, dur = 1.2;
       var nb = AC.createBuffer(1, Math.floor(AC.sampleRate * dur), AC.sampleRate);
@@ -1169,7 +1178,7 @@ var SE = {
     } catch (e) {}
   },
   smeltDone: function (v) { // 精錬完成の音（2026-12-06：候補D「シュッ＋チリン」）：火のシュッ（LP900ノイズ0.35秒）→0.16秒後に3900Hzベル。vは音量倍率（ゲスト通知は0.5）
-    if (!AC || muted) return;
+    if (!AC || muted || document.hidden) return;
     try {
       var t0 = AC.currentTime;
       nzL(t0, 0.35, 900, 0.14 * (v == null ? 1 : v), 0.12);
@@ -3063,7 +3072,10 @@ function bestWeaponKey() {
   if (inv.pick1 > 0) return 'pick1';
   return 'none'; // 剣もピッケルも持っていない時は素手（持ってないピッケルにならない。2026-12-20バグ修正）
 }
+/* ホスト切断中のゲスト入力無効（2026-12-23実機報告。1・2共通）：guestUpdate停止だけだとボタン押下時の即時doActionで掘れてしまうため入力入口でも止める。切断判定はnetchunk側のnetGuestHostGone */
+function guestHostGoneInput() { return typeof netGuestHostGone === 'function' && netGuestHostGone(); }
 function beginHold(id, mode) {
+  if (guestHostGoneInput()) return;
   if (holdSources[id]) return;
   holdSources[id] = true;
   if (mode) holdMode = mode;
@@ -3086,6 +3098,7 @@ function endHold(id) {
 }
 function endAllHolds() { holdSources = {}; holdSuppress = false; holdTimer = 0; holdMode = null; var b = document.getElementById('btnAction'); if (b) b.classList.remove('holding'); var bs = document.getElementById('btnSword'); if (bs) bs.classList.remove('holding'); }
 function tickHold(dt) {
+  if (guestHostGoneInput()) { endAllHolds(); return; }
   if (!anyHold() || state !== 'play' || holdSuppress) return;
   if (!player || player.down || panelType) return;
   if (holdTimer > 0) { holdTimer -= dt; return; } // 振り以外（食べる等）の後の待ち時間だけ別に数える
@@ -3545,6 +3558,7 @@ function segHitsBox(x1, y1, x2, y2, bx0, by0, bx1, by1) {
 }
 /* 🖐️ボタン／Eキー：気絶した仲間の復活作業／施設メニュー開閉／仲間へ食べ物を渡す（長押し不要・1タップ） */
 function doHandAction() {
+  if (guestHostGoneInput()) return;
   if (!player || player.down || player.sleepT > 0 || state !== 'play') return;
   initAudio();
   if (panelType) { closePanel(); return; }
@@ -3720,6 +3734,7 @@ function doHandAction() {
 }
 /* スロットから上へスワイプで捨てる（1個、足元に落とす。🖐️での捨てるは廃止） */
 function dropItemFromSlot(dropKey) {
+  if (guestHostGoneInput()) return;
   if (ITEMS[dropKey] && (inv[dropKey] || 0) > 0) {
     var dropDist = dropKey === 'water' ? 40 : 60; // 水は従来どおり前方40px（濡れる範囲）、他アイテムは60px（2026-12-23。1・2共通）
     var dropX = player.x + player.face.x * dropDist, dropY = player.y + player.face.y * dropDist;
@@ -3876,6 +3891,7 @@ function useSelectedItem() {
   return false;
 }
 function doAction(forceKey) {
+  if (guestHostGoneInput()) return;
   if (!player || player.down || player.sleepT > 0) return;
   if (forceKey) { // 剣ボタン：選択を一時的に差し替えて振るだけ（施設・パネル・食べる等はしない）
     if (panelType) return;
@@ -5898,8 +5914,8 @@ function update(dt) {
   spawnT -= dt;
   var aliveN = slimes.filter(function (s) { return !s.dead && s.kind !== 'goblin' && s.kind !== 'mimic' && s.kind !== 'yellow' && s.kind !== 'purple' && s.kind !== 'black' && s.kind !== 'bat' && !s.elite; }).length; // ゴブリン（番人）とミミック（宝箱）は通常スポーンの上限に数えない。黄・紫は外周グループとして独立に数える。黒・カラス・大型もそれぞれ独立管理なので数えない
   if (spawnT <= 0) {
-    spawnT = 10;
-    if (!isNight() && g2GraceT <= 0 && aliveN < 18) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    spawnT = 30; // 湧き間隔3倍（2026-12-25決定、1・2共通）
+    if (!isNight() && g2GraceT <= 0 && aliveN < 14) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr = 0; tr < 14; tr++) {
         var ang = rnd(0, Math.PI * 2), rd = rnd(11, 25) * T;
         var sx = p.x + Math.cos(ang) * rd, sy = p.y + Math.sin(ang) * rd;
@@ -5919,8 +5935,8 @@ function update(dt) {
   spawnT2 -= dt;
   var aliveN2 = slimes.filter(function (s) { return !s.dead && (s.kind === 'yellow' || s.kind === 'purple'); }).length;
   if (spawnT2 <= 0) {
-    spawnT2 = 10; // 外周グループ専用の間隔（緑・赤と同じ10秒）
-    if (!isNight() && g2GraceT <= 0 && aliveN2 < 24) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    spawnT2 = 30; // 外周グループ専用の間隔（緑・赤と同じ30秒）
+    if (!isNight() && g2GraceT <= 0 && aliveN2 < 18) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       // マップ全体からランダムにタイルを引き、床・ホストから25タイル超・拠点中心から11タイル超なら出現させる。
       // 外側の上限はない（マップ端まで対象）。床以外・近すぎるタイルは引き直し（試行60回）。
       // 床タイルはマップ全体の2割前後あるため、ホストがマップ端にいても失敗が続くことはほぼない
@@ -5942,7 +5958,7 @@ function update(dt) {
   spawnT3 -= dt;
   var aliveBlk = slimes.filter(function (s) { return !s.dead && s.kind === 'black'; }).length;
   if (spawnT3 <= 0) {
-    spawnT3 = 10;
+    spawnT3 = 30;
     if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 9 && aliveBlk < 20) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr3 = 0; tr3 < 60; tr3++) {
         var stx3 = irnd(2, MW - 3), sty3 = irnd(2, MH - 3);
@@ -5961,8 +5977,8 @@ function update(dt) {
   spawnT4 -= dt;
   var aliveBat = slimes.filter(function (s) { return !s.dead && s.kind === 'bat'; }).length;
   if (spawnT4 <= 0) {
-    spawnT4 = 10;
-    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 2 && aliveBat < 27) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    spawnT4 = 30;
+    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 2 && aliveBat < 18) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr4 = 0; tr4 < 60; tr4++) {
         var stx4 = irnd(2, MW - 3), sty4 = irnd(2, MH - 3);
         if (tileAt(stx4, sty4) !== 0) continue;
@@ -5971,7 +5987,7 @@ function update(dt) {
         if (!pos4) continue;
         if (dist2(pos4.x, pos4.y, p.x, p.y) <= 25 * T * 25 * T) continue;
         if (dist2(pos4.x, pos4.y, CX * T, CY * T) <= 11 * T * 11 * T) continue;
-        var nb = Math.min(3, 27 - aliveBat);
+        var nb = Math.min(3, 18 - aliveBat);
         for (var gj2 = 0; gj2 < nb; gj2++) {
           // 各個体のずらし先も空きタイル中央へ寄せる（寄せ先が無ければその個体は見送る）
           var bpos4 = findSpawnPos(Math.floor((pos4.x + (gj2 - 1) * 30) / T), Math.floor((pos4.y + (gj2 % 2) * 24 - 12) / T), slimeKindR('bat'), 2);
@@ -9050,11 +9066,18 @@ function render() {
   lightCtx.fillRect(0, 0, W, H);
   lightCtx.globalCompositeOperation = 'destination-out';
   function punch(x, y, r, strength) {
-    var g = lightCtx.createRadialGradient(x, y, r * 0.12, x, y, r);
-    g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    lightCtx.fillStyle = g;
-    lightCtx.beginPath(); lightCtx.arc(x, y, r, 0, 7); lightCtx.fill();
+    if (x + r < 0 || y + r < 0 || x - r > W || y - r > H) return; // 画面外カリング
+    if (!window.__lightSprite) { // 光グラデーション事前生成（毎フレーム生成しない）
+      var sc = document.createElement('canvas'); sc.width = sc.height = 256;
+      var sg = sc.getContext('2d');
+      var grd = sg.createRadialGradient(128, 128, 128 * 0.12, 128, 128, 128);
+      grd.addColorStop(0, 'rgba(0,0,0,1)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      sg.fillStyle = grd; sg.beginPath(); sg.arc(128, 128, 128, 0, 7); sg.fill();
+      window.__lightSprite = sc;
+    }
+    lightCtx.globalAlpha = strength;
+    lightCtx.drawImage(window.__lightSprite, x - r, y - r, r * 2, r * 2);
+    lightCtx.globalAlpha = 1;
   }
   facilities.forEach(function (f) {
     if (f.type === 'core') punch(f.x - ox, f.y - oy, (215 + coreLv * 26 + (f.up || 0) * 15 + Math.sin(gameTime * 2.2) * 9) * (1 + og * 1.15), 0.97); // 巌窟2: コアは常時発光。強化で光の範囲が広がる
@@ -9119,6 +9142,7 @@ function render() {
 var lastTs = 0, lastFrameAt = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
+  if (lastTs && ts - lastTs < 15.4) return; // 60fps上限（発熱対策。120Hz機で描画半減）
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
   lastTs = ts;
   lastFrameAt = performance.now();
@@ -9367,7 +9391,7 @@ function rememberRoomCode(code) { try { if (code) localStorage.setItem(GK_CODE_K
 
 /* ---------------- ルーム作成／参加／ロビー ---------------- */
 function enterRoom(code, asHost) {
-  NET.code = code; NET.isHost = asHost; NET.mode = asHost ? 'host' : 'guest'; NET.started = false; NET.hostGone = false;
+  NET.code = code; NET.isHost = asHost; NET.mode = asHost ? 'host' : 'guest'; NET.started = false; NET.hostGone = false; NET.hostGoneSince = 0; NET.hostGoneQuit = false;
   rememberRoomCode(code); // 名前と同じくルームコードも端末に記憶する（作った人も参加した人も）
   if (asHost && NET.restoreSave) dungeonFloor = NET.restoreSave.floor || 1; // セーブ復元の部屋：階を先に戻しておく
   CHEAT = asHost ? !!NET.cheatRoom : false; // 神モードはホストが meta.cheat で宣言し、ゲストは meta 受信で追随する
@@ -9889,7 +9913,9 @@ function netStartSaveGuard() {
 }
 
 /* ---------------- 汎用：リクエスト／イベント ---------------- */
-function netReq(obj) { if (NET.mode === 'guest' && NET.roomRef) { obj.u = NET.uid; NET.roomRef.child('req').push(obj); } }
+/* ホスト切断中か（ゲストのみ。hostBeat=0＝onDisconnect、または12秒以上古い）。切断中のリクエストはFirebaseに溜まってホスト復帰時に実行されてしまうため送らない（2026-12-23。1・2共通） */
+function netGuestHostGone() { if (NET.mode !== 'guest') return false; var hb = NET.meta && NET.meta.hostBeat; return hb === 0 || !!(hb && Date.now() - hb > 12000); }
+function netReq(obj) { if (netGuestHostGone()) return; if (NET.mode === 'guest' && NET.roomRef) { obj.u = NET.uid; NET.roomRef.child('req').push(obj); } }
 function netGive(uid, key, n) { if (NET.roomRef) NET.roomRef.child('ev/' + uid).push({ type: 'give', key: key, n: n }); }
 function netSendEvent(uid, ev) { if (NET.roomRef) NET.roomRef.child('ev/' + uid).push(ev); }
 /* 全員へトースト（自分の画面にも出す。ホストは他全員へ ev で送る） */
@@ -11284,6 +11310,21 @@ setInterval(function () {
 
 /* ---------------- ゲスト用 update（自分と見た目だけを進める） ---------------- */
 function guestUpdate(dt) {
+  // ホスト離脱検知：onDisconnectでhostBeat=0になるため0も切断扱い（従来はtruthy条件で素通りし、敵/CPU停止のまま時計・空腹だけ進んだ。2026-12-23実機報告）。切断中はゲスト側も完全停止し、ホスト復帰で再開
+  var _hb = NET.meta && NET.meta.hostBeat;
+  if (netGuestHostGone()) {
+    if (!NET.hostGone) { NET.hostGone = true; NET.hostGoneSince = Date.now(); toast('⚠️ ホストと切断…', 5000); }
+    endAllHolds(); padVec.x = 0; padVec.y = 0; keys = {}; if (player) player.moving = false; if (panelType) closePanel(); // 切断中は移動・掘削等の入力を無効化（押しっぱなし・開いていたパネルも解除）
+    // 検知から2秒戻らなければタイトルへ（戻れば下の再接続で再開）。クリーンアップは設定のタイトル戻りと同じ：自分のレコードを消して reload（プロフィールは保持）
+    if (!NET.hostGoneQuit && Date.now() - (NET.hostGoneSince || 0) >= 2000) {
+      NET.hostGoneQuit = true;
+      toast('🏠 ホストと切断したのでタイトルに戻ります', 4000);
+      try { if (NET.myRef) NET.myRef.remove(); } catch (e) {}
+      setTimeout(function () { location.reload(); }, 900);
+    }
+    return;
+  }
+  if (NET.hostGone && _hb) { NET.hostGone = false; NET.hostGoneSince = 0; toast('ホストと再接続したよ', 3000); }
   if (WORLD_FROZEN) return; // 全員気絶中は時間を全て止める（ホストの meta.frozen に追随）
   if (spiritOffer || rouletteState) return; // 精霊選択中・ルーレット中は世界を止める（権威と同時に止まる。spiritOffer は meta.spirit から同期される）
   if (!(typeof g2GraceT !== 'undefined' && g2GraceT > 0)) gameTime += dt; /* 巌窟2: 猶予中は時計停止（ホストのworld同期でも6:00固定） */
@@ -11401,10 +11442,6 @@ function guestUpdate(dt) {
   camY = clamp(p.y - H / 2, 0, Math.max(0, MH * T - H));
   netSpectateCam(); // 脱落中は観戦対象をカメラが追う
   updateHUD();
-  if (NET.meta.hostBeat && Date.now() - NET.meta.hostBeat > 12000 && !NET.hostGone) {
-    NET.hostGone = true;
-    toast('⚠️ ホストと切断…入り直してね', 5000);
-  }
 }
 
 /* 巌窟2: 気絶時の「助けを待つ／諦める」選択ダイアログ（2026-12-17 復活）。
