@@ -106,6 +106,12 @@
       .slot .lifeFill { display: block; height: 100%; background: linear-gradient(90deg, #ff9a3d, #ffd94d); border-radius: 2px; }
       .slot .lifeFill[data-key="compass"] { background: linear-gradient(90deg, #2f7fc4, #67e8f9); }
       .slot .nm { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 8.5px; text-align: center; color: #cfc6ee; white-space: nowrap; overflow: hidden; }
+      /* ホットバーの長い名前だけ縮小（1・2共通）：短い名前は8.5pxのまま、5文字以上を段階的に小さくして枠内に収める */
+      .slot .nm.nm5 { font-size: 8.3px; letter-spacing: -.04em; }
+      .slot .nm.nm6 { font-size: 7.2px; letter-spacing: -.04em; }
+      .slot .nm.nm7 { font-size: 6.2px; letter-spacing: -.04em; }
+      .slot .nm.nm8 { font-size: 5.4px; letter-spacing: -.04em; }
+      .slot .nm.nm9 { font-size: 4.8px; letter-spacing: -.04em; }
       .slot .enh { position: absolute; left: 2px; top: 2px; z-index: 3; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; background: linear-gradient(#57b6e8, #2f7fc4); color: #fff; font-size: 9px; font-weight: 900; line-height: 1; padding: 0; border-radius: 50%; border: 1.5px solid #cfeeff; box-shadow: 0 0 6px #37a8e8cc, 0 1px 3px #000a; }
       .slot.enhSlot { border-color: #67e8f9; box-shadow: 0 0 9px #67e8f9aa; }
       .slot.enhSlot.sel { border-color: #ffd94d; box-shadow: 0 0 10px #ffd94d88, 0 0 12px #67e8f9aa; }
@@ -3061,7 +3067,8 @@ function refreshHotbar() {
   list.forEach(function (e, i) {
     var d = document.createElement('div');
     d.className = 'slot' + (e.key === selKey ? ' sel' : '') + (e.enh ? ' enhSlot' : '');
-    d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + (e.life != null ? '<span class="lifeBar"><span class="lifeFill" data-key="' + e.key + '" style="width:' + Math.round(e.life * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
+    var nmCls = e.name.length >= 9 ? ' nm9' : e.name.length === 8 ? ' nm8' : e.name.length === 7 ? ' nm7' : e.name.length === 6 ? ' nm6' : e.name.length === 5 ? ' nm5' : '';
+    d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + (e.life != null ? '<span class="lifeBar"><span class="lifeFill" data-key="' + e.key + '" style="width:' + Math.round(e.life * 100) + '%"></span></span>' : '') + '<span class="nm' + nmCls + '">' + e.name + '</span>';
     var slotDrag = null;
     d.addEventListener('pointerdown', function (ev) {
       // preventDefault しない：横スワイプでアイテム欄をスクロールできるようにする（縦の上スワイプだけ捨てる判定）
