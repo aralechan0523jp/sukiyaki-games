@@ -10,7 +10,6 @@
 <meta name="theme-color" content="#fcf8ec">
 <meta name="apple-mobile-web-app-title" content="サボらん">
 <link rel="stylesheet" href="style.css?v=20261225a">
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2730936218969824" crossorigin="anonymous"></script>
 </head>
 <body>
 <div id="loading"><img src="icons/icon-192.png" alt=""><div class="loading-spin"></div><p>読み込み中…</p></div>
@@ -198,7 +197,7 @@
             </div>
           </div>
           <p id="start-error" class="error"></p>
-          <button id="btn-start" type="button">サボらんをはじめる</button>
+          <button id="btn-start" type="button">タイマースタート</button>
         </div>
 
         <div id="timer-active" class="hidden">
@@ -242,7 +241,7 @@
             </div>
           </div>
           <p id="break-status" class="center muted"></p>
-          <button id="btn-break-next" type="button" class="big">次のサボらんをはじめる</button>
+          <button id="btn-break-next" type="button" class="big">次のタイマースタート</button>
           <button id="btn-break-repeat" type="button" class="secondary hidden">もう一度同じ内容ではじめる</button>
           <div class="auto-advance-row"><span>自動で進む</span><button type="button" class="goal-switch btn-auto-advance" aria-label="自動で進むのオンオフ"><i></i></button></div>
           <button id="btn-break-end" type="button" class="secondary">サイクルをやめる</button>
@@ -515,6 +514,11 @@
       <button type="button" id="btn-week-start" class="set-row"><span>週の始まり</span><span class="set-note" id="week-start-note">日曜 ›</span></button>
       <button type="button" id="btn-goal-edit" class="set-row"><span>目標設定</span><span class="set-note">今日・今週・今月 ›</span></button>
       <button type="button" id="btn-preset-edit" class="set-row"><span>プリセット編集</span><span class="set-note">🍓🍅🍎 ›</span></button>
+      <div id="notify-settings" class="hidden">
+        <div class="set-row notify-row"><span>開始のお知らせ</span><button type="button" class="goal-switch notify-toggle" data-notify="start" aria-label="開始のお知らせ"><i></i></button></div>
+        <div class="set-row notify-row"><span>離脱のお知らせ</span><button type="button" class="goal-switch notify-toggle" data-notify="leave" aria-label="離脱のお知らせ"><i></i></button></div>
+        <div class="set-row notify-row"><span>休憩のお知らせ</span><button type="button" class="goal-switch notify-toggle" data-notify="break" aria-label="休憩のお知らせ"><i></i></button></div>
+      </div>
       <button type="button" id="btn-eval-edit" class="set-row hidden"><span>評価設定</span><span class="set-note">ランク ›</span></button>
       <button type="button" id="btn-link-email" class="set-row hidden"><span>引き継ぎ用メールを設定</span></button>
       <button type="button" id="btn-switch-account" class="set-row hidden"><span>既存アカウントに切り替える</span></button>
@@ -636,72 +640,7 @@
     <span class="onboarding-pagenum" id="onboarding-page-num">01</span>
     <button type="button" id="btn-onboarding-skip" class="onboarding-skip">スキップ</button>
   </div>
-  <div class="onboarding-track" id="onboarding-track">
-    <section class="onboarding-page ob-intro">
-      <img class="onboarding-char" src="icons/saboran-guide.jpg" alt="サボらん">
-      <h2>監視でスマホデトックス！？</h2>
-      <p class="ob-subtitle">みまもりサボらんタイマー</p>
-      <p>スマホを置いて、集中しよう。<br>みまもり側がサボってないか<br>監視してくれるよ</p>
-    </section>
-    <section class="onboarding-page">
-      <img class="onboarding-char small" src="icons/saboran-guide.jpg" alt="" aria-hidden="true">
-      <h2>登録は、名前と役割だけ</h2>
-      <div class="ob-name" aria-hidden="true"><span>名前</span><strong>サボちゃん</strong></div>
-      <div class="onboarding-roles">
-        <div class="onboarding-role perf"><strong>サボらん</strong><span>タイマーを使う</span></div>
-        <div class="onboarding-role sup"><strong>みまもり</strong><span>サボってないか監視</span></div>
-      </div>
-    </section>
-    <section class="onboarding-page ob-pair-page">
-      <h2>ペアの作り方</h2>
-      <p class="ob-lead">どちらでもOK！</p>
-      <div class="onboarding-pair sup">
-        <h3>リンクを送ってペアリング</h3>
-        <div class="ob-phones" aria-hidden="true">
-          <div class="ob-phone"><i></i><b class="pink">サボらん</b><span class="ob-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M10 14 20 4"/><path d="M14 4h6v6"/></svg></span></div>
-          <span class="ob-arrow blue">→</span>
-          <div class="ob-phone"><i></i><b class="blue">みまもり</b><span class="ob-input">名前を入力</span></div>
-        </div>
-        <p>リンクを送って、開いてもらうだけ</p>
-      </div>
-      <div class="onboarding-pair perf">
-        <h3>コードを教えてペアリング</h3>
-        <div class="ob-phones" aria-hidden="true">
-          <div class="ob-phone"><i></i><b class="pink">サボらん</b><span class="ob-code">A1B2C3</span></div>
-          <span class="ob-arrow pink">→</span>
-          <div class="ob-phone"><i></i><b class="blue">みまもり</b><span class="ob-code">A1B2C3</span></div>
-        </div>
-        <p>コードを見せてペアリング</p>
-      </div>
-    </section>
-    <section class="onboarding-page">
-      <h2>サボらん側</h2>
-      <p class="ob-lead">画面を表示したまま<br>スマホを置いてね。</p>
-      <div class="ob-device perf" aria-hidden="true">
-        <div class="ob-device-screen">
-          <div class="onboarding-ring"><span>25:00</span><small>♪ チャイム</small></div>
-          <div class="ob-start">サボらんをはじめる</div>
-          <i class="ob-home-bar"></i>
-        </div>
-      </div>
-      <p class="ob-bold">離れると、みまもり側にバレちゃうぞ</p>
-    </section>
-    <section class="onboarding-page">
-      <h2>みまもり側</h2>
-      <p class="ob-lead">サボらん側のタイマー画面を監視<br>集中できてるかをチェック</p>
-      <div class="ob-device sup" aria-hidden="true">
-        <div class="ob-device-screen">
-          <div class="onboarding-live">
-            <div class="ob-live-head"><span class="onboarding-live-name">サボちゃん</span><span class="onboarding-live-sub">サボらん中</span></div>
-            <div class="ob-live-ring"><span class="onboarding-live-time">18:24</span></div>
-          </div>
-          <div class="ob-chips"><span class="leave">離脱</span><span class="sabo">サボり</span><span class="rank">ランク S</span></div>
-          <i class="ob-home-bar"></i>
-        </div>
-      </div>
-    </section>
-  </div>
-  <div class="onboarding-foot">
+  <div class="onboarding-track" id="onboarding-track"><section class="onboarding-page ob-image-page"><img class="ob-full-image" src="icons/guide-1.jpg" alt=""></section><section class="onboarding-page ob-image-page"><img class="ob-full-image" src="icons/guide-2.jpg" alt=""></section><section class="onboarding-page ob-image-page"><img class="ob-full-image" src="icons/guide-3.jpg" alt=""></section><section class="onboarding-page ob-image-page"><img class="ob-full-image" src="icons/guide-4.jpg" alt=""></section><section class="onboarding-page ob-image-page"><img class="ob-full-image" src="icons/guide-5.jpg" alt=""></section></div><div class="onboarding-foot">
     <div class="onboarding-dots" id="onboarding-dots" role="tablist" aria-label="ページ"></div>
     <button type="button" id="btn-onboarding-next" class="onboarding-next">つぎへ</button>
   </div>
