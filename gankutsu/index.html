@@ -97,6 +97,9 @@
       .slot .ct { position: absolute; right: 3px; bottom: 12px; font-size: 12px; font-weight: 800; text-shadow: 0 1px 2px #000; }
       .slot .burnBar { position: absolute; left: 5px; right: 5px; top: 3px; height: 4px; background: #00000088; border-radius: 2px; overflow: hidden; }
       .slot .burnFill { display: block; height: 100%; background: linear-gradient(90deg, #ff9a3d, #ffd94d); border-radius: 2px; }
+      .slot .lifeBar { position: absolute; left: 5px; right: 5px; top: 3px; height: 4px; background: #00000088; border-radius: 2px; overflow: hidden; }
+      .slot .lifeFill { display: block; height: 100%; background: linear-gradient(90deg, #ff9a3d, #ffd94d); border-radius: 2px; }
+      .slot .lifeFill[data-key="compass"] { background: linear-gradient(90deg, #2f7fc4, #67e8f9); }
       .slot .nm { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 8.5px; text-align: center; color: #cfc6ee; white-space: nowrap; overflow: hidden; }
       .slot .enh { position: absolute; left: 2px; top: 2px; z-index: 3; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; background: linear-gradient(#57b6e8, #2f7fc4); color: #fff; font-size: 9px; font-weight: 900; line-height: 1; padding: 0; border-radius: 50%; border: 1.5px solid #cfeeff; box-shadow: 0 0 6px #37a8e8cc, 0 1px 3px #000a; }
       .slot.enhSlot { border-color: #67e8f9; box-shadow: 0 0 9px #67e8f9aa; }
@@ -1782,6 +1785,23 @@ function tickEquipAge(dt) {
       equipAge[k] = (inv[k] || 0) > 0 ? EQUIP_LIFE[k] : 0;
     }
   }
+  updateEquipLifeBars();
+}
+/* ランタン・方位磁石の寿命ゲージ（1・2共通）：スロット上部のバーに equipAge/EQUIP_LIFE の割合を表示。
+   ％が変わった時だけDOMを触る（発熱対策） */
+var equipLifePct = {};
+function equipLifeRatio(k) { return EQUIP_LIFE[k] ? clamp((equipAge[k] > 0 ? equipAge[k] : EQUIP_LIFE[k]) / EQUIP_LIFE[k], 0, 1) : null; }
+function updateEquipLifeBars() {
+  var changed = false;
+  for (var k in EQUIP_LIFE) {
+    var pct = (inv[k] || 0) > 0 ? Math.round(equipLifeRatio(k) * 100) : -1;
+    if (equipLifePct[k] !== pct) { equipLifePct[k] = pct; changed = true; }
+  }
+  if (!changed) return;
+  document.querySelectorAll('.lifeFill').forEach(function (el) {
+    var pct2 = equipLifePct[el.getAttribute('data-key')];
+    if (pct2 >= 0) el.style.width = pct2 + '%';
+  });
 }
 function addBox(k, n) { box[k] = (box[k] || 0) + n; if (box[k] < 0) box[k] = 0; }
 
@@ -2466,6 +2486,14 @@ function spawnDrop(x, y, key, n) {
   for (var i = 0; i < (n || 1); i++) drops.push({ id: ++NET.dropSeq, x: x + rnd(-9, 9), y: y + rnd(-9, 9), key: key, t: 0, vx: rnd(-30, 30), vy: rnd(-30, 30), pickCd: 0, lit: 0, burn: 0 });
 }
 function addFloater(x, y, text, color, img) { floaters.push({ x: x, y: y, text: text, color: color || '#fff', t: 0, img: img || null }); }
+/* 所持上限のドロップに近づいた時の控えめな表示（1・2共通）：頭上フローターで出し、全体でも種類ごとでも4秒に1回まで（連打・大量ドロップでも邪魔にならない） */
+var capNoticeAt = {}, capNoticeLast = -9999;
+function noticeInvFull(x, y, key) {
+  var now = performance.now();
+  if (now - capNoticeLast < 4000 || now - (capNoticeAt[key] != null ? capNoticeAt[key] : -9999) < 4000) return;
+  capNoticeLast = now; capNoticeAt[key] = now;
+  addFloater(x, y - 42, 'これ以上もてない', '#ffd9d9');
+}
 /* 拾い表示の合算: 同じアイテムの表示が残っている間に拾ったら既存表示の +数を加算し時間をリセット。違うアイテムは別表示。ダメージ等の通常フローターは対象外 */
 function addPickupFloater(x, y, key, n, bare) {
   for (var i = 0; i < floaters.length; i++) {
@@ -2583,7 +2611,7 @@ function hotbarEntries() {
       var m2 = /_([1-7])$/.exec(k); var enhN = m2 ? parseInt(m2[1], 10) : 0;
       // 強化品は名前が長くて下段で切れる（「クリスタルの…」で止まる）ため、欄内表示だけ短くする：クリスタルの剣+3 → 剣+3
       var dispName = enhN ? ITEMS[k].name.replace('クリスタルの', '') : ITEMS[k].name;
-      list.push({ key: k, icon: itemIconHtml(k), name: dispName, enh: enhN, ct: inv[k], bar: k === 'htorch' ? clamp(htorchT / HTORCH_TIME, 0, 1) : null });
+      list.push({ key: k, icon: itemIconHtml(k), name: dispName, enh: enhN, ct: inv[k], bar: k === 'htorch' ? clamp(htorchT / HTORCH_TIME, 0, 1) : null, life: EQUIP_LIFE[k] ? equipLifeRatio(k) : null });
     }
   });
   return list;
@@ -2614,7 +2642,7 @@ function refreshHotbar() {
   list.forEach(function (e, i) {
     var d = document.createElement('div');
     d.className = 'slot' + (e.key === selKey ? ' sel' : '') + (e.enh ? ' enhSlot' : '');
-    d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
+    d.innerHTML = (e.enh ? '<span class="enh">+' + e.enh + '</span>' : '') + '<span class="ic' + (e.key === 'water' ? ' icWater' : '') + '">' + e.icon + '</span>' + (e.ct !== '' ? '<span class="ct">' + e.ct + '</span>' : '') + (e.bar != null ? '<span class="burnBar"><span class="burnFill" style="width:' + Math.round(e.bar * 100) + '%"></span></span>' : '') + (e.life != null ? '<span class="lifeBar"><span class="lifeFill" data-key="' + e.key + '" style="width:' + Math.round(e.life * 100) + '%"></span></span>' : '') + '<span class="nm">' + e.name + '</span>';
     var slotDrag = null;
     d.addEventListener('pointerdown', function (ev) {
       // preventDefault しない：横スワイプでアイテム欄をスクロールできるようにする（縦の上スワイプだけ捨てる判定）
@@ -2655,6 +2683,18 @@ function refreshHotbar() {
 
 /* ---------------- 入力 ---------------- */
 var keys = {}, padVec = { x: 0, y: 0 }, padPointer = null;
+/* 自分の名前頭上表示（1・2共通）：移動・ボタン入力なし2秒でふわっと表示、動く/押すと消す。気絶・睡眠中は出さない */
+var ownNameLastInput = performance.now();
+function ownNameReset() { ownNameLastInput = performance.now(); }
+document.addEventListener('pointerdown', ownNameReset, true);
+window.addEventListener('keydown', ownNameReset, true);
+function ownNameAlpha() {
+  if (state !== 'play' || !player || player.down || player.sleepT > 0) { ownNameReset(); return 0; }
+  var movingInput = player.moving || Math.abs(padVec.x) > 0.12 || Math.abs(padVec.y) > 0.12 || keys['a'] || keys['d'] || keys['w'] || keys['s'] || keys['arrowleft'] || keys['arrowright'] || keys['arrowup'] || keys['arrowdown'];
+  if (movingInput || anyHold()) { ownNameReset(); return 0; }
+  var idle = (performance.now() - ownNameLastInput) / 1000;
+  return idle < 2 ? 0 : Math.min(1, (idle - 2) / 0.6);
+}
 /* 👊長押し：押し続けている間、一定間隔で doAction() を繰り返す。離すと止まる */
 var HOLD_INTERVAL = 0.4; // 秒（振りのクールダウン0.4秒に合わせる）
 var holdSources = {}, holdTimer = 0, holdSuppress = false, holdMode = null; // holdMode: 'sword' の間は剣ボタン（選択に関係なく一番強い剣、無ければピッケルで振る）
@@ -5193,6 +5233,7 @@ function update(dt) {
     var d = drops[i]; d.t += dt;
     if (d.pickCd > 0) d.pickCd -= dt; // 手で落とした直後の拾い直し防止クールダウン
     d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.86; d.vy *= 0.86;
+    if (!p.down && d.t > 0.35 && !(d.pickCd > 0) && invFull(d.key) && dist2(p.x, p.y, d.x, d.y) < 36 * 36) noticeInvFull(p.x, p.y, d.key); // 上限ドロップに近づいたら控えめに表示
     if (!p.down && d.t > 0.35 && !(d.pickCd > 0) && !invFull(d.key)) { // 所持上限に達した種類は拾わない（地面に残る）
       var dd = dist2(p.x, p.y, d.x, d.y);
       if (dd < 52 * 52) { var a = Math.atan2(p.y - d.y, p.x - d.x); d.x += Math.cos(a) * 190 * dt; d.y += Math.sin(a) * 190 * dt; }
@@ -5213,7 +5254,7 @@ function update(dt) {
     if (s.taken) return;
     if (!p.down && dist2(p.x, p.y, s.x, s.y) < 24 * 24) {
       var wmk = s.key || 'mushroom'; // 色は生えた時点で決まっている（その色が上限なら拾わず残る）
-      if (invFull(wmk)) return;
+      if (invFull(wmk)) { noticeInvFull(p.x, p.y, wmk); return; }
       s.taken = true; addInv(wmk, 1); SE.pickup();
       addPickupFloater(s.x, s.y - 16, wmk, 1, true); refreshHotbar();
     }
@@ -7315,6 +7356,8 @@ function drawPillLabel(x, y, text, color) {
 }
 var charLabelQueue = []; // 名前・吹き出し・案内は全キャラ描画後の別パスで描く（ドロップや手前のキャラに隠れない）
 function flushCharLabels() { var q = charLabelQueue; charLabelQueue = []; q.forEach(function (e) { var o = {}; for (var k in e.opt) o[k] = e.opt[k]; o.__labelPass = true; drawChar(e.x, e.y, o); }); }
+var sleepCountdownQueue = []; // 睡眠カウントダウンは暗闇オーバーレイの後で描く（暗い場所でも読める）
+function flushSleepCountdowns() { var q = sleepCountdownQueue; sleepCountdownQueue = []; q.forEach(function (e) { drawPillLabel(e.x, e.y - 30, '💤 あと' + Math.max(0, Math.ceil(e.t)) + '秒', '#d9c8ff'); }); }
 function drawChar(x, y, opt) {
   var labelPass = !!opt.__labelPass;
   if (!labelPass && (opt.name || opt.bubble || opt.promptText || opt.down || opt.sleep || (opt.maxhp && opt.hp < opt.maxhp))) charLabelQueue.push({ x: x, y: y, opt: opt });
@@ -7352,6 +7395,7 @@ function drawChar(x, y, opt) {
       ctx.restore();
     }
     lying = true;
+    if (labelPass && opt.sleepT > 0) sleepCountdownQueue.push({ x: x, y: y, t: opt.sleepT });
     if (!labelPass) { /* ラベルは別パス */ } else
     // 起こす作業の進捗バー（復活作業と同じ見た目系統）
     if (opt.wakeP > 0) {
@@ -7366,25 +7410,28 @@ function drawChar(x, y, opt) {
   var bob = lying ? 0 : (opt.moving ? Math.sin(opt.bobT) * 2 - 2 : Math.sin(gameTime * 2 + (opt.phase || 0)) * 0.7 - 0.7); // drawSprite 側のボブ（上方向のみ）に合わせてラベル位置を同期
   var yy = y + bob;
   if (!labelPass) return;
+  var labelLift = (opt.sleep && opt.wakeP > 0) ? 20 : 0; // 起こし中は名前等を上へ逃がし、進捗・カウントダウンと重ねない
   // 名前
-  if (opt.name) {
+  if (opt.name && opt.nameAlpha !== 0) {
+    ctx.save(); ctx.globalAlpha = (opt.nameAlpha === undefined ? 1 : opt.nameAlpha);
     ctx.font = '700 10.5px "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     var tw = pillTextWidth(opt.name) + 8;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x - tw / 2, yy - 52, tw, 13, 4); else ctx.rect(x - tw / 2, yy - 52, tw, 13);
+    if (ctx.roundRect) ctx.roundRect(x - tw / 2, yy - 52 - labelLift, tw, 13, 4); else ctx.rect(x - tw / 2, yy - 52 - labelLift, tw, 13);
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.fillText(opt.name, x, yy - 39);
+    ctx.fillText(opt.name, x, yy - 39 - labelLift);
+    ctx.restore();
   }
   // 仲間の頭上HPバー（減っている時だけ表示）
   if (opt.maxhp && opt.hp < opt.maxhp) {
     var hr = clamp(opt.hp / opt.maxhp, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
-    ctx.fillRect(x - 19, yy - 59, 38, 6);
+    ctx.fillRect(x - 19, yy - 59 - labelLift, 38, 6);
     ctx.fillStyle = hr > 0.5 ? '#7ee787' : (hr > 0.25 ? '#ffc46b' : '#ff5f4d');
-    ctx.fillRect(x - 18, yy - 58, 36 * hr, 4);
+    ctx.fillRect(x - 18, yy - 58 - labelLift, 36 * hr, 4);
   }
   // 吹き出し
   if (opt.bubble && opt.bubbleT > 0) {
@@ -7392,11 +7439,11 @@ function drawChar(x, y, opt) {
     var bw = pillTextWidth(opt.bubble) + 14;
     ctx.fillStyle = 'rgba(255,255,255,0.94)';
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x - bw / 2, yy - 76, bw, 19, 8); else ctx.rect(x - bw / 2, yy - 76, bw, 19);
+    if (ctx.roundRect) ctx.roundRect(x - bw / 2, yy - 76 - labelLift, bw, 19, 8); else ctx.rect(x - bw / 2, yy - 76 - labelLift, bw, 19);
     ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 4, yy - 58); ctx.lineTo(x + 4, yy - 58); ctx.lineTo(x, yy - 52); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 4, yy - 58 - labelLift); ctx.lineTo(x + 4, yy - 58 - labelLift); ctx.lineTo(x, yy - 52 - labelLift); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#33304a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(opt.bubble, x, yy - 66);
+    ctx.fillText(opt.bubble, x, yy - 66 - labelLift);
   }
   // 近づいた時の🖐️案内（復活・食べ物を渡す）
   if (opt.promptText) drawPillLabel(x, y + 32, opt.promptText, '#9be8d8');
@@ -8180,17 +8227,13 @@ function render() {
         else if (!c.down && c.hp < c.maxhp && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0) promptText = '🖐️ 食べ物を渡す'; // 案内は食べ物を選択中だけ（常時表示は邪魔なため・2026-12-02）
       }
       // 座標は画面変換して描く
-      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, toolTier: 1, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText }); // toolTier: 剣は銅ティア(1)＝プレイヤーの銅の剣と同じ見た目。ピッケル側も従来のデフォルト(1)のまま
-      if (c.sleepT > 0) { // 眠っている：残り時間表示
-        ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(c.x - ox - 30, c.y - oy - 64, 60, 16);
-        ctx.fillStyle = '#d9c8ff'; ctx.fillText('💤 あと' + Math.ceil(c.sleepT) + '秒', c.x - ox, c.y - oy - 50);
-      }
+      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, toolTier: 1, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, sleep: c.sleepT > 0, sleepT: c.sleepT, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText }); // toolTier: 剣は銅ティア(1)＝プレイヤーの銅の剣と同じ見た目。ピッケル側も従来のデフォルト(1)のまま
     } });
   });
   drawables.push({ y: player.y, fn: function () {
     var dispKey = ((player.swingT > 0 || player.swingCd > 0) && player.swingToolKey) ? player.swingToolKey : selKey; var toolKind = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチ（フライパン優先）
-    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(dispKey) : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
+    var ownAlpha = ownNameAlpha();
+    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, name: ownAlpha > 0 ? (typeof myName !== 'undefined' ? myName : '') : '', nameAlpha: ownAlpha, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(dispKey) : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, sleepT: player.sleepT, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
     if (player.ifr > 0 && Math.floor(gameTime * 14) % 2 === 0) {
       ctx.fillStyle = 'rgba(255,80,60,0.25)';
       ctx.beginPath(); ctx.arc(player.x - ox, player.y - oy - 4, 20, 0, 7); ctx.fill();
@@ -8205,11 +8248,6 @@ function render() {
     } else if (!player.down && frontWaterTile()) {
       ctx.font = '800 11px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillText('💧 👊で水を汲む（3秒）', player.x - ox, player.y - oy - 34);
-    }
-    if (player.sleepT > 0) { // 眠っている：残り時間表示
-      ctx.font = '800 11.5px "M PLUS Rounded 1c", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(player.x - ox - 30, player.y - oy - 64, 60, 16);
-      ctx.fillStyle = '#d9c8ff'; ctx.fillText('💤 あと' + Math.ceil(player.sleepT) + '秒', player.x - ox, player.y - oy - 50);
     }
   } });
   drawables.sort(function (a, b) { return a.y - b.y; });
@@ -8470,6 +8508,7 @@ function render() {
       ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     }
   }
+  flushSleepCountdowns(); // 睡眠カウントダウンは暗闇・光・方位磁石より手前
 }
 
 /* ---------------- メインループ ---------------- */
@@ -10718,12 +10757,13 @@ function guestUpdate(dt) {
   if (!p.down) {
     for (var di2 = 0; di2 < drops.length; di2++) {
       var dd = drops[di2];
-      if (!dd.id || NET.pendingPick[dd.id] || dd.pickCd > 0 || invFull(dd.key)) continue; // 落とした直後2秒は拾わない。所持上限の種類も拾わない（地面に残る）
+      if (!dd.id || NET.pendingPick[dd.id] || dd.pickCd > 0) continue; // 落とした直後2秒は拾わない
+      if (invFull(dd.key)) { if (dist2(p.x, p.y, dd.x, dd.y) < 36 * 36) noticeInvFull(p.x, p.y, dd.key); continue; } // 上限の種類は拾わず、近づいたら控えめに表示
       if (dist2(p.x, p.y, dd.x, dd.y) < 22 * 22) { NET.pendingPick[dd.id] = 1; netReq({ t: 'pickup', id: dd.id }); }
     }
     shrooms.forEach(function (s, si) {
       if (s.taken || NET.pendingShroom[si]) return;
-      if (!invFull(s.key || 'mushroom') && dist2(p.x, p.y, s.x, s.y) < 24 * 24) { NET.pendingShroom[si] = 1; netReq({ t: 'shroom', i: si }); } // 色は生えた時点で決まっている（その色が上限なら送らない）
+      if (dist2(p.x, p.y, s.x, s.y) < 24 * 24) { if (invFull(s.key || 'mushroom')) noticeInvFull(p.x, p.y, s.key || 'mushroom'); else { NET.pendingShroom[si] = 1; netReq({ t: 'shroom', i: si }); } } // 色は生えた時点で決まっている（その色が上限なら送らず、控えめに表示）
     });
   }
   tickWorkFx(dt); // 作業演出（トンカチ）：スナップショットの進捗状態からローカルに駆動する
