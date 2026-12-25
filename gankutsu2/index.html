@@ -2887,6 +2887,20 @@ function spawnDrop(x, y, key, n) {
   for (var i = 0; i < (n || 1); i++) drops.push({ id: ++NET.dropSeq, x: x + rnd(-9, 9), y: y + rnd(-9, 9), key: key, t: 0, vx: rnd(-30, 30), vy: rnd(-30, 30), pickCd: 0, lit: 0, burn: 0 });
 }
 function addFloater(x, y, text, color, img) { floaters.push({ x: x, y: y, text: text, color: color || '#fff', t: 0, img: img || null }); }
+/* 拾い表示の合算: 同じアイテムの表示が残っている間に拾ったら既存表示の +数を加算し時間をリセット。違うアイテムは別表示。ダメージ等の通常フローターは対象外 */
+function addPickupFloater(x, y, key, n, bare) {
+  for (var i = 0; i < floaters.length; i++) {
+    var f = floaters[i];
+    if (f.pickKey === key && !!f.pickBare === !!bare) {
+      f.pickN += n; f.t = 0; f.x = x; f.y = y;
+      f.text = bare ? '+' + f.pickN : f.pickLabel + ' +' + f.pickN;
+      return;
+    }
+  }
+  var img = (typeof itemSpriteImg === 'function' && ITEMS[key]) ? itemSpriteImg(key) : null;
+  var label = ITEMS[key] ? (img ? ITEMS[key].name : ITEMS[key].icon + ' ' + ITEMS[key].name) : key;
+  floaters.push({ x: x, y: y, text: bare ? '+' + n : label + ' +' + n, color: bare ? '#ffd94d' : '#ffe9a8', t: 0, img: img, pickKey: key, pickN: n, pickBare: !!bare, pickLabel: label });
+}
 function burst(x, y, color, n, spd) {
   for (var i = 0; i < (n || 8); i++) {
     var a = rnd(0, Math.PI * 2), s = rnd(20, spd || 90);
@@ -5878,9 +5892,7 @@ function update(dt) {
         addInv(d.key, 1); SE.pickup();
         if (d.key === 'htorch' && d.lit && d.burn > 0) htorchT = Math.min(htorchT, d.burn); // 落としたたいまつは残り時間を引き継ぐ（全回復しない。2026-12-05）
         if (d.key === 'artifact') { SE.artifact(); artifactSparkle(p.x, p.y); } // 件5/5b：アーティファクト拾得時はベルSE＋金色のキラキラ（拾った本人の画面）
-        var pkImg = itemSpriteImg(d.key); // スプライトがあるアイテムは画像で統一表示（2026-12-02）
-        if (pkImg) addFloater(p.x, p.y - 24, ITEMS[d.key].name + ' +1', '#ffe9a8', pkImg);
-        else addFloater(p.x, p.y - 24, ITEMS[d.key].icon + ' ' + ITEMS[d.key].name + ' +1', '#ffe9a8');
+        addPickupFloater(p.x, p.y - 24, d.key, 1); // 同じアイテム連続拾いは +数を合算
         drops.splice(i, 1); refreshHotbar(); continue;
       }
     }
@@ -5895,7 +5907,7 @@ function update(dt) {
       var wmk = s.key || 'mushroom'; // 色は生えた時点で決まっている（その色が上限なら拾わず残る）
       if (invFull(wmk)) return;
       s.taken = true; addInv(wmk, 1); SE.pickup();
-      addFloater(s.x, s.y - 16, '+1', '#ffd94d', itemSpriteImg(wmk)); refreshHotbar();
+      addPickupFloater(s.x, s.y - 16, wmk, 1, true); refreshHotbar();
     }
   });
   /* --- キノコ畑（植えてあって水やり済みの畑だけ育つ。乾いている・未植えの畑は育たない） --- */
@@ -10245,7 +10257,7 @@ function netProcessEvent(ev) {
       if (typeof SE !== 'undefined' && SE.artifact) SE.artifact();
       if (typeof artifactSparkle === 'function') artifactSparkle(player.x, player.y);
     }
-    addFloater(player.x, player.y - 24, (ITEMS[ev.key] ? ITEMS[ev.key].name : ev.key) + ' +' + (ev.n || 1), '#ffe9a8', (typeof itemSpriteImg === 'function' && ITEMS[ev.key]) ? itemSpriteImg(ev.key) : null);
+    addPickupFloater(player.x, player.y - 24, ev.key, ev.n || 1);
     refreshHotbar();
   } else if (ev.type === 'artifactFx') {
     // 件5b：他のプレイヤーがアーティファクト宝箱を開けた位置に金色のキラキラ（音は本人のみ）
