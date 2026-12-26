@@ -432,7 +432,7 @@ function drawCrack(img, px, py, tx, ty) {
 }
 
 /* ---------------- 音（WebAudio簡易シンセ） ---------------- */
-var AC = null, muted = false, ambientNodes = null;
+var AC = null, AC_OUT = null, muted = false, ambientNodes = null;
 /* スリープやアプリ切り替えから戻ったら音声を再開させる（iOSは復帰だけでは running に戻らないことがある） */
 // ホームへ戻る時に「プン」と鳴って復帰後無音になる現象（2026-12-23実機報告）：非表示でAudioContextを止め、非表示中のSE再生も禁止、復帰時に再開する
 function suspendAudio() { try { if (AC && AC.state === 'running') { var sp = AC.suspend(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {} }
@@ -449,6 +449,14 @@ function initAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     if (AC.state !== 'running') { var rp2 = AC.resume(); if (rp2 && rp2.catch) rp2.catch(function () {}); }
+    // 音量リミッター：全SE・環境音はAC_OUT経由。重なって大きくなった時だけ抑え、普段の音量・音色は不変（2026-12-26）
+    AC_OUT = AC.createGain(); AC_OUT.gain.value = 1;
+    if (AC.createDynamicsCompressor) {
+      var comp = AC.createDynamicsCompressor();
+      comp.threshold.value = -10; comp.knee.value = 0; comp.ratio.value = 20;
+      comp.attack.value = 0.002; comp.release.value = 0.2;
+      AC_OUT.connect(comp); comp.connect(AC.destination);
+    } else AC_OUT.connect(AC.destination);
     // 地下の風のような環境音：ノイズ→ローパス→ゆっくりうねるゲイン
     var len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -458,10 +466,13 @@ function initAudio() {
     var lfo = AC.createOscillator(); lfo.frequency.value = 0.13;
     var lfoG = AC.createGain(); lfoG.gain.value = 0.008;
     lfo.connect(lfoG); lfoG.connect(g.gain);
-    src.connect(flt); flt.connect(g); g.connect(AC.destination);
+    src.connect(flt); flt.connect(g); g.connect(AC_OUT);
     src.start(); lfo.start();
     ambientNodes = { g: g };
   } catch (e) { AC = null; }
+}
+function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）
+  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource) AC.createMediaElementSource(a).connect(AC_OUT); } catch (e) {}
 }
 function beep(freq, dur, type, vol, slideTo) {
   if (!AC || muted || document.hidden) return;
@@ -471,7 +482,7 @@ function beep(freq, dur, type, vol, slideTo) {
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     g.gain.setValueAtTime(vol || 0.05, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(AC_OUT); o.start(t); o.stop(t + dur + 0.02);
   } catch (e) {}
 }
 function noiseBurst(dur, vol, freq) {
@@ -482,7 +493,7 @@ function noiseBurst(dur, vol, freq) {
     var s = AC.createBufferSource(); s.buffer = buf;
     var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 900;
     var g = AC.createGain(); g.gain.value = vol || 0.12;
-    s.connect(f); f.connect(g); g.connect(AC.destination); s.start();
+    s.connect(f); f.connect(g); g.connect(AC_OUT); s.start();
   } catch (e) {}
 }
 var SE = {
@@ -499,12 +510,12 @@ var SE = {
       g.gain.setValueAtTime(0, t0);
       g.gain.linearRampToValueAtTime(0.16, t0 + 0.02);
       g.gain.setTargetAtTime(0, t0 + 0.03, 0.03);
-      s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(AC.destination); s.start(t0); s.stop(t0 + 0.14);
+      s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(AC_OUT); s.start(t0); s.stop(t0 + 0.14);
       var o = AC.createOscillator(), og = AC.createGain();
       o.type = 'sine'; o.frequency.value = 110;
       og.gain.setValueAtTime(0.05, t0);
       og.gain.setTargetAtTime(0, t0 + 0.01, 0.03);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.14);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.14);
     } catch (e) {}
   },
   trap: function () { // トラバサミ発動「低ドン短」（2026-12-14 案17で決定）：低域ノイズ＋55Hzサイン＋金属110/165/247Hz、約0.45秒
@@ -517,7 +528,7 @@ var SE = {
         o.type = 'sine'; o.frequency.value = cf[0];
         g.gain.setValueAtTime(cf[1], t0);
         g.gain.setTargetAtTime(0, t0, cf[2] / 3);
-        o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.5);
+        o.connect(g); g.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.5);
       });
     } catch (e) {}
   },
@@ -532,7 +543,7 @@ var SE = {
       o.frequency.exponentialRampToValueAtTime(180, t0 + 0.15);
       g.gain.setValueAtTime(0.22, t0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
-      o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.17);
+      o.connect(g); g.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.17);
     } catch (e) {}
   },
   boom: function (v) { // 爆弾の爆発音（2026-12-10：試聴サンプル bomb_c と同じ作り）：冒頭のクラックノイズ＋低いサイン130→40Hz（約0.45秒）。vは音量倍率、ピッチは毎回少し揺らす（連鎖用）
@@ -544,14 +555,14 @@ var SE = {
       var s = AC.createBufferSource(); s.buffer = buf;
       var hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400;
       var cg = AC.createGain(); cg.gain.value = 0.22 * vol;
-      s.connect(hp); hp.connect(cg); cg.connect(AC.destination); s.start(t0); s.stop(t0 + 0.06);
+      s.connect(hp); hp.connect(cg); cg.connect(AC_OUT); s.start(t0); s.stop(t0 + 0.06);
       var o = AC.createOscillator(), og = AC.createGain();
       o.type = 'sine';
       o.frequency.setValueAtTime(130 * pm, t0);
       o.frequency.exponentialRampToValueAtTime(40 * pm, t0 + 0.4);
       og.gain.setValueAtTime(0.5 * vol, t0);
       og.gain.setTargetAtTime(0, t0 + 0.05, 0.09);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.5);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.5);
       noiseBurst(0.3, 0.16 * vol, 500);
     } catch (e) {}
   },
@@ -564,7 +575,7 @@ var SE = {
         o.type = 'sine'; o.frequency.setValueAtTime(pt[0], t0);
         og.gain.setValueAtTime(pt[1], t0);
         og.gain.setTargetAtTime(0, t0, pt[2]);
-        o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + pt[3]);
+        o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + pt[3]);
       });
       noiseBurst(0.08, 0.05, 900);
     } catch (e) {}
@@ -578,7 +589,7 @@ var SE = {
         o.type = 'sine'; o.frequency.setValueAtTime(pt[0], t0);
         og.gain.setValueAtTime(pt[1], t0);
         og.gain.setTargetAtTime(0, t0, 1 / pt[2]);
-        o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + pt[3] + 0.05);
+        o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + pt[3] + 0.05);
       });
       var len = Math.floor(AC.sampleRate * 0.03), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
       for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -587,7 +598,7 @@ var SE = {
       var ng = AC.createGain();
       ng.gain.setValueAtTime(0.02, t0);
       ng.gain.setTargetAtTime(0, t0, 1 / 120);
-      s.connect(fl); fl.connect(ng); ng.connect(AC.destination); s.start(t0); s.stop(t0 + 0.04);
+      s.connect(fl); fl.connect(ng); ng.connect(AC_OUT); s.start(t0); s.stop(t0 + 0.04);
     } catch (e) {}
   },
   brk: function () { // ブロック破壊音（2026-12-02に案26「ザクッと一撃」の超低音版で決定）：亀裂（低め）＋破砕（LP180）＋地響きサブ（30→13Hz）。全成分を最後まで減衰させてプツッというノイズが出ないようにしている
@@ -602,7 +613,7 @@ var SE = {
         var g = AC.createGain();
         g.gain.setValueAtTime(vol, ts);
         g.gain.setTargetAtTime(0, ts, tau);
-        s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur);
+        s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts); s.stop(ts + dur);
       }
       var clen = Math.floor(AC.sampleRate * 0.035), cbuf = AC.createBuffer(1, clen, AC.sampleRate), cd = cbuf.getChannelData(0);
       for (var ci = 0; ci < clen; ci++) cd[ci] = Math.random() * 2 - 1;
@@ -612,7 +623,7 @@ var SE = {
       var cg = AC.createGain();
       cg.gain.setValueAtTime(0.1, t0);
       cg.gain.setTargetAtTime(0, t0, 0.008);
-      cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.1);
+      cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC_OUT); cs.start(t0); cs.stop(t0 + 0.1);
       nz(t0 + 0.01, 0.55, 180, 0.17, 0.08);
       nz(t0 + 0.01, 0.3, 550, 0.11, 0.05); // 聞こえる成分（石の崩れ）：超低音だけだとスマホ/iPadのスピーカーで再生できず無音に聞こえるため中低域を追加
       var o = AC.createOscillator(), og = AC.createGain();
@@ -620,7 +631,7 @@ var SE = {
       o.frequency.exponentialRampToValueAtTime(13, t0 + 0.26);
       og.gain.setValueAtTime(0.15, t0);
       og.gain.setTargetAtTime(0, t0, 0.11);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.6);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.6);
     } catch (e) {}
   },
   brkBig: function () { // 施設・宝箱・篝火の破壊音（2026-12-02に案23「ザザッと崖崩れ」で決定）：亀裂＋低い破砕2段（LP300/260）＋地響きサブ（40→19Hz）＋小石6個。ブロック破壊（brk）より大きく崩れる音
@@ -635,7 +646,7 @@ var SE = {
         var g = AC.createGain();
         g.gain.setValueAtTime(vol, ts);
         g.gain.setTargetAtTime(0, ts, tau);
-        s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur + 0.05);
+        s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts); s.stop(ts + dur + 0.05);
       }
       var clen = Math.floor(AC.sampleRate * 0.03), cbuf = AC.createBuffer(1, clen, AC.sampleRate), cd = cbuf.getChannelData(0);
       for (var ci = 0; ci < clen; ci++) cd[ci] = Math.random() * 2 - 1;
@@ -645,7 +656,7 @@ var SE = {
       var cg = AC.createGain();
       cg.gain.setValueAtTime(0.1, t0);
       cg.gain.setTargetAtTime(0, t0, 0.007);
-      cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC.destination); cs.start(t0); cs.stop(t0 + 0.05);
+      cs.connect(cf); cf.connect(cf2); cf2.connect(cg); cg.connect(AC_OUT); cs.start(t0); cs.stop(t0 + 0.05);
       nz(t0 + 0.01, 0.3, 300, 0.16, 0.1);
       nz(t0 + 0.06, 0.22, 260, 0.12, 0.09);
       var o = AC.createOscillator(), og = AC.createGain();
@@ -653,7 +664,7 @@ var SE = {
       o.frequency.exponentialRampToValueAtTime(19, t0 + 0.3);
       og.gain.setValueAtTime(0.14, t0);
       og.gain.setTargetAtTime(0, t0, 0.13);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.35);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.35);
       var dt2 = 0.2;
       for (var k = 0; k < 6; k++) { nz(t0 + dt2, 0.025, [1100, 1500, 2000, 2600][k % 4], 0.045, 0.008); dt2 += 0.03 + Math.random() * 0.03; }
     } catch (e) {}
@@ -667,7 +678,7 @@ var SE = {
       o.frequency.exponentialRampToValueAtTime(48, t0 + 0.32);
       og.gain.setValueAtTime(0.32, t0);
       og.gain.setTargetAtTime(0, t0, 0.11);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.4);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.4);
       var len = Math.floor(AC.sampleRate * 0.2), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
       for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       var s = AC.createBufferSource(); s.buffer = buf;
@@ -675,7 +686,7 @@ var SE = {
       var g = AC.createGain();
       g.gain.setValueAtTime(0.3, t0 + 0.01);
       g.gain.setTargetAtTime(0, t0 + 0.01, 0.08);
-      s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0 + 0.01); s.stop(t0 + 0.3);
+      s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(t0 + 0.01); s.stop(t0 + 0.3);
     } catch (e) {}
   },
   land: function (v) { // 青・大型の着地音「ズドン」（2026-12-06に landg_3s で決定：ゴジラの足音風。重低音サブ105→30Hz＋胴95Hz＋地響きノイズ。0.38秒で、最後は必ず無音までフェードアウト）
@@ -687,7 +698,7 @@ var SE = {
       mg.gain.setValueAtTime(1, t0);
       mg.gain.setValueAtTime(1, t0 + 0.17);
       mg.gain.linearRampToValueAtTime(0, t0 + 0.38);
-      mg.connect(AC.destination);
+      mg.connect(AC_OUT);
       function nzL(ts, dur, lp, vol, tau) {
         var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
         for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -719,7 +730,7 @@ var SE = {
     try {
       var a = new Audio(REGISTER_SE_URL);
       a.volume = 0.2; // 元音源はピーク0dBなので、他SEに合わせて抑える（2026-12-18に0.4から半分）
-      var pr = a.play();
+      routeHtmlAudio(a); var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
     } catch (e) {}
   },
@@ -731,7 +742,7 @@ var SE = {
     try {
       var a = new Audio(ZOMBIE_SE_URLS[Math.abs(voice | 0) % ZOMBIE_SE_URLS.length]);
       a.volume = Math.max(0, Math.min(1, 0.35 * (vol == null ? 1 : vol))); // 他SEと揃える
-      var pr = a.play();
+      routeHtmlAudio(a); var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
     } catch (e) {}
   },
@@ -749,19 +760,19 @@ var SE = {
         var curve = new Float32Array(17);
         for (var j = 0; j < curve.length; j++) curve[j] = vol * Math.pow(Math.sin(Math.PI * j / (curve.length - 1)), 1.1);
         g.gain.setValueCurveAtTime(curve, ts, dur);
-        s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur + 0.02);
+        s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts); s.stop(ts + dur + 0.02);
         var s2 = AC.createBufferSource(); s2.buffer = buf;
         var f2 = AC.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.value = 2500;
         var g2 = AC.createGain();
         g2.gain.setValueAtTime(vol * 0.5, ts);
         g2.gain.setTargetAtTime(0, ts, 0.008);
-        s2.connect(f2); f2.connect(g2); g2.connect(AC.destination); s2.start(ts); s2.stop(ts + 0.05);
+        s2.connect(f2); f2.connect(g2); g2.connect(AC_OUT); s2.start(ts); s2.stop(ts + 0.05);
         var o = AC.createOscillator(), og = AC.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(125, ts);
         var c2 = new Float32Array(17);
         for (var k = 0; k < c2.length; k++) c2[k] = vol * 0.4 * Math.pow(Math.sin(Math.PI * k / (c2.length - 1)), 1.1);
         og.gain.setValueCurveAtTime(c2, ts, dur);
-        o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + dur + 0.02);
+        o.connect(og); og.connect(AC_OUT); o.start(ts); o.stop(ts + dur + 0.02);
       }
       gabu(t0, 0.17, 0.17); gabu(t0 + 0.24, 0.14, 0.15); gabu(t0 + 0.42, 0.14, 0.15);
       var gs = t0 + 0.6, o2 = AC.createOscillator(), g3 = AC.createGain();
@@ -770,7 +781,7 @@ var SE = {
       var c3 = new Float32Array(17);
       for (var m2 = 0; m2 < c3.length; m2++) c3[m2] = 0.05 * Math.pow(Math.sin(Math.PI * m2 / (c3.length - 1)), 1.2);
       g3.gain.setValueCurveAtTime(c3, gs, 0.2);
-      o2.connect(g3); g3.connect(AC.destination); o2.start(gs); o2.stop(gs + 0.22);
+      o2.connect(g3); g3.connect(AC_OUT); o2.start(gs); o2.stop(gs + 0.22);
     } catch (e) {}
   },
   cookDone: function () { // 料理完成音：2026-12-01に「ククと同じに」で cookDoneKuku と同一化（旧「C6」シュー＋上昇2音は廃止）。委譲で常にクク版と一致させる
@@ -786,7 +797,7 @@ var SE = {
       o.frequency.linearRampToValueAtTime(55, t0 + 0.28);
       g.gain.setValueAtTime(0.11, t0);
       g.gain.setTargetAtTime(0, t0, 1 / 13); // 時定数＝1/減衰率 の指数減衰
-      o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.6);
+      o.connect(g); g.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.6);
     } catch (e) {}
     try { // 質感：ローパス400Hzのノイズ（減衰率22）
       var dur = 0.3, len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -796,7 +807,7 @@ var SE = {
       var ng = AC.createGain();
       ng.gain.setValueAtTime(0.26, t0); // 本体0.11の×2.4（レシピの比率どおり。フィルタ後の実効は質感程度）
       ng.gain.setTargetAtTime(0, t0, 1 / 22);
-      s.connect(f); f.connect(ng); ng.connect(AC.destination); s.start(t0); s.stop(t0 + dur + 0.02);
+      s.connect(f); f.connect(ng); ng.connect(AC_OUT); s.start(t0); s.stop(t0 + dur + 0.02);
     } catch (e) {}
   },
   craft: function () { // クラフト完成音（2026-12-01に案1「トントン＋キラッ」で決定）：木を打つノック2回（LP900Hzノイズ＋180Hzサイン、時定数0.02の指数減衰）→ 0.28秒後に2093Hzベル（倍音2.76倍×0.45・5.4倍×0.2、時定数0.09）
@@ -811,12 +822,12 @@ var SE = {
         var g = AC.createGain();
         g.gain.setValueAtTime(0.15, ts);
         g.gain.setTargetAtTime(0, ts, 0.02);
-        s.connect(f); f.connect(g); g.connect(AC.destination); s.start(ts); s.stop(ts + dur + 0.02);
+        s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts); s.stop(ts + dur + 0.02);
         var o = AC.createOscillator(), og = AC.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(180, ts);
         og.gain.setValueAtTime(0.1, ts);
         og.gain.setTargetAtTime(0, ts, 0.02);
-        o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + dur + 0.02);
+        o.connect(og); og.connect(AC_OUT); o.start(ts); o.stop(ts + dur + 0.02);
       }
       knock(t0); knock(t0 + 0.13);
       var bs = t0 + 0.28;
@@ -825,7 +836,7 @@ var SE = {
         o.type = 'sine'; o.frequency.setValueAtTime(2093 * hm[0], bs);
         og.gain.setValueAtTime(0.045 * hm[1], bs);
         og.gain.setTargetAtTime(0, bs, 0.09);
-        o.connect(og); og.connect(AC.destination); o.start(bs); o.stop(bs + 0.45);
+        o.connect(og); og.connect(AC_OUT); o.start(bs); o.stop(bs + 0.45);
       });
     } catch (e) {}
   },
@@ -840,7 +851,7 @@ var SE = {
           o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
           g.gain.setValueAtTime(0.032 * hm[1], ts);
           g.gain.setTargetAtTime(0, ts, tc); // 時定数＝1/decay の指数減衰
-          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + dur);
+          o.connect(g); g.connect(AC_OUT); o.start(ts); o.stop(ts + dur);
         });
       });
     } catch (e) {}
@@ -856,7 +867,7 @@ var SE = {
           o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
           g.gain.setValueAtTime(0.034 * hm[1], ts);
           g.gain.setTargetAtTime(0, ts, tc); // 時定数＝1/decay の指数減衰
-          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.8);
+          o.connect(g); g.connect(AC_OUT); o.start(ts); o.stop(ts + 0.8);
         });
       });
     } catch (e) {}
@@ -883,7 +894,7 @@ var SE = {
         o.type = 'sine'; o.frequency.setValueAtTime(2637 * hm[0], t0);
         g.gain.setValueAtTime(0.03 * hm[1], t0);
         g.gain.setTargetAtTime(0, t0, 1 / 6);
-        o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.55);
+        o.connect(g); g.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.55);
       });
     } catch (e) {}
   },
@@ -899,7 +910,7 @@ var SE = {
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(0.05 * hm[1], t0 + 0.3); // sin(πt) の山なりの前半
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.62); // 山なりの後半
-        o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.65);
+        o.connect(g); g.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.65);
       });
       [[1046, 0.35], [1318, 0.45]].forEach(function (nd) {
         var f = nd[0], ts = t0 + nd[1];
@@ -908,7 +919,7 @@ var SE = {
           o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
           g.gain.setValueAtTime(0.03 * hm[1], ts);
           g.gain.setTargetAtTime(0, ts, 0.25); // 減衰率4
-          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.9);
+          o.connect(g); g.connect(AC_OUT); o.start(ts); o.stop(ts + 0.9);
         });
       });
     } catch (e) {}
@@ -925,7 +936,7 @@ var SE = {
           o.type = 'sine'; o.frequency.setValueAtTime(f * hm[0], ts);
           g.gain.setValueAtTime(0.032 * hm[1], ts);
           g.gain.setTargetAtTime(0, ts, tc);
-          o.connect(g); g.connect(AC.destination); o.start(ts); o.stop(ts + 0.7);
+          o.connect(g); g.connect(AC_OUT); o.start(ts); o.stop(ts + 0.7);
         });
       });
     } catch (e) {}
@@ -940,7 +951,7 @@ var SE = {
         var curve = new Float32Array(17);
         for (var j = 0; j < curve.length; j++) curve[j] = nd[4] * Math.sin(Math.PI * j / (curve.length - 1));
         g.gain.setValueCurveAtTime(curve, ts, dur);
-        g.connect(AC.destination);
+        g.connect(AC_OUT);
         [[1, 1], [2, 0.25]].forEach(function (hm) {
           var o = AC.createOscillator(), og = AC.createGain();
           o.type = 'sine';
@@ -968,7 +979,7 @@ var SE = {
         [-2, 2].forEach(function (det) {
           var g = AC.createGain();
           g.gain.setValueCurveAtTime(curve, t0, DUR);
-          g.connect(AC.destination);
+          g.connect(AC_OUT);
           [[1, 1], [2, 0.3]].forEach(function (hm) {
             var o = AC.createOscillator(), og = AC.createGain();
             o.type = 'sine'; o.frequency.setValueAtTime((f + det) * hm[0], t0);
@@ -990,7 +1001,7 @@ var SE = {
       var curve = new Float32Array(33);
       for (var j = 0; j < curve.length; j++) { var k = j / (curve.length - 1); curve[j] = 0.42 * Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.06)), 1.1) * Math.exp(-4.5 * k * 0.14); }
       og.gain.setValueCurveAtTime(curve, t0, 0.14);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.16);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.16);
     } catch (e) {}
     try { // 着水のチッ（ハイパス2600Hzノイズ・急減衰）
       var len = Math.floor(AC.sampleRate * 0.05), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -998,7 +1009,7 @@ var SE = {
       var s = AC.createBufferSource(); s.buffer = buf;
       var f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2600;
       var g = AC.createGain(); g.gain.value = 0.055;
-      s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
+      s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(t0);
     } catch (e) {}
   },
   sizzle: function (volMul) { // 料理中の音「シュー」（2026-12-02に完成音から分離）：ハイパス3000Hzノイズ、sin(πt)^0.7 エンベロープ、1.4秒。料理が始まった時に鳴らす。volMul＝音量倍率（クク用に0.5を指定できる）
@@ -1013,7 +1024,7 @@ var SE = {
       var curve = new Float32Array(33);
       for (var j = 0; j < curve.length; j++) curve[j] = 0.05 * (volMul || 1) * Math.pow(Math.sin(Math.PI * j / (curve.length - 1)), 0.7);
       g.gain.setValueCurveAtTime(curve, t0, dur);
-      s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0); s.stop(t0 + dur + 0.02);
+      s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(t0); s.stop(t0 + dur + 0.02);
     } catch (e) {}
   },
   cookDoneKuku: function (volMul) { // 料理の完成音「チリン」（2026-12-02に料理中のシューと分離）：2637Hzベル1音（倍音2.76倍×0.45・5.4倍×0.2、減衰率7）。クク・プレイヤー共通（cookDone が委譲）。volMul＝音量倍率（ククは0.5）
@@ -1026,7 +1037,7 @@ var SE = {
         o.type = 'sine'; o.frequency.setValueAtTime(2637 * hm[0], ts);
         og.gain.setValueAtTime(0.010 * (volMul || 1) * hm[1], ts);
         og.gain.setTargetAtTime(0, ts, 1 / 7); // 時定数＝1/減衰率 の指数減衰
-        o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.55);
+        o.connect(og); og.connect(AC_OUT); o.start(ts); o.stop(ts + 0.55);
       });
     } catch (e) {}
   },
@@ -1041,7 +1052,7 @@ var SE = {
           o.type = 'sine'; o.frequency.setValueAtTime(fq * hm[0], ts);
           og.gain.setValueAtTime(gv * hm[1], ts);
           og.gain.setTargetAtTime(0, ts, 1 / 26); // 時定数＝1/減衰率 の指数減衰
-          o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.25);
+          o.connect(og); og.connect(AC_OUT); o.start(ts); o.stop(ts + 0.25);
         });
         // アタックの微ノイズ（減衰率160ですぐ消える）
         var len = Math.floor(AC.sampleRate * 0.05), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -1051,7 +1062,7 @@ var SE = {
         var ng = AC.createGain();
         ng.gain.setValueAtTime(gv * 0.35, ts);
         ng.gain.setTargetAtTime(0, ts, 1 / 160);
-        s.connect(fl); fl.connect(ng); ng.connect(AC.destination); s.start(ts); s.stop(ts + 0.06);
+        s.connect(fl); fl.connect(ng); ng.connect(AC_OUT); s.start(ts); s.stop(ts + 0.06);
       });
     } catch (e) {}
   },
@@ -1069,7 +1080,7 @@ var SE = {
       var s = AC.createBufferSource(); s.buffer = buf;
       var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
       var g = AC.createGain(); g.gain.value = 0.17 * (volMul || 1);
-      s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t0);
+      s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(t0);
     } catch (e) {}
     try { // 本体
       var o = AC.createOscillator(), og = AC.createGain();
@@ -1078,7 +1089,7 @@ var SE = {
       o.frequency.exponentialRampToValueAtTime(95, t0 + 0.24);
       og.gain.setValueAtTime(0.24 * (volMul || 1), t0);
       og.gain.setTargetAtTime(0, t0, 0.075);
-      o.connect(og); og.connect(AC.destination); o.start(t0); o.stop(t0 + 0.4);
+      o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.4);
     } catch (e) {}
     try { // 芯のノック（聞こえやすさ担当）
       var o2 = AC.createOscillator(), og2 = AC.createGain();
@@ -1087,7 +1098,7 @@ var SE = {
       o2.frequency.exponentialRampToValueAtTime(234, t0 + 0.1);
       og2.gain.setValueAtTime(0.12 * (volMul || 1), t0);
       og2.gain.setTargetAtTime(0, t0, 0.03);
-      o2.connect(og2); og2.connect(AC.destination); o2.start(t0); o2.stop(t0 + 0.2);
+      o2.connect(og2); og2.connect(AC_OUT); o2.start(t0); o2.stop(t0 + 0.2);
     } catch (e) {}
   },
   bow: function () { noiseBurst(0.05, 0.035, 2400); beep(840, 0.07, 'sine', 0.028, 300); },
@@ -1097,7 +1108,7 @@ var SE = {
     try {
       var a = new Audio(VOMIT_SE_URL);
       a.volume = 0.35; // 他SEと揃える（ゾンビの声と同じ）
-      var pr = a.play();
+      routeHtmlAudio(a); var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
     } catch (e) {}
   },
@@ -1114,7 +1125,7 @@ var SE = {
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(cf[2], t0 + 0.09); // 遅いアタックのスウェル
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22); // 急減衰
-        o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + 0.25);
+        o.connect(g); g.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.25);
       });
     } catch (e) {}
   },
@@ -1128,14 +1139,14 @@ var SE = {
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(0.05 - i * 0.007, t + 1.05);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-        o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.45);
+        o.connect(g); g.connect(AC_OUT); o.start(t); o.stop(t + 1.45);
       });
       [1568, 2093].forEach(function (f, i) {
         var t2 = t + 0.85 + i * 0.12, o = AC.createOscillator(), g = AC.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(f, t2);
         g.gain.setValueAtTime(0.032, t2);
         g.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.32);
-        o.connect(g); g.connect(AC.destination); o.start(t2); o.stop(t2 + 0.37);
+        o.connect(g); g.connect(AC_OUT); o.start(t2); o.stop(t2 + 0.37);
       });
     } catch (e) {}
   },
@@ -1155,7 +1166,7 @@ var SE = {
         o.type = 'sine'; o.frequency.setValueAtTime(2637 * hm[0], ts);
         og.gain.setValueAtTime(0.05 * hm[1], ts);
         og.gain.setTargetAtTime(0, ts, 0.12);
-        o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.55);
+        o.connect(og); og.connect(AC_OUT); o.start(ts); o.stop(ts + 0.55);
       });
     } catch (e) {}
   },
@@ -1177,7 +1188,7 @@ var SE = {
       gn.gain.linearRampToValueAtTime(0.16, t0 + 0.15);
       gn.gain.setValueAtTime(0.16, t0 + 0.7);
       gn.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-      srcB.connect(flt); flt.connect(gn); gn.connect(AC.destination);
+      srcB.connect(flt); flt.connect(gn); gn.connect(AC_OUT);
       srcB.start(t0); srcB.stop(t0 + dur);
       for (var p = 0; p < 5; p++) {
         var pt = t0 + 0.1 + Math.random() * 0.95;
@@ -1185,7 +1196,7 @@ var SE = {
         for (var j = 0; j < 900; j++) { var pw = Math.random() * 2 - 1; pl2 += cf * (pw - pl2); pc[j] = pl2 * Math.exp(-j / 260) * 1.4; }
         var ps = AC.createBufferSource(); ps.buffer = pb;
         var pg = AC.createGain(); pg.gain.value = 0.05 + Math.random() * 0.05;
-        ps.connect(pg); pg.connect(AC.destination); ps.start(pt);
+        ps.connect(pg); pg.connect(AC_OUT); ps.start(pt);
       }
     } catch (e) {}
   },
@@ -1199,7 +1210,7 @@ var SE = {
       o.type = 'sine'; o.frequency.setValueAtTime(3900, ts);
       og.gain.setValueAtTime(0.055 * (v == null ? 1 : v), ts);
       og.gain.setTargetAtTime(0, ts, 0.07);
-      o.connect(og); og.connect(AC.destination); o.start(ts); o.stop(ts + 0.4);
+      o.connect(og); og.connect(AC_OUT); o.start(ts); o.stop(ts + 0.4);
     } catch (e) {}
   },
   lowHp: function () { // 低HP警告：1175Hzの短いビープ3連（ピピピッ）。updateLowWarn から約2.2秒間隔で呼ばれる
@@ -3495,62 +3506,26 @@ function placeTileFree(tx, ty, forTrap) {
   return true;
 }
 /* 柵・トラバサミ・篝火（巌窟2は全部1秒）の配置作業：近くにいる間だけ進み、離れる・気絶で中断。update／guestUpdate 両方から呼ばれる */
-/* 置いた直後3秒以内の🖐️回収（2026-12-25決定、1・2共通）：回収作業は1秒 */
-var recentPlaced = [], recoverWork = null;
-function recordRecentPlaced(key, tx, ty) { recentPlaced.push({ key: key, tx: tx, ty: ty, until: Date.now() + 3000 }); }
-function removePlacedObject(key, tx, ty) {
-  if (key === 'torch') { var i = torches.findIndex(function (t) { return t.tx === tx && t.ty === ty; }); if (i >= 0) { torches.splice(i, 1); return true; } return false; }
-  if (key === 'trap') { var tr = trapAt(tx, ty); if (tr && !tr.sprung) { removeTrap(tr); return true; } return false; }
-  if (key.indexOf('fence') === 0) { var f = fenceAt(tx, ty); if (f) { removeFence(f); return true; } return false; }
-  if (key.indexOf('seed') === 0 && typeof cactusAt === 'function') { var c = cactusAt(tx, ty); if (c) { removeCactus(c); return true; } return false; }
-  return false;
-}
-function tryStartRecover() {
-  var now = Date.now();
-  recentPlaced = recentPlaced.filter(function (r) { return r.until > now; });
-  for (var i = recentPlaced.length - 1; i >= 0; i--) {
-    var r = recentPlaced[i], cx = r.tx * T + T / 2, cy = r.ty * T + T / 2;
-    if (dist2(player.x, player.y, cx, cy) < 72 * 72) {
-      if (r.key === 'trap') { var tr = trapAt(r.tx, r.ty); if (!tr || tr.sprung) continue; }
-      recentPlaced.splice(i, 1);
-      if (removePlacedObject(r.key, r.tx, r.ty)) {
-        addInv(r.key, 1);
-        if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'recoverPlaced', key: r.key, tx: r.tx, ty: r.ty });
-        SE.craft(); refreshHotbar();
-      }
-      return true;
-    }
-  }
-  return false;
-}
-function tickRecoverWork(dt) {
-  if (!recoverWork) return;
-  var rw = recoverWork, cx = rw.tx * T + T / 2, cy = rw.ty * T + T / 2;
-  if (!player || player.down || player.sleepT > 0 || dist2(player.x, player.y, cx, cy) > 90 * 90) { recoverWork = null; return; }
-  rw.t += dt;
-  if (rw.t >= 1) {
-    recoverWork = null;
-    if (removePlacedObject(rw.key, rw.tx, rw.ty)) {
-      addInv(rw.key, 1);
-      if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'recoverPlaced', key: rw.key, tx: rw.tx, ty: rw.ty });
-      SE.craft(); refreshHotbar();
-    }
-  }
+/* 設置後3秒以内の🖐️即時回収は廃止（2026-12-26、1・2共通）。
+   設置中は離れる・🖐️・攻撃・被弾・気絶・睡眠でキャンセル。アイテムは設置完了時だけ消費するので、
+   キャンセル時は消費なしで手元に残る */
+function cancelPlaceWork() {
+  if (!placeWork) return false;
+  placeWork = null; toast('配置を中断した'); return true;
 }
 function tickPlaceWork(dt) {
-  tickRecoverWork(dt);
   if (!placeWork) return;
   var pw = placeWork;
   var cx = pw.tx * T + T / 2, cy = pw.ty * T + T / 2;
   if (!player || player.down || player.sleepT > 0 || dist2(player.x, player.y, cx, cy) > 90 * 90) {
-    placeWork = null; toast('配置を中断した'); return;
+    cancelPlaceWork(); return;
   }
   pw.t += dt;
   if (pw.t >= placeWorkTime(pw)) {
     placeWork = null;
     if ((inv[pw.key] || 0) <= 0) return;
     if (!(pw.key.indexOf('seed') === 0 ? cactusTileOk(pw.tx, pw.ty) : placeTileFree(pw.tx, pw.ty, pw.key === 'trap'))) { toast('ここには置けない'); return; }
-    addInv(pw.key, -1); recordRecentPlaced(pw.key, pw.tx, pw.ty);
+    addInv(pw.key, -1); // 消費は設置完了時だけ（キャンセル時は手元に残る）
     if (pw.key.indexOf('seed') === 0) {
       addCactus(pw.tx, pw.ty, CACTUS_SEED_KIND[pw.key]);
       if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'cactus', tx: pw.tx, ty: pw.ty, kind: CACTUS_SEED_KIND[pw.key] });
@@ -3674,6 +3649,7 @@ function doHandAction() {
   if (guestHostGoneInput()) return;
   if (!player || player.down || player.sleepT > 0 || state !== 'play') return;
   initAudio();
+  if (cancelPlaceWork()) return; // 設置中の🖐️はキャンセル（アイテム消費なし）
   if (panelType) { closePanel(); return; }
   var downRemote = netNearestDownRemote(58);
   if (downRemote) { NET.revivingTarget = downRemote.uid; toast('🖐️ ' + downRemote.name + ' 復活中', 2800); return; }
@@ -3711,7 +3687,6 @@ function doHandAction() {
     toast('🖐️ ' + sleepMate.name + ' を起こし中', 2400);
     return;
   }
-  if (tryStartRecover()) return; // 置いた直後3秒以内の回収
   // 🖐️専用施設のメニュー（近くでは施設が優先）
   var fac = nearHandFacility(62);
   if (fac) { openPanel(fac.type); return; }
@@ -4025,7 +4000,7 @@ function doAction(forceKey) {
   doSwingOnly();
 }
 function doSwingOnly() {
-  recentPlaced = []; // 攻撃したら回収タイム終了
+  cancelPlaceWork(); // 攻撃したら設置を中断（アイテム消費なし）
   initAudio();
   // 振る（攻撃 or 採掘）
   if (player.swingCd > 0) return;
@@ -4171,8 +4146,8 @@ function damageSlime(s, dmg, dir, volMul, by) {
     s.dead = true; killCount++;
     burst(s.x, s.y, scol.burst, 30, 300); // 撃破時も粒子多め
     if (s.kind === 'goblin') {
-      // ゴブリンは消滅せず、60秒後に番人の位置で復活する（ドロップはゼリー×2＋キノコ1〜2個＋肉1個。幸せメダルは落とさない。2026-12-17 ユーザー指定）
-      s.respawnT = GOBLIN_RESPAWN;
+      // ゲロゾンビは消滅せず、120〜210秒のランダム後に番人の位置で全回復して復活する（ドロップはゼリー×2＋キノコ1〜2個＋肉1個。幸せメダルは落とさない。復活時間は2026-12-26ユーザー指定）
+      s.respawnT = rnd(GOBLIN_RESPAWN_MIN, GOBLIN_RESPAWN_MAX);
       if (g2DropRoll(1)) spawnDrop(s.x, s.y, 'jelly', 2);
       if (g2DropRoll(1)) spawnDrop(s.x, s.y, rollMushroom(), irnd(1, 2));
       if (g2DropRoll(1)) spawnDrop(s.x, s.y, 'meat', 1); // 肉は1個固定（2026-12-10 ユーザー指定）。夜は各ドロップ判定が通常の15%（2026-12-20）
@@ -4631,12 +4606,13 @@ function slimeStuckRescue(s) {
    巌窟2: 弓矢の代わりにゲロ玉を吐く。仕様は弓矢とまったく同じ。
    射程内では立ち止まって吐き、近づかれると後退して距離を取る（キッティング）。
    ゲロ玉は壁を越えて直進する（物陰では防げない）。発射時点のターゲット位置への直射で追尾しない。
-   施設は狙わない。気絶中のキャラは狙わない。倒されても60秒で復活する。 */
+   施設は狙わない。気絶中のキャラは狙わない。倒されても120〜210秒のランダムで、番人の位置に全回復して復活する。 */
 var GOBLIN_RANGE = 240;      // 射程(px)
 var GOBLIN_KEEP = 120;       // これより近づかれたら後退する距離(px)
 var GOBLIN_SIGHT = 520;      // 索敵範囲(px)。これより遠い相手は追わない
 var GOBLIN_LEASH = 480;      // 番人の位置からこれ以上離れたら帰還する(px)
-var GOBLIN_RESPAWN = 60;     // 復活までの秒数
+var GOBLIN_RESPAWN_MIN = 120; // ゲロゾンビ復活までの秒数（最小。倒すたび120〜210秒でランダム。2026-12-26ユーザー指定）
+var GOBLIN_RESPAWN_MAX = 210; // ゲロゾンビ復活までの秒数（最大）
 var GOBLIN_SHOOT_CD = 1.6;   // 発射間隔(秒)
 var GOBLIN_ARROW_DMG = 8;   // 矢のダメージ（バランス調整で半分に）
 var GOBLIN_ARROW_SPD = 250;  // 矢の速度(px/秒)
@@ -5121,7 +5097,7 @@ function drawSlowFx(x, y) {
 }
 function hurtPlayer(dmg, slow) {
   if (player.ifr > 0 || player.down) return;
-  recentPlaced = []; // 攻撃を受けたら回収タイム終了
+  cancelPlaceWork(); // 被弾したら設置を中断（アイテム消費なし）
   player.hp -= dmg; player.ifr = 0.7; player.hurtT = 0.25; shake = Math.max(shake, 5);
   if (slow) { player.slowT = 3; burst(player.x, player.y - 10, '#a86fe0', 10, 70); } // 毒ゾンビ・ゲロ攻撃：3秒間、速さ半分（重ね掛けは時間リセット）
   SE.hurt();
@@ -6213,7 +6189,7 @@ function update(dt) {
     var s = slimes[si];
     if (s.dead) {
       if (s.kind === 'goblin') {
-        // ゴブリンは消滅しない：60秒で番人の位置（home）に復活する
+        // ゲロゾンビは消滅しない：120〜210秒のランダムで番人の位置（home）に全回復して復活する
         s.respawnT -= dt;
         if (s.respawnT <= 0) {
           s.dead = false; s.hp = s.maxhp; // ゲロゾンビは元々いる番人なので夜に復活してもHP3倍にしない（2026-12-20ユーザー指定。3倍は夜の波だけ）
@@ -6498,18 +6474,7 @@ function update(dt) {
     if (s.x < 0 || s.y < 0 || s.x > MW * T || s.y > MH * T) slimes.splice(si, 1);
   }
 
-  // モンスター同士の重なり防止（飛行・跳躍中は除く。弱い押し合い）
-  for (var szi = 0; szi < slimes.length; szi++) {
-    var sa = slimes[szi]; if (sa.dead || sa.jump) continue;
-    for (var szj = szi + 1; szj < slimes.length; szj++) {
-      var sb = slimes[szj]; if (sb.dead || sb.jump || (!!sa.fly !== !!sb.fly)) continue; // 飛行系同士だけ重ならない
-      var sdx = sb.x - sa.x, sdy = sb.y - sa.y, smin = (sa.r + sb.r) * 0.85, sd2 = sdx * sdx + sdy * sdy;
-      if (sd2 >= smin * smin || sd2 === 0) continue;
-      var sd = Math.sqrt(sd2), push = Math.min((smin - sd) / 2, 2.5), ux = sdx / sd, uy = sdy / sd;
-      if (!sa.trapT && !isSolidTile(Math.floor((sa.x - ux * push) / T), Math.floor((sa.y - uy * push) / T))) { sa.x -= ux * push; sa.y -= uy * push; }
-      if (!sb.trapT && !isSolidTile(Math.floor((sb.x + ux * push) / T), Math.floor((sb.y + uy * push) / T))) { sb.x += ux * push; sb.y += uy * push; }
-    }
-  }
+  // モンスター同士は重なりあり（2026-12-26 ユーザー決定で分離を解除。コウモリ／カラス同士も含む）
 
   /* --- 飛び道具（味方の矢・ゴブリンのゲロ玉） --- */
   updateArrows(dt);
@@ -8841,21 +8806,6 @@ function render() {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(pwX - 20, pwY - 40, 40, 7);
     ctx.fillStyle = '#ffd94d'; ctx.fillRect(pwX - 19, pwY - 39, 38 * clamp(placeWork.t / placeWorkTime(placeWork), 0, 1), 5);
   }
-  // 置いた直後の回収ヒント（3秒間だけ🖐️の吹き出し）
-  if (typeof recentPlaced !== 'undefined') {
-    var rpNow = Date.now();
-    for (var rpi = 0; rpi < recentPlaced.length; rpi++) {
-      var rp = recentPlaced[rpi]; if (rp.until <= rpNow) continue;
-      var rpX = rp.tx * T + T / 2 - ox, rpY = rp.ty * T - oy - 8 + Math.sin(rpNow / 180) * 2;
-      ctx.save();
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.beginPath(); ctx.arc(rpX, rpY, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(rpX - 2, rpY + 6); ctx.lineTo(rpX + 2, rpY + 6); ctx.lineTo(rpX, rpY + 9); ctx.closePath(); ctx.fill();
-      ctx.font = '8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('🖐️', rpX, rpY + 0.5);
-      ctx.restore();
-    }
-  }
   // 野生キノコ（新しいイラストで描く。色は生えた時点で決まっていて見た目で分かる）
   shrooms.forEach(function (s) {
     if (s.taken) return;
@@ -11046,10 +10996,6 @@ function netProcessReq(q) {
     case 'torch': {
       var txi = q.tx | 0, tyi = q.ty | 0;
       if (grid[tyi * MW + txi] === 0 && !torches.some(function (t) { return t.tx === txi && t.ty === tyi; })) torches.push({ tx: txi, ty: tyi, x: txi * T + T / 2, y: tyi * T + T / 2, hp: 3 });
-      break;
-    }
-    case 'recoverPlaced': {
-      if (ITEMS[q.key]) removePlacedObject(q.key, q.tx | 0, q.ty | 0);
       break;
     }
     case 'fence': {
