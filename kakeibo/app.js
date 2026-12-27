@@ -1,7 +1,16 @@
 'use strict';
-/* サボらん家計簿 プロトタイプ
-   データは localStorage のみ（共有接続は次段階）。
-   プリセットは各自別・記録だけ共有、という仕様メモの推奨デフォルトを採用。 */
+/* サボらんシェア家計簿
+   記録は Supabase（タイマーとは別プロジェクト）で世帯共有。
+   名前だけで開始（匿名サインイン）、招待リンクで参加。人数上限なし。
+   カテゴリ・プリセット・トークンは各自の端末保存。 */
+const SUPABASE_URL = 'https://jkwxyzhjbehvtaugzmaj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_P6I_Ez8NhomaJJkxoJ9Dgg_FbJwbGpV';
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let myUserId = null;
+let household = null; // { id, inviteCode }
+let members = []; // [{ userId, name, isMe }]
+const memberNames = () => members.length ? members.map((m) => m.name) : [settings.myName];
+const memberByName = (name) => members.find((m) => m.name === name) || null;
 
 const $ = (id) => document.getElementById(id);
 const yen = (n) => '¥' + Math.abs(n).toLocaleString('ja-JP');
@@ -143,10 +152,7 @@ function sampleEntries() {
     category: r[3], who: r[4], memo: r[5], createdBy: r[4], sample: true,
   }));
 }
-if (!entries) {
-  entries = sampleEntries();
-  saveEntries();
-}
+if (!entries) entries = [];
 
 /* ---------- 日付 ---------- */
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -289,7 +295,7 @@ $('cal-next').addEventListener('click', () => {
 function renderHistory() {
   const filters = $('history-filters');
   filters.innerHTML = '';
-  for (const name of ['全員', settings.myName, settings.partnerName]) {
+  for (const name of ['全員', ...memberNames()]) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'chip' + (historyFilter === name ? ' active' : '');
@@ -383,23 +389,20 @@ function renderStats() {
 
   // 払った割合（表示月の支出）
   $('stats-share-title').textContent = '払った割合（' + (viewMonth + 1) + '月）';
-  let mine = 0, partners = 0;
+  const byWho = {};
   for (const e of list) {
     if (e.type !== 'out') continue;
-    if (e.who === settings.myName) mine += e.amount; else partners += e.amount;
+    byWho[e.who] = (byWho[e.who] || 0) + e.amount;
   }
-  const shareTotal = mine + partners;
-  const myPct = shareTotal ? Math.round(mine / shareTotal * 100) : 0;
+  const shareRows = Object.keys(byWho).sort((a, b) => byWho[b] - byWho[a]);
+  const shareTotal = shareRows.reduce((sum, n) => sum + byWho[n], 0);
+  const shareColors = ['var(--theme)', '#90caf9', '#a5d6a7', '#ffcc80', '#ce93d8', '#80cbc4'];
   $('stats-share').innerHTML = shareTotal
-    ? '<div class="share-track"><div class="share-me" style="width:' + myPct + '%"></div>' +
-      '<div class="share-partner" style="width:' + (100 - myPct) + '%"></div></div>' +
-      '<div class="share-labels"><span></span><span></span></div>'
+    ? '<div class="share-track">' + shareRows.map((n, i) =>
+        '<div style="width:' + (byWho[n] / shareTotal * 100) + '%;background:' + shareColors[i % shareColors.length] + '"></div>').join('') +
+      '</div><div class="share-labels">' + shareRows.map((n) =>
+        '<span>' + escapeHtml(n) + ' ' + Math.round(byWho[n] / shareTotal * 100) + '%</span>').join('') + '</div>'
     : '<div class="empty-note">この月の支出はないよ</div>';
-  if (shareTotal) {
-    const labels = $('stats-share').querySelectorAll('.share-labels span');
-    labels[0].textContent = settings.myName + ' ' + myPct + '%';
-    labels[1].textContent = settings.partnerName + ' ' + (100 - myPct) + '%';
-  }
 
   renderRhythm();
 }
@@ -468,10 +471,14 @@ function renderRhythm() {
 function renderRegister() {
   const list = $('pair-list');
   list.innerHTML = '';
-  const people = [
-    { name: settings.myName, sub: '自分（名前だけで開始・アカウント不要）', cls: 'me', icon: '🌵' },
-    { name: settings.partnerName, sub: 'パートナー（招待リンクで参加）', cls: 'partner', icon: '🌸' },
-  ];
+  const people = members.length
+    ? members.map((m) => ({
+        name: m.name,
+        sub: m.isMe ? '自分' : 'メンバー',
+        cls: m.isMe ? 'me' : 'partner',
+        icon: m.isMe ? '🌵' : '🌸',
+      }))
+    : [{ name: settings.myName, sub: '自分', cls: 'me', icon: '🌵' }];
   for (const p of people) {
     const row = document.createElement('div');
     row.className = 'pair-row';
@@ -483,7 +490,7 @@ function renderRegister() {
   }
 }
 $('btn-invite-link').addEventListener('click', async () => {
-  const url = location.origin + location.pathname + '?invite=PROTO1';
+  const url = location.origin + location.pathname + '?invite=' + (household ? household.inviteCode : '');
   try {
     if (navigator.share) { await navigator.share({ title: 'サボらん家計簿', text: '一緒に家計簿つけよう', url }); return; }
     throw new Error('no share');
@@ -495,7 +502,7 @@ $('btn-invite-link').addEventListener('click', async () => {
 $('btn-invite-code').addEventListener('click', () => {
   const code = $('invite-code');
   const showing = !code.classList.contains('hidden');
-  code.textContent = 'PROTO1';
+  code.textContent = household ? household.inviteCode : '';
   code.classList.toggle('hidden', showing);
   $('btn-invite-code').textContent = showing ? '招待コードを表示' : '招待コードを隠す';
 });
@@ -613,7 +620,7 @@ function renderSheet() {
   // 払った人／受け取った人（初期値は自分）
   const who = $('who-chips');
   who.innerHTML = '';
-  for (const name of [settings.myName, settings.partnerName]) {
+  for (const name of memberNames()) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'chip' + (sheetState.who === name ? ' active' : '');
@@ -656,33 +663,40 @@ $('btn-save').addEventListener('click', async () => {
     if (!ok) return;
   }
   const memo = $('memo-input').value.trim();
+  const payer = memberByName(sheetState.who);
+  const row = {
+    household_id: household.id,
+    entry_date: sheetState.date,
+    type: sheetState.type,
+    amount,
+    category: sheetState.category,
+    payer_id: payer ? payer.userId : myUserId,
+    payer_name: sheetState.who,
+    memo,
+    updated_at: new Date().toISOString(),
+  };
+  let error = null;
   if (sheetState.id) {
-    const e = entries.find((x) => x.id === sheetState.id);
-    if (e) Object.assign(e, {
-      type: sheetState.type, amount, category: sheetState.category,
-      who: sheetState.who, memo, sample: false,
-    });
-    toast('直したよ');
+    ({ error } = await sb.from('entries').update(row).eq('id', sheetState.id));
   } else {
-    entries.push({
-      id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      date: sheetState.date, type: sheetState.type, amount,
-      category: sheetState.category, who: sheetState.who, memo,
-      createdBy: settings.myName,
-    });
-    toast('保存したよ');
+    row.created_by = myUserId;
+    row.created_by_name = settings.myName;
+    ({ error } = await sb.from('entries').insert(row));
   }
-  saveEntries();
+  if (error) { toast('保存できなかった。通信を確認してね'); return; }
+  toast(sheetState.id ? '直したよ' : '保存したよ');
   closeSheet();
+  await loadEntries();
   renderAll();
 });
 $('btn-delete').addEventListener('click', async () => {
   if (!sheetState || !sheetState.id) return;
   const ok = await confirmDialog('この記録を削除する？', '削除する');
   if (!ok) return;
-  entries = entries.filter((e) => e.id !== sheetState.id);
-  saveEntries();
+  const { error } = await sb.from('entries').delete().eq('id', sheetState.id);
+  if (error) { toast('削除できなかった。通信を確認してね'); return; }
   closeSheet();
+  await loadEntries();
   renderAll();
   toast('削除したよ');
 });
@@ -1128,7 +1142,7 @@ function applyTheme() {
   $('icon-moon').classList.toggle('hidden', settings.dark);
   $('icon-sun').classList.toggle('hidden', !settings.dark);
   $('btn-drawer-dark').textContent = settings.dark ? '☀️ ライトにする' : '🌙 ダークにする';
-  $('name-pill').textContent = settings.myName + ' & ' + settings.partnerName;
+  $('name-pill').textContent = memberNames().join(' & ');
   const dots = $('theme-dots');
   dots.innerHTML = '';
   THEME_COLORS.forEach((color, i) => {
@@ -1156,7 +1170,6 @@ $('btn-drawer-dark').addEventListener('click', toggleDark);
 function openDrawer() {
   renderTokens();
   $('setting-my-name').value = settings.myName;
-  $('setting-partner-name').value = settings.partnerName;
   $('drawer').classList.add('open');
   $('drawer').setAttribute('aria-hidden', 'false');
   $('drawer-backdrop').classList.remove('hidden');
@@ -1169,37 +1182,28 @@ function closeDrawer() {
 $('btn-settings').addEventListener('click', openDrawer);
 $('btn-drawer-close').addEventListener('click', closeDrawer);
 $('drawer-backdrop').addEventListener('click', closeDrawer);
-$('setting-my-name').addEventListener('change', (ev) => {
+$('setting-my-name').addEventListener('change', async (ev) => {
   const name = ev.target.value.trim();
   if (!name || name === settings.myName) { ev.target.value = settings.myName; return; }
-  for (const e of entries) {
-    if (e.who === settings.myName) e.who = name;
-    if (e.createdBy === settings.myName) e.createdBy = name;
-  }
   if (historyFilter === settings.myName) historyFilter = name;
   settings.myName = name;
-  saveSettings(); saveEntries(); applyTheme(); renderAll();
-});
-$('setting-partner-name').addEventListener('change', (ev) => {
-  const name = ev.target.value.trim();
-  if (!name || name === settings.partnerName) { ev.target.value = settings.partnerName; return; }
-  for (const e of entries) {
-    if (e.who === settings.partnerName) e.who = name;
-    if (e.createdBy === settings.partnerName) e.createdBy = name;
+  saveSettings();
+  if (sb && household) {
+    await sb.rpc('rename_me', { p_display_name: name });
+    await loadHousehold();
   }
-  if (historyFilter === settings.partnerName) historyFilter = name;
-  settings.partnerName = name;
-  saveSettings(); saveEntries(); applyTheme(); renderAll();
+  applyTheme(); renderAll();
 });
-$('btn-clear-sample').addEventListener('click', async () => {
-  const count = entries.filter((e) => e.sample).length;
-  if (!count) { toast('サンプルはもうないよ'); return; }
-  const ok = await confirmDialog('サンプルデータ' + count + '件を消す？\n自分の記録は残るよ。', '消す');
+$('btn-delete-account').addEventListener('click', async () => {
+  const ok = await confirmDialog('アカウントを削除する？\n自分の参加が消えます。最後の1人の場合は家計簿の記録も全部消えます。', '削除する');
   if (!ok) return;
-  entries = entries.filter((e) => !e.sample);
-  saveEntries();
-  renderAll();
-  toast('サンプルを消したよ');
+  const ok2 = await confirmDialog('本当に削除する？\nこの操作は戻せません。', '本当に削除する');
+  if (!ok2) return;
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) { toast('削除できなかった。通信を確認してね'); return; }
+  await sb.auth.signOut();
+  localStorage.removeItem('kakeibo-entries');
+  location.reload();
 });
 
 /* ---------- タブ ---------- */
@@ -1222,8 +1226,104 @@ for (const tab of document.querySelectorAll('.tab')) {
   });
 }
 
+/* ---------- 共有（Supabase） ---------- */
+async function loadHousehold() {
+  const { data, error } = await sb.rpc('my_household');
+  if (error || !data || !data.length) return false;
+  household = { id: data[0].household_id, inviteCode: data[0].invite_code };
+  members = data.map((r) => ({ userId: r.user_id, name: r.display_name, isMe: r.is_me }));
+  const me = members.find((m) => m.isMe);
+  if (me) { settings.myName = me.name; saveSettings(); }
+  return true;
+}
+async function loadEntries() {
+  if (!household) return;
+  const { data, error } = await sb.from('entries')
+    .select('*')
+    .eq('household_id', household.id)
+    .order('entry_date', { ascending: false })
+    .limit(2000);
+  if (error) return;
+  entries = data.map((r) => ({
+    id: r.id, date: r.entry_date, type: r.type, amount: r.amount,
+    category: r.category, who: r.payer_name || '', memo: r.memo || '',
+    createdBy: r.created_by_name || '',
+  }));
+  saveEntries();
+}
+function subscribeEntries() {
+  if (!household) return;
+  sb.channel('entries-' + household.id)
+    .on('postgres_changes',
+      { event: '*', schema: 'public', table: 'entries', filter: 'household_id=eq.' + household.id },
+      async () => { await loadEntries(); renderAll(); })
+    .subscribe();
+}
+async function enterApp() {
+  $('start-screen').classList.add('hidden');
+  await loadEntries();
+  subscribeEntries();
+  applyTheme();
+  renderAll();
+}
+async function startWithName(name) {
+  const { data: sessionData } = await sb.auth.getSession();
+  if (!sessionData.session) {
+    const { error } = await sb.auth.signInAnonymously();
+    if (error) throw error;
+  }
+  const { data: userData } = await sb.auth.getUser();
+  myUserId = userData.user.id;
+  const invite = new URLSearchParams(location.search).get('invite');
+  if (invite) {
+    const { error } = await sb.rpc('claim_household_invite',
+      { p_invite_code: invite, p_display_name: name });
+    if (error) throw error;
+    history.replaceState(null, '', location.pathname);
+  } else if (!(await loadHousehold())) {
+    const { error } = await sb.rpc('create_household', { p_display_name: name });
+    if (error) throw error;
+  }
+  if (!(await loadHousehold())) throw new Error('household not found');
+  settings.myName = name;
+  saveSettings();
+  await enterApp();
+}
+$('btn-start').addEventListener('click', async () => {
+  const name = $('start-name').value.trim();
+  if (!name) { toast('名前を入れてね'); return; }
+  $('btn-start').disabled = true;
+  try {
+    await startWithName(name);
+    if (tokens <= 0) showTokenZeroDialog();
+  } catch (e) {
+    toast('始められなかった。通信を確認してね');
+  } finally {
+    $('btn-start').disabled = false;
+  }
+});
+async function initShared() {
+  if (!sb) { $('start-screen').classList.remove('hidden'); return; }
+  const invite = new URLSearchParams(location.search).get('invite');
+  const { data: sessionData } = await sb.auth.getSession();
+  if (sessionData.session && !invite) {
+    const { data: userData } = await sb.auth.getUser();
+    myUserId = userData.user.id;
+    if (await loadHousehold()) {
+      await enterApp();
+      if (tokens <= 0) showTokenZeroDialog();
+      return;
+    }
+  }
+  if (invite) {
+    $('start-note').textContent = '招待された家計簿に参加します。名前を入れてね。';
+  }
+  if (settings.myName && settings.myName !== 'おぢ') $('start-name').value = settings.myName;
+  $('start-screen').classList.remove('hidden');
+}
+
 renderCatEditor();
 applyTheme();
 renderTokens();
 renderAll();
-if (tokens <= 0) showTokenZeroDialog(); // 0のまま開いたらすぐ出す
+initShared();
