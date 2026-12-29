@@ -235,13 +235,27 @@
 #titleScr .bigBtn{width:100%}
 .goldBtn{background:linear-gradient(#ffe066,#ffb62e);color:#4a2f00;box-shadow:0 3px 0 #b97e0e,0 6px 16px rgba(0,0,0,.4);font-size:18px;min-height:48px;margin-top:8px}
 .blueBtn{background:linear-gradient(#57b6e8,#2f7fc4);color:#fff;box-shadow:0 3px 0 #1c5b94}
+#titleScr .startRow{display:flex;gap:8px;align-items:stretch;margin-top:8px;width:100%}
+#titleScr .startRow #btnCreate{flex:1;min-width:0;margin-top:0}
+#titleScr .startRow #btnHelpTitle{flex:0 0 48px;width:48px;min-height:48px;font-size:20px;padding:8px 0}
 #titleScr .joinRow{margin-top:8px;width:100%}
 #titleScr .joinRow .bigBtn{width:auto;flex:1;min-height:48px;padding:8px 10px}
 #titleScr #inCode{min-width:0;padding:7px 10px;font-size:18px}
-.soloRow{display:flex;gap:8px;margin-top:8px;width:100%}
-#titleScr .soloRow .bigBtn{width:auto}
-#btnSolo{flex:1;min-height:44px;font-size:17px;padding:8px 10px}
-#btnHelpTitle{flex:0 0 54px;min-height:44px;font-size:20px;padding:8px 0}
+@media (orientation:portrait) and (max-height:720px){.logoImg{width:min(84vw,460px)}.titlePanel{padding:10px 12px 8px}#charGrid{gap:3px}}
+@media (orientation:landscape) and (max-height:560px){
+#titleScr{padding:4px 0 6px}
+.titleWrap{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;padding:0 12px}
+.logoImg{width:min(34vw,320px);margin:0}
+#titleScr .sub{display:none}
+.titlePanel{width:min(58vw,560px);margin-top:0;padding:8px 12px}
+#charGrid{grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:2px}
+.charCell{padding:2px 1px 1px}.charCell .cn{font-size:9px;margin-top:1px}
+#titleScr #inName{padding:5px 10px;font-size:16px}
+#titleScr .startRow,#titleScr .joinRow{margin-top:6px}
+.goldBtn,#titleScr .startRow #btnHelpTitle,#titleScr .joinRow .bigBtn{min-height:44px}
+#titleErr{min-height:12px;margin-top:2px}
+.titleLinks{flex-basis:100%;margin-top:0}
+}
 .titleLinks{margin-top:8px;font-size:11.5px;color:#9fb6d8;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .titleLinks a{color:#c9d8ea;text-decoration:underline}
 #titleScr .note{color:#c9d8ea;font-size:11.5px;line-height:1.55;margin-top:11px;text-align:center}
@@ -322,7 +336,6 @@
   vid.addEventListener('error',close);
   document.getElementById('introSkip').addEventListener('click',function(e){e.stopPropagation();close();});
   document.getElementById('introSound').addEventListener('click',function(e){e.stopPropagation();vid.muted=false;this.style.display='none';});
-  scr.addEventListener('click',close);
   var p=vid.play(); if(p&&p.catch)p.catch(function(){});
 })();
 </script>
@@ -333,10 +346,9 @@
     <div class="titlePanel">
       <div class="nameRow"><span style="color:#ffe9c9;font-weight:700">名前</span><input id="inName" maxlength="10" placeholder="名前を入力" autocomplete="off"></div>
       <div id="charGrid"></div>
-      <button class="bigBtn goldBtn" id="btnCreate">🏠 ルームを作る</button>
+      <div class="startRow"><button class="bigBtn goldBtn" id="btnCreate">▶ ゲームを始める</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
       <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
       <div id="titleErr"></div>
-      <div class="soloRow"><button class="bigBtn sub2" id="btnSolo">1人で練習</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
     </div>
     <div class="titleLinks"><a href="https://aralechan0523jp.github.io/sukiyaki-games/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://aralechan0523jp.github.io/sukiyaki-games/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
   </div>
@@ -1486,11 +1498,8 @@ function cheatOn() { return CHEAT; }
 /* メダル献上の累積ボーナス（そのラン中永続：階移動・メダルリスタートでも保持し、ゲームオーバーで地下1階からやり直す時にリセット）。
    オンラインではホストが保持し、world スナップショット（pb）で全員に同期する */
 var partyBonus = { hp: 0, hunger: 0, atk: 0, speed: 0 };
-/* 1人で練習だけのサービス（2026-12-22ユーザー指定。1・2共通）：プレイヤーのHP上限3倍・空腹上限2倍。
-   オンライン（ホスト／ゲスト）は従来通り。NET はオンライン層（netchunk.js）が定義するので typeof で守る */
-function soloPractice() { return typeof NET !== 'undefined' && NET.mode === 'solo'; }
-function pMaxHp() { return ((CHEAT ? 1000 : 100) + partyBonus.hp) * (soloPractice() ? 3 : 1); } // プレイヤーの最大HP（神モードで1000＋献上ボーナス、1人で練習は3倍）
-function pMaxHu() { return ((CHEAT ? 1000 : 100) + partyBonus.hunger) * (soloPractice() ? 2 : 1); } // プレイヤーの空腹最大（同上、1人で練習は2倍）
+function pMaxHp() { return (CHEAT ? 1000 : 100) + partyBonus.hp; } // プレイヤーの最大HP（神モードで1000＋献上ボーナス）
+function pMaxHu() { return (CHEAT ? 1000 : 100) + partyBonus.hunger; } // プレイヤーの空腹最大（同上）
 /* 仲間の最大HPを基礎値（通常100・ガド200・神モード1000）＋献上HPボーナスに合わせ直す（現在HPは増えない） */
 function refreshCompanionMaxHp() {
   companions.forEach(function (c) {
@@ -8745,6 +8754,75 @@ var GK_CODE_KEY = 'gkRoomCode';
 function rememberRoomCode(code) { try { if (code) localStorage.setItem(GK_CODE_KEY, code); } catch (e) {} }
 
 /* ---------------- ルーム作成／参加／ロビー ---------------- */
+/* ホスト権の原子claim（2026-12-29）: 続きから等を同時に押した2人が両方ホストにならないよう、
+   meta への transaction で「ホストになれる状態か」を最新値で判定して1人だけが lobby ホストになる。
+   負けた人はエラーにせず、そのままゲストとして待合に入る（進行中なら従来どおり閉鎖エラー）。 */
+var NET_GAME_ID = 'gankutsu';
+function netMyPlayerRecord() { return { name: myName, char: myCharIdx, x: CX * T + T / 2, y: (CY + 2) * T + T / 2, fx: 0, fy: 1, hp: 100, hu: 100, down: 0, downT: 0, reviveP: 0, tool: 'pick', tt: 0, pk: 1, swing: 0, lastSeen: Date.now() }; }
+function netPrewriteMyPlayer(code) { var r = netDb.ref('rooms/' + code + '/players/' + NET.uid); r.set(netMyPlayerRecord()); r.onDisconnect().remove(); }
+function netRemoveMyPlayer(code) { try { netDb.ref('rooms/' + code + '/players/' + NET.uid).remove(); } catch (e) {} }
+function netBeginEntering() { if (NET._entering) return false; NET._entering = true; return true; }
+function netCancelEntering(code, msg) { NET._entering = false; if (code) netRemoveMyPlayer(code); if (msg) titleError(msg); }
+function netSameMeta(a, b) { return !!(a && b && a.host === b.host && a.phase === b.phase && (a.hostBeat || 0) === (b.hostBeat || 0)); }
+function netCanClaimHost(cur, opt, now) {
+  if (opt.kind === 'create') return !cur;
+  if (!cur) return true;
+  if (cur.game !== NET_GAME_ID) return false;
+  if (cur.phase === 'saved') return true;
+  if (opt.kind === 'restore' && cur.phase === 'play') return !cur.hostBeat || now - cur.hostBeat > 90000;
+  if (cur.phase === 'lobby') return cur.hostBeat === 0 || netSameMeta(cur, opt.expected);
+  return false;
+}
+function netClaimMeta(opt, now) {
+  var m = { game: NET_GAME_ID, host: NET.uid, phase: 'lobby', seed: opt.seed, hostBeat: now, cheat: opt.cheat ? 1 : 0, restored: opt.restored ? 1 : 0, floor: opt.floor || 1 };
+  return m;
+}
+function netClaimHost(code, opt) {
+  var now = Date.now(), mine = netClaimMeta(opt, now);
+  return netDb.ref('rooms/' + code + '/meta').transaction(function (cur) {
+    if (cur && cur.game === NET_GAME_ID && cur.phase === 'lobby' && cur.host === NET.uid) return cur; // 自分が既にclaim済み（再試行）
+    if (!netCanClaimHost(cur, opt, now)) return; // abort＝別の人が先にホストになった
+    return mine;
+  }).then(function (res) {
+    var m = res.snapshot.val();
+    return { won: !!(res.committed && m && m.host === NET.uid && m.phase === 'lobby'), meta: m };
+  });
+}
+function netEnterGuestChecked(code, meta, createCollision) {
+  if (!meta || meta.game !== NET_GAME_ID) { netCancelEntering(code, meta ? 'そのコードは別のゲームのルームです' : (createCollision ? 'コードが重なった！もう一度「ゲームを始める」を押してね' : 'そのルームは閉鎖されています')); return; }
+  if (meta.phase !== 'lobby') { netCancelEntering(code, createCollision ? 'コードが重なった！もう一度「ゲームを始める」を押してね' : 'そのルームは閉鎖されています'); return; }
+  NET.restoreSave = null; NET.restoredRoom = false; NET.cheatRoom = false; NET.matesSel = null; NET.seed = meta.seed || NET.seed;
+  netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
+    var pv = ps.val() || {}, n = Object.keys(pv).length;
+    if (meta.host && !pv[meta.host]) n++; // claim直後でホストのplayer記録がまだ無い分も数える
+    if (n > 8) { netCancelEntering(code, 'そのルームは満員です（8人まで）'); return; }
+    enterRoom(code, false);
+  }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
+}
+function netClaimHostAndEnter(code, opt) {
+  netPrewriteMyPlayer(code); // 先に待合の人数へ入れておく（勝ったホストが1人開始して負けた人が置いていかれないため）
+  netClaimHost(code, opt).then(function (r) {
+    if (r.won) {
+      NET.seed = (r.meta && r.meta.seed) || opt.seed;
+      NET.cheatRoom = !!(r.meta ? r.meta.cheat : opt.cheat);
+      NET.restoredRoom = !!(r.meta ? r.meta.restored : opt.restored);
+      if (!NET.restoredRoom) NET.restoreSave = null;
+      enterRoom(code, true);
+      return;
+    }
+    netEnterGuestChecked(code, r.meta, opt.kind === 'create');
+  }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
+}
+function netEnterGuestIfLobby(code) {
+  netPrewriteMyPlayer(code);
+  netDb.ref('rooms/' + code + '/meta').transaction(function (cur) {
+    return (cur && cur.game === NET_GAME_ID && cur.phase === 'lobby') ? cur : undefined; // 開始（phase=play）と競合したら途中参加にしない
+  }).then(function (res) {
+    var m = res.snapshot.val();
+    if (res.committed && m && m.phase === 'lobby') { netEnterGuestChecked(code, m, false); return; }
+    netCancelEntering(code, m && m.game !== NET_GAME_ID ? 'そのコードは別のゲームのルームです' : 'そのルームは閉鎖されています');
+  }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
+}
 function enterRoom(code, asHost) {
   NET.code = code; NET.isHost = asHost; NET.mode = asHost ? 'host' : 'guest'; NET.started = false; NET.hostGone = false; NET.hostGoneSince = 0; NET.hostGoneQuit = false;
   rememberRoomCode(code); // 名前と同じくルームコードも端末に記憶する（作った人も参加した人も）
@@ -8752,7 +8830,7 @@ function enterRoom(code, asHost) {
   CHEAT = asHost ? !!NET.cheatRoom : false; // 神モードはホストが meta.cheat で宣言し、ゲストは meta 受信で追随する
   NET.roomRef = netDb.ref('rooms/' + code);
   NET.myRef = NET.roomRef.child('players/' + NET.uid);
-  NET.myRef.set({ name: myName, char: myCharIdx, x: CX * T + T / 2, y: (CY + 2) * T + T / 2, fx: 0, fy: 1, hp: 100, hu: 100, down: 0, downT: 0, reviveP: 0, tool: 'pick', tt: 0, pk: 1, swing: 0, lastSeen: Date.now() });
+  NET.myRef.set(netMyPlayerRecord());
   NET.myRef.onDisconnect().remove();
   if (asHost) {
     NET.roomRef.child('meta').set({ game: 'gankutsu', host: NET.uid, phase: 'lobby', seed: NET.seed, hostBeat: Date.now(), cheat: NET.cheatRoom ? 1 : 0, restored: NET.restoredRoom ? 1 : 0, floor: NET.restoreSave ? (NET.restoreSave.floor || 1) : 1 });
@@ -12395,13 +12473,6 @@ function netSpectateCam() {
 }
 
 /* ---------------- タイトル／ロビーのボタン ---------------- */
-document.getElementById('btnSolo').addEventListener('click', function () {
-  readProfileFromForm();
-  NET.mode = 'solo'; NET.isHost = false;
-  dungeonFloor = 1; ended = false; // 1人練習は地下1階から
-  startGame();
-  playStartCutscene(); // ゲームスタート演出（暗転＋「地下1階」＋ゲージ演出）
-});
 document.getElementById('btnCreate').addEventListener('click', function () { createRoomFlow(false); });
 /* ルーム作成の共通処理。cheat=true の時は神モード（チート）ルームとして作る（コード欄に「753」と入れて参加ボタン、から呼ばれる） */
 function createRoomFlow(cheat) {
@@ -12410,15 +12481,17 @@ function createRoomFlow(cheat) {
   if (!myName) { titleError('名前を入力してね'); return; }
   saveProfile();
   if (!fbInit()) { titleError('通信の初期化に失敗しました（ネット接続を確認してね）'); return; }
-  titleError(cheat ? '✨ 神モードのルームを作成中…' : 'ルームを作成中…');
+  if (!netBeginEntering()) return;
+  titleError(cheat ? '✨ 神モードで準備中…' : 'ゲームを準備中…');
   var code = String(Math.floor(1000 + Math.random() * 9000));
   netDb.ref('rooms/' + code).once('value').then(function (s) {
     var rv0 = s.val() || {};
-    if (rv0.meta || rv0.save) { titleError('コードが重なった！もう一度「ルームを作る」を押してね'); return; }
+    if (rv0.meta || rv0.save) { netCancelEntering(null, 'コードが重なった！もう一度「ゲームを始める」を押してね'); return; }
     NET.seed = Math.floor(Math.random() * 2000000000) + 1;
     NET.cheatRoom = !!cheat;
-    enterRoom(code, true);
-  }).catch(function () { titleError('通信エラー。もう一度試してね'); });
+    NET.restoreSave = null; NET.restoredRoom = false;
+    netClaimHostAndEnter(code, { kind: 'create', seed: NET.seed, cheat: !!cheat, restored: 0, floor: 1 });
+  }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
 }
 document.getElementById('btnJoin').addEventListener('click', function () {
   initAudio();
@@ -12429,11 +12502,12 @@ document.getElementById('btnJoin').addEventListener('click', function () {
   if (code === '753') { createRoomFlow(true); return; } // 神モード：コード「753」は参加ではなくチートルームの新規作成（ホストになる）
   if (!/^\d{4}$/.test(code)) { titleError('4桁のルームコードを入力してね'); return; }
   if (!fbInit()) { titleError('通信の初期化に失敗しました（ネット接続を確認してね）'); return; }
+  if (!netBeginEntering()) return;
   titleError('ルームを探しています…');
   netDb.ref('rooms/' + code).once('value').then(function (s) {
     var rv = s.val() || {};
     var m = rv.meta, sv = rv.save;
-    if (m && m.game !== 'gankutsu') { titleError('そのコードは別のゲームのルームです'); return; }
+    if (m && m.game !== 'gankutsu') { netCancelEntering(null, 'そのコードは別のゲームのルームです'); return; }
     // セーブがある部屋（中断済み or ホスト不在）→ 自分がホストになって続きから復元する
     if (sv && (!m || m.phase === 'saved' || (m.phase === 'play' && (!m.hostBeat || Date.now() - m.hostBeat > 90000)))) {
       NET.seed = sv.seed || 1;
@@ -12441,21 +12515,22 @@ document.getElementById('btnJoin').addEventListener('click', function () {
       NET.restoreSave = sv;
       NET.restoredRoom = true;
       if (sv.matesSel && sv.matesSel.length === 3) NET.matesSel = sv.matesSel.slice(); // お手伝い編成を引き継ぐ（開始時に変えることもできる）
-      enterRoom(code, true);
+      netClaimHostAndEnter(code, { kind: 'restore', expected: m, seed: NET.seed, cheat: NET.cheatRoom, restored: 1, floor: sv.floor || 1 });
       return;
     }
-    if (!m) { titleError('そのコードのルームは見つかりません'); return; }
+    if (!m) { netCancelEntering(null, 'そのコードのルームは見つかりません'); return; }
     if (m.phase === 'play' && m.hostBeat && Date.now() - m.hostBeat <= 90000) {
-      titleError('そのルームは閉鎖されています'); return; // 進行中ルームへの途中参加は禁止（既存エラー文言）
+      netCancelEntering(null, 'そのルームは閉鎖されています'); return; // 進行中ルームへの途中参加は禁止（既存エラー文言）
     }
     if (m.phase && m.phase !== 'lobby') {
       if (m.phase === 'saved' && !sv) { // セーブが無いのに phase='saved' だけ残った部屋：締め出さずホストとして引き継ぐ（シード・神モードは部屋のものを引き継ぐ）
         NET.seed = m.seed || NET.seed;
         NET.cheatRoom = !!m.cheat;
-        enterRoom(code, true);
+        NET.restoreSave = null; NET.restoredRoom = false;
+        netClaimHostAndEnter(code, { kind: 'takeover', expected: m, seed: NET.seed, cheat: NET.cheatRoom, restored: 0, floor: m.floor || 1 });
         return;
       }
-      titleError('そのルームは閉鎖されています'); return;
+      netCancelEntering(null, 'そのルームは閉鎖されています'); return;
     }
     // ロビー状態の部屋：ホストが本当にいるかを確認する（ホストがロビーから抜けた部屋は phase が 'lobby' のまま残り、セーブがあっても復元に入れず、入った人が「ホスト不在のロビー」で待ちぼうけになる事故があった）
     netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
@@ -12469,19 +12544,20 @@ document.getElementById('btnJoin').addEventListener('click', function () {
           NET.restoreSave = sv;
           NET.restoredRoom = true;
           if (sv.matesSel && sv.matesSel.length === 3) NET.matesSel = sv.matesSel.slice();
-          enterRoom(code, true);
+          netClaimHostAndEnter(code, { kind: 'restore', expected: m, seed: NET.seed, cheat: NET.cheatRoom, restored: 1, floor: sv.floor || 1 });
           return;
         }
         // セーブが無い部屋でも、ホスト不在のロビーは引き継いでホストになる（シードと神モードは部屋のものを引き継ぐ）
         NET.seed = m.seed || NET.seed;
         NET.cheatRoom = !!m.cheat;
-        enterRoom(code, true);
+        NET.restoreSave = null; NET.restoredRoom = false;
+        netClaimHostAndEnter(code, { kind: 'takeover', expected: m, seed: NET.seed, cheat: NET.cheatRoom, restored: 0, floor: m.floor || 1 });
         return;
       }
-      if (n >= 8) { titleError('そのルームは満員です（8人まで）'); return; }
-      enterRoom(code, false);
-    });
-  }).catch(function () { titleError('通信エラー。もう一度試してね'); });
+      if (n >= 8) { netCancelEntering(null, 'そのルームは満員です（8人まで）'); return; }
+      netEnterGuestIfLobby(code);
+    }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
+  }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
 });
 /* お手伝いダイアログの選択 [ガド,ラン,クク]（1=連れて行く）。NET.matesSel → meta.mates の順で解決する */
 function netMatesSel() {
