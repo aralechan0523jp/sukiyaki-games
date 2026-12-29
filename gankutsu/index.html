@@ -4113,6 +4113,20 @@ function updateGoblin(s, dt) {
     var sd = dist2(s.x, s.y, o.x, o.y);
     if (sd < 30 * 30 && sd > 0.01) { var sa = Math.atan2(s.y - o.y, s.x - o.x); tryMove(s, Math.cos(sa) * 42 * dt, Math.sin(sa) * 42 * dt); }
   });
+  // おびき寄せ壺（岩窟1のみ）：6マス以内の壺に寄る。ただし壺が持ち場から6マス以上離れている時は寄らず、
+  // 持ち場を大きく離れない。壺が消えたら通常の索敵・帰還に戻る（持続・触れたら5秒は不変）
+  var lure = null, lureD2 = 240 * 240;
+  lurePots.forEach(function (lp) {
+    var ld = dist2(s.x, s.y, lp.x, lp.y);
+    if (ld < lureD2 && dist2(s.homeX, s.homeY, lp.x, lp.y) < 240 * 240) { lure = lp; lureD2 = ld; }
+  });
+  if (lure && !(s.trapT > 0)) {
+    var ldx = lure.x - s.x, ldy = lure.y - s.y;
+    var ld2 = Math.sqrt(ldx * ldx + ldy * ldy) || 1;
+    s.faceX = ldx < 0 ? -1 : 1;
+    if (ld2 > 40) tryMove(s, ldx / ld2 * s.speed * dt, ldy / ld2 * s.speed * dt); // 壺のそば（触れた判定44px内）まで寄って集まる
+    return;
+  }
   var gt = goblinTarget(s);
   var homeD2 = dist2(s.x, s.y, s.homeX, s.homeY);
   if (!gt.t || gt.d2 > GOBLIN_SIGHT * GOBLIN_SIGHT || homeD2 > GOBLIN_LEASH * GOBLIN_LEASH) {
@@ -5564,14 +5578,16 @@ function update(dt) {
     companions.forEach(function (c) { if (c.down || c.out) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; } });
     facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; } });
     netRemoteEnts().forEach(function (e) { if (e.down) return; var rd2 = dist2(s.x, s.y, e.x, e.y); if (rd2 < td) { td = rd2; target = e; targetFac = null; } });
-    var targetLure = null;
-    lurePots.forEach(function (lp) { var ld = dist2(s.x, s.y, lp.x, lp.y); if (ld < 240 * 240) { target = lp; td = ld; targetFac = null; targetLure = lp; } });
+    var targetLure = null, lureNearD2 = 240 * 240;
+    lurePots.forEach(function (lp) { var ld = dist2(s.x, s.y, lp.x, lp.y); if (ld < lureNearD2) { target = lp; td = ld; targetFac = null; targetLure = lp; lureNearD2 = ld; } }); // 6マス内で一番近い壺
     var nearT = target, nearTd = td, nearFac = targetFac; // 標的切り替え判定用：この時点の「一番近い対象」
     // 完全執念（青・ミミック・大型のみ）：一度目をつけた対象（lockT）は、距離がどれだけ離れても諦めず追い続ける。
     // 諦めるのは対象が気絶／脱落（施設は破壊）した時だけで、その場合は通常の索敵に戻る
     if (s.trapT > 0) { /* トラバサミにかかっている：動けない・攻撃できない（残り時間は updateTraps が減らす） */ }
     else {
     var persistent = (s.kind === 'blue' || s.kind === 'mimic' || s.elite);
+    // 6マス内の壺は執念対象より優先：青・ミミック・大型も壺へ乗り換える。壺が消えたら下の有効判定でlockが外れ通常に戻る
+    if (persistent && targetLure) s.lockT = targetLure;
     if (persistent && s.lockT) {
       // リモートプレイヤーの対象は毎回作り直されるスナップショットなので、そのままだと座標が凍結して
       // 「いない場所を攻撃し続け、本人の現在位置にダメージが届く」バグになる。毎フレーム最新位置に差し替える
@@ -5588,10 +5604,11 @@ function update(dt) {
         else {
           target = s.lockT;
           targetFac = ltFac ? s.lockT : null;
+          targetLure = s.lockT.isLure ? s.lockT : null; // 壺を追っている間だけ壺扱い（大型AoEを壺単体に保つ）
           td = dist2(s.x, s.y, target.x, target.y);
           s.aggroT = 6; // 執念中はタイマーを切らさない
-          // 標的切り替え（青・大型のみ、2026-12-06）：2.5秒に1回、距離が半分以下の一番近い相手がいたら乗り換える
-          if (s.kind === 'blue' || s.elite) {
+          // 標的切り替え（青・大型のみ、2026-12-06）：2.5秒に1回、距離が半分以下の一番近い相手がいたら乗り換える。壺が消えるまでは乗り換えない
+          if ((s.kind === 'blue' || s.elite) && !s.lockT.isLure) {
             s.retargetT -= dt;
             if (s.retargetT <= 0) {
               s.retargetT = 2.5;
