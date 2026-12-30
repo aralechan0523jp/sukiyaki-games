@@ -418,12 +418,12 @@ var MW = 144, MH = 108;       // マップ広さ(タイル)
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
 /* 画質・FPS設定（2026-12-30。1・2共通、シークバーUIは netchunk の⚙️設定メニュー）。
-   画質：高／中／低／最低＝DPR上限2／1.5／1.25／1、光レイヤーも連動して粗く描いて引き伸ばす。
+   画質7段階：高／中／低／最低／0.75／0.5／0.25＝DPR上限2／1.5／1.25／1／0.75／0.5／0.25、光レイヤーも連動して粗く描いて引き伸ばす。保存値0〜3の意味は従来通り。
    FPS：60／45／30／20を画質とは別に選べる。既定は画質・高＋60fps。
    旧省電力オン（gk_powerSave='1'）は画質・中＋45fpsへ移行する（旧オフは高＋60fps）。
    ゲーム速度（dtは実時間）・オンライン同期・当たり判定・光の範囲（半径）・明るさは変えない。切り替えは即反映。 */
-var QUALITY_DPR_CAPS = [2, 1.5, 1.25, 1];
-var QUALITY_LIGHT_SCALES = [1, 0.5, 0.375, 0.25];
+var QUALITY_DPR_CAPS = [2, 1.5, 1.25, 1, 0.75, 0.5, 0.25];
+var QUALITY_LIGHT_SCALES = [1, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.0625];
 var FPS_CAPS = [60, 45, 30, 20];
 var QUALITY_LEVEL = 0, FPS_LEVEL = 0;
 try {
@@ -432,7 +432,7 @@ try {
   var _savedFps = localStorage.getItem('gk_fpsLevel');
   var _parsedQuality = _savedQuality === null ? _oldPowerLevel : parseInt(_savedQuality, 10);
   var _parsedFps = _savedFps === null ? _oldPowerLevel : parseInt(_savedFps, 10);
-  QUALITY_LEVEL = isFinite(_parsedQuality) ? Math.max(0, Math.min(3, _parsedQuality)) : _oldPowerLevel;
+  QUALITY_LEVEL = isFinite(_parsedQuality) ? Math.max(0, Math.min(6, _parsedQuality)) : _oldPowerLevel;
   FPS_LEVEL = isFinite(_parsedFps) ? Math.max(0, Math.min(3, _parsedFps)) : _oldPowerLevel;
   localStorage.setItem('gk_qualityLevel', String(QUALITY_LEVEL));
   localStorage.setItem('gk_fpsLevel', String(FPS_LEVEL));
@@ -442,7 +442,7 @@ function qualityLevel() { return QUALITY_LEVEL; }
 function fpsLevel() { return FPS_LEVEL; }
 function setQualityLevel(level) {
   var n = parseInt(level, 10);
-  QUALITY_LEVEL = isFinite(n) ? Math.max(0, Math.min(3, n)) : 0;
+  QUALITY_LEVEL = isFinite(n) ? Math.max(0, Math.min(6, n)) : 0;
   try { localStorage.setItem('gk_qualityLevel', String(QUALITY_LEVEL)); } catch (e) {}
   resize(); // DPR上限を即反映（光レイヤーは次フレームで寸法追随）
   return QUALITY_LEVEL;
@@ -453,6 +453,36 @@ function setFpsLevel(level) {
   try { localStorage.setItem('gk_fpsLevel', String(FPS_LEVEL)); } catch (e) {}
   frameDue = 0; // fps上限の次回時刻をリセットして即反映
   return FPS_LEVEL;
+}
+/* バイブレーション（2026-12-30。1・2共通、オン・オフは⚙️設定、既定オン、端末保存 'gk_vibrate'）。
+   アプリ版は Capacitor Haptics プラグイン（@capacitor/haptics）経由、Webは navigator.vibrate。
+   iPhone Safari/WKWebView単体では震えない（プラグイン追加でアプリ版だけ震える）。自分の端末だけ震える。 */
+function vibrateEnabled() { try { return localStorage.getItem('gk_vibrate') !== '0'; } catch (e) { return true; } }
+var _buzzLast = {};
+function buzz(kind) {
+  if (!vibrateEnabled()) return;
+  var now = Date.now();
+  var gap = kind === 'dig' ? 180 : kind === 'boom' ? 300 : (kind === 'land' || kind === 'facility') ? 250 : 0; // 掘削・爆発連鎖・大型着地・施設破壊は間隔制限でうるさくしない
+  if (gap && _buzzLast[kind] && now - _buzzLast[kind] < gap) return;
+  _buzzLast[kind] = now;
+  try {
+    var H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+    if (H) {
+      if (kind === 'dig') H.impact({ style: 'LIGHT' });
+      else if (kind === 'hurt') H.impact({ style: 'MEDIUM' });
+      else if (kind === 'land' || kind === 'facility') H.impact({ style: 'MEDIUM' }); // 大型着地・施設破壊：振動中
+      else if (kind === 'boom') { H.impact({ style: 'HEAVY' }); H.vibrate({ duration: 200 }); } // 爆発：振動大
+      else if (kind === 'faint') H.vibrate({ duration: 450 });
+      return;
+    }
+    if (navigator.vibrate) {
+      if (kind === 'dig') navigator.vibrate(8); // 掘削：超短く
+      else if (kind === 'hurt') navigator.vibrate(40); // 被ダメージ：短く
+      else if (kind === 'land' || kind === 'facility') navigator.vibrate(90); // 大型着地・施設破壊：振動中
+      else if (kind === 'boom') navigator.vibrate([150, 40, 150]); // 爆発：振動大
+      else if (kind === 'faint') navigator.vibrate([250, 80, 250]);
+    }
+  } catch (e) {}
 }
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, QUALITY_DPR_CAPS[QUALITY_LEVEL]);
@@ -4077,7 +4107,7 @@ function doSwingOnly() {
   var wblk = nearestWoodBlock(player.x + player.face.x * 26, player.y + player.face.y * 26, 42);
   if (wblk) {
     var wDmg = isPickKey(selKey) ? (PICK_POWER[tierOfKey(selKey)] || 1) : 1; // 項目13：ピッケル選択中は威力ぶんのダメージ（素手・その他は1＝3回）
-    wblk.hp -= (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg; if (NET.mode === 'guest') netReq({ t: 'wood', i: woodBlocks.indexOf(wblk), dmg: (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg }); SE.hitRock();
+    wblk.hp -= (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg; if (NET.mode === 'guest') netReq({ t: 'wood', i: woodBlocks.indexOf(wblk), dmg: (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg }); SE.hitRock(); buzz('dig'); // 木材ブロックを叩く手応えも掘削と同じ
     burst(wblk.x, wblk.y, '#b08954', 5, 80);
     if (wblk.hp <= 0) {
       wblk.taken = true; wblk.respawnT = 90; wblk.hp = 3;
@@ -4176,6 +4206,7 @@ function mineTile(tx, ty, tier, who) {
     netReq({ t: 'mine', tx: tx, ty: ty, tier: tier });
     return true;
   }
+  if (who === player) buzz('dig'); // 掘削ヒットの手応え（自分の掘削だけ）
   var cheatHit = CHEAT && (who === player || who === null); // 神モード：人間の採掘はピッケル段階を無視して1撃（who===null はホストが受けるゲストの採掘リクエスト分。仲間は who=仲間オブジェクトなので対象外）
   var idx = tIdx(tx, ty);
   tileHp[idx] -= cheatHit ? 1e9 : mineDamage(t, tier);
@@ -4561,7 +4592,8 @@ function advanceJump(s, dt) {
     if (s.kind === 'blue' || s.elite) { // 着地のズドン＋足元の壊せるものは全部破壊（宝箱・岩盤・コアは壊れない）
       if (!j.waterLand) smashLanding(s);
       bigMonsterAoe(s, s.r + 16, s.kind === 'purpleL', false, true); // 着地範囲内の全員へ攻撃力ダメージ＋外へ約1マスノックバック（施設破壊は smashLanding の現行処理）
-      if (typeof player !== 'undefined' && player) { var ld2 = dist2(s.x, s.y, player.x, player.y); if (ld2 < 620 * 620) { SE.land((j.waterLand ? 0.6 : 1) * (1 - Math.sqrt(ld2) / 620 * 0.55)); shake = Math.max(shake, (j.waterLand ? 2.5 : 5) * (1 - Math.sqrt(ld2) / 620 * 0.6)); } } // 着地で画面も揺らす（近いほど強い。水面は弱め）
+      if (typeof player !== 'undefined' && player) { var ld2 = dist2(s.x, s.y, player.x, player.y); if (ld2 < 600 * 600) buzz('land'); // 15マス以内の大型着地だけ振動中（遠くは震えない）
+        if (ld2 < 620 * 620) { SE.land((j.waterLand ? 0.6 : 1) * (1 - Math.sqrt(ld2) / 620 * 0.55)); shake = Math.max(shake, (j.waterLand ? 2.5 : 5) * (1 - Math.sqrt(ld2) / 620 * 0.6)); } } // 着地で画面も揺らす（近いほど強い。水面は弱め）
     }
   }
 }
@@ -4863,6 +4895,7 @@ function bombHurtPlayer(dmg) {
 /* 1回の爆発（中心 x,y／idx は連鎖の何発目か。音の音量と見た目の seed に使う） */
 function doBlast(x, y, idx, big, cry) {
   booms.push({ id: ++boomSeq, x: x, y: y, t: 0, seed: idx || 0, big: big ? 1 : 0, cry: cry ? 1 : 0 });
+  if (player && dist2(x, y, player.x, player.y) < 600 * 600) buzz('boom'); // 15マス以内の爆発だけ強めに（連鎖は間隔制限）
   SE.boom(Math.max(0.55, 1 - (idx || 0) * 0.07));
   shake = Math.max(shake, 6);
   if (cry) { burst(x, y, '#aee6ff', 14, 170); burst(x, y, '#3fa9ff', 10, 130); burst(x, y, '#5a7ac8', 8, 80); }
@@ -4997,6 +5030,7 @@ function breakFacility(f) {
   f.hp = 0; f.broken = true; f.rebuilding = null; f.relight = null; f.repairing = null; f.upgrading = null; f.upC = 0; f.upI = 0; f.up = 0; f.maxhp = 100; // 壊されたら作業は中止し、レベルアップも全部リセット（消費した素材は戻らない）
   burst(f.x, f.y, '#9a8f80', 22, 150); burst(f.x, f.y, '#ffd94d', 10, 110);
   SE.brkBig(); shake = Math.max(shake, 7);
+  if (typeof player !== 'undefined' && player && dist2(f.x, f.y, player.x, player.y) < 600 * 600) buzz('facility'); // 15マス以内の施設破壊は振動中
   if (f.type === 'box') {
     // 中身は全部、周りの地面にドロップとして散らばる（触れると拾える）
     ITEM_ORDER.forEach(function (k) { if ((box[k] || 0) > 0) { spawnDrop(f.x, f.y, k, box[k]); box[k] = 0; } });
@@ -5164,6 +5198,7 @@ function hurtPlayer(dmg, slow) {
   if (player.ifr > 0 || player.down) return;
   cancelPlaceWork(); // 被弾したら設置を中断（アイテム消費なし）
   player.hp -= dmg; player.ifr = 0.7; player.hurtT = 0.25; shake = Math.max(shake, 5);
+  buzz('hurt');
   if (slow) { player.slowT = 3; burst(player.x, player.y - 10, '#a86fe0', 10, 70); } // 毒ゾンビ・ゲロ攻撃：3秒間、速さ半分（重ね掛けは時間リセット）
   SE.hurt();
   var hf = document.getElementById('hurtFlash'); hf.style.opacity = 1;
@@ -5175,6 +5210,7 @@ function hurtPlayer(dmg, slow) {
 /* プレイヤーが気絶：60秒間、移動も行動もできない。仲間が近くで15秒かけて復活させてくれる */
 function startDownPlayer(msg) {
   if (player.down) return;
+  buzz('faint');
   player.hp = 0; player.down = true; player.slowT = 0; player.downT = DOWN_TIME; player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0; player.respawnT = 0; updateRespawnHud(); /* 巌窟2 */
   player.sleepT = 0; player.fetch = null; // 眠ったまま倒れた場合は気絶フローへ（眠りは解除）
   player.moving = false;
@@ -6978,7 +7014,7 @@ function updateCompanionMining(c, dt, boxF) {
         drops.splice(di2, 1);
       }
     }
-    if (c.stateT <= 0) c.state = (c.bagN >= 4 && !(boxF && boxF.broken)) ? 'deposit' : 'idle'; // ボックス破壊中は納品しない（壊れていると deposit→idle の往復で固まるため）
+    if (c.stateT <= 0) c.state = (c.bagN >= companionBagCap(c) && !(boxF && boxF.broken)) ? 'deposit' : 'idle'; // ボックス破壊中は納品しない（壊れていると deposit→idle の往復で固まるため）
     return true;
   }
   if (c.state === 'deposit') {
@@ -6997,6 +7033,43 @@ function updateCompanionMining(c, dt, boxF) {
     return true;
   }
   return false;
+}
+/* 仲間の納品しきい値：ランだけバッグ10個、ガド・ククは4個（2026-12-30 ユーザー指定）。
+   バッグ自体に別上限は無い（collectは範囲内を全部吸う）ため10個持てる */
+function companionBagCap(c) { return c.role === 'lamp' ? 10 : 4; }
+/* ランのキノコ拾い：ランから5タイル以内かつ拠点中心から20タイル以内の、
+   野生キノコ（通常・レア色とも）と地面ドロップのキノコのうち一番近いもの */
+function findRanShroomTarget(c) {
+  var best = null, bd = (5 * T) * (5 * T);
+  var bcx = CX * T + T / 2, bcy = CY * T + T / 2, baseMax = (20 * T) * (20 * T);
+  function consider(kind, ref, x, y) {
+    if (c._shroomIgnore === ref && Date.now() < (c._shroomIgnoreUntil || 0)) return;
+    if (dist2(x, y, bcx, bcy) > baseMax) return;
+    var d = dist2(c.x, c.y, x, y);
+    if (d < bd) { bd = d; best = { kind: kind, ref: ref }; }
+  }
+  shrooms.forEach(function (s) { if (!s.taken) consider('wild', s, s.x, s.y); });
+  drops.forEach(function (dr) { if (MUSH_KEYS.indexOf(dr.key) >= 0 && !(dr.pickCd > 0)) consider('drop', dr, dr.x, dr.y); });
+  return best;
+}
+/* ランのキノコ拾いフロー（goShroom）。処理したら true。拾ったらバッグへ入れ、
+   10個たまれば納品へ。届かなければ諦めて15秒その対象を無視し通常作業へ戻る */
+function updateRanShroom(c, dt, boxF) {
+  if (c.state !== 'goShroom') return false;
+  var mt = c.mtarget, ref = mt && mt.ref;
+  var alive = ref && (mt.kind === 'wild' ? !ref.taken : drops.indexOf(ref) >= 0);
+  if (!alive) { c.state = 'idle'; c.mtarget = null; return true; }
+  if (dist2(c.x, c.y, ref.x, ref.y) < 24 * 24) {
+    var key = mt.kind === 'wild' ? (ref.key || 'mushroom') : ref.key;
+    if (mt.kind === 'wild') ref.taken = true; else drops.splice(drops.indexOf(ref), 1);
+    c.bag[key] = (c.bag[key] || 0) + 1; c.bagN++;
+    c.mtarget = null;
+    c.state = (c.bagN >= companionBagCap(c) && !(boxF && boxF.broken)) ? 'deposit' : 'idle';
+    return true;
+  }
+  moveToward(c, ref.x, ref.y, dt, 18);
+  if (c.stuckT > 2.4) { c.stuckT = 0; c._shroomIgnore = ref; c._shroomIgnoreUntil = Date.now() + 15000; c.state = 'idle'; c.mtarget = null; }
+  return true;
 }
 /* 拠点周辺（中心からマンハッタン26タイル以内）の未回収の木材ブロックのうち、仲間に一番近いものを探す。
    隣に立てる床が無いブロック（四方を壁や木ブロックに囲まれ、叩ける距離まで近づけないもの）は対象から外す */
@@ -7255,15 +7328,23 @@ function updateCompanions(dt) {
     var boxF = facilities.filter(function (f) { return f.type === 'box'; })[0];
 
     if (c.role === 'lamp') {
-      // ラン：灯り担当＋採掘。拠点周辺（半径9〜15タイル）の掘れる壁と木材ブロックを対象に採掘・回収し、
-      // 取れた物はバッグ→共有ボックスへ運ぶ。対象がなければ初期位置付近で待機する（ランタンの光は描画側で維持）
+      // ラン：灯り担当＋採掘。木材ブロックを先に集め、無ければ拠点周辺（半径9〜15タイル）の壁を掘る
+      // （2026-12-30 ユーザー指定：木材優先）。取れた物はバッグ→共有ボックスへ運ぶ。
+      // 対象がなければ初期位置付近で待機する（ランタンの光は描画側で維持）
+      // 近くのキノコ拾いが木材・壁掘りより先（戦闘・蘇生はこのブロックより前で最優先のまま）。
+      // 掘り・回収・納品の途中は中断しない。移動中（goMine/goWood）ならキノコへ寄り道する
+      if (updateRanShroom(c, dt, boxF)) return;
+      if (c.state !== 'mining' && c.state !== 'chopWood' && c.state !== 'collect' && c.state !== 'deposit' && c.bagN < companionBagCap(c)) {
+        var mtL = findRanShroomTarget(c);
+        if (mtL) { c.mtarget = mtL; c.state = 'goShroom'; c.target = null; c.wtarget = null; return; }
+      }
       if (updateCompanionMining(c, dt, boxF)) return;
       if (updateCompanionWood(c, dt, boxF)) return;
-      if (c.bagN >= 4 && !(boxF && boxF.broken)) { c.state = 'deposit'; return; } // ボックス破壊中はバッグを持ったまま採掘を続ける
-      var foundL = findCompanionMineTarget(CX, CY, 9, 15, partyPickTier());
-      if (foundL) { c.target = foundL; c.state = 'goMine'; return; }
+      if (c.bagN >= companionBagCap(c) && !(boxF && boxF.broken)) { c.state = 'deposit'; return; } // ランは10個で納品。ボックス破壊中はバッグを持ったまま採掘を続ける
       var wbL = findCompanionWoodTarget(c);
       if (wbL) { c.wtarget = wbL; c.state = 'goWood'; return; }
+      var foundL = findCompanionMineTarget(CX, CY, 9, 15, partyPickTier());
+      if (foundL) { c.target = foundL; c.state = 'goMine'; return; }
       if (dist2(c.x, c.y, c.homeX, c.homeY) > 24 * 24) moveToward(c, c.homeX, c.homeY, dt, 10);
       else if (Math.random() < dt * 0.2) sayBubble(c, 'まわりは明るくしとくね');
       return;
@@ -7274,8 +7355,8 @@ function updateCompanions(dt) {
       if ((c.state === 'goMine' || c.state === 'mining') && nearestSlime(c.x, c.y, 70)) { c.state = 'idle'; c.target = null; }
       if (updateCompanionMining(c, dt, boxF)) return;
       if (updateCompanionWood(c, dt, boxF)) return;
-      // 1) 畑が育っていたら収穫してボックスへ 2) 焚き火で焼ききのこ作り（火が消えている間は作らない） 3) 乾いた畑にボックスの水で水やり 4) 未植えの畑にボックスのキノコを植える 5) 焚き火の近くで待機
-      // ※料理を畑仕事より先にするのは、ボックスの水・キノコを料理優先で使うため（従来の検証済み挙動を維持）
+      // 優先順位（2026-12-30 ユーザー指定）：収穫→キノコ植え→水やり→料理→水汲み→納品→木材集め
+      // 菜園が埋まって水やりも無ければ料理に回る。料理の無限作り置き自体は不変
       var ripe = null, dryPlot = null, emptyPlot = null;
       plots.forEach(function (pl) {
         if (pl.planted && pl.stage >= 3 && !ripe) ripe = pl;
@@ -7285,9 +7366,9 @@ function updateCompanions(dt) {
       var fireF = facilities.filter(function (f) { return f.type === 'fire'; })[0];
       if (c.state === 'idle') {
         if (ripe) c.state = 'harvest';
-        else if ((((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < KUKU_COOK_CAP) || ((box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) || ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < KUKU_COOK_CAP)) && fireFuel > 0) c.state = 'cook'; // ククは全料理を作る（焼いた肉→シチュー→焼ききのこの順。各料理ボックスに上限まで）
-        else if (dryPlot && (box.water || 0) >= 1) c.state = 'waterPlot';
         else if (emptyPlot && boxMushKey()) c.state = 'plantPlot'; // 植え付けはどの色でも（ピンク優先）
+        else if (dryPlot && (box.water || 0) >= 1) c.state = 'waterPlot';
+        else if ((((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < KUKU_COOK_CAP) || ((box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) || ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < KUKU_COOK_CAP)) && fireFuel > 0) c.state = 'cook'; // ククは全料理を作る（焼いた肉→シチュー→焼ききのこの順。各料理ボックスに上限まで）
         else if ((box.water || 0) + (c.bag.water || 0) < 3 && findWaterShore()) c.state = 'goFetch'; // ボックスの水が3個未満なら湖へ汲みに行く
         else if (c.bagN >= 4 && !(boxF && boxF.broken)) c.state = 'deposit'; // ボックス破壊中は納品しない
         else if (g2CompanionShoot(c)) { /* 巌窟2: ククはやることが無くなったら弓矢 */ }
@@ -9758,8 +9839,8 @@ function netCapMatesSel(sel, humans) { // 選択を上限まで切り詰める�
   for (var i = 0; i < 3; i++) if (sel[i] && kept < cap) { out[i] = 1; kept++; }
   return out;
 }
-function netMyPlayerRecord() { return { name: myName, char: myCharIdx, x: CX * T + T / 2, y: (CY + 2) * T + T / 2, fx: 0, fy: 1, hp: 100, hu: 100, down: 0, downT: 0, reviveP: 0, tool: 'pick', tt: 0, pk: 1, swing: 0, lastSeen: Date.now() }; }
-function netPrewriteMyPlayer(code) { var r = netDb.ref('rooms/' + code + '/players/' + NET.uid); r.set(netMyPlayerRecord()); r.onDisconnect().remove(); }
+function netMyPlayerRecord() { return { name: myName, char: myCharIdx, x: CX * T + T / 2, y: (CY + 2) * T + T / 2, fx: 0, fy: 1, hp: 100, hu: 100, down: 0, downT: 0, reviveP: 0, tool: 'pick', tt: 0, pk: 1, swing: 0, joinAt: NET.joinAt || 0, lastSeen: Date.now() }; }
+function netPrewriteMyPlayer(code) { NET.joinAt = Date.now(); var r = netDb.ref('rooms/' + code + '/players/' + NET.uid); r.set(netMyPlayerRecord()); r.onDisconnect().remove(); }
 function netRemoveMyPlayer(code) { try { netDb.ref('rooms/' + code + '/players/' + NET.uid).remove(); } catch (e) {} }
 function netBeginEntering() { if (NET._entering) return false; NET._entering = true; return true; }
 function netCancelEntering(code, msg) { NET._entering = false; if (code) netRemoveMyPlayer(code); if (msg) titleError(msg); }
@@ -9789,14 +9870,24 @@ function netClaimHost(code, opt) {
     return { won: !!(res.committed && m && m.host === NET.uid && m.phase === 'lobby'), meta: m };
   });
 }
+function netJoinRejectMsg(meta) { // プレイ中（ホスト生存）への途中参加拒否だけ文言を分ける（2026-12-30ユーザー決定）。ホスト不在・部屋なし等は閉鎖のまま
+  return (meta && meta.phase === 'play' && meta.hostBeat && Date.now() - meta.hostBeat <= 90000) ? 'ゲームが始まっています' : 'そのルームは閉鎖されています';
+}
 function netEnterGuestChecked(code, meta, createCollision) {
   if (!meta || meta.game !== NET_GAME_ID) { netCancelEntering(code, meta ? 'そのコードは別のゲームのルームです' : (createCollision ? 'コードが重なった！もう一度「ゲームを始める」を押してね' : 'そのルームは閉鎖されています')); return; }
-  if (meta.phase !== 'lobby') { netCancelEntering(code, createCollision ? 'コードが重なった！もう一度「ゲームを始める」を押してね' : 'そのルームは閉鎖されています'); return; }
+  if (meta.phase !== 'lobby') { netCancelEntering(code, createCollision ? 'コードが重なった！もう一度「ゲームを始める」を押してね' : netJoinRejectMsg(meta)); return; }
   NET.restoreSave = null; NET.restoredRoom = false; NET.cheatRoom = false; NET.matesSel = null; NET.seed = meta.seed || NET.seed;
   netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
     var pv = ps.val() || {}, n = Object.keys(pv).length;
     if (meta.host && !pv[meta.host]) n++; // claim直後でホストのplayer記録がまだ無い分も数える
-    if (n > NET_MAX_PLAYERS) { netCancelEntering(code, 'そのルームは満員です（' + NET_MAX_PLAYERS + '人まで）'); return; }
+    if (n > NET_MAX_PLAYERS) {
+      // 同時参加の競合対策（2026-12-30）：3人待合に2人が同時に入ると、両方とも人数5を見て「満員」で弾かれてしまう。
+      // 入室を試みた時刻（joinAt。旧版クライアントは0＝先入り扱い）順に並べ、4人目までに入る人だけ通す
+      var ids = Object.keys(pv).sort(function (a, b) { var ja = (pv[a] && pv[a].joinAt) || 0, jb = (pv[b] && pv[b].joinAt) || 0; return ja !== jb ? ja - jb : (a < b ? -1 : 1); });
+      var rank = ids.indexOf(NET.uid);
+      var hostMissing = (meta.host && !pv[meta.host]) ? 1 : 0;
+      if (rank < 0 || rank + hostMissing >= NET_MAX_PLAYERS) { netCancelEntering(code, 'そのルームは満員です（' + NET_MAX_PLAYERS + '人まで）'); return; }
+    }
     enterRoom(code, false);
   }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
 }
@@ -9827,7 +9918,7 @@ function netEnterGuestIfLobby(code) {
     var m = res.snapshot.val();
     // committedに依存しない：snapshotのmetaが自ゲームの待合なら入室許可（値不変でcommitted=falseになる場合も含む）
     if (m && m.game === NET_GAME_ID && m.phase === 'lobby') { netEnterGuestChecked(code, m, false); return; }
-    netCancelEntering(code, m && m.game !== NET_GAME_ID ? 'そのコードは別のゲームのルームです' : 'そのルームは閉鎖されています');
+    netCancelEntering(code, m && m.game !== NET_GAME_ID ? 'そのコードは別のゲームのルームです' : netJoinRejectMsg(m));
   }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
 }
 function enterRoom(code, asHost) {
@@ -10898,7 +10989,7 @@ function applyWorld(w) {
       });
       if (!s) { s = makeSlime(a[0], a[1], a[2]); slimes.push(s); s.x = a[0]; s.y = a[1]; }
       s._snap = true; used.push(s);
-      if (a[9] && !s.sqSync && (a[2] === 'blue' || a[2] === 'redL' || a[2] === 'yellowL' || a[2] === 'purpleL') && typeof player !== 'undefined' && player) { var gl2 = dist2(a[0], a[1], player.x, player.y); if (gl2 < 620 * 620) { SE.land(1 - Math.sqrt(gl2) / 620 * 0.55); shake = Math.max(shake, 5 * (1 - Math.sqrt(gl2) / 620 * 0.6)); } } // ゲスト：着地の瞬間にズドン＋画面シェイク
+      if (a[9] && !s.sqSync && (a[2] === 'blue' || a[2] === 'redL' || a[2] === 'yellowL' || a[2] === 'purpleL') && typeof player !== 'undefined' && player) { var gl2 = dist2(a[0], a[1], player.x, player.y); if (gl2 < 600 * 600 && typeof buzz === 'function') buzz('land'); if (gl2 < 620 * 620) { SE.land(1 - Math.sqrt(gl2) / 620 * 0.55); shake = Math.max(shake, 5 * (1 - Math.sqrt(gl2) / 620 * 0.6)); } } // ゲスト：着地の瞬間にズドン＋画面シェイク
       s.tx = a[0]; s.ty = a[1]; s.hp = a[3]; s.maxhp = a[4]; s.hopT = a[5]; s.jumpH = a[8] || 0; s.sqSync = a[9] ? 1 : 0; if (a[10]) s.sid = a[10]; if (a[11] != null) s.zlook = a[11]; if (a[12] != null) s.zvoice = a[12]; // 個体ID・ゾンビの見た目/声を権威値で上書き（ゲスト側の採番と混ざらないように）
       s._ib = netIbPush(s._ib, a[0], a[1], Date.now()); // 補間バッファへ記録（ゲスト表示専用）
       s.predHp = undefined; // 楽観表示の予測HPは権威値でリセット（予測は表示専用・ここで必ず整合させる）
@@ -10961,7 +11052,7 @@ function applyWorld(w) {
       NET.boomHwm = a[0];
       booms.push({ id: a[0], x: a[1], y: a[2], t: 0, seed: a[3] || 0, big: a[4] ? 1 : 0, cry: a[5] ? 1 : 0 });
       if (player && dist2(player.x, player.y, a[1], a[2]) < 900 * 900) { if (a[5]) { burst(a[1], a[2], '#aee6ff', 14, 170); burst(a[1], a[2], '#3fa9ff', 10, 130); burst(a[1], a[2], '#5a7ac8', 8, 80); } else { burst(a[1], a[2], '#ffb066', 14, 170); burst(a[1], a[2], '#ff7847', 10, 130); burst(a[1], a[2], '#8a7a6a', 8, 80); } boomSmoke(a[1], a[2], a[5] ? 1 : 0); } // ゲスト側も破片と煙を出す（ホストと同じ見た目に。クリスタルは青）
-      if (player && dist2(player.x, player.y, a[1], a[2]) < 620 * 620) { var bd2 = Math.sqrt(dist2(player.x, player.y, a[1], a[2])); SE.boom((1 - bd2 / 620 * 0.45) * Math.max(0.55, 1 - (a[3] || 0) * 0.07)); shake = Math.max(shake, 5); }
+      if (player && dist2(player.x, player.y, a[1], a[2]) < 620 * 620) { var bd2 = Math.sqrt(dist2(player.x, player.y, a[1], a[2])); SE.boom((1 - bd2 / 620 * 0.45) * Math.max(0.55, 1 - (a[3] || 0) * 0.07)); shake = Math.max(shake, 5); if (bd2 < 600 && typeof buzz === 'function') buzz('boom'); } // ゲスト側の爆発も15マス以内だけ自分の端末が震える（音・シェイクは620pxのまま）
     });
   }
   fusedBombs = (w.bf || []).map(function (a) { return { x: a[0], y: a[1], t: a[2], big: a[3] ? 1 : 0, cry: a[4] ? 1 : 0 }; }); // 待機中の爆弾（見た目のみ。爆発はホスト権威で bx が来る）
@@ -10974,7 +11065,7 @@ function applyWorld(w) {
     var f = facByType(a[0]); if (!f) return;
     var wasBrokenF = f.broken;
     f.hp = a[1]; f.broken = !!a[2];
-    if (NET.worldSeen && !wasBrokenF && f.broken) { SE.brkBig(); burst(f.x, f.y, '#9a8f80', 22, 150); shake = Math.max(shake, 7); } // ゲスト側の施設破壊音（従来は無音だった・2026-12-02）
+    if (NET.worldSeen && !wasBrokenF && f.broken) { SE.brkBig(); burst(f.x, f.y, '#9a8f80', 22, 150); shake = Math.max(shake, 7); if (typeof player !== 'undefined' && player && dist2(f.x, f.y, player.x, player.y) < 600 * 600 && typeof buzz === 'function') buzz('facility'); } // ゲスト側の施設破壊音（従来は無音だった・2026-12-02）
     f.rebuilding = a[3] >= 0 ? { t: a[3] } : null;
     f.relight = (a[4] !== undefined && a[4] >= 0) ? { t: a[4] } : null; // 再点火の進捗（旧スナップショットには無いので undefined を許容）
     f.repairing = (a[5] !== undefined && a[5] >= 0) ? { t: a[5] } : null; // 修復の進捗（同上）
@@ -12037,6 +12128,7 @@ var settingsEls = null, settingsConfirmEls = null;
 function buildSettingsMenu() {
   if (settingsEls || typeof document === 'undefined' || !document.body) return;
   var wrap = document.createElement('div');
+  wrap.id = 'settingsScr'; // 全体touchmove抑止の例外（シークバーのドラッグと設定内スクロール用。2026-12-30）
   wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '47';
   wrap.style.display = 'none'; wrap.style.alignItems = 'flex-start'; wrap.style.justifyContent = 'flex-end';
   wrap.style.background = 'rgba(5,3,13,0.35)'; wrap.style.padding = '76px 12px 12px'; wrap.style.boxSizing = 'border-box'; wrap.style.overflowY = 'auto';
@@ -12084,6 +12176,7 @@ function buildSettingsMenu() {
   var bHelp = mkBtn('❓ 遊び方', false);
   var bMute = mkToggleBtn('🔊 音量');
   var bAutoPick = mkToggleBtn('🍖 満腹でピッケル');
+  var bVibrate = mkToggleBtn('📳 バイブレーション');
   var bGive = mkBtn('🏳️ 諦める', true);
   var bTitle = mkBtn('🏠 タイトルに戻る', true);
   bHelp.addEventListener('click', function () {
@@ -12094,6 +12187,7 @@ function buildSettingsMenu() {
   bMute.addEventListener('click', function () { if (typeof toggleMute === 'function') toggleMute(); refreshSettingsMuteLabel(); });
   bTitle.addEventListener('click', function () { settingsAskTitle(); });
   bAutoPick.addEventListener('click', function () { toggleAutoPickSetting(); });
+  bVibrate.addEventListener('click', function () { toggleVibrateSetting(); });
   bClose.addEventListener('click', function () { hideSettingsMenu(); });
   wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
   row.style.flexDirection = 'column'; row.style.gap = '10px'; row.style.alignItems = 'stretch';
@@ -12106,8 +12200,10 @@ function buildSettingsMenu() {
   apDesc.style.fontSize = '12px'; apDesc.style.color = '#bdb2dd'; apDesc.style.margin = '5px 4px 0'; apDesc.style.fontWeight = '700';
   apBox.appendChild(apDesc);
   row.appendChild(apBox);
-  // 画質・FPS：別々の4段階シークバー（下げるほど発熱を抑える。ゲームの速さは変わらない）
-  function mkPerfSlider(label, tickLabels) {
+  row.appendChild(bVibrate);
+  // 画質・FPS：別々のシークバー（画質7段階・FPS4段階。下げるほど発熱を抑える。ゲームの速さは変わらない）。
+  // 全体touchmove抑止の例外に #settingsScr を加えたので、つまんでドラッグできる（2026-12-30、ボタン化を取り消し）
+  function mkPerfSlider(label, tickLabels, onInput) {
     var box = document.createElement('div');
     var head = document.createElement('div');
     head.style.display = 'flex'; head.style.justifyContent = 'space-between'; head.style.alignItems = 'center';
@@ -12117,17 +12213,18 @@ function buildSettingsMenu() {
     val.style.fontSize = '14px'; val.style.fontWeight = '900'; val.style.color = '#ffdc78';
     head.appendChild(name); head.appendChild(val); box.appendChild(head);
     var range = document.createElement('input');
-    range.type = 'range'; range.min = '0'; range.max = '3'; range.step = '1'; range.value = '0';
+    range.type = 'range'; range.min = '0'; range.max = String(tickLabels.length - 1); range.step = '1'; range.value = '0';
     range.setAttribute('aria-label', label);
     range.style.width = '100%'; range.style.height = '30px'; range.style.margin = '0';
     range.style.accentColor = '#ffcd50'; range.style.cursor = 'pointer'; range.style.touchAction = 'pan-x';
+    range.addEventListener('input', function () { onInput(parseInt(range.value, 10)); refreshSettingsPerfLabels(); });
     box.appendChild(range);
     var ticks = document.createElement('div');
     ticks.style.display = 'flex'; ticks.style.marginTop = '-3px';
     tickLabels.forEach(function (t) {
       var sp = document.createElement('span'); sp.textContent = t;
-      sp.style.flex = '1'; sp.style.textAlign = 'center'; sp.style.fontSize = '11px';
-      sp.style.fontWeight = '700'; sp.style.color = '#bdb2dd';
+      sp.style.flex = '1'; sp.style.textAlign = 'center'; sp.style.fontSize = '10.5px';
+      sp.style.fontWeight = '700'; sp.style.color = '#bdb2dd'; sp.style.whiteSpace = 'nowrap';
       ticks.appendChild(sp);
     });
     box.appendChild(ticks);
@@ -12137,17 +12234,13 @@ function buildSettingsMenu() {
   perfBox.style.border = '2px solid #6e6890'; perfBox.style.background = '#35314e';
   perfBox.style.borderRadius = '12px'; perfBox.style.padding = '10px 14px 8px';
   perfBox.style.boxSizing = 'border-box'; perfBox.style.width = '100%'; perfBox.style.minWidth = '0';
-  var qualitySlider = mkPerfSlider('🖼️ 画質', ['高', '中', '低', '最低']);
-  var fpsSlider = mkPerfSlider('🎞️ FPS', ['60', '45', '30', '20']);
+  var qualitySlider = mkPerfSlider('🖼️ 画質', ['高', '中', '低', '最低', '0.75', '0.5', '0.25'], function (i) {
+    if (typeof setQualityLevel === 'function') setQualityLevel(i);
+  });
+  var fpsSlider = mkPerfSlider('🎞️ FPS', ['60', '45', '30', '20'], function (i) {
+    if (typeof setFpsLevel === 'function') setFpsLevel(i);
+  });
   fpsSlider.box.style.marginTop = '8px';
-  qualitySlider.range.addEventListener('input', function () {
-    if (typeof setQualityLevel === 'function') setQualityLevel(qualitySlider.range.value);
-    refreshSettingsPerfLabels();
-  });
-  fpsSlider.range.addEventListener('input', function () {
-    if (typeof setFpsLevel === 'function') setFpsLevel(fpsSlider.range.value);
-    refreshSettingsPerfLabels();
-  });
   perfBox.appendChild(qualitySlider.box);
   perfBox.appendChild(fpsSlider.box);
   var perfDesc = document.createElement('div');
@@ -12188,7 +12281,7 @@ function buildSettingsMenu() {
   card.appendChild(cheatBox);
   wrap.appendChild(card);
   document.body.appendChild(wrap);
-  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, qualityRange: qualitySlider.range, qualityVal: qualitySlider.val, fpsRange: fpsSlider.range, fpsVal: fpsSlider.val, cheatBox: cheatBox, jumpBtns: jumpBtns, codeDiv: codeDiv };
+  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, bVibrate: bVibrate, qualityRange: qualitySlider.range, qualityVal: qualitySlider.val, fpsRange: fpsSlider.range, fpsVal: fpsSlider.val, cheatBox: cheatBox, jumpBtns: jumpBtns, codeDiv: codeDiv };
 }
 function paintSettingsToggle(b, on) { // 設定メニューのトグル配色（オン＝金色、オフ＝グレー）と右端の状態表示
   if (!b) return;
@@ -12211,9 +12304,18 @@ function toggleAutoPickSetting() { // 項目21：オン/オフを切り替えて
   try { localStorage.setItem('gk_autoPick', on ? '0' : '1'); } catch (e) {}
   refreshSettingsAutoPickLabel();
 }
+function refreshSettingsVibrateLabel() { // バイブレーショントグルの表示を現在の設定に合わせる（既定オン）
+  if (settingsEls && settingsEls.bVibrate) paintSettingsToggle(settingsEls.bVibrate, !((typeof vibrateEnabled === 'function') && !vibrateEnabled()));
+}
+function toggleVibrateSetting() { // オン/オフを切り替えて localStorage 'gk_vibrate' に保存（判定本体は base の vibrateEnabled/buzz）
+  var on = (typeof vibrateEnabled === 'function') ? vibrateEnabled() : true;
+  try { localStorage.setItem('gk_vibrate', on ? '0' : '1'); } catch (e) {}
+  refreshSettingsVibrateLabel();
+  if (!on && typeof buzz === 'function') buzz('dig'); // オンにした時だけ小さく震えて知らせる
+}
 function refreshSettingsPerfLabels() { // 画質・FPSシークバーの位置と現在値を現在の設定に合わせる
   if (!settingsEls) return;
-  var qLabels = ['高', '中', '低', '最低'], fLabels = ['60', '45', '30', '20'];
+  var qLabels = ['高', '中', '低', '最低', '0.75', '0.5', '0.25'], fLabels = ['60', '45', '30', '20'];
   var q = (typeof qualityLevel === 'function') ? qualityLevel() : 0;
   var f = (typeof fpsLevel === 'function') ? fpsLevel() : 0;
   if (settingsEls.qualityRange) settingsEls.qualityRange.value = String(q);
@@ -12228,6 +12330,7 @@ function openSettingsMenu() {
   if (!settingsEls) return;
   refreshSettingsMuteLabel();
   refreshSettingsAutoPickLabel();
+  refreshSettingsVibrateLabel();
   refreshSettingsPerfLabels();
   var cheatOnNow = (typeof CHEAT !== 'undefined' && CHEAT);
   if (settingsEls.cheatBox) settingsEls.cheatBox.style.display = cheatOnNow ? '' : 'none'; // 階ジャンプは神モード中だけ
@@ -13499,7 +13602,7 @@ document.getElementById('btnJoin').addEventListener('click', function () {
     }
     if (!m) { netCancelEntering(null, 'そのコードのルームは見つかりません'); return; }
     if (m.phase === 'play' && m.hostBeat && Date.now() - m.hostBeat <= 90000) {
-      netCancelEntering(null, 'そのルームは閉鎖されています'); return; // 進行中ルームへの途中参加は禁止（既存エラー文言）
+      netCancelEntering(null, 'ゲームが始まっています'); return; // 進行中ルームへの途中参加は禁止
     }
     if (m.phase && m.phase !== 'lobby') {
       if (m.phase === 'saved' && !sv) { // セーブが無いのに phase='saved' だけ残った部屋：締め出さずホストとして引き継ぐ（シード・神モードは部屋のものを引き継ぐ）
@@ -13557,7 +13660,7 @@ function netDefaultCompanions(n) { // ゲスト同期用：ホストの仲間数
 var matesEls = null, matesState = [1, 1, 1], matesDoneCb = null, matesCap = 3; // matesCap＝今の人数で選べるお手伝いの上限（人間+CPU合計4人まで）
 var MATES_DEFS = [
   { icon: '🛡️', name: 'ガド', role: '拠点の守り' },
-  { icon: '⛏️', name: 'ラン', role: '灯りと採掘' },
+  { icon: '⛏️', name: 'ラン', role: '資源の調達' },
   { icon: '🍳', name: 'クク', role: '料理と菜園' }
 ];
 function buildMatesModal() {
@@ -13572,10 +13675,10 @@ function buildMatesModal() {
   card.style.textAlign = 'center'; card.style.color = '#ffe9c9'; card.style.boxShadow = '0 10px 40px #000c';
   var msg = document.createElement('div');
   msg.style.fontSize = '19px'; msg.style.fontWeight = '900'; msg.style.lineHeight = '1.6';
-  msg.textContent = 'お手伝いしますか？';
+  msg.textContent = 'お手伝い入れますか？';
   var sub = document.createElement('div');
-  sub.style.fontSize = '13.5px'; sub.style.margin = '10px 0 14px'; sub.style.lineHeight = '1.7'; sub.style.color = '#d8c9a8';
-  sub.innerHTML = '⚠️現在のプレイヤー数だと難しい難易度になってるよ<br>ゲームに自信がない人はお手伝いメンバー選んでね';
+  sub.style.fontSize = '10px'; sub.style.margin = '10px 0 14px'; sub.style.lineHeight = '1.7'; sub.style.color = '#d8c9a8';
+  sub.innerHTML = '⚠️ゲームに自信がない人はお手伝いを入れてね';
   var row = document.createElement('div');
   row.style.display = 'flex'; row.style.gap = '8px'; row.style.justifyContent = 'center';
   var btns = MATES_DEFS.map(function (d, i) {
@@ -13588,7 +13691,7 @@ function buildMatesModal() {
     return b;
   });
   var selLine = document.createElement('div');
-  selLine.style.fontSize = '13.5px'; selLine.style.margin = '12px 0 14px'; selLine.style.color = '#ffd94d'; selLine.style.fontWeight = '800';
+  selLine.style.fontSize = '10px'; selLine.style.margin = '12px 0 14px'; selLine.style.color = '#ffd94d'; selLine.style.fontWeight = '800';
   var bGo = document.createElement('button');
   bGo.style.fontSize = '17px'; bGo.style.fontWeight = '900'; bGo.style.padding = '12px 26px'; bGo.style.width = '100%';
   bGo.style.borderRadius = '12px'; bGo.style.border = 'none'; bGo.style.cursor = 'pointer';
@@ -13666,7 +13769,7 @@ function readProfileFromForm() {
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 document.addEventListener('touchmove', function (e) {
-  if (!e.target.closest || !e.target.closest('#panelCard,.helpCard,#titleScr,#lobbyScr')) e.preventDefault();
+  if (!e.target.closest || !e.target.closest('#panelCard,.helpCard,#titleScr,#lobbyScr,#settingsScr')) e.preventDefault(); // #settingsScr内はシークバードラッグと設定内スクロールを許可
 }, { passive: false });
 loadProfile();
 buildCharGrid();
