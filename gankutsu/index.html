@@ -536,20 +536,36 @@ function drawCrack(img, px, py, tx, ty) {
 var AC = null, AC_OUT = null, muted = false, ambientNodes = null;
 /* スリープやアプリ切り替えから戻ったら音声を再開させる（iOSは復帰だけでは running に戻らないことがある） */
 // ホームへ戻る時に「プン」と鳴って復帰後無音になる現象（2026-12-23実機報告）：非表示でAudioContextを止め、非表示中のSE再生も禁止、復帰時に再開する
+// 2026-12-30実機報告：上記でもホーム復帰後に無音が再発。iOS WKWebViewでは 'interrupted'/'suspended' のまま resume() が効かない、
+// あるいは state='running' 表示でも currentTime が進まない（実質停止）ことがあるため、復帰・タップ後に見張り、
+// 進んでいなければ AudioContext ごと作り直す（AC_OUTのリミッター・環境音も再構築。SEは毎回 AC/AC_OUT を参照するので新側を使う。
+// HTMLAudioのSEは毎回 new Audio の新規要素なので MediaElementSource の二重接続は起きない）。
+var AC_WATCH_T = null, AC_RECREATE_AT = 0, AC_RECREATE_TRIES = 0;
 function suspendAudio() { try { if (AC && AC.state === 'running') { var sp = AC.suspend(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {} }
 document.addEventListener('visibilitychange', function () { if (document.hidden) suspendAudio(); else initAudio(); });
 window.addEventListener('pagehide', function () { suspendAudio(); });
 window.addEventListener('focus', function () { initAudio(); });
 window.addEventListener('pageshow', function () { initAudio(); });
 // iOSアプリ(WKWebView)では参加タップで作ったAudioContextがsuspendedのまま残ることがある（ゲスト無音→画面閉じて再起動で復活、2026-12-23実機報告）。あらゆるタップで再開を試みる
-document.addEventListener('pointerdown', function () { initAudio(); }, true);
-document.addEventListener('touchend', function () { initAudio(); }, true);
-function initAudio() {
-  if (document.hidden) return;
-  if (AC) { if (AC.state !== 'running') { try { var rp = AC.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {} } return; } // 'suspended' だけでなく iOS の 'interrupted'（スリープ/アプリ切替後）でも再開する
+document.addEventListener('pointerdown', function () { initAudio(true); }, true);
+document.addEventListener('touchend', function () { initAudio(true); }, true);
+function unlockAudio() { // 無音バッファ再生でアンロック（iOS定石）。失敗しても無視
+  if (!AC) return;
+  try {
+    var b = AC.createBuffer(1, 1, AC.sampleRate), s = AC.createBufferSource();
+    s.buffer = b; s.connect(AC.destination); s.start(0);
+  } catch (e) {}
+}
+function resumeAudio() {
+  if (!AC || AC.state === 'running') return;
+  try { var rp = AC.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {}
+  unlockAudio();
+}
+function buildAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state !== 'running') { var rp2 = AC.resume(); if (rp2 && rp2.catch) rp2.catch(function () {}); }
+    var ctx = AC;
+    try { AC.onstatechange = function () { if (AC === ctx && AC.state === 'interrupted' && !document.hidden) initAudio(); }; } catch (e) {}
     // 音量リミッター：全SE・環境音はAC_OUT経由。重なって大きくなった時だけ抑え、普段の音量・音色は不変（2026-12-26）
     AC_OUT = AC.createGain(); AC_OUT.gain.value = 1;
     if (AC.createDynamicsCompressor) {
@@ -563,17 +579,48 @@ function initAudio() {
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     var src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
     var flt = AC.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 320;
-    var g = AC.createGain(); g.gain.value = 0.016;
+    var g = AC.createGain(); g.gain.value = muted ? 0 : 0.016;
     var lfo = AC.createOscillator(); lfo.frequency.value = 0.13;
     var lfoG = AC.createGain(); lfoG.gain.value = 0.008;
     lfo.connect(lfoG); lfoG.connect(g.gain);
     src.connect(flt); flt.connect(g); g.connect(AC_OUT);
     src.start(); lfo.start();
     ambientNodes = { g: g };
-  } catch (e) { AC = null; }
+    resumeAudio();
+    unlockAudio();
+  } catch (e) { AC = null; AC_OUT = null; ambientNodes = null; }
 }
-function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）
-  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource) AC.createMediaElementSource(a).connect(AC_OUT); } catch (e) {}
+function recreateAudio() { // 復帰しても鳴らないコンテキストを捨てて作り直す
+  var old = AC;
+  AC = null; AC_OUT = null; ambientNodes = null;
+  if (old && old.state !== 'closed' && old.close) { try { var cp = old.close(); if (cp && cp.catch) cp.catch(function () {}); } catch (e) {} }
+  AC_RECREATE_AT = Date.now(); AC_RECREATE_TRIES++;
+  buildAudio();
+  scheduleAudioWatch();
+}
+function scheduleAudioWatch() { // resumeが効いたか見張る：runningでなく、またはcurrentTimeが進んでいなければ作り直す
+  if (AC_WATCH_T || !AC) return;
+  var ctx = AC, t0 = ctx.currentTime || 0;
+  AC_WATCH_T = setTimeout(function () {
+    AC_WATCH_T = null;
+    if (document.hidden || !AC || AC !== ctx) return;
+    var stuck = AC.state !== 'running' || ((AC.currentTime || 0) - t0 < 0.05);
+    if (!stuck) { AC_RECREATE_TRIES = 0; return; }
+    if (AC_RECREATE_TRIES >= 3) return; // 作り直し続けてもダメな時は次のタップ（initAudio(true)）で再挑戦
+    if (Date.now() - AC_RECREATE_AT < 1500) { scheduleAudioWatch(); return; }
+    recreateAudio();
+  }, 400);
+}
+function initAudio(fromGesture) {
+  if (document.hidden) return;
+  if (fromGesture) AC_RECREATE_TRIES = 0;
+  if (!AC) { buildAudio(); scheduleAudioWatch(); return; }
+  if (AC.state === 'closed') { recreateAudio(); return; }
+  resumeAudio(); // 'suspended' だけでなく iOS の 'interrupted'（スリープ/アプリ切替後）でも再開を試みる
+  scheduleAudioWatch();
+}
+function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）。同じ要素の二重接続はしない
+  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource && !a._routed) { a._routed = 1; AC.createMediaElementSource(a).connect(AC_OUT); } } catch (e) {}
 }
 function beep(freq, dur, type, vol, slideTo) {
   if (!AC || muted || document.hidden) return;
