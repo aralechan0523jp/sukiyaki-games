@@ -283,18 +283,30 @@
         #btnSword { width: 56px; height: 56px; font-size: 26px; bottom: calc(114px + env(safe-area-inset-bottom)); right: 102px; }
         .slot { width: 47px; height: 54px; }
       }
+      @media (orientation: landscape) {
+        /* 横画面：左右のUIを24px内側へ（2026-12-30 ユーザー決定。縦画面・ホットバー中央は不変）。
+           safe-area-inset-left/right がある端末ではその分も加算する。
+           アナウンスは横画面だけ上中央（HUD・右上と重ならない上端寄り、safe-area考慮） */
+        #hud { left: calc(34px + env(safe-area-inset-left)); }
+        #topRight { right: calc(34px + env(safe-area-inset-right)); }
+        #toast { top: calc(17px + env(safe-area-inset-top)); left: 50%; right: auto; transform: translateX(-50%); }
+        #padBase { left: calc(40px + env(safe-area-inset-left)); }
+        #btnAction { right: calc(42px + env(safe-area-inset-right)); }
+        #btnHand { right: calc(42px + env(safe-area-inset-right)); }
+        #btnSword { right: calc(136px + env(safe-area-inset-right)); }
+      }
       @media (orientation: landscape) and (max-height: 560px) {
-        /* 横画面：全部コンパクトにして重なりを避ける */
+        /* 横画面：全部コンパクトにして重なりを避ける（左右24px内側寄せも維持） */
         #hud { transform: scale(.78); transform-origin: top left; }
         #topRight { transform: scale(.82); transform-origin: top right; }
         .slot { width: 46px; height: 50px; }
         #equipbar .slot { width: 32px; height: 36px; }
         #hotbar { bottom: calc(42px + env(safe-area-inset-bottom)); max-width: 62vw; }
         #equipbar { bottom: calc(4px + env(safe-area-inset-bottom)); max-width: 62vw; }
-        #padBase { width: 104px; height: 104px; left: 14px; bottom: calc(56px + env(safe-area-inset-bottom)); }
-        #btnAction { width: 72px; height: 72px; right: 16px; bottom: calc(56px + env(safe-area-inset-bottom)); }
-        #btnSword { width: 54px; height: 54px; right: 98px; bottom: calc(56px + env(safe-area-inset-bottom)); }
-        #btnHand { width: 54px; height: 54px; right: 16px; bottom: calc(138px + env(safe-area-inset-bottom)); }
+        #padBase { width: 104px; height: 104px; left: calc(38px + env(safe-area-inset-left)); bottom: calc(56px + env(safe-area-inset-bottom)); }
+        #btnAction { width: 72px; height: 72px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(56px + env(safe-area-inset-bottom)); }
+        #btnSword { width: 54px; height: 54px; right: calc(122px + env(safe-area-inset-right)); bottom: calc(56px + env(safe-area-inset-bottom)); }
+        #btnHand { width: 54px; height: 54px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(138px + env(safe-area-inset-bottom)); }
       }
     </style>
   </head>
@@ -420,15 +432,16 @@ var W = 0, H = 0, DPR = 1;
 /* 画質・FPS設定（2026-12-30。1・2共通、シークバーUIは netchunk の⚙️設定メニュー）。
    画質5段階：超／高／中／低／最低＝DPR上限2／1.5／1.25／1／0.5、光レイヤーも連動して粗く描いて引き伸ばす（2026-12-30に7段階から変更、0.75・0.25廃止）。
    旧7段階の保存値移行：旧0〜3は同じDPRのまま超／高／中／低へ、旧4（0.75）・旧5（0.5）・旧6（0.25）は最低（0.5）へ寄せる＝読み込み時クランプ0〜4でそのまま移行できる。
-   FPS：60／45／30／20を画質とは別に選べる。既定は画質・超＋60fps。
-   旧省電力オン（gk_powerSave='1'）は画質・高（DPR上限1.5）＋45fpsへ移行する（旧オフは超＋60fps）。
+   FPS：60／45／30／20を画質とは別に選べる。既定（保存値なし）は画質・高（DPR上限1.5）＋45fps（2026-12-30変更、発熱対策）。
+   保存値がある端末はそのまま保持する（読み込み時に必ず書き戻すため、既存ユーザーは全員保存値あり＝不変）。
+   旧省電力オン（gk_powerSave='1'）は画質・高＋45fpsへ、明示的にオフ（='0'）だった人は超＋60fpsへ移行する。
    ゲーム速度（dtは実時間）・オンライン同期・当たり判定・光の範囲（半径）・明るさは変えない。切り替えは即反映。 */
 var QUALITY_DPR_CAPS = [2, 1.5, 1.25, 1, 0.5];
 var QUALITY_LIGHT_SCALES = [1, 0.5, 0.375, 0.25, 0.125];
 var FPS_CAPS = [60, 45, 30, 20];
-var QUALITY_LEVEL = 0, FPS_LEVEL = 0;
+var QUALITY_LEVEL = 1, FPS_LEVEL = 1;
 try {
-  var _oldPowerLevel = localStorage.getItem('gk_powerSave') === '1' ? 1 : 0;
+  var _oldPowerLevel = localStorage.getItem('gk_powerSave') === '0' ? 0 : 1; // 保存値なしの既定=高+45。旧省電力オフ明示のみ超+60
   var _savedQuality = localStorage.getItem('gk_qualityLevel');
   var _savedFps = localStorage.getItem('gk_fpsLevel');
   var _parsedQuality = _savedQuality === null ? _oldPowerLevel : parseInt(_savedQuality, 10);
