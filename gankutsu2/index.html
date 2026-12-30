@@ -417,21 +417,45 @@ var T = 40;                 // タイルサイズ(px)
 var MW = 144, MH = 108;       // マップ広さ(タイル)
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
-/* 省電力モード（2026-12-30。1・2共通、既定オフ、localStorage 'gk_powerSave' に保持。トグルUIは netchunk の⚙️設定メニュー）。
-   オフ：DPR上限2・光レイヤー等倍・60fps上限。オン：DPR上限1.5・光レイヤー半分で描いて引き伸ばし・45fps上限。
-   ゲーム速度（dtは実時間）・オンライン同期・当たり判定・光の範囲（半径）は変えない。切り替えは即反映。 */
-var POWER_SAVE = false;
-try { POWER_SAVE = localStorage.getItem('gk_powerSave') === '1'; } catch (e) {}
-function powerSaveEnabled() { return POWER_SAVE; }
-function setPowerSave(on) {
-  POWER_SAVE = !!on;
-  try { localStorage.setItem('gk_powerSave', POWER_SAVE ? '1' : '0'); } catch (e) {}
-  frameDue = 0; // fps上限の次回時刻をリセットして即反映
+/* 画質・FPS設定（2026-12-30。1・2共通、シークバーUIは netchunk の⚙️設定メニュー）。
+   画質：高／中／低／最低＝DPR上限2／1.5／1.25／1、光レイヤーも連動して粗く描いて引き伸ばす。
+   FPS：60／45／30／20を画質とは別に選べる。既定は画質・高＋60fps。
+   旧省電力オン（gk_powerSave='1'）は画質・中＋45fpsへ移行する（旧オフは高＋60fps）。
+   ゲーム速度（dtは実時間）・オンライン同期・当たり判定・光の範囲（半径）・明るさは変えない。切り替えは即反映。 */
+var QUALITY_DPR_CAPS = [2, 1.5, 1.25, 1];
+var QUALITY_LIGHT_SCALES = [1, 0.5, 0.375, 0.25];
+var FPS_CAPS = [60, 45, 30, 20];
+var QUALITY_LEVEL = 0, FPS_LEVEL = 0;
+try {
+  var _oldPowerLevel = localStorage.getItem('gk_powerSave') === '1' ? 1 : 0;
+  var _savedQuality = localStorage.getItem('gk_qualityLevel');
+  var _savedFps = localStorage.getItem('gk_fpsLevel');
+  var _parsedQuality = _savedQuality === null ? _oldPowerLevel : parseInt(_savedQuality, 10);
+  var _parsedFps = _savedFps === null ? _oldPowerLevel : parseInt(_savedFps, 10);
+  QUALITY_LEVEL = isFinite(_parsedQuality) ? Math.max(0, Math.min(3, _parsedQuality)) : _oldPowerLevel;
+  FPS_LEVEL = isFinite(_parsedFps) ? Math.max(0, Math.min(3, _parsedFps)) : _oldPowerLevel;
+  localStorage.setItem('gk_qualityLevel', String(QUALITY_LEVEL));
+  localStorage.setItem('gk_fpsLevel', String(FPS_LEVEL));
+  localStorage.removeItem('gk_powerSave');
+} catch (e) {}
+function qualityLevel() { return QUALITY_LEVEL; }
+function fpsLevel() { return FPS_LEVEL; }
+function setQualityLevel(level) {
+  var n = parseInt(level, 10);
+  QUALITY_LEVEL = isFinite(n) ? Math.max(0, Math.min(3, n)) : 0;
+  try { localStorage.setItem('gk_qualityLevel', String(QUALITY_LEVEL)); } catch (e) {}
   resize(); // DPR上限を即反映（光レイヤーは次フレームで寸法追随）
-  return POWER_SAVE;
+  return QUALITY_LEVEL;
+}
+function setFpsLevel(level) {
+  var n = parseInt(level, 10);
+  FPS_LEVEL = isFinite(n) ? Math.max(0, Math.min(3, n)) : 0;
+  try { localStorage.setItem('gk_fpsLevel', String(FPS_LEVEL)); } catch (e) {}
+  frameDue = 0; // fps上限の次回時刻をリセットして即反映
+  return FPS_LEVEL;
 }
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, POWER_SAVE ? 1.5 : 2);
+  DPR = Math.min(window.devicePixelRatio || 1, QUALITY_DPR_CAPS[QUALITY_LEVEL]);
   var vv = window.visualViewport; // 実際に見えている領域を使う（PWAで黒帯が出ないよう大きい方を取る）
   W = Math.max(vv ? Math.round(vv.width) : 0, window.innerWidth);
   H = Math.max(vv ? Math.round(vv.height) : 0, window.innerHeight);
@@ -9373,7 +9397,7 @@ function render() {
   ctx.globalAlpha = 1;
 
   /* --- 暗闇と光 --- */
-  var lightScale = POWER_SAVE ? 0.5 : 1; // 省電力オンは半分の解像度で描き、最後にW×Hへ引き伸ばす（光の半径・濃さは論理座標のまま不変）
+  var lightScale = QUALITY_LIGHT_SCALES[QUALITY_LEVEL]; // 画質に連動して粗く描き、最後にW×Hへ引き伸ばす（光の半径・濃さは論理座標のまま不変）
   var lightW = Math.max(1, Math.ceil(W * lightScale)), lightH = Math.max(1, Math.ceil(H * lightScale));
   if (lightCv.width !== lightW || lightCv.height !== lightH) { lightCv.width = lightW; lightCv.height = lightH; }
   lightCtx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
@@ -9461,7 +9485,7 @@ function render() {
 var lastTs = 0, frameDue = 0, lastFrameAt = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
-  var frameMs = POWER_SAVE ? 1000 / 45 : 1000 / 60; // fps上限（発熱対策。省電力オフ60／オン45）
+  var frameMs = 1000 / FPS_CAPS[FPS_LEVEL]; // fps上限（発熱対策。60／45／30／20）
   if (frameDue && ts < frameDue - 1) return; // 次の描画時刻まで待つ（45でも60Hz機で30に落ちないよう予定時刻で刻む）
   frameDue = (frameDue && ts - frameDue < frameMs) ? frameDue + frameMs : ts + frameMs;
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
@@ -12009,11 +12033,13 @@ function buildSettingsMenu() {
   var wrap = document.createElement('div');
   wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '47';
   wrap.style.display = 'none'; wrap.style.alignItems = 'flex-start'; wrap.style.justifyContent = 'flex-end';
-  wrap.style.background = 'rgba(5,3,13,0.35)'; wrap.style.padding = '76px 12px 0';
+  wrap.style.background = 'rgba(5,3,13,0.35)'; wrap.style.padding = '76px 12px 12px'; wrap.style.boxSizing = 'border-box'; wrap.style.overflowY = 'auto';
   var card = document.createElement('div');
   card.style.position = 'relative';
   card.style.background = '#241a38'; card.style.border = '2px solid #8a7a5c88'; card.style.borderRadius = '14px';
   card.style.padding = '16px 16px 14px'; card.style.color = '#ffe9c9'; card.style.boxShadow = '0 10px 40px #000c';
+  card.style.width = 'min(320px, calc(100vw - 24px))'; card.style.boxSizing = 'border-box';
+  card.style.maxHeight = 'calc(100dvh - 88px)'; card.style.overflowY = 'auto'; card.style.webkitOverflowScrolling = 'touch';
   var title = document.createElement('div');
   title.textContent = '⚙️ 設定';
   var codeDiv = document.createElement('div');
@@ -12052,7 +12078,6 @@ function buildSettingsMenu() {
   var bHelp = mkBtn('❓ 遊び方', false);
   var bMute = mkToggleBtn('🔊 音量');
   var bAutoPick = mkToggleBtn('🍖 満腹でピッケル');
-  var bPower = mkToggleBtn('🔋 省電力モード');
   var bGive = mkBtn('🏳️ 諦める', true);
   var bTitle = mkBtn('🏠 タイトルに戻る', true);
   bHelp.addEventListener('click', function () {
@@ -12063,7 +12088,6 @@ function buildSettingsMenu() {
   bMute.addEventListener('click', function () { if (typeof toggleMute === 'function') toggleMute(); refreshSettingsMuteLabel(); });
   bTitle.addEventListener('click', function () { settingsAskTitle(); });
   bAutoPick.addEventListener('click', function () { toggleAutoPickSetting(); });
-  bPower.addEventListener('click', function () { togglePowerSaveSetting(); });
   bClose.addEventListener('click', function () { hideSettingsMenu(); });
   wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
   row.style.flexDirection = 'column'; row.style.gap = '10px'; row.style.alignItems = 'stretch';
@@ -12076,13 +12100,55 @@ function buildSettingsMenu() {
   apDesc.style.fontSize = '12px'; apDesc.style.color = '#bdb2dd'; apDesc.style.margin = '5px 4px 0'; apDesc.style.fontWeight = '700';
   apBox.appendChild(apDesc);
   row.appendChild(apBox);
-  var pwBox = document.createElement('div');
-  pwBox.appendChild(bPower);
-  var pwDesc = document.createElement('div');
-  pwDesc.textContent = '発熱を抑える（少し粗く、動きも少しゆっくりに見える）';
-  pwDesc.style.fontSize = '12px'; pwDesc.style.color = '#bdb2dd'; pwDesc.style.margin = '5px 4px 0'; pwDesc.style.fontWeight = '700';
-  pwBox.appendChild(pwDesc);
-  row.appendChild(pwBox);
+  // 画質・FPS：別々の4段階シークバー（下げるほど発熱を抑える。ゲームの速さは変わらない）
+  function mkPerfSlider(label, tickLabels) {
+    var box = document.createElement('div');
+    var head = document.createElement('div');
+    head.style.display = 'flex'; head.style.justifyContent = 'space-between'; head.style.alignItems = 'center';
+    var name = document.createElement('span'); name.textContent = label;
+    name.style.fontSize = '15px'; name.style.fontWeight = '900';
+    var val = document.createElement('span');
+    val.style.fontSize = '14px'; val.style.fontWeight = '900'; val.style.color = '#ffdc78';
+    head.appendChild(name); head.appendChild(val); box.appendChild(head);
+    var range = document.createElement('input');
+    range.type = 'range'; range.min = '0'; range.max = '3'; range.step = '1'; range.value = '0';
+    range.setAttribute('aria-label', label);
+    range.style.width = '100%'; range.style.height = '30px'; range.style.margin = '0';
+    range.style.accentColor = '#ffcd50'; range.style.cursor = 'pointer'; range.style.touchAction = 'pan-x';
+    box.appendChild(range);
+    var ticks = document.createElement('div');
+    ticks.style.display = 'flex'; ticks.style.marginTop = '-3px';
+    tickLabels.forEach(function (t) {
+      var sp = document.createElement('span'); sp.textContent = t;
+      sp.style.flex = '1'; sp.style.textAlign = 'center'; sp.style.fontSize = '11px';
+      sp.style.fontWeight = '700'; sp.style.color = '#bdb2dd';
+      ticks.appendChild(sp);
+    });
+    box.appendChild(ticks);
+    return { box: box, range: range, val: val };
+  }
+  var perfBox = document.createElement('div');
+  perfBox.style.border = '2px solid #6e6890'; perfBox.style.background = '#35314e';
+  perfBox.style.borderRadius = '12px'; perfBox.style.padding = '10px 14px 8px';
+  perfBox.style.boxSizing = 'border-box'; perfBox.style.width = '100%'; perfBox.style.minWidth = '0';
+  var qualitySlider = mkPerfSlider('🖼️ 画質', ['高', '中', '低', '最低']);
+  var fpsSlider = mkPerfSlider('🎞️ FPS', ['60', '45', '30', '20']);
+  fpsSlider.box.style.marginTop = '8px';
+  qualitySlider.range.addEventListener('input', function () {
+    if (typeof setQualityLevel === 'function') setQualityLevel(qualitySlider.range.value);
+    refreshSettingsPerfLabels();
+  });
+  fpsSlider.range.addEventListener('input', function () {
+    if (typeof setFpsLevel === 'function') setFpsLevel(fpsSlider.range.value);
+    refreshSettingsPerfLabels();
+  });
+  perfBox.appendChild(qualitySlider.box);
+  perfBox.appendChild(fpsSlider.box);
+  var perfDesc = document.createElement('div');
+  perfDesc.textContent = '下げるほど発熱を抑える（画質は粗く、FPSは動きがカクつく）';
+  perfDesc.style.fontSize = '12px'; perfDesc.style.color = '#bdb2dd'; perfDesc.style.margin = '7px 2px 0'; perfDesc.style.fontWeight = '700'; perfDesc.style.lineHeight = '1.45';
+  perfBox.appendChild(perfDesc);
+  row.appendChild(perfBox);
   var divider = document.createElement('div');
   divider.style.height = '2px'; divider.style.background = '#6e6890'; divider.style.borderRadius = '1px'; divider.style.margin = '3px 0';
   row.appendChild(divider);
@@ -12116,7 +12182,7 @@ function buildSettingsMenu() {
   card.appendChild(cheatBox);
   wrap.appendChild(card);
   document.body.appendChild(wrap);
-  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, bPower: bPower, cheatBox: cheatBox, jumpBtns: jumpBtns, codeDiv: codeDiv };
+  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, qualityRange: qualitySlider.range, qualityVal: qualitySlider.val, fpsRange: fpsSlider.range, fpsVal: fpsSlider.val, cheatBox: cheatBox, jumpBtns: jumpBtns, codeDiv: codeDiv };
 }
 function paintSettingsToggle(b, on) { // 設定メニューのトグル配色（オン＝金色、オフ＝グレー）と右端の状態表示
   if (!b) return;
@@ -12139,12 +12205,15 @@ function toggleAutoPickSetting() { // 項目21：オン/オフを切り替えて
   try { localStorage.setItem('gk_autoPick', on ? '0' : '1'); } catch (e) {}
   refreshSettingsAutoPickLabel();
 }
-function refreshSettingsPowerLabel() { // 省電力モードトグルの表示を現在の設定に合わせる
-  if (settingsEls && settingsEls.bPower) paintSettingsToggle(settingsEls.bPower, (typeof powerSaveEnabled === 'function') && powerSaveEnabled());
-}
-function togglePowerSaveSetting() { // 省電力モード：切り替えて即反映（保存・DPR・fpsは base の setPowerSave）
-  if (typeof setPowerSave === 'function' && typeof powerSaveEnabled === 'function') setPowerSave(!powerSaveEnabled());
-  refreshSettingsPowerLabel();
+function refreshSettingsPerfLabels() { // 画質・FPSシークバーの位置と現在値を現在の設定に合わせる
+  if (!settingsEls) return;
+  var qLabels = ['高', '中', '低', '最低'], fLabels = ['60', '45', '30', '20'];
+  var q = (typeof qualityLevel === 'function') ? qualityLevel() : 0;
+  var f = (typeof fpsLevel === 'function') ? fpsLevel() : 0;
+  if (settingsEls.qualityRange) settingsEls.qualityRange.value = String(q);
+  if (settingsEls.qualityVal) settingsEls.qualityVal.textContent = qLabels[q];
+  if (settingsEls.fpsRange) settingsEls.fpsRange.value = String(f);
+  if (settingsEls.fpsVal) settingsEls.fpsVal.textContent = fLabels[f];
 }
 function openSettingsMenu() {
   if (typeof state === 'undefined' || state !== 'play') return; // ゲームプレイ中だけ（タイトル・ロビーでは⚙️自体が出ない）
@@ -12153,7 +12222,7 @@ function openSettingsMenu() {
   if (!settingsEls) return;
   refreshSettingsMuteLabel();
   refreshSettingsAutoPickLabel();
-  refreshSettingsPowerLabel();
+  refreshSettingsPerfLabels();
   var cheatOnNow = (typeof CHEAT !== 'undefined' && CHEAT);
   if (settingsEls.cheatBox) settingsEls.cheatBox.style.display = cheatOnNow ? '' : 'none'; // 階ジャンプは神モード中だけ
   if (settingsEls.codeDiv) { // ルームコード表示（オンライン中だけ。途中参加してもらう時にここで確認する）
