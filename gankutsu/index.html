@@ -346,7 +346,7 @@
     <div class="titlePanel">
       <div class="nameRow"><span style="color:#ffe9c9;font-weight:700">名前</span><input id="inName" maxlength="10" placeholder="名前を入力" autocomplete="off"></div>
       <div id="charGrid"></div>
-      <div class="startRow"><button class="bigBtn goldBtn" id="btnCreate">▶ ゲームを始める</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
+      <div class="startRow"><button class="bigBtn goldBtn" id="btnCreate">ゲームを始める</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
       <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
       <div id="titleErr"></div>
     </div>
@@ -407,12 +407,13 @@ var MW = 144, MH = 108;       // マップ広さ(タイル)
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
 /* 画質・FPS設定（2026-12-30。1・2共通、シークバーUIは netchunk の⚙️設定メニュー）。
-   画質7段階：高／中／低／最低／0.75／0.5／0.25＝DPR上限2／1.5／1.25／1／0.75／0.5／0.25、光レイヤーも連動して粗く描いて引き伸ばす。保存値0〜3の意味は従来通り。
-   FPS：60／45／30／20を画質とは別に選べる。既定は画質・高＋60fps。
-   旧省電力オン（gk_powerSave='1'）は画質・中＋45fpsへ移行する（旧オフは高＋60fps）。
+   画質5段階：超／高／中／低／最低＝DPR上限2／1.5／1.25／1／0.5、光レイヤーも連動して粗く描いて引き伸ばす（2026-12-30に7段階から変更、0.75・0.25廃止）。
+   旧7段階の保存値移行：旧0〜3は同じDPRのまま超／高／中／低へ、旧4（0.75）・旧5（0.5）・旧6（0.25）は最低（0.5）へ寄せる＝読み込み時クランプ0〜4でそのまま移行できる。
+   FPS：60／45／30／20を画質とは別に選べる。既定は画質・超＋60fps。
+   旧省電力オン（gk_powerSave='1'）は画質・高（DPR上限1.5）＋45fpsへ移行する（旧オフは超＋60fps）。
    ゲーム速度（dtは実時間）・オンライン同期・当たり判定・光の範囲（半径）・明るさは変えない。切り替えは即反映。 */
-var QUALITY_DPR_CAPS = [2, 1.5, 1.25, 1, 0.75, 0.5, 0.25];
-var QUALITY_LIGHT_SCALES = [1, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.0625];
+var QUALITY_DPR_CAPS = [2, 1.5, 1.25, 1, 0.5];
+var QUALITY_LIGHT_SCALES = [1, 0.5, 0.375, 0.25, 0.125];
 var FPS_CAPS = [60, 45, 30, 20];
 var QUALITY_LEVEL = 0, FPS_LEVEL = 0;
 try {
@@ -421,7 +422,7 @@ try {
   var _savedFps = localStorage.getItem('gk_fpsLevel');
   var _parsedQuality = _savedQuality === null ? _oldPowerLevel : parseInt(_savedQuality, 10);
   var _parsedFps = _savedFps === null ? _oldPowerLevel : parseInt(_savedFps, 10);
-  QUALITY_LEVEL = isFinite(_parsedQuality) ? Math.max(0, Math.min(6, _parsedQuality)) : _oldPowerLevel;
+  QUALITY_LEVEL = isFinite(_parsedQuality) ? Math.max(0, Math.min(4, _parsedQuality)) : _oldPowerLevel;
   FPS_LEVEL = isFinite(_parsedFps) ? Math.max(0, Math.min(3, _parsedFps)) : _oldPowerLevel;
   localStorage.setItem('gk_qualityLevel', String(QUALITY_LEVEL));
   localStorage.setItem('gk_fpsLevel', String(FPS_LEVEL));
@@ -431,7 +432,7 @@ function qualityLevel() { return QUALITY_LEVEL; }
 function fpsLevel() { return FPS_LEVEL; }
 function setQualityLevel(level) {
   var n = parseInt(level, 10);
-  QUALITY_LEVEL = isFinite(n) ? Math.max(0, Math.min(6, n)) : 0;
+  QUALITY_LEVEL = isFinite(n) ? Math.max(0, Math.min(4, n)) : 0;
   try { localStorage.setItem('gk_qualityLevel', String(QUALITY_LEVEL)); } catch (e) {}
   resize(); // DPR上限を即反映（光レイヤーは次フレームで寸法追随）
   return QUALITY_LEVEL;
@@ -6621,7 +6622,7 @@ function updateCompanions(dt) {
     var boxF = facilities.filter(function (f) { return f.type === 'box'; })[0];
 
     if (c.role === 'lamp') {
-      // ラン：灯り担当＋採掘。木材ブロックを先に集め、無ければ拠点周辺（半径9〜15タイル）の壁を掘る
+      // ラン：資源の調達。木材ブロックを先に集め、無ければ拠点周辺（半径9〜15タイル）の壁を掘る
       // （2026-12-30 ユーザー指定：木材優先）。取れた物はバッグ→共有ボックスへ運ぶ。
       // 対象がなければ初期位置付近で待機する（ランタンの光は描画側で維持）
       // 近くのキノコ拾いが木材・壁掘りより先（戦闘・蘇生はこのブロックより前で最優先のまま）。
@@ -8383,7 +8384,7 @@ function render() {
       ctx.fillText('💧 水を汲んでいる…', player.x - ox, player.y - oy - 49);
     } else if (!player.down && frontWaterTile()) {
       ctx.font = '800 11px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#a5d8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('💧 👊で水を汲む（3秒）', player.x - ox, player.y - oy - 34);
+      ctx.fillText('💧 🖐️で水を汲む（3秒）', player.x - ox, player.y - oy - 34);
     }
   } });
   drawables.sort(function (a, b) { return a.y - b.y; });
@@ -11297,7 +11298,7 @@ function giveUpYes() { // 確認「はい」：全員ゲームオーバー
   startGameOverRestart();
 }
 /* ---------------- ⚙️設定メニュー（ゲーム中HUD右上の⚙️ボタン） ----------------
-   ⚙️を押すと小さなメニューを開く：「❓ 遊び方」と「🏳️ 諦める」を横並び＋閉じる×。
+   ⚙️を押すと小さなメニューを開く：「遊び方」「音量」等（設定内の頭の絵文字なし）＋閉じる×。
    遊び方は従来のヘルプ画面を開く。「諦める」は確認（はい／やめる）を挟んでから、
    気絶窓の「諦める」と同じ実行経路：ゲストは netReq({t:'giveUp'}) でホストが startGameOverRestart を実行し、
    ホスト／ソロは直接 startGameOverRestart（全員ゲームオーバー→地下1階リスタート） */
@@ -11316,7 +11317,7 @@ function buildSettingsMenu() {
   card.style.width = 'min(320px, calc(100vw - 24px))'; card.style.boxSizing = 'border-box';
   card.style.maxHeight = 'calc(100dvh - 88px)'; card.style.overflowY = 'auto'; card.style.webkitOverflowScrolling = 'touch';
   var title = document.createElement('div');
-  title.textContent = '⚙️ 設定';
+  title.textContent = '設定';
   var codeDiv = document.createElement('div');
   codeDiv.style.fontSize = '14px'; codeDiv.style.fontWeight = '900'; codeDiv.style.color = '#ffd94d';
   codeDiv.style.margin = '0 2px 12px'; codeDiv.style.letterSpacing = '2px';
@@ -11344,18 +11345,18 @@ function buildSettingsMenu() {
     b.style.display = 'flex'; b.style.justifyContent = 'space-between'; b.style.alignItems = 'center';
     b.style.width = '100%'; b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '11px 16px';
     b.style.borderRadius = '12px'; b.style.cursor = 'pointer';
-    var l = document.createElement('span'); l.textContent = label;
-    var s = document.createElement('span');
+    var l = document.createElement('span'); l.textContent = label; l.style.whiteSpace = 'nowrap';
+    var s = document.createElement('span'); s.style.whiteSpace = 'nowrap'; s.style.flexShrink = '0'; s.style.marginLeft = '8px';
     b.appendChild(l); b.appendChild(s);
     b._labelSpan = l; b._stateSpan = s;
     return b;
   }
-  var bHelp = mkBtn('❓ 遊び方', false);
-  var bMute = mkToggleBtn('🔊 音量');
-  var bAutoPick = mkToggleBtn('🍖 満腹でピッケル');
-  var bVibrate = mkToggleBtn('📳 バイブレーション');
-  var bGive = mkBtn('🏳️ 諦める', true);
-  var bTitle = mkBtn('🏠 タイトルに戻る', true);
+  var bHelp = mkBtn('遊び方', false);
+  var bMute = mkToggleBtn('音量');
+  var bAutoPick = mkToggleBtn('満腹でピッケルに持ち換え');
+  var bVibrate = mkToggleBtn('バイブレーション');
+  var bGive = mkBtn('諦める', true);
+  var bTitle = mkBtn('タイトルに戻る', true);
   bHelp.addEventListener('click', function () {
     hideSettingsMenu();
     document.getElementById('helpScr').classList.add('open');
@@ -11370,15 +11371,9 @@ function buildSettingsMenu() {
   row.style.flexDirection = 'column'; row.style.gap = '10px'; row.style.alignItems = 'stretch';
   row.appendChild(bHelp);
   row.appendChild(bMute);
-  var apBox = document.createElement('div');
-  apBox.appendChild(bAutoPick);
-  var apDesc = document.createElement('div');
-  apDesc.textContent = 'ピッケルに自動で持ち替える';
-  apDesc.style.fontSize = '12px'; apDesc.style.color = '#bdb2dd'; apDesc.style.margin = '5px 4px 0'; apDesc.style.fontWeight = '700';
-  apBox.appendChild(apDesc);
-  row.appendChild(apBox);
+  row.appendChild(bAutoPick);
   row.appendChild(bVibrate);
-  // 画質・FPS：別々のシークバー（画質7段階・FPS4段階。下げるほど発熱を抑える。ゲームの速さは変わらない）。
+  // 画質・FPS：別々のシークバー（画質5段階・FPS4段階。下げるほど発熱を抑える。ゲームの速さは変わらない）。設定内の頭の絵文字は付けない（2026-12-30）。
   // 全体touchmove抑止の例外に #settingsScr を加えたので、つまんでドラッグできる（2026-12-30、ボタン化を取り消し）
   function mkPerfSlider(label, tickLabels, onInput) {
     var box = document.createElement('div');
@@ -11411,19 +11406,15 @@ function buildSettingsMenu() {
   perfBox.style.border = '2px solid #6e6890'; perfBox.style.background = '#35314e';
   perfBox.style.borderRadius = '12px'; perfBox.style.padding = '10px 14px 8px';
   perfBox.style.boxSizing = 'border-box'; perfBox.style.width = '100%'; perfBox.style.minWidth = '0';
-  var qualitySlider = mkPerfSlider('🖼️ 画質', ['高', '中', '低', '最低', '0.75', '0.5', '0.25'], function (i) {
+  var qualitySlider = mkPerfSlider('画質', ['超', '高', '中', '低', '最低'], function (i) {
     if (typeof setQualityLevel === 'function') setQualityLevel(i);
   });
-  var fpsSlider = mkPerfSlider('🎞️ FPS', ['60', '45', '30', '20'], function (i) {
+  var fpsSlider = mkPerfSlider('FPS', ['60', '45', '30', '20'], function (i) {
     if (typeof setFpsLevel === 'function') setFpsLevel(i);
   });
   fpsSlider.box.style.marginTop = '8px';
   perfBox.appendChild(qualitySlider.box);
   perfBox.appendChild(fpsSlider.box);
-  var perfDesc = document.createElement('div');
-  perfDesc.textContent = '下げるほど発熱を抑える（画質は粗く、FPSは動きがカクつく）';
-  perfDesc.style.fontSize = '12px'; perfDesc.style.color = '#bdb2dd'; perfDesc.style.margin = '7px 2px 0'; perfDesc.style.fontWeight = '700'; perfDesc.style.lineHeight = '1.45';
-  perfBox.appendChild(perfDesc);
   row.appendChild(perfBox);
   var divider = document.createElement('div');
   divider.style.height = '2px'; divider.style.background = '#6e6890'; divider.style.borderRadius = '1px'; divider.style.margin = '3px 0';
@@ -11435,7 +11426,7 @@ function buildSettingsMenu() {
   var cheatBox = document.createElement('div');
   cheatBox.style.display = 'none'; cheatBox.style.marginTop = '14px';
   var cheatTitle = document.createElement('div');
-  cheatTitle.textContent = '✨ 神モード中';
+  cheatTitle.textContent = '神モード中';
   cheatTitle.style.fontSize = '14px'; cheatTitle.style.fontWeight = '900'; cheatTitle.style.color = '#ffd94d'; cheatTitle.style.margin = '0 2px 8px';
   var jumpLabel = document.createElement('div');
   jumpLabel.textContent = '階ジャンプ（持ち物リセット／金は保持）';
@@ -11469,11 +11460,11 @@ function paintSettingsToggle(b, on) { // 設定メニューのトグル配色（
 function refreshSettingsMuteLabel() { // 音量トグルの表示を現在のミュート状態に合わせる
   if (settingsEls && settingsEls.bMute) {
     var off = (typeof muted !== 'undefined' && muted);
-    if (settingsEls.bMute._labelSpan) settingsEls.bMute._labelSpan.textContent = off ? '🔇 音量' : '🔊 音量';
+    if (settingsEls.bMute._labelSpan) settingsEls.bMute._labelSpan.textContent = '音量';
     paintSettingsToggle(settingsEls.bMute, !off);
   }
 }
-function refreshSettingsAutoPickLabel() { // 項目21「満腹でピッケル」トグルの表示を現在の設定に合わせる
+function refreshSettingsAutoPickLabel() { // 項目21「満腹でピッケルに持ち換え」トグルの表示を現在の設定に合わせる
   if (settingsEls && settingsEls.bAutoPick) paintSettingsToggle(settingsEls.bAutoPick, !((typeof autoPickEnabled === 'function') && !autoPickEnabled()));
 }
 function toggleAutoPickSetting() { // 項目21：オン/オフを切り替えて localStorage に保存（判定本体は base の autoPickEnabled/maybeAutoPick）
@@ -11492,7 +11483,7 @@ function toggleVibrateSetting() { // オン/オフを切り替えて localStorag
 }
 function refreshSettingsPerfLabels() { // 画質・FPSシークバーの位置と現在値を現在の設定に合わせる
   if (!settingsEls) return;
-  var qLabels = ['高', '中', '低', '最低', '0.75', '0.5', '0.25'], fLabels = ['60', '45', '30', '20'];
+  var qLabels = ['超', '高', '中', '低', '最低'], fLabels = ['60', '45', '30', '20'];
   var q = (typeof qualityLevel === 'function') ? qualityLevel() : 0;
   var f = (typeof fpsLevel === 'function') ? fpsLevel() : 0;
   if (settingsEls.qualityRange) settingsEls.qualityRange.value = String(q);
@@ -11512,7 +11503,7 @@ function openSettingsMenu() {
   var cheatOnNow = (typeof CHEAT !== 'undefined' && CHEAT);
   if (settingsEls.cheatBox) settingsEls.cheatBox.style.display = cheatOnNow ? '' : 'none'; // 階ジャンプは神モード中だけ
   if (settingsEls.codeDiv) { // ルームコード表示（オンライン中だけ。途中参加してもらう時にここで確認する）
-    if (NET.mode !== 'solo' && NET.code) { settingsEls.codeDiv.style.display = ''; settingsEls.codeDiv.textContent = '🚪 ルームコード： ' + NET.code; }
+    if (NET.mode !== 'solo' && NET.code) { settingsEls.codeDiv.style.display = ''; settingsEls.codeDiv.textContent = 'ルームコード： ' + NET.code; }
     else settingsEls.codeDiv.style.display = 'none';
   }
   if (cheatOnNow && settingsEls.jumpBtns) settingsEls.jumpBtns.forEach(function (b, i) {
@@ -13003,7 +12994,7 @@ try {
     if (jr && jr.parentNode) {
       var codeHint = document.createElement('div');
       codeHint.style.fontSize = '11.5px'; codeHint.style.color = '#bdb2dd'; codeHint.style.fontWeight = '700'; codeHint.style.marginTop = '4px'; codeHint.style.lineHeight = '1.4';
-      codeHint.textContent = '前回のルームコード ' + lastCode + ' を入れてあるよ（セーブした部屋なら続きから）';
+      codeHint.textContent = '前回のルームコード ' + lastCode + ' を入れてあるよ';
       jr.parentNode.insertBefore(codeHint, jr.nextSibling);
     }
   }
