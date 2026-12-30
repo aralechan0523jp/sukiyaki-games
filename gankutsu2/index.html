@@ -417,8 +417,21 @@ var T = 40;                 // タイルサイズ(px)
 var MW = 144, MH = 108;       // マップ広さ(タイル)
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 var W = 0, H = 0, DPR = 1;
+/* 省電力モード（2026-12-30。1・2共通、既定オフ、localStorage 'gk_powerSave' に保持。トグルUIは netchunk の⚙️設定メニュー）。
+   オフ：DPR上限2・光レイヤー等倍・60fps上限。オン：DPR上限1.5・光レイヤー半分で描いて引き伸ばし・45fps上限。
+   ゲーム速度（dtは実時間）・オンライン同期・当たり判定・光の範囲（半径）は変えない。切り替えは即反映。 */
+var POWER_SAVE = false;
+try { POWER_SAVE = localStorage.getItem('gk_powerSave') === '1'; } catch (e) {}
+function powerSaveEnabled() { return POWER_SAVE; }
+function setPowerSave(on) {
+  POWER_SAVE = !!on;
+  try { localStorage.setItem('gk_powerSave', POWER_SAVE ? '1' : '0'); } catch (e) {}
+  frameDue = 0; // fps上限の次回時刻をリセットして即反映
+  resize(); // DPR上限を即反映（光レイヤーは次フレームで寸法追随）
+  return POWER_SAVE;
+}
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, POWER_SAVE ? 1.5 : 2);
   var vv = window.visualViewport; // 実際に見えている領域を使う（PWAで黒帯が出ないよう大きい方を取る）
   W = Math.max(vv ? Math.round(vv.width) : 0, window.innerWidth);
   H = Math.max(vv ? Math.round(vv.height) : 0, window.innerHeight);
@@ -2824,19 +2837,19 @@ function g2GreenKind() {
 function makeSlime(x, y, kind, boost) { // boost=1 の時だけHP3倍（夜の波専用。2026-12-20）
   var baseHp = 6 + Math.floor(Math.floor(gameTime / dayLen) / 5); // 基礎HP = 6 + 5日ごとのステップ（2026-12-06：階数スケーリング廃止＋日数も5日毎に緩和）
   var defs = {
-    green:  { r: 13, hp1: 6,   speed: 80,  atk: 4,  big: false },
-    green2: { r: 13, hp1: 18,  speed: 85,  atk: 5,  big: false }, // 巌窟2: 緑2（巫女ゾンビ）
+    green:  { r: 13, hp1: 6,   speed: 80,  atk: 5,  big: false },
+    green2: { r: 13, hp1: 18,  speed: 85,  atk: 7,  big: false }, // 巌窟2: 緑2（巫女ゾンビ）
     green3: { r: 13, hp1: 22,  speed: 90,  atk: 6,  big: false }, // 巌窟2: 緑3（スーツゾンビ）
-    green4: { r: 13, hp1: 55,  speed: 250, atk: 1,  big: false }, // 巌窟2: 緑4（消防士ゾンビ。攻撃1は2026-12-20ユーザー指定）
+    green4: { r: 13, hp1: 55,  speed: 250, atk: 2,  big: false }, // 巌窟2: 緑4（消防士ゾンビ。攻撃1は2026-12-20ユーザー指定）
     red:    { r: 13, hp1: 18,  speed: 220, atk: 6,  big: false }, // 巌窟2: 走るゾンビ速さ220（2026-12-20ユーザー指定。サイズ統一：緑と赤は直径26）
     yellow: { r: 17, hp1: 45,  speed: 160, atk: 12, big: false }, // 巌窟2: ヘルメットゾンビ速さ160（2026-12-20ユーザー指定）
     purple: { r: 17, hp1: 22,  speed: 100, atk: 8,  big: false }, // サイズ統一（2026-12-06：黄と紫は直径34）
-    blue:   { r: 34, hp1: 120, speed: 220, atk: 22, big: true },
+    blue:   { r: 34, hp1: 140, speed: 220, atk: 22, big: true },
     goblin: { r: 15, hp1: 40,  speed: 150, atk: 8,  big: false },
     mimic:  { r: 19, hp1: 80,  speed: 300, atk: 18, big: false },
-    redL:    { r: 34, hp1: 140, speed: 260, atk: 21, big: true, elite: true },
-    yellowL: { r: 36, hp1: 180, speed: 290, atk: 19, big: true, elite: true },
-    purpleL: { r: 38, hp1: 220, speed: 340, atk: 24, big: true, elite: true },
+    redL:    { r: 34, hp1: 160, speed: 260, atk: 25, big: true, elite: true },
+    yellowL: { r: 36, hp1: 180, speed: 290, atk: 29, big: true, elite: true },
+    purpleL: { r: 38, hp1: 220, speed: 340, atk: 33, big: true, elite: true },
     black:  { r: 7, hp1: 60, speed: 120, atk: 18, big: false, fly: true }, // 蜘蛛ゾンビ（2026-12-20: 黒スライムから差し替え。当たり判定r=7のまま、表示高さだけ30px）
     bat:    { r: 13, hp1: 20,  speed: 100, atk: 6,  big: false, fly: true }
   };
@@ -4741,14 +4754,14 @@ function updateArrows(dt) {
   }
 }
 /* ---------------- 爆弾（2026-12-10追加） ----------------
-   投げると着弾点から四方八方へ連鎖爆発する（合計5〜6回・各爆発は半径2マス）。
+   投げると着弾点から四方八方へ連鎖爆発する（樽3回・大樽5回・クリスタル7回、各爆発は半径2マス）。
    ダメージ：モンスター40＋ノックバック／壁タイル7／施設100／プレイヤー・仲間100。宝箱とコアは壊れない。岩盤も壊れない。
    着弾点が水タイルなら不発（しぶきだけ）。範囲内に落ちている爆弾アイテムは誘爆する。
    飛行・爆発はホスト権威で、スナップショット（bm/bx）でゲストへ共有される */
 var bombs = [], bombChains = [], booms = []; // bombs: 飛行中 {id,x0,y0,x1,y1,t,dur,x,y}／bombChains: 連鎖 {x,y,step,total,t}／booms: 爆発の見た目 {id,x,y,t,seed}
-var fusedBombs = []; // 着弾した爆弾 {x,y,t}：導火線が燃える3秒間その場で待ってから連鎖開始
-var BOMB_FUSE_TIME = 3; // 着弾から爆発までの導火線（秒）
-var BOMB_BIG_FUSE_TIME = 2, BOMB_BIG_BLAST_R = 80; // 大樽爆弾：導火線2秒・半径は樽爆弾と同じ2マス（2026-12-10 ユーザー確定仕様）
+var fusedBombs = []; // 着弾した爆弾 {x,y,t}：導火線が燃える間その場で待ってから連鎖開始
+var BOMB_FUSE_TIME = 2; // 樽爆弾：着弾から爆発までの導火線2秒（2026-12-30 ユーザー指定）
+var BOMB_BIG_FUSE_TIME = 1.5, BOMB_BIG_BLAST_R = 80; // 大樽爆弾：導火線1.5秒・半径は樽爆弾と同じ2マス（2026-12-30 ユーザー指定）
 var BOMB_CRY_FUSE_TIME = 1; // クリスタル爆弾：導火線1秒（2026-12-10 ユーザー確定仕様）
 var bombSeq = 0, boomSeq = 0;
 var BOMB_FLY_TIME = 0.45, BOMB_RANGE = 160, BOMB_BLAST_R = 80, BOMB_CHAIN_GAP = 0.15;
@@ -4782,7 +4795,7 @@ function throwBomb(key) {
   return true;
 }
 function startBombChain(x, y, delay, big, cry) {
-  bombChains.push({ x: x, y: y, step: 0, total: cry ? 7 : big ? 6 : 5, t: -(delay || 0), big: big ? 1 : 0, cry: cry ? 1 : 0 }); // 連鎖は樽5回・大樽6回・クリスタル7回（2026-12-10 ユーザー確定）
+  bombChains.push({ x: x, y: y, step: 0, total: cry ? 7 : big ? 5 : 3, t: -(delay || 0), big: big ? 1 : 0, cry: cry ? 1 : 0 }); // 連鎖は樽3回・大樽5回・クリスタル7回（2026-12-30 ユーザー指定。クリスタルは不変）
 }
 function landBomb(b) {
   var tx = Math.floor(b.x1 / T), ty = Math.floor(b.y1 / T);
@@ -4791,7 +4804,7 @@ function landBomb(b) {
     burst(b.x1, b.y1, '#cfeaff', 6, 50);
     return;
   }
-  fusedBombs.push({ x: b.x1, y: b.y1, t: 0, big: b.big ? 1 : 0, cry: b.cry ? 1 : 0 }); // 着弾してすぐは爆発しない：導火線（樽3秒／大樽2秒／クリスタル1秒）の間その場に残る
+  fusedBombs.push({ x: b.x1, y: b.y1, t: 0, big: b.big ? 1 : 0, cry: b.cry ? 1 : 0 }); // 着弾してすぐは爆発しない：導火線（樽2秒／大樽1.5秒／クリスタル1秒）の間その場に残る
 }
 /* 爆弾で壁タイルを叩く（壊れたら採掘と同じドロップ。ただし人間の採掘だけのボーナスゼリーは出ない） */
 function bombTileHit(tx, ty, big, cry) {
@@ -4900,7 +4913,7 @@ function updateBombs(dt) {
     if (ch.step >= ch.total) bombChains.splice(ci, 1);
   }
   for (var bi = booms.length - 1; bi >= 0; bi--) { booms[bi].t += dt; if (booms[bi].t > BOOM_TIME) booms.splice(bi, 1); }
-  for (var fi2 = fusedBombs.length - 1; fi2 >= 0; fi2--) { var fb = fusedBombs[fi2]; fb.t += dt; if (Math.random() < dt * 7) burst(fb.x + 6, fb.y - 12, Math.random() < 0.5 ? '#ffd94d' : '#ff8a3c', 1, 40); if (fb.t >= (fb.cry ? BOMB_CRY_FUSE_TIME : fb.big ? BOMB_BIG_FUSE_TIME : BOMB_FUSE_TIME)) { fusedBombs.splice(fi2, 1); startBombChain(fb.x, fb.y, 0, fb.big, fb.cry); } } // 導火線：火花を散らしながら3秒待って爆発
+  for (var fi2 = fusedBombs.length - 1; fi2 >= 0; fi2--) { var fb = fusedBombs[fi2]; fb.t += dt; if (Math.random() < dt * 7) burst(fb.x + 6, fb.y - 12, Math.random() < 0.5 ? '#ffd94d' : '#ff8a3c', 1, 40); if (fb.t >= (fb.cry ? BOMB_CRY_FUSE_TIME : fb.big ? BOMB_BIG_FUSE_TIME : BOMB_FUSE_TIME)) { fusedBombs.splice(fi2, 1); startBombChain(fb.x, fb.y, 0, fb.big, fb.cry); } } // 導火線：火花を散らしながら種類ごとの秒数待って爆発
 }
 /* 施設（製錬炉・作業台・焚き火・共有ボックス）はスライムに壊される。施設HPは100、攻撃力は人への攻撃と同じ */
 /* 巌窟2: スライムが篝火を殴る。篝火HP3に対し、雑魚（緑系・赤・カラス）は2撃、強敵（黄・紫・青・大型・ミミック等）は1撃で壊れる */
@@ -9360,8 +9373,10 @@ function render() {
   ctx.globalAlpha = 1;
 
   /* --- 暗闇と光 --- */
-  if (lightCv.width !== W || lightCv.height !== H) { lightCv.width = W; lightCv.height = H; }
-  lightCtx.setTransform(1, 0, 0, 1, 0, 0);
+  var lightScale = POWER_SAVE ? 0.5 : 1; // 省電力オンは半分の解像度で描き、最後にW×Hへ引き伸ばす（光の半径・濃さは論理座標のまま不変）
+  var lightW = Math.max(1, Math.ceil(W * lightScale)), lightH = Math.max(1, Math.ceil(H * lightScale));
+  if (lightCv.width !== lightW || lightCv.height !== lightH) { lightCv.width = lightW; lightCv.height = lightH; }
+  lightCtx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
   lightCtx.globalCompositeOperation = 'source-over';
   lightCtx.clearRect(0, 0, W, H);
   // 闇の濃さは 0.98 で統一（明かりの外はほぼ真っ暗）
@@ -9443,10 +9458,12 @@ function render() {
 }
 
 /* ---------------- メインループ ---------------- */
-var lastTs = 0, lastFrameAt = 0;
+var lastTs = 0, frameDue = 0, lastFrameAt = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
-  if (lastTs && ts - lastTs < 15.4) return; // 60fps上限（発熱対策。120Hz機で描画半減）
+  var frameMs = POWER_SAVE ? 1000 / 45 : 1000 / 60; // fps上限（発熱対策。省電力オフ60／オン45）
+  if (frameDue && ts < frameDue - 1) return; // 次の描画時刻まで待つ（45でも60Hz機で30に落ちないよう予定時刻で刻む）
+  frameDue = (frameDue && ts - frameDue < frameMs) ? frameDue + frameMs : ts + frameMs;
   var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
   lastTs = ts;
   lastFrameAt = performance.now();
@@ -9510,8 +9527,9 @@ function startGameCore(seed, humans) {
   else {
     // お手伝いダイアログの選択（meta.mates／NET.matesSel）があればそれを優先し、選択された仲間だけを編成する
     var msSel = (typeof netMatesSel === 'function') ? netMatesSel() : null;
-    if (msSel) companions = (humans >= 4) ? [] : allMates.filter(function (c, i) { return !!msSel[i]; }); // プレイヤー4人以上なら、選択があっても仲間は編成しない（2026-12-11のルール：4人で仲間は全員帰る）
-    else companions = allMates.slice(0, Math.max(0, Math.min(3, 4 - (humans || 1))));
+    var cpuCap = (typeof netMaxCpu === 'function') ? netMaxCpu(humans || 1) : Math.max(0, Math.min(3, 4 - (humans || 1))); // 人間+CPU合計4人まで（2026-12-30）
+    if (msSel) companions = allMates.filter(function (c, i) { return !!msSel[i]; }).slice(0, cpuCap); // 選択が上限を超えていても編成は上限まで（続き・階移動・再スタート共通）
+    else companions = allMates.slice(0, cpuCap);
   }
   buildPartyHud();
   clearRespawnCountdown(); clearGrace(); /* 巌窟2: 開始・再開時は復活カウントダウンと回収猶予を必ず消す（やり直し直後に猶予が始まらない） */
@@ -9706,6 +9724,16 @@ function rememberRoomCode(code) { try { if (code) localStorage.setItem(GK_CODE_K
    meta への transaction で「ホストになれる状態か」を最新値で判定して1人だけが lobby ホストになる。
    負けた人はエラーにせず、そのままゲストとして待合に入る（進行中なら従来どおり閉鎖エラー）。 */
 var NET_GAME_ID = 'gankutsu2';
+/* 最大人数（2026-12-30 ユーザー指定、1・2共通）：人間は最大4人。お手伝いCPUは人間と合わせて最大4人まで
+   （1人+CPU3／2人+CPU2／3人+CPU1／4人+CPU0）。選択・初期選択・開始・続き・セーブ・途中変動の全経路で上限を守る。 */
+var NET_MAX_PLAYERS = 4, NET_MAX_PARTY = 4;
+function netMaxCpu(humans) { return Math.max(0, Math.min(3, NET_MAX_PARTY - (humans || 1))); }
+function netCapMatesSel(sel, humans) { // 選択を上限まで切り詰める（ガド→ラン→ククの順に残す）
+  if (!sel || sel.length !== 3) return null;
+  var cap = netMaxCpu(humans), out = [0, 0, 0], kept = 0;
+  for (var i = 0; i < 3; i++) if (sel[i] && kept < cap) { out[i] = 1; kept++; }
+  return out;
+}
 function netMyPlayerRecord() { return { name: myName, char: myCharIdx, x: CX * T + T / 2, y: (CY + 2) * T + T / 2, fx: 0, fy: 1, hp: 100, hu: 100, down: 0, downT: 0, reviveP: 0, tool: 'pick', tt: 0, pk: 1, swing: 0, lastSeen: Date.now() }; }
 function netPrewriteMyPlayer(code) { var r = netDb.ref('rooms/' + code + '/players/' + NET.uid); r.set(netMyPlayerRecord()); r.onDisconnect().remove(); }
 function netRemoveMyPlayer(code) { try { netDb.ref('rooms/' + code + '/players/' + NET.uid).remove(); } catch (e) {} }
@@ -9744,7 +9772,7 @@ function netEnterGuestChecked(code, meta, createCollision) {
   netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
     var pv = ps.val() || {}, n = Object.keys(pv).length;
     if (meta.host && !pv[meta.host]) n++; // claim直後でホストのplayer記録がまだ無い分も数える
-    if (n > 8) { netCancelEntering(code, 'そのルームは満員です（8人まで）'); return; }
+    if (n > NET_MAX_PLAYERS) { netCancelEntering(code, 'そのルームは満員です（' + NET_MAX_PLAYERS + '人まで）'); return; }
     enterRoom(code, false);
   }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
 }
@@ -9773,7 +9801,7 @@ function netEnterGuestIfLobby(code) {
   }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
 }
 function enterRoom(code, asHost) {
-  NET.code = code; NET.isHost = asHost; NET.mode = asHost ? 'host' : 'guest'; NET.started = false; NET.hostGone = false; NET.hostGoneSince = 0; NET.hostGoneQuit = false;
+  NET.code = code; NET.isHost = asHost; NET.mode = asHost ? 'host' : 'guest'; NET.started = false; NET.hostGone = false; NET.hostGoneSince = 0; NET.hostGoneDeadline = 0; NET.hostGoneQuit = false; hideHostGoneWait();
   rememberRoomCode(code); // 名前と同じくルームコードも端末に記憶する（作った人も参加した人も）
   if (asHost && NET.restoreSave) dungeonFloor = NET.restoreSave.floor || 1; // セーブ復元の部屋：階を先に戻しておく
   CHEAT = asHost ? !!NET.cheatRoom : false; // 神モードはホストが meta.cheat で宣言し、ゲストは meta 受信で追随する
@@ -9816,15 +9844,15 @@ function renderLobbyList() {
   });
   var n = ids.length;
   var isCheatRoom = !!((NET.meta && NET.meta.cheat) || NET.cheatRoom); // 神モード（チート）ルームか
-  var minPlayers = 1; // ホスト1人でも開始可（通常・復元・神モード共通、最大8人）
+  var minPlayers = 1; // ホスト1人でも開始可（通常・復元・神モード共通、最大4人）
   var info = document.getElementById('lobbyInfo');
-  if (info) info.textContent = '現在 ' + n + ' 人（1〜8人で開始できます）';
+  if (info) info.textContent = '現在 ' + n + ' 人（1〜' + NET_MAX_PLAYERS + '人で開始できます）';
   if (!NET.isHost && NET.meta && NET.meta.hostBeat === 0 && info) info.textContent = 'ホストが退出しました。退出して入り直してね';
   if (info && isCheatRoom) info.textContent = '✨ 神モード中 ✨ ' + info.textContent;
   var btn = document.getElementById('btnStartOnline');
   if (btn) {
     btn.style.display = NET.isHost ? '' : 'none';
-    btn.disabled = !(n >= minPlayers && n <= 8);
+    btn.disabled = !(n >= minPlayers && n <= NET_MAX_PLAYERS);
     btn.textContent = n >= minPlayers ? 'ゲーム開始（' + n + '人）' : 'ゲーム開始（' + minPlayers + '人から）';
   }
   var wait = document.getElementById('lobbyWait');
@@ -9838,7 +9866,7 @@ function attachNetListeners() {
   rr.child('meta').on('value', function (s) {
     var m = s.val() || {}; NET.meta = m;
     CHEAT = !!m.cheat; // 神モード（チートルーム）かどうかを meta から全員で同期する
-    if (m.mates && m.mates.length === 3) NET.matesSel = [m.mates[0] ? 1 : 0, m.mates[1] ? 1 : 0, m.mates[2] ? 1 : 0]; // お手伝い編成を全員で共有
+    if (m.mates && m.mates.length === 3) NET.matesSel = netCapMatesSel(m.mates, Object.keys(NET.players).length || 1); // お手伝い編成を全員で共有（人間+CPU合計4人まで）
     if (NET.mode === 'guest' && m.restored && !NET.started && !NET.guestSave && !NET._guestSaveFetching && NET.roomRef) {
       NET._guestSaveFetching = true; // 復元ルーム：開始前にセーブを先読み（開始と同時にホストがセーブを消費するため）
       NET.roomRef.child('save').once('value').then(function (svs) { NET.guestSave = svs.val(); NET._guestSaveFetching = false; });
@@ -10005,7 +10033,7 @@ function netBuildSave() {
     pb: { hp: partyBonus.hp || 0, hunger: partyBonus.hunger || 0, atk: partyBonus.atk || 0, speed: partyBonus.speed || 0 },
     pouch: cp(NET.pouchMap), myPouch: myPouches || 0,
     mates: (function () { var o = {}; companions.forEach(function (c) { o[c.role] = [Math.round(c.hp), c.down ? 1 : 0, c.out ? 1 : 0, c.down ? Math.ceil(c.downT || DOWN_TIME) : 0, Math.round(c.x), Math.round(c.y), Math.ceil(c.respawnT || 0)]; }); return o; })(), // 役割キーで保存（HP・気絶・残り秒・位置・コア復活残り秒まで）/* 巌窟2 */
-    matesSel: (NET.matesSel && NET.matesSel.length === 3) ? NET.matesSel.slice() : null, // お手伝い編成も引き継ぐ
+    matesSel: netCapMatesSel(NET.matesSel, Object.keys(NET.players).length || 1), // お手伝い編成も引き継ぐ（人間+CPU合計4人まで）
     chests: chests.map(function (c) { return [c.content, c.opened ? 1 : 0, c.gone ? 1 : 0, c.hp]; }),
     shrooms: shrooms.map(function (sm) { return [sm.key, sm.taken ? 1 : 0]; }),
     plots: plots.map(function (p) { return [p.planted ? 1 : 0, p.key || '', p.stage || 0, p.wet ? 1 : 0, Math.round((p.timer || 0) * 10) / 10]; }), // 5番目は段階内の育ち具合（タイマー）も引き継ぐ
@@ -11671,19 +11699,22 @@ setInterval(function () {
   netCleanStalePlayers();
   NET.roomRef.child('world').set(netBuildWorld());
 }, 200);
-/* お手伝い仲間のルール（ユーザー決定）：プレイヤー3人以下なら選んだ仲間は全員いてよい（3人＋CPU3人も可）。プレイヤーが4人になったら仲間は全員帰る（途中参加で人間8人＋CPU3人になる穴を防ぐ） */
+/* お手伝い仲間のルール（2026-12-30 ユーザー指定）：人間+CPU合わせて最大4人まで。
+   開始後に人数が増えて上限を超えたら、超過分の仲間（編成の後ろから）が帰る。 */
 function netTrimCompanions() {
   if (NET.mode !== 'host' || typeof state === 'undefined' || state !== 'play') return;
   var humans = Object.keys(NET.players).length;
-  if (humans < 4) return;
-  companions.forEach(function (c) {
+  var allowed = netMaxCpu(humans), active = companions.filter(function (c) { return !c.out; });
+  if (active.length <= allowed) return;
+  active.slice(allowed).forEach(function (c) {
     if (c.out) return;
     c.out = true; c.down = false; c.sleepT = 0; c.revive = null; c.cooking = false;
     if (c.bag) { Object.keys(c.bag).forEach(function (k) { if (c.bag[k] > 0) addBox(k, c.bag[k]); }); c.bag = {}; c.bagN = 0; } // 持っていた物はボックスへ
     toast(c.name + ' は帰っていった', 2600);
   });
 }
-/* 残留プレイヤーの掃除：lastSeen が20秒以上古いレコードをホストが消す。
+/* 残留プレイヤーの掃除：lastSeen が50秒以上古いレコードをホストが消す（2026-12-30、20秒から延長。
+   ゲスト側の再接続猶予20秒の間に戻ってきた人の記録を先に消して初期化し直しにならないよう余裕を持たせる）。
    タイトルに戻らずアプリを閉じたり、通信が切れたまま復帰しなかった人のキャラが
    「？」のまま残って入り直すたびに増えるのを防ぐ（本人が戻れば配信で再作成される） */
 var netCleanT = 0;
@@ -11695,7 +11726,7 @@ function netCleanStalePlayers() {
   Object.keys(NET.players).forEach(function (id) {
     if (id === NET.uid) return;
     var r = NET.players[id] || {};
-    if (!r.lastSeen || now - r.lastSeen > 20000) NET.roomRef.child('players/' + id).remove();
+    if (!r.lastSeen || now - r.lastSeen > 50000) NET.roomRef.child('players/' + id).remove();
   });
 }
 /* ホストの生存ビート（ゲストが切断検知に使う） */
@@ -11703,23 +11734,68 @@ setInterval(function () {
   if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta/hostBeat').set(Date.now());
 }, 3000);
 
+/* ---------------- ホスト切断の再接続待ち（2026-12-30。1・2共通） ----------------
+   猶予は合計20秒：hostBeat が古くなった経路では最後のビートから20秒、onDisconnect（hostBeat=0）経路では検知から20秒。
+   期限は初回検知で1回だけ決め、毎フレーム初期化し直さない。待ち中は完全停止のまま残り秒とタイトルボタンを出し、
+   ホストが戻れば再開、期限切れ／ボタンで即タイトルへ（自分のレコードを消して reload、プロフィールは保持）。 */
+var hostGoneEls = null;
+function showHostGoneWait(remainSec) {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (!hostGoneEls) {
+    var wrap = document.createElement('div');
+    wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '48';
+    wrap.style.display = 'none'; wrap.style.alignItems = 'center'; wrap.style.justifyContent = 'center';
+    wrap.style.background = 'rgba(5,3,13,0.45)';
+    var card = document.createElement('div');
+    card.style.background = '#241a38'; card.style.border = '2px solid #8a7a5c88'; card.style.borderRadius = '14px';
+    card.style.padding = '18px 20px 16px'; card.style.color = '#ffe9c9'; card.style.boxShadow = '0 10px 40px #000c';
+    card.style.textAlign = 'center'; card.style.maxWidth = '86vw';
+    var msg = document.createElement('div');
+    msg.style.fontSize = '16px'; msg.style.fontWeight = '900'; msg.style.margin = '0 0 14px'; msg.style.lineHeight = '1.5';
+    var btn = document.createElement('button');
+    btn.textContent = '🏠 タイトルに戻る';
+    btn.style.fontSize = '15px'; btn.style.fontWeight = '900'; btn.style.padding = '11px 18px';
+    btn.style.borderRadius = '12px'; btn.style.cursor = 'pointer';
+    btn.style.border = '2px solid #c05a5a'; btn.style.background = '#6e3438'; btn.style.color = '#ffd9d4';
+    btn.addEventListener('click', function () { hostGoneQuitNow(); });
+    card.appendChild(msg); card.appendChild(btn); wrap.appendChild(card);
+    document.body.appendChild(wrap);
+    hostGoneEls = { wrap: wrap, msg: msg, btn: btn, shownSec: -1 };
+  }
+  hostGoneEls.wrap.style.display = 'flex';
+  if (hostGoneEls.shownSec !== remainSec) {
+    hostGoneEls.shownSec = remainSec;
+    hostGoneEls.msg.textContent = '⚠️ ホストとの再接続を待っています…\nあと ' + remainSec + ' 秒';
+    hostGoneEls.msg.style.whiteSpace = 'pre-line';
+  }
+}
+function hideHostGoneWait() { if (hostGoneEls) { hostGoneEls.wrap.style.display = 'none'; hostGoneEls.shownSec = -1; } }
+function hostGoneQuitNow() { // 期限切れ／タイトルボタン共通（1回だけ）
+  if (NET.hostGoneQuit) return;
+  NET.hostGoneQuit = true;
+  hideHostGoneWait();
+  toast('🏠 ホストと切断したのでタイトルに戻ります', 4000);
+  try { if (NET.myRef) NET.myRef.remove(); } catch (e) {}
+  setTimeout(function () { location.reload(); }, 900);
+}
+
 /* ---------------- ゲスト用 update（自分と見た目だけを進める） ---------------- */
 function guestUpdate(dt) {
   // ホスト離脱検知：onDisconnectでhostBeat=0になるため0も切断扱い（従来はtruthy条件で素通りし、敵/CPU停止のまま時計・空腹だけ進んだ。2026-12-23実機報告）。切断中はゲスト側も完全停止し、ホスト復帰で再開
   var _hb = NET.meta && NET.meta.hostBeat;
   if (netGuestHostGone()) {
-    if (!NET.hostGone) { NET.hostGone = true; NET.hostGoneSince = Date.now(); toast('⚠️ ホストと切断…', 5000); }
-    endAllHolds(); padVec.x = 0; padVec.y = 0; keys = {}; if (player) player.moving = false; if (panelType) closePanel(); // 切断中は移動・掘削等の入力を無効化（押しっぱなし・開いていたパネルも解除）
-    // 検知から2秒戻らなければタイトルへ（戻れば下の再接続で再開）。クリーンアップは設定のタイトル戻りと同じ：自分のレコードを消して reload（プロフィールは保持）
-    if (!NET.hostGoneQuit && Date.now() - (NET.hostGoneSince || 0) >= 2000) {
-      NET.hostGoneQuit = true;
-      toast('🏠 ホストと切断したのでタイトルに戻ります', 4000);
-      try { if (NET.myRef) NET.myRef.remove(); } catch (e) {}
-      setTimeout(function () { location.reload(); }, 900);
+    if (!NET.hostGone) { // 初回検知で期限を1回だけ決める（合計20秒。毎フレーム延ばさない）
+      NET.hostGone = true; NET.hostGoneSince = Date.now();
+      NET.hostGoneDeadline = _hb ? _hb + 20000 : Date.now() + 20000;
+      toast('⚠️ ホストと切断…', 5000);
     }
-    return;
+    endAllHolds(); padVec.x = 0; padVec.y = 0; keys = {}; if (player) player.moving = false; if (panelType) closePanel(); // 切断中は移動・掘削等の入力を無効化（押しっぱなし・開いていたパネルも解除）
+    var _remainMs = (NET.hostGoneDeadline || 0) - Date.now();
+    if (_remainMs <= 0) hostGoneQuitNow(); // 猶予切れでタイトルへ
+    else showHostGoneWait(Math.ceil(_remainMs / 1000)); // 再接続待ち：残り秒＋タイトルボタン（押せば即タイトル）
+    return; // 停止維持（時計・空腹・移動・タイマーを進めない）
   }
-  if (NET.hostGone && _hb) { NET.hostGone = false; NET.hostGoneSince = 0; toast('ホストと再接続したよ', 3000); }
+  if (NET.hostGone && _hb) { NET.hostGone = false; NET.hostGoneSince = 0; NET.hostGoneDeadline = 0; hideHostGoneWait(); toast('ホストと再接続したよ', 3000); }
   if (WORLD_FROZEN) return; // 全員気絶中は時間を全て止める（ホストの meta.frozen に追随）
   if (spiritOffer || rouletteState) return; // 精霊選択中・ルーレット中は世界を止める（権威と同時に止まる。spiritOffer は meta.spirit から同期される）
   if (!(typeof g2GraceT !== 'undefined' && g2GraceT > 0)) gameTime += dt; /* 巌窟2: 猶予中は時計停止（ホストのworld同期でも6:00固定） */
@@ -11976,6 +12052,7 @@ function buildSettingsMenu() {
   var bHelp = mkBtn('❓ 遊び方', false);
   var bMute = mkToggleBtn('🔊 音量');
   var bAutoPick = mkToggleBtn('🍖 満腹でピッケル');
+  var bPower = mkToggleBtn('🔋 省電力モード');
   var bGive = mkBtn('🏳️ 諦める', true);
   var bTitle = mkBtn('🏠 タイトルに戻る', true);
   bHelp.addEventListener('click', function () {
@@ -11986,6 +12063,7 @@ function buildSettingsMenu() {
   bMute.addEventListener('click', function () { if (typeof toggleMute === 'function') toggleMute(); refreshSettingsMuteLabel(); });
   bTitle.addEventListener('click', function () { settingsAskTitle(); });
   bAutoPick.addEventListener('click', function () { toggleAutoPickSetting(); });
+  bPower.addEventListener('click', function () { togglePowerSaveSetting(); });
   bClose.addEventListener('click', function () { hideSettingsMenu(); });
   wrap.addEventListener('click', function (e) { if (e.target === wrap) hideSettingsMenu(); });
   row.style.flexDirection = 'column'; row.style.gap = '10px'; row.style.alignItems = 'stretch';
@@ -11998,6 +12076,13 @@ function buildSettingsMenu() {
   apDesc.style.fontSize = '12px'; apDesc.style.color = '#bdb2dd'; apDesc.style.margin = '5px 4px 0'; apDesc.style.fontWeight = '700';
   apBox.appendChild(apDesc);
   row.appendChild(apBox);
+  var pwBox = document.createElement('div');
+  pwBox.appendChild(bPower);
+  var pwDesc = document.createElement('div');
+  pwDesc.textContent = '発熱を抑える（少し粗く、動きも少しゆっくりに見える）';
+  pwDesc.style.fontSize = '12px'; pwDesc.style.color = '#bdb2dd'; pwDesc.style.margin = '5px 4px 0'; pwDesc.style.fontWeight = '700';
+  pwBox.appendChild(pwDesc);
+  row.appendChild(pwBox);
   var divider = document.createElement('div');
   divider.style.height = '2px'; divider.style.background = '#6e6890'; divider.style.borderRadius = '1px'; divider.style.margin = '3px 0';
   row.appendChild(divider);
@@ -12031,7 +12116,7 @@ function buildSettingsMenu() {
   card.appendChild(cheatBox);
   wrap.appendChild(card);
   document.body.appendChild(wrap);
-  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, cheatBox: cheatBox, jumpBtns: jumpBtns, codeDiv: codeDiv };
+  settingsEls = { wrap: wrap, bHelp: bHelp, bGive: bGive, bClose: bClose, bMute: bMute, bTitle: bTitle, bAutoPick: bAutoPick, bPower: bPower, cheatBox: cheatBox, jumpBtns: jumpBtns, codeDiv: codeDiv };
 }
 function paintSettingsToggle(b, on) { // 設定メニューのトグル配色（オン＝金色、オフ＝グレー）と右端の状態表示
   if (!b) return;
@@ -12054,6 +12139,13 @@ function toggleAutoPickSetting() { // 項目21：オン/オフを切り替えて
   try { localStorage.setItem('gk_autoPick', on ? '0' : '1'); } catch (e) {}
   refreshSettingsAutoPickLabel();
 }
+function refreshSettingsPowerLabel() { // 省電力モードトグルの表示を現在の設定に合わせる
+  if (settingsEls && settingsEls.bPower) paintSettingsToggle(settingsEls.bPower, (typeof powerSaveEnabled === 'function') && powerSaveEnabled());
+}
+function togglePowerSaveSetting() { // 省電力モード：切り替えて即反映（保存・DPR・fpsは base の setPowerSave）
+  if (typeof setPowerSave === 'function' && typeof powerSaveEnabled === 'function') setPowerSave(!powerSaveEnabled());
+  refreshSettingsPowerLabel();
+}
 function openSettingsMenu() {
   if (typeof state === 'undefined' || state !== 'play') return; // ゲームプレイ中だけ（タイトル・ロビーでは⚙️自体が出ない）
   if ((typeof saveCdEls !== 'undefined' && saveCdEls) || NET.saveGuard || NET._saveHold) { toast('セーブのカウントダウン中は開けない', 2000); return; } // セーブ処理中は設定を開かせない
@@ -12061,6 +12153,7 @@ function openSettingsMenu() {
   if (!settingsEls) return;
   refreshSettingsMuteLabel();
   refreshSettingsAutoPickLabel();
+  refreshSettingsPowerLabel();
   var cheatOnNow = (typeof CHEAT !== 'undefined' && CHEAT);
   if (settingsEls.cheatBox) settingsEls.cheatBox.style.display = cheatOnNow ? '' : 'none'; // 階ジャンプは神モード中だけ
   if (settingsEls.codeDiv) { // ルームコード表示（オンライン中だけ。途中参加してもらう時にここで確認する）
@@ -13365,7 +13458,7 @@ document.getElementById('btnJoin').addEventListener('click', function () {
         netClaimHostAndEnter(code, { kind: 'takeover', expected: m, seed: NET.seed, cheat: NET.cheatRoom, restored: 0, floor: m.floor || 1 });
         return;
       }
-      if (n >= 8) { netCancelEntering(null, 'そのルームは満員です（8人まで）'); return; }
+      if (n >= NET_MAX_PLAYERS) { netCancelEntering(null, 'そのルームは満員です（' + NET_MAX_PLAYERS + '人まで）'); return; }
       netEnterGuestIfLobby(code);
     }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
   }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
@@ -13377,14 +13470,16 @@ function netMatesSel() {
   return [ms[0] ? 1 : 0, ms[1] ? 1 : 0, ms[2] ? 1 : 0];
 }
 /* 仲間編成の標準形：お手伝い選択があればその編成、無ければ先頭 n 人（従来の補充ルール） */
-function netDefaultCompanions(n) {
+function netDefaultCompanions(n) { // ゲスト同期用：ホストの仲間数 n とちょうど同じ編成を作る
   var all = makeCompanions();
   var ms = netMatesSel();
-  if (ms) return all.filter(function (c, i) { return !!ms[i]; });
-  return all.slice(0, n);
+  if (!ms) return all.slice(0, n);
+  var chosen = all.filter(function (c, i) { return !!ms[i]; });
+  if (chosen.length >= n) return chosen.slice(0, n);
+  return chosen.concat(all.filter(function (c, i) { return !ms[i]; })).slice(0, n);
 }
-/* ---------------- お手伝いダイアログ（ホスト・3人以下の時だけ、最初の開始前に出す） ---------------- */
-var matesEls = null, matesState = [1, 1, 1], matesDoneCb = null;
+/* ---------------- お手伝いダイアログ（ホスト・3人以下の時だけ、最初の開始前に出す。人間+CPU合計4人まで） ---------------- */
+var matesEls = null, matesState = [1, 1, 1], matesDoneCb = null, matesCap = 3; // matesCap＝今の人数で選べるお手伝いの上限（人間+CPU合計4人まで）
 var MATES_DEFS = [
   { icon: '🛡️', name: 'ガド', role: '拠点の守り' },
   { icon: '⛏️', name: 'ラン', role: '灯りと採掘' },
@@ -13413,7 +13508,7 @@ function buildMatesModal() {
     b.style.flex = '1'; b.style.padding = '10px 4px'; b.style.borderRadius = '12px'; b.style.cursor = 'pointer';
     b.style.fontWeight = '900'; b.style.fontSize = '15px'; b.style.lineHeight = '1.45';
     b.innerHTML = d.icon + ' ' + d.name + '<br><span style="font-size:11px;font-weight:700;">' + d.role + '</span>';
-    b.addEventListener('click', function () { matesState[i] = matesState[i] ? 0 : 1; refreshMatesModal(); });
+    b.addEventListener('click', function () { if (!matesState[i] && matesState.filter(function (v) { return !!v; }).length >= matesCap) return; matesState[i] = matesState[i] ? 0 : 1; refreshMatesModal(); }); // 上限を超えて選べない
     row.appendChild(b);
     return b;
   });
@@ -13443,13 +13538,14 @@ function refreshMatesModal() {
     }
   });
   var chosen = MATES_DEFS.filter(function (d, i) { return matesState[i]; }).map(function (d) { return d.name; });
-  matesEls.selLine.textContent = '選んだ仲間：' + (chosen.length ? chosen.join('・') : 'なし');
+  matesEls.selLine.textContent = '選んだ仲間：' + (chosen.length ? chosen.join('・') : 'なし') + '（お手伝いは最大' + matesCap + '人まで）';
   matesEls.bGo.textContent = chosen.length ? 'このメンバーでスタート' : 'お手伝いはいらない';
 }
-function showMatesDialog(cb) {
+function showMatesDialog(cb, humans) {
   buildMatesModal();
-  if (!matesEls) { cb([1, 1, 1]); return; }
-  matesState = [1, 1, 1]; // 初期状態は全員選択
+  matesCap = netMaxCpu(humans || Object.keys(NET.players).length || 1);
+  matesState = netCapMatesSel([1, 1, 1], humans || Object.keys(NET.players).length || 1); // 初期選択も上限まで（ガド→ラン→ククの順）
+  if (!matesEls) { cb(matesState.slice()); return; }
   matesDoneCb = cb;
   refreshMatesModal();
   matesEls.wrap.style.display = 'flex';
@@ -13461,22 +13557,26 @@ function netStartOnlineNow() {
   NET.roomRef.child('req').remove();
   NET.roomRef.child('ev').remove();
   var upd = { phase: 'play', hostBeat: Date.now() };
-  if (NET.matesSel) upd.mates = NET.matesSel; // お手伝い編成を phase と同じ更新で全員へ送る
+  if (NET.matesSel) { NET.matesSel = netCapMatesSel(NET.matesSel, Object.keys(NET.players).length || 1); upd.mates = NET.matesSel; } // お手伝い編成を phase と同じ更新で全員へ送る（人間+CPU合計4人まで）
   NET.roomRef.child('meta').update(upd);
 }
 document.getElementById('btnStartOnline').addEventListener('click', function () {
   if (!NET.isHost || !NET.roomRef) return;
   var n = Object.keys(NET.players).length;
   var minPlayers = 1; // ホスト1人でも開始可
-  if (n < minPlayers || n > 8) return;
+  if (n < minPlayers || n > NET_MAX_PLAYERS) return;
   initAudio();
-  if (NET.restoredRoom && NET.restoreSave) { if (NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) NET.matesSel = NET.restoreSave.matesSel.slice(); netStartOnlineNow(); return; } // セーブ復元：編成があれば引き継ぎ、無くても標準編成で開始（選び直しダイアログは出さない。自動開始と同じ扱い）
+  if (NET.restoredRoom && NET.restoreSave) { if (NET.restoreSave.matesSel && NET.restoreSave.matesSel.length === 3) NET.matesSel = netCapMatesSel(NET.restoreSave.matesSel, n); else if (NET.matesSel) NET.matesSel = netCapMatesSel(NET.matesSel, n); netStartOnlineNow(); return; } // セーブ復元：編成があれば引き継ぐが人間+CPU合計4人まで（選び直しダイアログは出さない）
   if (n <= 3) {
     // 3人以下：開始前にホストだけにお手伝いダイアログを出す（ゲストはロビーで待機し、phase はまだ play にしない）
-    showMatesDialog(function (sel) { NET.matesSel = sel; netStartOnlineNow(); });
+    showMatesDialog(function (sel) {
+      var n2 = Object.keys(NET.players).length; // ダイアログ中に人数が変わっても上限を守る
+      if (n2 < minPlayers || n2 > NET_MAX_PLAYERS) { renderLobbyList(); return; }
+      NET.matesSel = netCapMatesSel(sel, n2); netStartOnlineNow();
+    }, n);
     return;
   }
-  if (!NET.matesSel) NET.matesSel = [0, 0, 0]; // 4人以上で開始＝仲間なしを「選択」として記録する（後で人数が減って階を進んでも、初期並びの仲間が勝手についてこないように）
+  NET.matesSel = [0, 0, 0]; // 4人で開始＝仲間なしを「選択」として記録する（後で人数が減って階を進んでも、仲間が勝手についてこないように）
   netStartOnlineNow();
 });
 document.getElementById('btnLeave').addEventListener('click', function () {
