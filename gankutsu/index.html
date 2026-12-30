@@ -8849,7 +8849,7 @@ function netClaimMeta(opt, now) {
 function netClaimHost(code, opt) {
   var now = Date.now(), mine = netClaimMeta(opt, now);
   return netDb.ref('rooms/' + code + '/meta').transaction(function (cur) {
-    if (cur && cur.game === NET_GAME_ID && cur.phase === 'lobby' && cur.host === NET.uid) return cur; // 自分が既にclaim済み（再試行）
+    if (cur && cur.game === NET_GAME_ID && cur.phase === 'lobby' && cur.host === NET.uid) { var m2 = {}; for (var k2 in cur) m2[k2] = cur[k2]; m2.hostBeat = now; return m2; } // 自分が既にclaim済み（再試行）。値不変だとcommitted=falseになり得るためhostBeatを更新してcommitさせる
     if (!netCanClaimHost(cur, opt, now)) return; // abort＝別の人が先にホストになった
     return mine;
   }).then(function (res) {
@@ -8884,11 +8884,17 @@ function netClaimHostAndEnter(code, opt) {
 }
 function netEnterGuestIfLobby(code) {
   netPrewriteMyPlayer(code);
+  var joinAt = Date.now();
   netDb.ref('rooms/' + code + '/meta').transaction(function (cur) {
-    return (cur && cur.game === NET_GAME_ID && cur.phase === 'lobby') ? cur : undefined; // 開始（phase=play）と競合したら途中参加にしない
+    if (!cur) return null; // 未キャッシュの初回はnullで来る。undefinedを返すと即abortしてサーバーの最新値で再実行されず、待合でも「閉鎖」になる（2026-12-30実機報告）。null返しで最新値での再実行を促す（本当に無ければnullのまま）
+    if (cur.game !== NET_GAME_ID || cur.phase !== 'lobby') return; // 開始（phase=play）と競合したら途中参加にしない
+    var m = {}; for (var k in cur) m[k] = cur[k];
+    m.lastJoin = joinAt; m.lastJoinUid = NET.uid; // 値を変えてcommitさせ、開始（phase=play）との前後をサーバー順序で決める
+    return m;
   }).then(function (res) {
     var m = res.snapshot.val();
-    if (res.committed && m && m.phase === 'lobby') { netEnterGuestChecked(code, m, false); return; }
+    // committedに依存しない：snapshotのmetaが自ゲームの待合なら入室許可（値不変でcommitted=falseになる場合も含む）
+    if (m && m.game === NET_GAME_ID && m.phase === 'lobby') { netEnterGuestChecked(code, m, false); return; }
     netCancelEntering(code, m && m.game !== NET_GAME_ID ? 'そのコードは別のゲームのルームです' : 'そのルームは閉鎖されています');
   }).catch(function () { netCancelEntering(code, '通信エラー。もう一度試してね'); });
 }
