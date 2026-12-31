@@ -599,7 +599,7 @@ function buildAudio() {
     ambientNodes = { g: g };
     resumeAudio();
     unlockAudio();
-  } catch (e) { AC = null; AC_OUT = null; ambientNodes = null; }
+  } catch (e) { if (AC && AC.state !== 'closed' && AC.close) { try { var cp2 = AC.close(); if (cp2 && cp2.catch) cp2.catch(function () {}); } catch (e2) {} } AC = null; AC_OUT = null; ambientNodes = null; }
 }
 function recreateAudio() { // 復帰しても鳴らないコンテキストを捨てて作り直す
   var old = AC;
@@ -614,7 +614,8 @@ function scheduleAudioWatch() { // resumeが効いたか見張る：runningで�
   var ctx = AC, t0 = ctx.currentTime || 0;
   AC_WATCH_T = setTimeout(function () {
     AC_WATCH_T = null;
-    if (document.hidden || !AC || AC !== ctx) return;
+    if (document.hidden || !AC) return;
+    if (AC !== ctx) { scheduleAudioWatch(); return; } // 見張り中に作り直されていたら、新しいACを見張り直す（無音の取りこぼし防止）
     var stuck = AC.state !== 'running' || ((AC.currentTime || 0) - t0 < 0.05);
     if (!stuck) { AC_RECREATE_TRIES = 0; return; }
     if (AC_RECREATE_TRIES >= 3) return; // 作り直し続けてもダメな時は次のタップ（initAudio(true)）で再挑戦
@@ -631,7 +632,7 @@ function initAudio(fromGesture) {
   scheduleAudioWatch();
 }
 function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）。同じ要素の二重接続はしない
-  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource && !a._routed) { a._routed = 1; AC.createMediaElementSource(a).connect(AC_OUT); } } catch (e) {}
+  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource && !a._routed) { AC.createMediaElementSource(a).connect(AC_OUT); a._routed = 1; } } catch (e) {}
 }
 function beep(freq, dur, type, vol, slideTo) {
   if (!AC || muted || document.hidden) return;
@@ -6067,7 +6068,7 @@ function update(dt) {
   for (var i = drops.length - 1; i >= 0; i--) {
     var d = drops[i]; d.t += dt;
     if (d.pickCd > 0) d.pickCd -= dt; // 手で落とした直後の拾い直し防止クールダウン
-    d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.86; d.vy *= 0.86;
+    d.x += d.vx * dt; d.y += d.vy * dt; var decD = Math.pow(0.86, dt * 60); d.vx *= decD; d.vy *= decD; // 減衰はフレーム数でなく時間基準（低FPSで飛散距離が伸びないように。60fps時の挙動は従来通り）
     if (!p.down && d.t > 0.35 && !(d.pickCd > 0) && invFull(d.key) && dist2(p.x, p.y, d.x, d.y) < 36 * 36) noticeInvFull(p.x, p.y, d.key); // 上限ドロップに近づいたら控えめに表示
     if (!p.down && d.t > 0.35 && !(d.pickCd > 0) && !invFull(d.key)) { // 所持上限に達した種類は拾わない（地面に残る）
       var dd = dist2(p.x, p.y, d.x, d.y);
@@ -6648,7 +6649,7 @@ function update(dt) {
 
   /* --- パーティクル・フローター --- */
   tickCoreMotes(dt); // コアの光の粒（見た目のみ）
-  for (var pi = particles.length - 1; pi >= 0; pi--) { var q = particles[pi]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.mote) { q.x += Math.sin(q.t * 2 + (q.ph || 0)) * 6 * dt; } else if (q.smoke) { var decS = Math.pow(0.3, dt); q.vx *= decS; q.vy *= decS; q.size += (q.grow || 20) * dt; } else { q.vx *= 0.9; q.vy *= 0.9; } if (q.t > q.life) particles.splice(pi, 1); }
+  for (var pi = particles.length - 1; pi >= 0; pi--) { var q = particles[pi]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.mote) { q.x += Math.sin(q.t * 2 + (q.ph || 0)) * 6 * dt; } else if (q.smoke) { var decS = Math.pow(0.3, dt); q.vx *= decS; q.vy *= decS; q.size += (q.grow || 20) * dt; } else { var decP = Math.pow(0.9, dt * 60); q.vx *= decP; q.vy *= decP; } if (q.t > q.life) particles.splice(pi, 1); }
   for (var fi = floaters.length - 1; fi >= 0; fi--) { var fl = floaters[fi]; fl.t += dt; fl.y -= 26 * dt; if (fl.t > 1.15) floaters.splice(fi, 1); }
 
   if (shake > 0) shake = Math.max(0, shake - dt * 22);
@@ -7106,7 +7107,7 @@ function findRanShroomTarget(c) {
   var best = null, bd = (5 * T) * (5 * T);
   var bcx = CX * T + T / 2, bcy = CY * T + T / 2, baseMax = (20 * T) * (20 * T);
   function consider(kind, ref, x, y) {
-    if (c._shroomIgnore === ref && Date.now() < (c._shroomIgnoreUntil || 0)) return;
+    if (c._shroomIgnores && c._shroomIgnores.some(function (ig) { return ig.ref === ref && Date.now() < ig.until; })) return; // 届かない対象は複数同時に無視（1件だけだと2つある時に往復する）
     if (dist2(x, y, bcx, bcy) > baseMax) return;
     var d = dist2(c.x, c.y, x, y);
     if (d < bd) { bd = d; best = { kind: kind, ref: ref }; }
@@ -7131,7 +7132,7 @@ function updateRanShroom(c, dt, boxF) {
     return true;
   }
   moveToward(c, ref.x, ref.y, dt, 18);
-  if (c.stuckT > 2.4) { c.stuckT = 0; c._shroomIgnore = ref; c._shroomIgnoreUntil = Date.now() + 15000; c.state = 'idle'; c.mtarget = null; }
+  if (c.stuckT > 2.4) { c.stuckT = 0; c._shroomIgnores = (c._shroomIgnores || []).filter(function (ig) { return Date.now() < ig.until && ig.ref !== ref; }); c._shroomIgnores.push({ ref: ref, until: Date.now() + 15000 }); c.state = 'idle'; c.mtarget = null; }
   return true;
 }
 /* 拠点周辺（中心からマンハッタン26タイル以内）の未回収の木材ブロックのうち、仲間に一番近いものを探す。
@@ -7268,6 +7269,54 @@ function findFetchDigTarget(c, shore) {
   }
   return null;
 }
+/* 巌窟2: お助けCPUの気絶救助（2026-12-31ユーザー指定）。
+   気絶したプレイヤー／CPUから7マス以内にいたCPUだけが助けに行く。遠いCPUは今まで通り行かない。
+   対象ごとに一番近いCPU1人だけを割り当て、1人のCPUは一番近い対象1人だけを担当する。
+   一度担当したら、対象が復活／脱落するか担当CPUが気絶するまで担当を続ける（途中で7マスを超えても戻らない）。 */
+var G2_CPU_RESCUE_RANGE = 7 * T;
+function g2CpuRescueAssignments() {
+  var targets = [];
+  if (player && player.down && !player.out) targets.push({ key: 'host', kind: 'player', x: player.x, y: player.y, uid: null, mate: null });
+  if (typeof NET !== 'undefined' && NET.mode === 'host' && NET.players) {
+    Object.keys(NET.players).forEach(function (id) {
+      if (id === NET.uid) return;
+      var r = NET.players[id];
+      if (r && r.down && !r.out && typeof r.x === 'number' && typeof r.y === 'number') targets.push({ key: 'remote:' + id, kind: 'player', x: r.x, y: r.y, uid: id, mate: null });
+    });
+  }
+  companions.forEach(function (m, i) {
+    if (m.down && !m.out) targets.push({ key: 'mate:' + i, kind: 'mate', x: m.x, y: m.y, uid: null, mate: m });
+  });
+  var targetKeys = {};
+  targets.forEach(function (t) { targetKeys[t.key] = 1; });
+  companions.forEach(function (c) {
+    if (c._g2RescueKey && (!targetKeys[c._g2RescueKey] || c.down || c.out)) c._g2RescueKey = null;
+  });
+  var pairs = [];
+  companions.forEach(function (c, ci) {
+    if (c.down || c.out || c.sleepT > 0 || c.trappedBy || c.startWaitT > 0) return;
+    targets.forEach(function (t) {
+      if (t.mate === c) return;
+      var d = dist2(c.x, c.y, t.x, t.y);
+      var latched = c._g2RescueKey === t.key;
+      if (latched || d <= G2_CPU_RESCUE_RANGE * G2_CPU_RESCUE_RANGE) pairs.push({ c: c, ci: ci, t: t, d: d, latched: latched });
+    });
+  });
+  pairs.sort(function (a, b) {
+    if (a.latched !== b.latched) return a.latched ? -1 : 1;
+    return a.d - b.d;
+  });
+  var byCompanion = {}, usedTargets = {};
+  pairs.forEach(function (p) {
+    if (byCompanion[p.ci] || usedTargets[p.t.key]) return;
+    byCompanion[p.ci] = p.t;
+    usedTargets[p.t.key] = p.ci;
+  });
+  companions.forEach(function (c, ci) {
+    if (c._g2RescueKey && usedTargets[c._g2RescueKey] !== undefined && usedTargets[c._g2RescueKey] !== ci) c._g2RescueKey = null;
+  });
+  return byCompanion;
+}
 function updateCompanions(dt) {
   companions.forEach(function (c) {
     if (c.out && !c.down) return; // 帰っていった仲間（4人になった時など）：AIも仕事も完全に停止する
@@ -7346,8 +7395,28 @@ function updateCompanions(dt) {
     if (c.trappedBy) { sayBubble(c, 'いたい！たすけて！'); return; } // トラバサミにかかっている：壊してもらうまで動けない
     if (c.startWaitT > 0) { c.startWaitT -= dt; return; }
 
-    // ガドだけの例外：誰かが倒れている時でも、自分の周囲 GADO_FIGHT_RANGE 以内にモンスターがいれば
-    // そのモンスターとの戦闘を優先する（ガドの攻撃：ダメージ4・間隔0.8秒・LOS判定）。巌窟2では蘇生には行かない。
+    // 巌窟2: 7マス以内にいたCPUだけ、気絶したプレイヤー／CPUを助けに行く（全役割）。
+    // 割り当ては g2CpuRescueAssignments が対象ごとに近いCPU1人・CPUごとに近い対象1人で決める。
+    // 進捗は既存仕様のまま：プレイヤーは42px以内、CPU仲間は72px以内で15秒÷作業人数、気絶タイマーは作業中停止。
+    var rescueT = g2CpuRescueAssignments()[companions.indexOf(c)];
+    if (rescueT) {
+      c._g2RescueKey = rescueT.key;
+      c.state = 'idle'; c.target = null; c.wtarget = null; c.mtarget = null; c.fightA = null;
+      moveToward(c, rescueT.x, rescueT.y, dt, 24);
+      if (rescueT.kind === 'mate') {
+        if (dist2(c.x, c.y, rescueT.x, rescueT.y) < 72 * 72) {
+          if (!rescueT.mate.revive) rescueT.mate.revive = { t: 0, helpers: {} };
+          if (!rescueT.mate.revive.helpers) rescueT.mate.revive.helpers = {};
+          rescueT.mate.revive.helpers['cpu' + companions.indexOf(c)] = Date.now();
+        }
+      } else if (rescueT.uid && dist2(c.x, c.y, rescueT.x, rescueT.y) < 42 * 42 && typeof netWriteReviveBy === 'function') {
+        netWriteReviveBy(rescueT.uid, companions.indexOf(c));
+      }
+      return;
+    }
+
+    // ガドだけの例外：救助担当でない時、誰かが倒れていて自分の周囲 GADO_FIGHT_RANGE 以内にモンスターがいれば
+    // そのモンスターとの戦闘を優先する（ガドの攻撃：ダメージ4・間隔0.8秒・LOS判定）。
     // 近くにモンスターがいなければ、このブロックを通らず通常の仕事に戻る
     if (c.role === 'miner') {
       var mateDownG = false;
@@ -7363,10 +7432,7 @@ function updateCompanions(dt) {
       }
     }
 
-    /* 巌窟2: お助けCPUは気絶したプレイヤー・仲間を助けに行かない（復活作業はプレイヤー同士のみ）。
-       気絶者がいても通常の仕事・戦闘を続ける */
-
-    if ((c.role === 'miner' || c.role === 'lamp') && g2CompanionShoot(c)) return; /* 巌窟2: 夜は弓矢 */
+    if ((c.role === 'miner' || c.role === 'lamp') && g2CompanionShoot(c)) return; /* 巌窟2: 夜は弓矢（救助担当でない時） */
     // ランの戦闘：自分の周囲140px以内にモンスターがいたら仕事を中断して戦う（仲間共通の攻撃：ダメージ3・間隔0.8秒・LOS判定）。
     // 拠点全体の防衛はガドの役目のまま、ランは近くの敵だけを相手にする。追うのは戦い始めた場所（c.fightA）から
     // 200px程度までで、それ以上は諦めて仕事に戻る。敵がいなくなったら採掘などに復帰する
@@ -9633,7 +9699,7 @@ function loop(ts) {
   var frameMs = 1000 / FPS_CAPS[FPS_LEVEL]; // fps上限（発熱対策。60／45／30／20）
   if (frameDue && ts < frameDue - 1) return; // 次の描画時刻まで待つ（45でも60Hz機で30に落ちないよう予定時刻で刻む）
   frameDue = (frameDue && ts - frameDue < frameMs) ? frameDue + frameMs : ts + frameMs;
-  var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  var dt = Math.min(Math.max(0.05, frameMs * 1.5 / 1000), (ts - lastTs) / 1000 || 0.016); // 20fps時は間隔50msちょうどでジッタ分が捨てられゲームが実時間より遅れるため、上限を間隔の1.5倍まで許す（30fps以上は従来の0.05秒）
   lastTs = ts;
   lastFrameAt = performance.now();
   if (state === 'play' && player) { if (!WORLD_FROZEN) { if (NET.mode === 'guest') guestUpdate(dt); else update(dt); } render(); }
@@ -10713,11 +10779,16 @@ function reviveTickLocalPlayer(p, dt) {
   var now = Date.now();
   if (!p._rvH) p._rvH = {};
   var rate = 0, active = {};
-  /* 巌窟2: お助けCPUは復活作業をしない（近くのCPU仲間は作業者に数えない。プレイヤー同士のみ） */
+  /* 巌窟2: 7マス以内にいて救助担当になったCPUだけ作業者に数える（ホスト／ソロ側）。
+     ゲスト側はホストが書く reviveBy/cpu<index> で数える。担当外のCPUがたまたま近くにいても数えない。 */
+  if (NET.mode !== 'guest') {
+    companions.forEach(function (c, i) {
+      if (c._g2RescueKey === 'host' && !c.down && !(c.sleepT > 0) && dist2(c.x, c.y, p.x, p.y) < 42 * 42) { rate++; p._rvH['c' + i] = now; active['c' + i] = 1; }
+    });
+  }
   if (NET.mode !== 'solo') {
     var rbMap = (NET.players[NET.uid] || {}).reviveBy;
     if (rbMap) Object.keys(rbMap).forEach(function (k) {
-      if (k.indexOf('cpu') === 0) return; /* 巌窟2: CPUの復活貢献は数えない */
       var e = rbMap[k];
       if (e && typeof e.t === 'number' && now - e.t < 1500) { rate++; p._rvH[k] = now; active[k] = 1; }
     });
@@ -10769,7 +10840,11 @@ function netTickMateRevive(c, dt) {
       sleeping = !!player && player.sleepT > 0;
       near = !!player && !player.down && !sleeping && dist2(player.x, player.y, c.x, c.y) < 72 * 72;
     } else if (k.indexOf('cpu') === 0) {
-      delete c.revive.helpers[k]; return; /* 巌窟2: CPUは復活作業をしない */
+      // CPU仲間の作業者（7マス以内にいて救助担当になったCPU。人間の作業者と同じ規則）
+      var compR = companions[+k.slice(3)];
+      down = !compR || !!compR.down;
+      sleeping = !!compR && compR.sleepT > 0;
+      near = !!compR && !compR.down && !sleeping && dist2(compR.x, compR.y, c.x, c.y) < 72 * 72;
     } else {
       var r = NET.players[k];
       down = !!(r && r.down);
