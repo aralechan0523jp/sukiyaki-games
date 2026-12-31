@@ -2,8 +2,8 @@
   "background_color": "#fdf2f7",
   "display": "standalone",
   "lang": "ja",
-  "name": "サボらんシェア家計簿",
-  "short_name": "サボらん家計簿",
+  "name": "シェアできる家計簿付きカレンダー",
+  "short_name": "シェアカレンダー",
   "start_url": ".",
   "theme_color": "#fdf2f7",
   "icons": [

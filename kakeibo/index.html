@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>サボらんシェア家計簿</title>
+<title>シェアできる家計簿付きカレンダー</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#fdf2f7">
-<meta name="apple-mobile-web-app-title" content="サボらん家計簿">
+<meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261227a">
+<link rel="stylesheet" href="style.css?v=20261231a">
 </head>
 <body>
 <header class="topbar">
@@ -42,7 +42,7 @@
     </div>
     <div id="day-title" class="day-title"></div>
     <div id="day-list" class="card list-card"></div>
-    <button type="button" id="btn-add" class="primary-btn">＋ 記録する</button>
+    <button type="button" id="btn-add" class="primary-btn">＋ 入れる</button>
   </section>
 
   <!-- 履歴 -->
@@ -134,6 +134,8 @@
   <button type="button" id="btn-drawer-cat-edit" class="ghost-btn left">カテゴリ編集</button>
   <button type="button" id="btn-drawer-preset-edit" class="ghost-btn left">プリセット編集</button>
   <div class="drawer-sep"></div>
+  <div class="drawer-section">通知設定</div>
+  <div id="notice-settings"></div>
   <button type="button" id="btn-delete-account" class="ghost-btn left danger">アカウントを削除する</button>
   <div class="version">サボらんシェア家計簿 0.2</div>
 </aside>
@@ -218,6 +220,19 @@
   </div>
 </div>
 
+<!-- 予定シート -->
+<div id="plan-backdrop" class="backdrop hidden"></div>
+<div id="plan-sheet" class="sheet hidden">
+  <div class="sheet-title" id="plan-sheet-title">＋ 予定を入れる</div>
+  <label class="field-label" for="plan-title">予定</label>
+  <input id="plan-title" type="text" maxlength="30" placeholder="例: そばちゃんとごはん">
+  <label class="field-label" for="plan-time">時刻（任意）</label>
+  <input id="plan-time" type="time">
+  <button type="button" id="btn-plan-save" class="primary-btn">保存する</button>
+  <button type="button" id="btn-plan-delete" class="ghost-btn left danger hidden">この予定を削除する</button>
+  <button type="button" id="btn-plan-close" class="ghost-btn">閉じる</button>
+</div>
+
 <!-- はじめ画面 -->
 <div id="start-screen" class="start-screen hidden">
   <img class="start-icon" src="icons/icon-192.png" alt="">
@@ -230,6 +245,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261227a"></script>
+<script src="app.js?v=20261231a"></script>
 </body>
 </html>

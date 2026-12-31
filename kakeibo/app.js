@@ -153,6 +153,8 @@ function sampleEntries() {
   }));
 }
 if (!entries) entries = [];
+let plans = store.get('plans', []);
+const savePlans = () => store.set('plans', plans);
 
 /* ---------- 日付 ---------- */
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -273,14 +275,16 @@ function renderCalendar() {
       if (day && day.out) html += '<div class="cal-amt out">−' + day.out.toLocaleString('ja-JP') + '</div>';
       if (!day) html += '<div class="cal-amt">&nbsp;</div>';
     }
+    const dayPlans = plans.filter((pl) => pl.date === key);
+    if (dayPlans.length) {
+      html += '<div class="plan-dots">' + dayPlans.slice(0, 3).map(() => '<span class="plan-dot"></span>').join('') + '</div>';
+    }
     cell.innerHTML = html;
     cell.addEventListener('click', () => { selectedDate = key; renderCalendar(); });
     grid.appendChild(cell);
   }
   $('day-title').textContent = formatDate(selectedDate) + (selectedDate === todayKey ? '（今日）' : '');
-  renderEntryList($('day-list'),
-    entries.filter((e) => e.date === selectedDate)
-      .sort((a, b) => (a.id < b.id ? 1 : -1)));
+  renderDayList();
 }
 $('cal-prev').addEventListener('click', () => {
   viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; }
@@ -290,6 +294,128 @@ $('cal-next').addEventListener('click', () => {
   viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; }
   renderCalendar();
 });
+
+function planRow(pl) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'entry-row';
+  btn.innerHTML = '<span class="entry-main"><span class="tag plan">予定</span>' +
+    '<span class="entry-title"></span></span>';
+  btn.querySelector('.entry-title').textContent =
+    (pl.time ? pl.time + '  ' : '') + pl.title + (pl.who ? '（' + pl.who + '）' : '');
+  btn.addEventListener('click', () => openPlanSheet(pl));
+  return btn;
+}
+function renderDayList() {
+  const container = $('day-list');
+  container.innerHTML = '';
+  const dayPlans = plans.filter((pl) => pl.date === selectedDate)
+    .sort((a, b) => (a.time || '99:99') < (b.time || '99:99') ? -1 : 1);
+  const dayEntries = entries.filter((e) => e.date === selectedDate)
+    .sort((a, b) => (a.id < b.id ? 1 : -1));
+  if (!dayPlans.length && !dayEntries.length) {
+    container.innerHTML = '<div class="empty-note">予定も記録もないよ</div>';
+    return;
+  }
+  for (const pl of dayPlans) container.appendChild(planRow(pl));
+  for (const e of dayEntries) {
+    const row = entryRow(e);
+    const tag = document.createElement('span');
+    tag.className = 'tag record';
+    tag.textContent = '記録';
+    row.querySelector('.entry-main').prepend(tag);
+    container.appendChild(row);
+  }
+}
+let planState = { id: null };
+function openPlanSheet(plan) {
+  planState = { id: plan ? plan.id : null };
+  $('plan-sheet-title').textContent = plan ? '予定を編集' : '＋ 予定を入れる';
+  $('plan-title').value = plan ? plan.title : '';
+  $('plan-time').value = plan ? (plan.time || '') : '';
+  $('btn-plan-delete').classList.toggle('hidden', !plan);
+  $('plan-backdrop').classList.remove('hidden');
+  $('plan-sheet').classList.remove('hidden');
+}
+function closePlanSheet() {
+  $('plan-backdrop').classList.add('hidden');
+  $('plan-sheet').classList.add('hidden');
+}
+$('plan-backdrop').addEventListener('click', closePlanSheet);
+$('btn-plan-close').addEventListener('click', closePlanSheet);
+$('btn-plan-save').addEventListener('click', async () => {
+  const title = $('plan-title').value.trim();
+  if (!title) { toast('予定を入れてね'); return; }
+  const time = $('plan-time').value || '';
+  if (sb && household) {
+    const row = { household_id: household.id, plan_date: selectedDate, plan_time: time || null, title, created_by_name: settings.myName };
+    let error;
+    if (planState.id) ({ error } = await sb.from('plans').update(row).eq('id', planState.id));
+    else ({ error } = await sb.from('plans').insert(Object.assign(row, { created_by: myUserId })));
+    if (error) { toast('保存できなかった。通信を確認してね'); return; }
+    await loadPlans();
+    toast(planState.id ? '直したよ' : '予定を入れたよ');
+  } else if (planState.id) {
+    const pl = plans.find((x) => x.id === planState.id);
+    if (pl) Object.assign(pl, { title, time });
+    toast('直したよ');
+    savePlans();
+  } else {
+    plans.push({ id: 'p' + Date.now().toString(36), date: selectedDate, time, title, who: settings.myName });
+    toast('予定を入れたよ');
+    savePlans();
+  }
+  closePlanSheet();
+  renderCalendar();
+});
+$('btn-plan-delete').addEventListener('click', async () => {
+  const ok = await confirmDialog('この予定を削除する？', '削除する');
+  if (!ok) return;
+  if (sb && household) {
+    const { error } = await sb.from('plans').delete().eq('id', planState.id);
+    if (error) { toast('削除できなかった。通信を確認してね'); return; }
+    await loadPlans();
+  } else {
+    plans = plans.filter((x) => x.id !== planState.id);
+    savePlans();
+  }
+  closePlanSheet();
+  renderCalendar();
+  toast('削除したよ');
+});
+
+/* 通知設定（試作: 端末保存のみ） */
+const noticeDefs = [
+  ['planAdded', '予定が入ったら', '相手が予定を入れた時', true],
+  ['planSoon', '予定の少し前', '開始の10分前', true],
+  ['recordAdded', '記録したら', '相手がお金を記録した時', false],
+  ['morning', '今日のまとめ', '朝に今日の予定をまとめて', false],
+];
+let noticeSettings = store.get('notice', {});
+function renderNoticeSettings() {
+  const box = $('notice-settings');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const [key, label, sub, def] of noticeDefs) {
+    const on = noticeSettings[key] === undefined ? def : noticeSettings[key];
+    const row = document.createElement('div');
+    row.className = 'notice-row';
+    row.innerHTML = '<div><div></div><div class="sub"></div></div>';
+    row.children[0].children[0].textContent = label;
+    row.children[0].children[1].textContent = sub;
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'switch' + (on ? ' on' : '');
+    sw.setAttribute('aria-label', label);
+    sw.addEventListener('click', () => {
+      noticeSettings[key] = !on;
+      store.set('notice', noticeSettings);
+      renderNoticeSettings();
+    });
+    row.appendChild(sw);
+    box.appendChild(row);
+  }
+}
 
 /* ---------- 履歴 ---------- */
 function renderHistory() {
@@ -529,7 +655,10 @@ function closeSheet() {
   $('sheet-backdrop').classList.add('hidden');
   sheetState = null;
 }
-$('btn-add').addEventListener('click', () => openSheet(null));
+$('btn-add').addEventListener('click', async () => {
+  const isRecord = await confirmDialog('どっちを入れる？', '記録', '予定');
+  if (isRecord) openSheet(null); else openPlanSheet(null);
+});
 $('btn-sheet-close').addEventListener('click', closeSheet);
 $('sheet-backdrop').addEventListener('click', closeSheet);
 
@@ -1251,17 +1380,35 @@ async function loadEntries() {
   }));
   saveEntries();
 }
+async function loadPlans() {
+  if (!household) return;
+  const { data, error } = await sb.from('plans')
+    .select('*')
+    .eq('household_id', household.id)
+    .order('plan_date', { ascending: true })
+    .limit(2000);
+  if (error) return;
+  plans = data.map((r) => ({
+    id: r.id, date: r.plan_date, time: r.plan_time ? r.plan_time.slice(0, 5) : '',
+    title: r.title, who: r.created_by_name || '',
+  }));
+  savePlans();
+}
 function subscribeEntries() {
   if (!household) return;
   sb.channel('entries-' + household.id)
     .on('postgres_changes',
       { event: '*', schema: 'public', table: 'entries', filter: 'household_id=eq.' + household.id },
       async () => { await loadEntries(); renderAll(); })
+    .on('postgres_changes',
+      { event: '*', schema: 'public', table: 'plans', filter: 'household_id=eq.' + household.id },
+      async () => { await loadPlans(); renderAll(); })
     .subscribe();
 }
 async function enterApp() {
   $('start-screen').classList.add('hidden');
   await loadEntries();
+  await loadPlans();
   subscribeEntries();
   applyTheme();
   renderAll();
@@ -1323,6 +1470,7 @@ async function initShared() {
 }
 
 renderCatEditor();
+renderNoticeSettings();
 applyTheme();
 renderTokens();
 renderAll();
