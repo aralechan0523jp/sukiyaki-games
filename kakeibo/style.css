@@ -510,3 +510,6 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .theme-dots{gap:6px;flex-wrap:nowrap}
 .icon-color-dot,.icon-choice,.theme-dot{box-shadow:none}
 .theme-dot{flex:none;aspect-ratio:1;padding:0}
+.profile-card .theme-dots{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+.profile-card .theme-dots::-webkit-scrollbar{display:none}
+.theme-dot{width:20px;height:20px}
