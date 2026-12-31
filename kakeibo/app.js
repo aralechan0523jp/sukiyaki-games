@@ -665,10 +665,24 @@ function renderIconPicker(keep) {
     b.type = 'button';
     b.className = 'icon-color-dot' + (c === pickerColor ? ' active' : '');
     b.style.background = c;
-    b.addEventListener('click', async () => { pickerColor = c; renderIconPicker(true); await saveMyIcon(); });
+    b.addEventListener('click', async () => {
+      pickerColor = c;
+      const ti = ICON_COLORS.indexOf(c);
+      if (ti >= 0) { settings.themeIndex = ti; saveSettings(); applyTheme(); }
+      renderIconPicker(true);
+      await saveMyIcon();
+    });
     colors.appendChild(b);
   }
   $('icon-preview').innerHTML = memberAvatarHTML({ icon: String(pickerIcon), iconColor: pickerColor }, 0, 64);
+}
+async function saveMyIconColorOnly() {
+  const me = members.find((m) => m.isMe);
+  if (!me) return;
+  const myIdx = Math.max(0, members.findIndex((m) => m.isMe));
+  pickerIcon = memberIconIndex(me, myIdx);
+  pickerColor = me.iconColor;
+  await saveMyIcon();
 }
 async function saveMyIcon() {
   const me = members.find((m) => m.isMe);
@@ -1405,10 +1419,14 @@ function applyTheme() {
     dot.className = 'theme-dot' + (settings.themeIndex === i ? ' active' : '');
     dot.style.background = color.theme;
     dot.setAttribute('aria-label', 'テーマカラー' + (i + 1));
-    dot.addEventListener('click', () => {
+    dot.addEventListener('click', async () => {
       settings.themeIndex = i;
       saveSettings();
       applyTheme();
+      const me = members.find((m) => m.isMe);
+      if (me) { me.iconColor = ICON_COLORS[i]; renderMyAvatar(); renderRegister(); }
+      pickerColor = ICON_COLORS[i];
+      await saveMyIconColorOnly();
     });
     dots.appendChild(dot);
   });

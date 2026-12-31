@@ -509,3 +509,4 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .theme-dot{width:22px;height:22px;box-shadow:inset 0 0 0 1px var(--border)}
 .theme-dots{gap:6px;flex-wrap:nowrap}
 .icon-color-dot,.icon-choice,.theme-dot{box-shadow:none}
+.theme-dot{flex:none;aspect-ratio:1;padding:0}
