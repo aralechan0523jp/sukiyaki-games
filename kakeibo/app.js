@@ -631,11 +631,13 @@ async function loadMemberIcons() {
 }
 let pickerIcon = 0;
 let pickerColor = null;
-function renderIconPicker() {
-  const me = members.find((m) => m.isMe);
-  const myIdx = Math.max(0, members.findIndex((m) => m.isMe));
-  pickerIcon = memberIconIndex(me, myIdx);
-  pickerColor = memberIconColor(me, myIdx);
+function renderIconPicker(keep) {
+  if (!keep) {
+    const me = members.find((m) => m.isMe);
+    const myIdx = Math.max(0, members.findIndex((m) => m.isMe));
+    pickerIcon = memberIconIndex(me, myIdx);
+    pickerColor = memberIconColor(me, myIdx);
+  }
   const grid = $('icon-grid');
   grid.innerHTML = '';
   MEMBER_ICONS.forEach((icon, i) => {
@@ -645,7 +647,7 @@ function renderIconPicker() {
     b.style.background = pickerColor;
     b.style.color = pickerColor;
     b.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30">' + icon[1] + '</svg>';
-    b.addEventListener('click', async () => { pickerIcon = i; renderIconPicker(); await saveMyIcon(); });
+    b.addEventListener('click', async () => { pickerIcon = i; renderIconPicker(true); await saveMyIcon(); });
     grid.appendChild(b);
   });
   const colors = $('icon-colors');
@@ -655,7 +657,7 @@ function renderIconPicker() {
     b.type = 'button';
     b.className = 'icon-color-dot' + (c === pickerColor ? ' active' : '');
     b.style.background = c;
-    b.addEventListener('click', async () => { pickerColor = c; renderIconPicker(); await saveMyIcon(); });
+    b.addEventListener('click', async () => { pickerColor = c; renderIconPicker(true); await saveMyIcon(); });
     colors.appendChild(b);
   }
   $('icon-preview').innerHTML = memberAvatarHTML({ icon: String(pickerIcon), iconColor: pickerColor }, 0, 64);
