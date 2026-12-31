@@ -465,13 +465,16 @@ var _buzzLast = {};
 function buzz(kind) {
   if (!vibrateEnabled()) return;
   var now = Date.now();
-  var gap = kind === 'dig' ? 180 : kind === 'boom' ? 300 : (kind === 'land' || kind === 'facility') ? 250 : 0; // 掘削・爆発連鎖・大型着地・施設破壊は間隔制限でうるさくしない
+  var gap = (kind === 'dig' || kind === 'pickup') ? 180 : kind === 'boom' ? 300 : (kind === 'land' || kind === 'facility') ? 250 : kind === 'coreHit' ? 800 : (kind === 'hammer' || kind === 'chest' || kind === 'rescue') ? 300 : 0; // 掘削・拾い・爆発連鎖・大型着地・施設破壊・コア被弾・カンカン作業・宝箱・救助完了は間隔制限でうるさくしない（2026-12-31）
   if (gap && _buzzLast[kind] && now - _buzzLast[kind] < gap) return;
   _buzzLast[kind] = now;
   try {
     var H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
     if (H) {
-      if (kind === 'dig') H.impact({ style: 'LIGHT' });
+      if (kind === 'dig' || kind === 'pickup' || kind === 'hammer') H.impact({ style: 'LIGHT' }); // 掘削・拾い・カンカン作業：弱く超短く
+      else if (kind === 'chest' || kind === 'rescue') { H.impact({ style: 'LIGHT' }); setTimeout(function () { if (vibrateEnabled()) { try { var H2 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics; if (H2) H2.impact({ style: 'LIGHT' }); } catch (e) {} } }, 130); } // 宝箱・救助完了：弱く2回
+      else if (kind === 'kill' || kind === 'night') H.impact({ style: 'MEDIUM' }); // 敵撃破・夜入り：短く中くらい
+      else if (kind === 'break' || kind === 'coreHit') H.impact({ style: 'HEAVY' }); // ブロック破壊・コア被弾：短く強く
       else if (kind === 'hurt') H.impact({ style: 'MEDIUM' });
       else if (kind === 'land' || kind === 'facility') H.impact({ style: 'MEDIUM' }); // 大型着地・施設破壊：振動中
       else if (kind === 'boom') { H.impact({ style: 'HEAVY' }); H.vibrate({ duration: 200 }); } // 爆発：振動大
@@ -479,7 +482,11 @@ function buzz(kind) {
       return;
     }
     if (navigator.vibrate) {
-      if (kind === 'dig') navigator.vibrate(8); // 掘削：超短く
+      if (kind === 'dig' || kind === 'pickup' || kind === 'hammer') navigator.vibrate(8); // 掘削・拾い・カンカン作業：超短く
+      else if (kind === 'chest' || kind === 'rescue') navigator.vibrate([8, 110, 8]); // 宝箱・救助完了：弱く2回
+      else if (kind === 'kill') navigator.vibrate(45); // 敵撃破：短く中くらい
+      else if (kind === 'night') navigator.vibrate(70); // 夜入り：中くらい1回
+      else if (kind === 'break' || kind === 'coreHit') navigator.vibrate(60); // ブロック破壊・コア被弾：短く強め
       else if (kind === 'hurt') navigator.vibrate(40); // 被ダメージ：短く
       else if (kind === 'land' || kind === 'facility') navigator.vibrate(90); // 大型着地・施設破壊：振動中
       else if (kind === 'boom') navigator.vibrate([150, 40, 150]); // 爆発：振動大
@@ -645,6 +652,26 @@ function noiseBurst(dur, vol, freq) {
     s.connect(f); f.connect(g); g.connect(AC_OUT); s.start();
   } catch (e) {}
 }
+function brkNz(ts, dur, lp, vol, tau, hp) { // 壊れる音（ドスン／キラッ）用ノイズ
+  var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  var s = AC.createBufferSource(); s.buffer = buf;
+  var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+  var g = AC.createGain();
+  g.gain.setValueAtTime(vol, ts);
+  g.gain.setTargetAtTime(0, ts, tau);
+  var head = s;
+  if (hp) { var hf = AC.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = hp; s.connect(hf); head = hf; }
+  head.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts); s.stop(ts + dur + 0.05);
+}
+function brkTone(ts, freq, dur, type, vol, slideTo, tau) { // 壊れる音（ドスン／キラッ）用トーン
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, ts);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ts + dur);
+  g.gain.setValueAtTime(vol, ts);
+  g.gain.setTargetAtTime(0, ts, tau || dur / 3);
+  o.connect(g); g.connect(AC_OUT); o.start(ts); o.stop(ts + dur + 0.05);
+}
 var SE = {
   swing: function () { // 空振り音（2026-12-02にパンチD「ドゥンッ」で決定）：低い帯域ノイズ（420→210Hzへ掃引）＋110Hzサインの重み。対象に当たった時は鳴らさない（doAction側で空振り時のみ呼ぶ）
     if (!AC || muted || document.hidden) return;
@@ -781,6 +808,28 @@ var SE = {
       og.gain.setValueAtTime(0.15, t0);
       og.gain.setTargetAtTime(0, t0, 0.11);
       o.connect(og); og.connect(AC_OUT); o.start(t0); o.stop(t0 + 0.6);
+    } catch (e) {}
+  },
+  brkDosun: function () { // 土・岩が壊れる音「ドスン」（2026-12-31 案5で決定）：深い低音の落下＋低域ノイズ
+    if (!AC || muted || document.hidden) return;
+    try {
+      var t0 = AC.currentTime;
+      brkTone(t0, 95, 0.45, 'sine', 0.21, 36, 0.13);
+      brkNz(t0, 0.35, 320, 0.14, 0.10);
+      brkNz(t0, 0.06, 1600, 0.08, 0.014, 400);
+      brkNz(t0 + 0.14, 0.20, 260, 0.09, 0.07);
+    } catch (e) {}
+  },
+  brkKira: function () { // 鉱石・クリスタルが壊れる音「キラッ」（2026-12-31 案4で決定）：高音の破片＋軽い芯
+    if (!AC || muted || document.hidden) return;
+    try {
+      var t0 = AC.currentTime;
+      brkNz(t0, 0.05, 9000, 0.10, 0.010, 3500);
+      [[5200, 0.075, 0], [7800, 0.05, 0.03], [3400, 0.055, 0.06], [6400, 0.035, 0.11], [4400, 0.03, 0.17]].forEach(function (p) {
+        brkTone(t0 + p[2], p[0], 0.28, 'sine', p[1], null, 0.07);
+      });
+      brkTone(t0, 190, 0.09, 'triangle', 0.06, 130, 0.03);
+      brkNz(t0 + 0.01, 0.12, 900, 0.05, 0.04, 300);
     } catch (e) {}
   },
   brkBig: function () { // 施設・宝箱・篝火の破壊音（2026-12-02に案23「ザザッと崖崩れ」で決定）：亀裂＋低い破砕2段（LP300/260）＋地響きサブ（40→19Hz）＋小石6個。ブロック破壊（brk）より大きく崩れる音
@@ -1853,7 +1902,7 @@ function strikeWorkFx(f) {
     if (Math.abs(dx) > Math.abs(dy)) { player.face.x = Math.sign(dx) || 1; player.face.y = 0; }
     else { player.face.x = 0; player.face.y = Math.sign(dy) || 1; }
     player.swingT = 0.22;
-    if (workFxIsCraft(f) || workFxIsRepair(f) || workFxIsRebuild(f)) player.workHammerT = 0.7; // 作業台クラフト・修復・作り直しの作業中はトンカチを振る（打撃間隔0.6秒より少し長く保持。再点火は従来どおり選択中の道具）
+    if (workFxIsCraft(f) || workFxIsRepair(f) || workFxIsRebuild(f)) { player.workHammerT = 0.7; buzz('hammer'); } // 自分が作業してる打撃だけ弱く短く（2026-12-31） // 作業台クラフト・修復・作り直しの作業中はトンカチを振る（打撃間隔0.6秒より少し長く保持。再点火は従来どおり選択中の道具）
   }
 }
 /* --- 料理演出（フライパン）：料理キューの先頭ジョブが進んでいる間、一番近い人間がフライパンを持つ。
@@ -3644,7 +3693,7 @@ function doSwingOnly() {
   var wblk = nearestWoodBlock(player.x + player.face.x * 26, player.y + player.face.y * 26, 42);
   if (wblk) {
     var wDmg = isPickKey(selKey) ? (PICK_POWER[tierOfKey(selKey)] || 1) : 1; // 項目13：ピッケル選択中は威力ぶんのダメージ（素手・その他は1＝3回）
-    wblk.hp -= (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg; if (NET.mode === 'guest') netReq({ t: 'wood', i: woodBlocks.indexOf(wblk), dmg: (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg }); SE.hitRock(); buzz('dig'); // 木材ブロックを叩く手応えも掘削と同じ
+    wblk.hp -= (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg; if (NET.mode === 'guest') netReq({ t: 'wood', i: woodBlocks.indexOf(wblk), dmg: (typeof CHEAT !== 'undefined' && CHEAT) ? 99 : wDmg }); SE.hitRock(); buzz(wblk.hp <= 0 ? 'break' : 'dig'); // 木材ブロックも壊れた時は短く強く、叩く時は掘削と同じ弱さ
     burst(wblk.x, wblk.y, '#b08954', 5, 80);
     if (wblk.hp <= 0) {
       wblk.taken = true; wblk.respawnT = 240; wblk.hp = 3;
@@ -3696,7 +3745,7 @@ function doSwingOnly() {
   if (foe) {
     var dmg = isSwordKey(selKey) ? (tierOfKey(selKey) === 1 ? 6 : (tierOfKey(selKey) === 2 ? 10 : 16 + enhOfKey(selKey))) : (swordTier > 0 ? 4 : 2);
     dmg += partyBonus.atk; // メダル献上の攻撃力ボーナス（剣・ピッケル・素手すべてに乗る。ゲストはこの値をホストへ送る）
-    damageSlime(foe, dmg, player.face);
+    damageSlime(foe, dmg, player.face, undefined, 'me'); // 自分の攻撃（撃破振動の判定用。ゲストは netHitSlime 経由でホストが q.u で判定）
     return;
   }
   var ft = frontTile();
@@ -3729,21 +3778,24 @@ function mineTile(tx, ty, tier, who) {
     var idxG = tIdx(tx, ty);
     tileHp[idxG] -= (typeof CHEAT !== 'undefined' && CHEAT) ? 1e9 : mineDamage(t, tier); // 項目14：組み合わせ別ダメージ（神モードは1撃。ローカル先行表示、確定はホスト）
     burst(tx * T + T / 2, ty * T + T / 2, '#9a8fb8', 4, 70);
-    if (t === 3 || t === 4) SE.oreHit(); else if (t === 5) SE.crystalHit(); else SE.hitRock();
+    if (tileHp[idxG] <= 0) { if (t === 3 || t === 4 || t === 5) SE.brkKira(); else SE.brkDosun(); } // ゲストも壊れた時は壊れる音だけ（鉱石・クリスタル＝キラッ／土・岩＝ドスン。2026-12-31）
+    else if (t === 3 || t === 4) SE.oreHit(); else if (t === 5) SE.crystalHit(); else SE.hitRock();
+    buzz(tileHp[idxG] <= 0 ? 'break' : 'dig'); // ゲストも壊れた時は短く強く、叩く時は弱く
     if (tileHp[idxG] <= 0) { grid[idxG] = 0; tileHp[idxG] = 0; burst(tx * T + T / 2, ty * T + T / 2, '#cbbffa', 10, 110); }
     netReq({ t: 'mine', tx: tx, ty: ty, tier: tier });
     return true;
   }
-  if (who === player) buzz('dig'); // 掘削ヒットの手応え（自分の掘削だけ）
   var cheatHit = CHEAT && (who === player || who === null); // 神モード：人間の採掘はピッケル段階を無視して1撃（who===null はホストが受けるゲストの採掘リクエスト分。仲間は who=仲間オブジェクトなので対象外）
   var idx = tIdx(tx, ty);
   tileHp[idx] -= cheatHit ? 1e9 : mineDamage(t, tier);
   burst(tx * T + T / 2, ty * T + T / 2, '#9a8fb8', 4, 70);
-  if (who === player) { if (t === 3 || t === 4) SE.oreHit(); else if (t === 5) SE.crystalHit(); else SE.hitRock(); } // 項目1・2：鉱石＝oreHit／クリスタル＝crystalHit／岩・土は従来の hitRock
+  var brokeTile = tileHp[idx] <= 0; // 壊れた時は叩く音を鳴らさず、壊れた音だけにする（2026-12-31）
+  if (who === player) buzz(brokeTile ? 'break' : 'dig'); // 壊れた時は短く強く、叩く時は弱いまま（自分の掘削だけ）
+  if (who === player && !brokeTile) { if (t === 3 || t === 4) SE.oreHit(); else if (t === 5) SE.crystalHit(); else SE.hitRock(); } // 項目1・2：鉱石＝oreHit／クリスタル＝crystalHit／岩・土は従来の hitRock
   if (typeof NET !== 'undefined' && NET.mode === 'host' && tileHp[idx] > 0) NET.tileHpDirty[idx] = tileHp[idx]; // 項目17：部分ダメージをゲストへ同期（劣化表示用）
   if (tileHp[idx] <= 0) {
     grid[idx] = 0; tileHp[idx] = 0; if (NET.mode === 'host') NET.tileDirty[idx] = 0;
-    if (who === player) { minedCount++; SE.brk(); }
+    if (who === player) { minedCount++; if (t === 3 || t === 4 || t === 5) SE.brkKira(); else SE.brkDosun(); } // 鉱石・クリスタル＝キラッ／土・岩＝ドスン（2026-12-31）
     burst(tx * T + T / 2, ty * T + T / 2, '#cbbffa', 10, 110);
     var cxp = tx * T + T / 2, cyp = ty * T + T / 2;
     if (t === 1) spawnDrop(cxp, cyp, 'stone', Math.random() < 0.85 ? 1 : 2);
@@ -3767,6 +3819,8 @@ function damageSlime(s, dmg, dir, volMul, by) {
   burst(s.x, s.y, scol.burst, 6, 90); SE.slime(volMul);
   if (s.hp <= 0 && !s.dead) {
     s.dead = true; killCount++;
+    if (by === 'me') buzz('kill'); // 自分が倒した時だけ短く中くらい（2026-12-31）
+    else if (by && by !== 'cpu' && typeof NET !== 'undefined' && NET.mode === 'host' && typeof netSendEvent === 'function') netSendEvent(by, { type: 'buzz', kind: 'kill' }); // ゲストが倒した時は本人へ届ける
     burst(s.x, s.y, scol.burst, 16, 130);
     if (s.kind === 'goblin') {
       // ゴブリンは消滅せず、60〜120秒のランダム後に番人の位置で全回復して復活する（ドロップはゼリー×2＋キノコ1〜2個＋肉1個＋幸せメダル1%。2026-12-26ユーザー指定）
@@ -4666,6 +4720,7 @@ function revivePlayer() {
   player.down = false; player.hp = 50; player.reviveT = 0; player._rvH = {}; player._rvPrevRate = 0;
   document.getElementById('fadeBlack').style.opacity = 0;
   burst(player.x, player.y, '#7ee787', 16, 120); SE.reviveDone();
+  if (typeof NET !== 'undefined' && NET.mode !== 'solo' && typeof netSendEvent === 'function') { var rbDone = ((NET.players[NET.uid] || {}).reviveBy) || {}, nowDone = Date.now(); Object.keys(rbDone).forEach(function (k) { if (k !== NET.uid && k.indexOf('cpu') !== 0 && rbDone[k] && typeof rbDone[k].t === 'number' && nowDone - rbDone[k].t < 2500) netSendEvent(k, { type: 'buzz', kind: 'rescue' }); }); } // 助けてくれた本人だけ弱く2回（2026-12-31）
   toast('🖐️ 復活した！', 2800);
 }
 /* 60秒以内に助けてもらえなかった：所持アイテムをその場に全部ドロップし、その階では復活しない（脱落）。
@@ -4719,8 +4774,9 @@ function breakChest(ch) {
 /* 宝箱を開ける（ホスト／ソロが実処理。openerUid はオンラインでゲストが開けた場合の付与先） */
 function openChest(ch, openerUid) {
   if (!ch || ch.opened) return;
-  if (NET.mode === 'guest') { ch.opened = true; SE.craft(); netReq({ t: 'chest', i: chests.indexOf(ch) }); return; }
+  if (NET.mode === 'guest') { ch.opened = true; buzz('chest'); SE.craft(); netReq({ t: 'chest', i: chests.indexOf(ch) }); return; } // 宝箱：開けた本人だけ弱く2回（2026-12-31）
   ch.opened = true;
+  if (!openerUid) buzz('chest'); // 自分で開けた時だけ弱く2回（ゲストが開けた分はゲスト側で振動。2026-12-31）
   SE.craft();
   burst(ch.x, ch.y, '#ffd94d', 12, 110);
   if (ch.content === 'artifact') {
@@ -5374,10 +5430,8 @@ function update(dt) {
     if (p.hu <= 0) { p.hp -= dt * 1.6; if (typeof netNoteSaveDamage === 'function') netNoteSaveDamage(); if (p.hp <= 0) startDownPlayer('🍖 空腹で気絶！助けを待とう'); } // 空腹ダメージもセーブのカウントダウン判定に数える
     else {
       var cf = facilities.filter(function (f) { return f.type === 'core'; })[0];
-      var ff = facilities.filter(function (f) { return f.type === 'fire'; })[0];
       var nearCore = cf && dist2(p.x, p.y, cf.x, cf.y) < 170 * 170;
-      var warm = nearCore || (ff && fireFuel > 0 && dist2(p.x, p.y, ff.x, ff.y) < 120 * 120);
-      if (warm && p.hu > 25 && p.hp < pMaxHp()) p.hp = clamp(p.hp + dt * (2.4 + (nearCore ? (cf.up || 0) * 0.3 : 0)), 0, pMaxHp()); // コア強化でコアそばの回復が速くなる
+      if (nearCore && p.hu > 25 && p.hp < pMaxHp()) p.hp = clamp(p.hp + dt * (1.2 + (cf.up || 0) * 0.3), 0, pMaxHp()); // 回復はコアの近くだけ（焚き火では回復しない。2026-12-31）。コア強化で速くなる
     }
   }
   tickFetch(dt); // 水汲みチャンネルの進行（動くと中断）
@@ -5397,7 +5451,7 @@ function update(dt) {
       var dd = dist2(p.x, p.y, d.x, d.y);
       if (dd < 52 * 52) { var a = Math.atan2(p.y - d.y, p.x - d.x); d.x += Math.cos(a) * 190 * dt; d.y += Math.sin(a) * 190 * dt; }
       if (dd < 22 * 22) {
-        addInv(d.key, 1); SE.pickup();
+        addInv(d.key, 1); SE.pickup(); buzz('pickup');
         if (d.key === 'htorch' && d.lit && d.burn > 0) htorchT = Math.min(htorchT, d.burn); // 落としたたいまつは残り時間を引き継ぐ（全回復しない。2026-12-05）
         if (d.key === 'artifact') { SE.artifact(); artifactSparkle(p.x, p.y); } // 件5/5b：アーティファクト拾得時はベルSE＋金色のキラキラ（拾った本人の画面）
         addPickupFloater(p.x, p.y - 24, d.key, 1); // 同じアイテム連続拾いは +数を合算
@@ -5414,7 +5468,7 @@ function update(dt) {
     if (!p.down && dist2(p.x, p.y, s.x, s.y) < 24 * 24) {
       var wmk = s.key || 'mushroom'; // 色は生えた時点で決まっている（その色が上限なら拾わず残る）
       if (invFull(wmk)) { noticeInvFull(p.x, p.y, wmk); return; }
-      s.taken = true; addInv(wmk, 1); SE.pickup();
+      s.taken = true; addInv(wmk, 1); SE.pickup(); buzz('pickup');
       addPickupFloater(s.x, s.y - 16, wmk, 1, true); refreshHotbar();
     }
   });
@@ -6583,6 +6637,9 @@ function updateCompanions(dt) {
       // 作業者の誰かが気絶したり途中で離れたりすると進捗は0にリセットされる（netTickMateRevive 内で処理）
       var cReviving = netTickMateRevive(c, dt);
       if (cReviving && c.revive && c.revive.t >= REVIVE_TIME) {
+        var rvHelpers = (c.revive && c.revive.helpers) || {};
+        if (rvHelpers['host']) buzz('rescue'); // 自分が助けた時だけ弱く2回（2026-12-31）
+        if (typeof NET !== 'undefined' && NET.mode === 'host' && typeof netSendEvent === 'function') Object.keys(rvHelpers).forEach(function (k) { if (k !== 'host' && k.indexOf('cpu') !== 0) netSendEvent(k, { type: 'buzz', kind: 'rescue' }); }); // ゲスト作業者へ届ける
         c.down = false; c.hp = 50; c.revive = null; c.state = 'idle'; c.target = null;
         burst(c.x, c.y, '#7ee787', 14, 110); SE.reviveDone();
         sayBubble(c, 'ありがとう！助かった…');
@@ -9626,7 +9683,7 @@ function netProcessEvent(ev) {
     return;
   }
   if (ev.type === 'give') {
-    addInv(ev.key, ev.n || 1); SE.pickup();
+    addInv(ev.key, ev.n || 1); SE.pickup(); if (typeof buzz === 'function') buzz('pickup');
     if (ev.key === 'htorch' && ev.burn > 0) htorchT = Math.min(htorchT, ev.burn); // 落ちたたいまつの残り燃焼時間を引き継ぐ（全回復しない）
     if (ev.key === 'artifact') { // 件5/5b：アーティファクト入手（宝箱を開けた本人）はベルSE＋自分の位置に金色のキラキラ
       if (typeof SE !== 'undefined' && SE.artifact) SE.artifact();
@@ -9686,6 +9743,8 @@ function netProcessEvent(ev) {
   } else if (ev.type === 'smeltDone') {
     // 自分が注文した精錬の完成（ホスト権威）。完成音を50%で鳴らす
     SE.smeltDone(0.5);
+  } else if (ev.type === 'buzz') {
+    if (ev.kind === 'kill' || ev.kind === 'rescue') buzz(ev.kind); // 自分の撃破・救助完了の振動（本人だけに届く。2026-12-31）
   } else if (ev.type === 'toast') {
     toast(ev.msg, 2800);
   }
@@ -11117,10 +11176,9 @@ function guestUpdate(dt) {
     tickEquipAge(dt); // 装備の寿命（ランタン10日・方位磁石1日）
     if (p.hu <= 0) { p.hp -= dt * 1.6; if (p.hp <= 0) startDownPlayer('🍖 空腹で気絶！助けを待とう'); }
     else {
-      var cf2 = facByType('core'), ff2 = facByType('fire');
+      var cf2 = facByType('core');
       var nearCore2 = cf2 && dist2(p.x, p.y, cf2.x, cf2.y) < 170 * 170;
-      var warm = nearCore2 || (ff2 && fireFuel > 0 && dist2(p.x, p.y, ff2.x, ff2.y) < 120 * 120);
-      if (warm && p.hu > 25 && p.hp < pMaxHp()) p.hp = clamp(p.hp + dt * (2.4 + (nearCore2 ? (cf2.up || 0) * 0.3 : 0)), 0, pMaxHp());
+      if (nearCore2 && p.hu > 25 && p.hp < pMaxHp()) p.hp = clamp(p.hp + dt * (1.2 + (cf2.up || 0) * 0.3), 0, pMaxHp()); // 回復はコアの近くだけ（焚き火では回復しない。2026-12-31）
     }
   }
   unstickEntity(p); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す（自分のプレイヤーは各クライアントが担当）
