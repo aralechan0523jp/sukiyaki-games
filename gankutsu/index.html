@@ -362,7 +362,7 @@
       <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
       <div id="titleErr"></div>
     </div>
-    <div class="titleLinks"><a href="https://aralechan0523jp.github.io/sukiyaki-games/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://aralechan0523jp.github.io/sukiyaki-games/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
+    <div class="titleLinks"><a href="https://odimai.github.io/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://odimai.github.io/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
   </div>
 </div>
 <div class="overlay" id="lobbyScr">
@@ -9163,7 +9163,8 @@ function attachNetListeners() {
       partyBonus = { hp: 0, hunger: 0, atk: 0, speed: 0 }; NET.pouchMap = {}; myPouches = 0; // 新規ラン開始：メダル献上のボーナスとポーチはリセット
       if (m.restored && m.floor) dungeonFloor = m.floor; // セーブ復元の部屋：階を合わせる（ボーナス等は復元側が後から当てる）
       startOnlineGame(m.seed || NET.seed); playStartCutscene();
-      if (m.restored && NET.mode !== 'guest') adBreak('continue'); // 続きから開始時は広告（全員待ち）
+      if (NET.mode === 'guest') adStartCountBump(); // ゲストも開始回数を記録（判定はホスト基準、広告は meta.ad で参加）
+      else adStartCheck(m.restored ? 'continue' : 'start'); // 今日2回目以降の開始で広告（はじめから／続きから、全員待ち）
     }
     if (!NET.started) renderLobbyList();
     /* 全員気絶の時間停止／やりなおしはホスト権威。ゲストは meta 経由で追随する */
@@ -9195,6 +9196,7 @@ function attachNetListeners() {
         // やり直し系（ゲームオーバー／金リスタート）の rst は暗転演出（restartCut）の対象。
         // 神モード階ジャンプは keepStats のみで dayReset/keepInv が無いので対象外（従来どおり即時遷移）
         var isRestartRst = !offerCut && !!(m.dayReset || m.reviveRst || (!m.keepStats && !m.keepInv));
+        if (!m.keepStats && !m.keepInv && !m.dayReset && !m.reviveRst) adStartCountBump(); // ゲームオーバー再開も開始回数に数える（ゲスト分。広告判定はホスト）
         if (offerCut) offerCut.rstDone = true; // 献上演出中は、階遷移が来ても暗転が明けるまで時間停止を維持する
         else if (!isRestartRst) WORLD_FROZEN = false; // やり直し系は restartCut が凍結を管理する（フェードイン開始で解除）
         allDownShown = false; allDownLatch = false;
@@ -11741,7 +11743,7 @@ function startGameOverRestart() {
   showGameOver();
   if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta').update({ gov: Date.now() }); // 全員の画面に演出を出す
   setTimeout(function () {
-    adBreak('gameover', function () { // ゲームオーバーの広告（全員が閉じるまでリスタートしない）
+    adStartCheck('gameover', function () { // ゲームオーバー後の再開も開始時広告に一本化（今日2回目以降のみ。全員が閉じるまでリスタートしない）
     startRestartCutscene({
       instantBlack: true, // ゲームオーバー画面で既に真っ暗なので、暗転フェーズは省略して即ピークへ
       floorText: '地下1階',
@@ -11779,7 +11781,8 @@ function executeFloor1Restart() {
 
 
 /* ---------------- モック広告（2026-12-31ユーザー決定） ----------------
-   タイミング: 続きから開始時／巌窟2は毎朝／岩窟1は階層移動／ゲームオーバー／今日2回目以降の起動。
+   タイミング: 今日2回目以降のゲーム開始時（はじめから／続きから／ゲームオーバー後の再開）／巌窟2は毎朝／岩窟1は階層移動。
+   開始回数の判定はホスト基準（全員待ちと合わせる）。各自の開始回数も記録し、次にホストになった時に反映される。
    表示は showMockAd の1か所に集約（本物AdMobへの差し替えはここだけ）。
    オンラインではホストが meta.ad で全員へ知らせ、全員が閉じるまで世界を止める（AD_FROZEN）。
    閉じた人は players/<uid>.adAck で知らせ、ホストは全員分そろうか AD_WAIT_TIMEOUT_MS 経過で再開する
@@ -11958,28 +11961,25 @@ function adRemoteDone() { // ゲスト: ホストが meta.ad を消した＝再�
   if (st.closedLocal) adFinish();
   else st.remoteDone = true; // タイムアウトで先に進んだ場合。自分の広告を閉じたら解凍する
 }
-/* 今日2回目以降の起動で広告（1回目はなし）。日付は端末ローカル、回数は localStorage。
-   同じタブ／セッション内の再読み込み（タイトルへ戻る等）は起動に数えない。 */
-var AD_LAUNCH_KEY = 'gk_ad_launch_v1';
-function adLaunchCheck() {
-  try {
-    if (sessionStorage.getItem(AD_LAUNCH_KEY + '_session')) return;
-    sessionStorage.setItem(AD_LAUNCH_KEY + '_session', '1');
-  } catch (e) {}
+/* 今日のゲーム開始回数（はじめから／続きから／ゲームオーバー後の再開）。
+   日付は端末ローカル、回数は localStorage。2回目以降の開始で広告（1回目はなし）。
+   オンラインの判定はホストの回数基準（全員待ちの既存仕組みに合わせ、詰まらない形）。
+   ゲストも自分の回数を記録するので、次にホストになった時に反映される。 */
+var AD_START_KEY = 'gk_ad_start_v1';
+function adStartCountBump() {
   var now = new Date();
   var today = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
   var rec = null;
-  try { rec = JSON.parse(localStorage.getItem(AD_LAUNCH_KEY) || 'null'); } catch (e) {}
+  try { rec = JSON.parse(localStorage.getItem(AD_START_KEY) || 'null'); } catch (e) {}
   var count = (rec && rec.date === today) ? (rec.count || 0) + 1 : 1;
-  try { localStorage.setItem(AD_LAUNCH_KEY, JSON.stringify({ date: today, count: count })); } catch (e) {}
-  if (count < 2) return;
-  var iv = setInterval(function () {
-    if (document.getElementById('introScr')) return; // 導入ムービーが終わってから出す
-    clearInterval(iv);
-    if (typeof state !== 'undefined' && state === 'play') return; // 既に遊び始めていたら出さない
-    if (NET.started) return;
-    adBegin('launch-' + Date.now(), 'launch', false, null);
-  }, 400);
+  try { localStorage.setItem(AD_START_KEY, JSON.stringify({ date: today, count: count })); } catch (e) {}
+  return count;
+}
+function adStartCheck(reason, onDone) {
+  var count = adStartCountBump();
+  if (count < 2) { if (onDone) onDone(); return false; } // 今日1回目の開始は広告なし
+  adBreak(reason, onDone);
+  return true;
 }
 
 /* ---------------- ゲームスタート演出（開始時のみ） ----------------
@@ -13279,7 +13279,6 @@ document.addEventListener('touchmove', function (e) {
 }, { passive: false });
 loadProfile();
 buildCharGrid();
-adLaunchCheck(); // 今日2回目以降の起動なら広告（導入ムービーの後）
 /* 前回のルームコードをコード欄に入れておく（名前と同じく端末に記憶。セーブがあればそのまま続きから入れる） */
 try {
   var lastCode = localStorage.getItem(GK_CODE_KEY);
