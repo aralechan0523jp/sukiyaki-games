@@ -7866,6 +7866,29 @@ function drawMimic(s, ox, oy) {
 }
 /* ゴブリン描画：画像スプライト（faceX で左右反転、歩行で上下に揺れる）。画像が無ければ従来の図形描画
    （緑の肌・長い耳・茶系フードの人型ちびキャラ。弓持ち。aimT>0 の間は弓を構える） */
+// ゴブリンの矢（金のクリスタル矢じり＋淡いグロー。原点=矢の中心、+x方向に飛ぶ前提で回転済み）
+function drawGoldCrystalArrow(g) {
+  [[10, 0.18], [7, 0.29]].forEach(function (gl) {
+    g.fillStyle = 'rgba(255,230,140,' + gl[1] + ')';
+    g.beginPath(); g.arc(11, 0, gl[0], 0, 7); g.fill();
+  });
+  g.fillStyle = '#fff5d2'; g.strokeStyle = '#8c641e'; g.lineWidth = 0.8;
+  [-1, 1].forEach(function (sg) {
+    g.beginPath();
+    g.moveTo(-12, 0); g.lineTo(-20, 6.5 * sg); g.lineTo(-19, 1.2 * sg); g.lineTo(-14, 0.6 * sg);
+    g.closePath(); g.fill(); g.stroke();
+  });
+  g.lineCap = 'round';
+  g.strokeStyle = '#603e2c'; g.lineWidth = 4.2;
+  g.beginPath(); g.moveTo(-15, 0); g.lineTo(8, 0); g.stroke();
+  g.strokeStyle = '#b07c4c'; g.lineWidth = 2.8;
+  g.beginPath(); g.moveTo(-15, 0); g.lineTo(8, 0); g.stroke();
+  g.fillStyle = '#ffe68c'; g.strokeStyle = '#b48228'; g.lineWidth = 0.9;
+  g.beginPath(); g.moveTo(19, 0); g.lineTo(10, -5); g.lineTo(5.5, -2);
+  g.lineTo(8, 0); g.lineTo(5.5, 2); g.lineTo(10, 5); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#f0b43c';
+  g.beginPath(); g.moveTo(19, 0); g.lineTo(8, 0); g.lineTo(10, 5); g.lineTo(5.5, 2); g.closePath(); g.fill();
+}
 function drawGoblin(s, ox, oy) {
   var x = s.x - ox, y = s.y - oy;
   var fx = s.faceX < 0 ? -1 : 1;
@@ -7940,11 +7963,10 @@ function drawGoblin(s, ox, oy) {
   else { ctx.moveTo(13.5, -9.2); ctx.lineTo(13.5, 9.2); }
   ctx.stroke();
   if (aiming) {
-    // 番えた矢
-    ctx.strokeStyle = '#d9b380'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(2, -4); ctx.lineTo(21, -4); ctx.stroke();
-    ctx.fillStyle = '#e8e8f0';
-    ctx.beginPath(); ctx.moveTo(24.5, -4); ctx.lineTo(19.5, -6.2); ctx.lineTo(19.5, -1.8); ctx.closePath(); ctx.fill();
+    // 番えた矢（飛ぶ矢と同じ金のクリスタル矢。先端が旧位置24.5に来るよう少し縮めて配置）
+    ctx.save(); ctx.translate(9.3, -4); ctx.scale(0.8, 0.8);
+    drawGoldCrystalArrow(ctx);
+    ctx.restore();
   }
   // 腕（弓を持つ前腕）
   ctx.strokeStyle = hurt ? '#d8e8c8' : '#63b455'; ctx.lineWidth = 4.4;
@@ -8538,16 +8560,11 @@ function render() {
       ctx.fillText(label, px, py - 36);
     }
   });
-  // ゴブリンの矢（小さな矢。壁を越えて飛ぶ）
+  // ゴブリンの矢（金のクリスタル矢じり＋淡いグロー。壁を越えて飛ぶ）
   arrows.forEach(function (a) {
     var ax = a.x - ox, ay = a.y - oy;
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(a.vy, a.vx));
-    ctx.strokeStyle = '#d9b380'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(6, 0); ctx.stroke();
-    ctx.fillStyle = '#e8e8f0';
-    ctx.beginPath(); ctx.moveTo(10.5, 0); ctx.lineTo(4.5, -3); ctx.lineTo(4.5, 3); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-12.5, -3.6); ctx.moveTo(-8, 0); ctx.lineTo(-12.5, 3.6); ctx.stroke();
+    drawGoldCrystalArrow(ctx);
     ctx.restore();
   });
   // 爆弾（飛行中）：放物線で飛ぶ木樽。影は地面側の位置に落とす
