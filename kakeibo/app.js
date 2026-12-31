@@ -1667,3 +1667,14 @@ applyTheme();
 renderTokens();
 renderAll();
 initShared();
+
+/* 引き継ぎ用メール設定（タイマーと同じ形） */
+$('btn-link-email').addEventListener('click', async () => {
+  const email = window.prompt('引き継ぎ用のメールアドレスを入力してください');
+  if (!email) return;
+  const password = window.prompt('パスワードを設定してください（6文字以上）');
+  if (!password) return;
+  const { error } = await sb.auth.updateUser({ email: email.trim(), password });
+  if (error) { toast('設定できなかったよ'); return; }
+  toast('設定したよ。確認メールのリンクを開いてね');
+});
