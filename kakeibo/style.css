@@ -484,3 +484,12 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .icon-btn-spacer{width:32px;flex:none}
 .notice-card{padding:4px 14px}
 .notice-card .notice-row:last-child{border-bottom:none}
+
+.member-avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.icon-preview{display:flex;justify-content:center;padding:10px 0 2px}
+.icon-colors{display:flex;flex-wrap:wrap;gap:10px;padding:4px 2px}
+.icon-color-dot{width:34px;height:34px;border-radius:50%;border:3px solid transparent;padding:0}
+.icon-color-dot.active{border-color:var(--text)}
+.icon-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:4px 0 16px}
+.icon-choice{width:100%;aspect-ratio:1;border-radius:50%;border:3px solid transparent;padding:0;display:flex;align-items:center;justify-content:center}
+.icon-choice.active{border-color:var(--text)}

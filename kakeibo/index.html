@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261231c">
+<link rel="stylesheet" href="style.css?v=20261231d">
 </head>
 <body>
 <header class="topbar">
@@ -134,10 +134,23 @@
   <button type="button" id="btn-drawer-dark" class="ghost-btn left">🌙 ダークにする</button>
   <button type="button" id="btn-drawer-cat-edit" class="ghost-btn left">カテゴリ編集</button>
   <button type="button" id="btn-drawer-preset-edit" class="ghost-btn left">プリセット編集</button>
+  <button type="button" id="btn-icon-open" class="ghost-btn left">アイコン<span class="set-note">›</span></button>
   <button type="button" id="btn-notice-open" class="ghost-btn left">通知設定<span class="set-note" id="notice-note">予定 ›</span></button>
   <div class="drawer-sep"></div>
   <button type="button" id="btn-delete-account" class="ghost-btn left danger">アカウントを削除する</button>
   <div class="version">シェアできる家計簿付きカレンダー 0.3</div>
+  </div>
+  <div id="drawer-icon" class="hidden">
+    <div class="drawer-head">
+      <button type="button" id="btn-icon-back" class="icon-btn" aria-label="設定に戻る">‹</button>
+      <div class="drawer-title">アイコン</div>
+      <span class="icon-btn-spacer"></span>
+    </div>
+    <div id="icon-preview" class="icon-preview"></div>
+    <div class="field-label">色</div>
+    <div id="icon-colors" class="icon-colors"></div>
+    <div class="field-label">絵</div>
+    <div id="icon-grid" class="icon-grid"></div>
   </div>
   <div id="drawer-notice" class="hidden">
     <div class="drawer-head">
@@ -259,6 +272,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261231c"></script>
+<script src="app.js?v=20261231d"></script>
 </body>
 </html>
