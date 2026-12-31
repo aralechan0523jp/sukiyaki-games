@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261231v">
+<link rel="stylesheet" href="style.css?v=20261231w">
 </head>
 <body>
 <header class="topbar">
@@ -141,11 +141,21 @@
   <button type="button" id="btn-drawer-dark" class="set-card">🌙 ダークにする</button>
   <button type="button" id="btn-drawer-cat-edit" class="set-card">カテゴリ編集<span class="set-note">›</span></button>
   <button type="button" id="btn-drawer-preset-edit" class="set-card">プリセット編集<span class="set-note">›</span></button>
+  <button type="button" id="btn-help-open" class="set-card">ヘルプ<span class="set-note">›</span></button>
   <button type="button" id="btn-link-email" class="set-card">引き継ぎ用メールを設定</button>
   <button type="button" id="btn-switch-account" class="set-card">既存アカウントに切り替える</button>
   <button type="button" id="btn-delete-account" class="set-card danger">アカウントを削除する</button>
   <button type="button" id="btn-logout" class="set-card">ログアウト</button>
   <div class="version">シェアできる家計簿付きカレンダー 0.3</div>
+  </div>
+  <div id="drawer-help" class="hidden">
+    <div class="drawer-sub-head">
+      <button type="button" id="btn-help-back" class="icon-btn" aria-label="設定に戻る">‹</button>
+      <div class="drawer-sub-title">ヘルプ</div>
+    </div>
+    <button type="button" id="btn-help-guide" class="set-card">使い方を見る（4ページ）</button>
+    <div class="card notice-card" id="help-faq"></div>
+    <a class="set-card help-contact" href="mailto:odimaimai.0102@gmail.com?subject=%E3%82%B7%E3%82%A7%E3%82%A2%E3%81%A7%E3%81%8D%E3%82%8B%E5%AE%B6%E8%A8%88%E7%B0%BF%E4%BB%98%E3%81%8D%E3%82%AB%E3%83%AC%E3%83%B3%E3%83%80%E3%83%BC%20%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B">お問い合わせ</a>
   </div>
   <div id="drawer-icon" class="hidden">
     <div class="drawer-head">
@@ -273,16 +283,24 @@
 <!-- はじめ画面 -->
 <div id="start-screen" class="start-screen hidden">
   <img class="start-icon" src="icons/icon-192.png" alt="">
-  <div class="start-title">サボらんシェア家計簿</div>
+  <div class="start-title">シェアできる家計簿付きカレンダー</div>
   <p class="note start-note" id="start-note">名前だけで始められます。アカウントは要りません。</p>
   <input id="start-name" class="start-name" type="text" maxlength="10" placeholder="名前" autocomplete="nickname">
   <button type="button" id="btn-start" class="primary-btn start-btn">はじめる</button>
   <button type="button" id="btn-email-login" class="ghost-btn">メールでログイン</button>
 </div>
 
+
+<!-- 使い方ガイド -->
+<div id="guide-screen" class="guide-screen hidden">
+  <div class="guide-page" id="guide-page"></div>
+  <div class="guide-dots" id="guide-dots"></div>
+  <button type="button" id="btn-guide-next" class="primary-btn guide-next">次へ</button>
+  <button type="button" id="btn-guide-skip" class="ghost-btn">スキップ</button>
+</div>
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261231v"></script>
+<script src="app.js?v=20261231w"></script>
 </body>
 </html>

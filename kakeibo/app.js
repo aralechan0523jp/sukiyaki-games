@@ -1464,6 +1464,7 @@ function openDrawer() {
   renderMyAvatar();
   $('drawer-icon').classList.add('hidden');
   $('drawer-notice').classList.add('hidden');
+  const dh = $('drawer-help'); if (dh) dh.classList.add('hidden');
   $('drawer-main').classList.remove('hidden');
   renderTokens();
   $('setting-my-name').value = settings.myName;
@@ -1700,4 +1701,74 @@ $('btn-email-login').addEventListener('click', async () => {
   const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
   if (error) { toast('ログインできなかったよ'); return; }
   location.reload();
+});
+
+/* 使い方ガイド（初回のみ） */
+const GUIDE_PAGES = [
+  ['🌵', '1 名前だけで始めよう', 'アカウントは要らないよ。'],
+  ['🔗', '2 招待リンクでつなごう', '登録タブから送って、みんなで同じカレンダー。'],
+  ['＋', '3 ＋入れるで簡単入力', '時刻を入れると予定、金額を入れると記録になるよ。'],
+  ['📅', '4 カレンダーで見える', '予定もお金も1画面。収入は青、支出はピンクだよ。'],
+];
+let guideIndex = 0;
+function renderGuide() {
+  const [icon, title, sub] = GUIDE_PAGES[guideIndex];
+  $('guide-page').innerHTML = '<div class="guide-icon"></div><div class="guide-title"></div><div class="guide-sub"></div>';
+  $('guide-page').children[0].textContent = icon;
+  $('guide-page').children[1].textContent = title;
+  $('guide-page').children[2].textContent = sub;
+  $('guide-dots').innerHTML = GUIDE_PAGES.map((_, i) => '<span class="' + (i === guideIndex ? 'on' : '') + '"></span>').join('');
+  $('btn-guide-next').textContent = guideIndex === GUIDE_PAGES.length - 1 ? 'はじめる' : '次へ';
+}
+function closeGuide() {
+  $('guide-screen').classList.add('hidden');
+  store.set('guide-seen', true);
+}
+$('btn-guide-next').addEventListener('click', () => {
+  if (guideIndex < GUIDE_PAGES.length - 1) { guideIndex++; renderGuide(); }
+  else closeGuide();
+});
+$('btn-guide-skip').addEventListener('click', closeGuide);
+if (!store.get('guide-seen', false)) {
+  guideIndex = 0;
+  renderGuide();
+  $('guide-screen').classList.remove('hidden');
+}
+
+/* ヘルプ */
+const HELP_FAQ = [
+  ['ペアはどう組む？', '登録タブの招待リンクを送るか、招待コードを相手に入れてもらうと、同じカレンダーを見られるよ。'],
+  ['予定と記録の違いは？', '時刻を入れると予定、金額を入れると記録になるよ。両方入れると両方になるね。'],
+  ['通知が来ないときは？', '設定の通知設定と、iPhoneの通知許可を確認してね。'],
+  ['トークンってなに？', 'アプリを使っている間少しずつ減るよ。広告を見ると回復するね。'],
+  ['メンバーを外せる？', '今は外せないよ。招待リンクは知っている人だけに送ってね。'],
+];
+function renderHelp() {
+  const box = $('help-faq');
+  box.innerHTML = '';
+  for (const [q, a] of HELP_FAQ) {
+    const d = document.createElement('details');
+    d.className = 'faq-item';
+    const sum = document.createElement('summary');
+    sum.textContent = q;
+    const body = document.createElement('div');
+    body.className = 'faq-body';
+    body.textContent = a;
+    d.appendChild(sum); d.appendChild(body);
+    box.appendChild(d);
+  }
+}
+$('btn-help-open').addEventListener('click', () => {
+  $('drawer-main').classList.add('hidden');
+  $('drawer-help').classList.remove('hidden');
+  renderHelp();
+});
+$('btn-help-back').addEventListener('click', () => {
+  $('drawer-help').classList.add('hidden');
+  $('drawer-main').classList.remove('hidden');
+});
+$('btn-help-guide').addEventListener('click', () => {
+  guideIndex = 0;
+  renderGuide();
+  $('guide-screen').classList.remove('hidden');
 });
