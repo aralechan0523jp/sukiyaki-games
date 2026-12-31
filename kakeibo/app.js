@@ -1705,16 +1705,15 @@ $('btn-email-login').addEventListener('click', async () => {
 
 /* 使い方ガイド（初回のみ） */
 const GUIDE_PAGES = [
-  ['🌵', '1 名前だけで始めよう', 'アカウントは要らないよ。'],
-  ['🔗', '2 招待リンクでつなごう', '登録タブから送って、みんなで同じカレンダー。'],
-  ['＋', '3 ＋入れるで簡単入力', '時刻を入れると予定、金額を入れると記録になるよ。'],
-  ['📅', '4 カレンダーで見える', '予定もお金も1画面。収入は青、支出はピンクだよ。'],
+  ['icons/guide1.png', '名前を入力するだけで使えるよ', '1人でも使えます'],
+  ['icons/guide2.png', '招待してペアに', '登録タブからコードを教えてペアになろう'],
+  ['icons/guide4.png', '予定をシェアできる', 'スケジュールとしても家計簿としても使えるよ'],
 ];
 let guideIndex = 0;
 function renderGuide() {
   const [icon, title, sub] = GUIDE_PAGES[guideIndex];
   $('guide-page').innerHTML = '<div class="guide-icon"></div><div class="guide-title"></div><div class="guide-sub"></div>';
-  $('guide-page').children[0].textContent = icon;
+  $('guide-page').children[0].innerHTML = '<img class="guide-img" src="' + icon + '" alt="">';
   $('guide-page').children[1].textContent = title;
   $('guide-page').children[2].textContent = sub;
   $('guide-dots').innerHTML = GUIDE_PAGES.map((_, i) => '<span class="' + (i === guideIndex ? 'on' : '') + '"></span>').join('');
