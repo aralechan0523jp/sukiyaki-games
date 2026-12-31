@@ -559,7 +559,12 @@ var AC = null, AC_OUT = null, muted = false, ambientNodes = null;
 // 進んでいなければ AudioContext ごと作り直す（AC_OUTのリミッター・環境音も再構築。SEは毎回 AC/AC_OUT を参照するので新側を使う。
 // HTMLAudioのSEは毎回 new Audio の新規要素なので MediaElementSource の二重接続は起きない）。
 var AC_WATCH_T = null, AC_RECREATE_AT = 0, AC_RECREATE_TRIES = 0;
-function suspendAudio() { try { if (AC && AC.state === 'running') { var sp = AC.suspend(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {} }
+/* 2027-01-01実機報告：アプリ切替後に音が一部だけ出る。iOS WKWebViewでは復帰後 state='running' で
+   currentTimeも進むのに実際は無音（出力経路だけ死んでいる）ことがあり、見張りでは検知できない。
+   HTMLAudioだけ素通しで鳴るため「一部出てる」になる。非表示・interruptedで疑いフラグを立て、
+   復帰後の最初のタップ（ジェスチャ内）で無条件に作り直す。疑い中はHTMLAudioをリミッターへ繋がない。 */
+var AC_SUSPECT = false;
+function suspendAudio() { AC_SUSPECT = true; try { if (AC && AC.state === 'running') { var sp = AC.suspend(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {} }
 document.addEventListener('visibilitychange', function () { if (document.hidden) suspendAudio(); else initAudio(); });
 window.addEventListener('pagehide', function () { suspendAudio(); });
 window.addEventListener('focus', function () { initAudio(); });
@@ -583,7 +588,7 @@ function buildAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     var ctx = AC;
-    try { AC.onstatechange = function () { if (AC === ctx && AC.state === 'interrupted' && !document.hidden) initAudio(); }; } catch (e) {}
+    try { AC.onstatechange = function () { if (AC === ctx && AC.state === 'interrupted') { AC_SUSPECT = true; if (!document.hidden) initAudio(); } }; } catch (e) {}
     // 音量リミッター：全SE・環境音はAC_OUT経由。重なって大きくなった時だけ抑え、普段の音量・音色は不変（2026-12-26）
     AC_OUT = AC.createGain(); AC_OUT.gain.value = 1;
     if (AC.createDynamicsCompressor) {
@@ -633,13 +638,14 @@ function scheduleAudioWatch() { // resumeが効いたか見張る：runningで�
 function initAudio(fromGesture) {
   if (document.hidden) return;
   if (fromGesture) AC_RECREATE_TRIES = 0;
-  if (!AC) { buildAudio(); scheduleAudioWatch(); return; }
+  if (!AC) { buildAudio(); scheduleAudioWatch(); if (fromGesture) AC_SUSPECT = false; return; }
+  if (AC_SUSPECT && fromGesture) { AC_SUSPECT = false; recreateAudio(); return; } // 復帰後の最初のタップで作り直す（無音ゾンビ対策）
   if (AC.state === 'closed') { recreateAudio(); return; }
   resumeAudio(); // 'suspended' だけでなく iOS の 'interrupted'（スリープ/アプリ切替後）でも再開を試みる
   scheduleAudioWatch();
 }
 function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）。同じ要素の二重接続はしない
-  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource && !a._routed) { AC.createMediaElementSource(a).connect(AC_OUT); a._routed = 1; } } catch (e) {}
+  try { if (AC && AC_OUT && AC.state === 'running' && !AC_SUSPECT && AC.createMediaElementSource && !a._routed) { AC.createMediaElementSource(a).connect(AC_OUT); a._routed = 1; } } catch (e) {}
 }
 function beep(freq, dur, type, vol, slideTo) {
   if (!AC || muted || document.hidden) return;
@@ -2965,7 +2971,11 @@ function g2BowAimAvailable() {
     && !panelType && !guestHostGoneInput() && !nearPunchFacility(62);
 }
 function g2BowAimBegin(id, x, y) {
-  if (g2BowAim || !g2BowAimAvailable()) return false;
+  // 2027-01-01実機報告：狙い線がずっと残り、長押し連射になった。pointerupを取りこぼすと g2BowAim が残り、
+  // 次の押下が beginHold へ落ちて連射になる。古い狙いは新しい押下で捨てて狙い直す（連射経路へ落とさない）。
+  if (g2BowAim && g2BowAim.id === id) return true;
+  if (g2BowAim) g2BowAim = null;
+  if (!g2BowAimAvailable()) return false;
   g2BowAim = { id: id, sx: x, sy: y, dx: 0, dy: 0, dist: 0, active: false };
   var b = document.getElementById('btnAction'); if (b) b.classList.add('holding');
   return true;
@@ -2994,7 +3004,7 @@ function g2BowAimEnd(id, x, y, cancelled) {
   return true;
 }
 function drawG2BowAim(ox, oy) {
-  if (!g2BowAim || !g2BowAim.active || !player) return;
+  if (!g2BowAim || !g2BowAim.active || !player || selKey !== 'bow' || state !== 'play') return;
   var d = g2BowAim.dist || 1, ux = g2BowAim.dx / d, uy = g2BowAim.dy / d;
   var x0 = player.x - ox, y0 = player.y - 6 - oy, x1 = x0 + ux * G2_BOW_RANGE, y1 = y0 + uy * G2_BOW_RANGE;
   ctx.save();
@@ -3499,6 +3509,8 @@ function endHold(id) {
 }
 function endAllHolds() { holdSources = {}; holdSuppress = false; holdTimer = 0; holdMode = null; g2BowAim = null; var b = document.getElementById('btnAction'); if (b) b.classList.remove('holding'); var bs = document.getElementById('btnSword'); if (bs) bs.classList.remove('holding'); }
 function tickHold(dt) {
+  if (g2BowAim) return; // 弓狙い中は長押し連動しない（離して1発だけ。2027-01-01）
+  if (selKey === 'bow' && (inv.bow || 0) > 0 && holdMode !== 'sword') return; // 弓は長押し連射しない（タップ1発・狙って離して1発）
   if (guestHostGoneInput()) { endAllHolds(); return; }
   if (!anyHold() || state !== 'play' || holdSuppress) return;
   if (!player || player.down || panelType) return;
@@ -3509,6 +3521,8 @@ function tickHold(dt) {
   if (player.swingCd <= 0) holdTimer = HOLD_INTERVAL; // 振らなかった（食べた・置いた等）→従来間隔で次回
 }
 window.addEventListener('blur', endAllHolds);
+document.addEventListener('visibilitychange', function () { if (document.hidden) endAllHolds(); }); // アプリ切替で押しっぱなし・弓狙いを取りこぼさない（2027-01-01）
+window.addEventListener('pagehide', endAllHolds);
 window.addEventListener('keydown', function (e) {
   keys[e.key.toLowerCase()] = true;
   if (state === 'play') {
@@ -3561,6 +3575,10 @@ document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   btn.addEventListener('pointerup', btnUp);
   btn.addEventListener('pointercancel', btnCancel);
   btn.addEventListener('lostpointercapture', btnCancel);
+  // ポインタキャプチャが効かない環境でボタン外で離しても狙いを取りこぼさない（2027-01-01）
+  window.addEventListener('pointermove', function (e) { g2BowAimMove(e.pointerId, e.clientX, e.clientY); });
+  window.addEventListener('pointerup', function (e) { if (g2BowAim && g2BowAim.id === e.pointerId) g2BowAimEnd(e.pointerId, e.clientX, e.clientY, false); });
+  window.addEventListener('pointercancel', function (e) { if (g2BowAim && g2BowAim.id === e.pointerId) g2BowAimEnd(e.pointerId, e.clientX, e.clientY, true); });
   var btnS = document.getElementById('btnSword');
   if (btnS) {
     btnS.addEventListener('pointerdown', function (e) {
@@ -13507,14 +13525,12 @@ function buildRouletteOverlay() {
   wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '48';
   wrap.style.display = 'none'; wrap.style.flexDirection = 'column'; wrap.style.alignItems = 'center'; wrap.style.justifyContent = 'center';
   wrap.style.background = 'rgba(8,6,18,0.94)'; wrap.style.padding = '18px';
+  wrap.style.boxSizing = 'border-box'; wrap.style.overflow = 'hidden';
   var title = document.createElement('div');
   title.style.fontSize = '30px'; title.style.fontWeight = '900'; title.style.color = '#ffd94d'; title.style.marginBottom = '4px'; title.style.textAlign = 'center';
   var sub = document.createElement('div');
   sub.style.fontSize = '14px'; sub.style.fontWeight = '700'; sub.style.color = '#d8c9a8'; sub.style.marginBottom = '10px'; sub.style.textAlign = 'center';
   var cvs = document.createElement('canvas');
-  var sz = Math.min(window.innerWidth || 360, window.innerHeight || 480, 520);
-  cvs.width = sz; cvs.height = sz;
-  cvs.style.width = sz + 'px'; cvs.style.height = sz + 'px';
   var result = document.createElement('div');
   result.style.fontSize = '26px'; result.style.fontWeight = '900'; result.style.color = '#fff'; result.style.minHeight = '38px'; result.style.marginTop = '8px'; result.style.textAlign = 'center';
   var bStop = document.createElement('button');
@@ -13528,6 +13544,20 @@ function buildRouletteOverlay() {
   wrap.appendChild(title); wrap.appendChild(sub); wrap.appendChild(cvs); wrap.appendChild(result); wrap.appendChild(bStop); wrap.appendChild(wait);
   document.body.appendChild(wrap);
   rouletteEls = { wrap: wrap, title: title, sub: sub, cvs: cvs, result: result, bStop: bStop, wait: wait };
+  layoutRoulette();
+  window.addEventListener('resize', function () { if (rouletteEls && rouletteEls.wrap.style.display === 'flex') layoutRoulette(); });
+}
+/* ルーレットの大きさ（2027-01-01実機報告：横画面で円盤が画面いっぱいになりストップが押せなかった）。
+   縦画面は従来通り。横画面はタイトル・説明・結果・ストップボタンの分を引いて収める。
+   表示のたびに測り直す（縦で作って横に回しても追随する）。 */
+function layoutRoulette() {
+  if (!rouletteEls) return;
+  var W = window.innerWidth || 360, H = window.innerHeight || 480;
+  var sz = W > H ? Math.min(W - 36, H - 225, 520) : Math.min(W, H, 520);
+  sz = Math.max(160, Math.floor(sz));
+  var cvs = rouletteEls.cvs;
+  if (cvs.width !== sz || cvs.height !== sz) { cvs.width = sz; cvs.height = sz; }
+  cvs.style.width = sz + 'px'; cvs.style.height = sz + 'px';
 }
 /* ルーレットの角度（度・決定的）：t0 から等速 om(度/ms) で回り、stopT 以降は減速して止まる。
    減速時間は権威がストップ確定時にランダムに決めた decelMs（基準2.1秒＋0.8〜2.0秒）を使うため、
@@ -13617,6 +13647,7 @@ function showRouletteOverlay(rs) {
   rouletteEls.bStop.textContent = '🛑 ストップ'; rouletteEls.bStop.style.opacity = '1';
   var opName = mine ? '' : ((NET.players[rs.opener] && NET.players[rs.opener].name) || '誰か');
   rouletteEls.wait.textContent = mine ? '' : (opName + ' さんが止めるのを待っています…');
+  layoutRoulette();
   rouletteEls.wrap.style.display = 'flex';
   if (rs.timer) clearInterval(rs.timer);
   rs.timer = setInterval(rouletteTick, 33);
