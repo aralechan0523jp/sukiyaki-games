@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261231e">
+<link rel="stylesheet" href="style.css?v=20261231f">
 </head>
 <body>
 <header class="topbar">
@@ -117,27 +117,31 @@
 <aside id="drawer" class="drawer" aria-hidden="true">
   <div id="drawer-main">
   <div class="drawer-head">
-    <div class="drawer-title">設定</div>
+    <div class="drawer-title">⚙️ 設定</div>
     <button type="button" id="btn-drawer-close" class="icon-btn" aria-label="閉じる">✕</button>
   </div>
-  <div class="token-box">
+  <div class="token-box card">
     <div class="token-head"><span>トークン</span><span id="token-percent" class="token-percent">60%</span></div>
     <div class="token-track"><div id="token-fill" class="token-fill"></div></div>
     <button type="button" id="btn-token-ad" class="ghost-btn left">広告を見てチャージ</button>
     <button type="button" id="btn-token-paid" class="ghost-btn left">有料プラン（近日開放）</button>
   </div>
-  <label class="field-label" for="setting-my-name">自分の名前</label>
-  <input id="setting-my-name" type="text" maxlength="10" autocomplete="nickname">
-  <div class="field-label">テーマカラー</div>
-  <div id="theme-dots" class="theme-dots"></div>
-  <div class="field-label">表示</div>
-  <button type="button" id="btn-drawer-dark" class="ghost-btn left">🌙 ダークにする</button>
-  <button type="button" id="btn-drawer-cat-edit" class="ghost-btn left">カテゴリ編集</button>
-  <button type="button" id="btn-drawer-preset-edit" class="ghost-btn left">プリセット編集</button>
-  <button type="button" id="btn-icon-open" class="ghost-btn left">アイコン<span class="set-note">›</span></button>
-  <button type="button" id="btn-notice-open" class="ghost-btn left">通知設定<span class="set-note" id="notice-note">予定 ›</span></button>
-  <div class="drawer-sep"></div>
-  <button type="button" id="btn-delete-account" class="ghost-btn left danger">アカウントを削除する</button>
+  <button type="button" id="btn-notice-open" class="set-card">通知設定<span class="set-note" id="notice-note">予定 ›</span></button>
+  <div class="card profile-card">
+    <div class="profile-row">
+      <button type="button" id="btn-my-avatar" class="avatar-btn" aria-label="アイコンを変える"></button>
+      <div class="profile-name">
+        <label class="field-label" for="setting-my-name">名前変更</label>
+        <input id="setting-my-name" type="text" maxlength="10" autocomplete="nickname">
+      </div>
+    </div>
+    <div class="profile-sep"></div>
+    <div id="theme-dots" class="theme-dots"></div>
+  </div>
+  <button type="button" id="btn-drawer-dark" class="set-card">🌙 ダークにする</button>
+  <button type="button" id="btn-drawer-cat-edit" class="set-card">カテゴリ編集<span class="set-note">›</span></button>
+  <button type="button" id="btn-drawer-preset-edit" class="set-card">プリセット編集<span class="set-note">›</span></button>
+  <button type="button" id="btn-delete-account" class="set-card danger">アカウントを削除する</button>
   <div class="version">シェアできる家計簿付きカレンダー 0.3</div>
   </div>
   <div id="drawer-icon" class="hidden">
@@ -272,6 +276,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261231e"></script>
+<script src="app.js?v=20261231f"></script>
 </body>
 </html>

@@ -664,6 +664,7 @@ async function saveMyIcon() {
   const me = members.find((m) => m.isMe);
   if (me) { me.icon = String(pickerIcon); me.iconColor = pickerColor; }
   renderRegister();
+  renderMyAvatar();
   if (!sb || !household || !me) return;
   try {
     await sb.from('household_members')
@@ -1411,6 +1412,7 @@ $('btn-dark').addEventListener('click', toggleDark);
 $('btn-drawer-dark').addEventListener('click', toggleDark);
 
 function openDrawer() {
+  renderMyAvatar();
   $('drawer-icon').classList.add('hidden');
   $('drawer-notice').classList.add('hidden');
   $('drawer-main').classList.remove('hidden');
@@ -1593,7 +1595,12 @@ $('btn-notice-open').addEventListener('click', () => {
   $('drawer-main').classList.add('hidden');
   $('drawer-notice').classList.remove('hidden');
 });
-$('btn-icon-open').addEventListener('click', () => {
+function renderMyAvatar() {
+  const me = members.find((m) => m.isMe);
+  const idx = Math.max(0, members.findIndex((m) => m.isMe));
+  $('btn-my-avatar').innerHTML = memberAvatarHTML(me, idx, 52);
+}
+$('btn-my-avatar').addEventListener('click', () => {
   renderIconPicker();
   $('drawer-main').classList.add('hidden');
   $('drawer-icon').classList.remove('hidden');

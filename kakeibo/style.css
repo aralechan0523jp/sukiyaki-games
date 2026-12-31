@@ -493,3 +493,14 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .icon-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:4px 0 16px}
 .icon-choice{width:100%;aspect-ratio:1;border-radius:50%;border:3px solid transparent;padding:0;display:flex;align-items:center;justify-content:center}
 .icon-choice.active{border-color:var(--text)}
+
+.set-card{display:block;width:100%;text-align:left;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:16px;margin:0 0 12px;font-size:16px}
+.set-card.danger{color:#d32f2f}
+.token-box.card{padding:14px;margin-bottom:12px}
+.profile-card{padding:14px;margin-bottom:12px}
+.profile-row{display:flex;align-items:center;gap:14px}
+.avatar-btn{background:none;border:none;padding:0;flex:none;cursor:pointer}
+.profile-name{flex:1;min-width:0}
+.profile-name .field-label{margin:0 0 4px}
+.profile-sep{border-top:1px solid var(--border);margin:14px -14px 12px}
+.profile-card .theme-dots{justify-content:space-between;padding:0 2px}
