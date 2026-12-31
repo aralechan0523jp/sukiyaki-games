@@ -36,12 +36,18 @@ const CAT_COLORS = ['#f48fb1', '#90caf9', '#a5d6a7', '#ffcc80', '#ce93d8', '#80c
 const CAT_NAME_MAX = 8;
 const PRESET_NAME_MAX = 8;
 const THEME_COLORS = [
-  { theme: '#ec7fa8', text: '#c2437a', pale: '#fde7ef', paleDark: '#4a2b3a' },
-  { theme: '#64b5f6', text: '#1565c0', pale: '#e3f2fd', paleDark: '#1d3448' },
-  { theme: '#81c784', text: '#2e7d32', pale: '#e8f5e9', paleDark: '#22382a' },
-  { theme: '#ffb74d', text: '#e65100', pale: '#fff3e0', paleDark: '#45301c' },
-  { theme: '#ba68c8', text: '#7b1fa2', pale: '#f3e5f5', paleDark: '#382440' },
-  { theme: '#4db6ac', text: '#00695c', pale: '#e0f2f1', paleDark: '#1c3532' },
+  { theme: '#ef4444', text: '#dc2626', pale: '#fee2e2', paleDark: '#4a2222' },
+  { theme: '#f97316', text: '#ea580c', pale: '#ffedd5', paleDark: '#4a2f1a' },
+  { theme: '#eab308', text: '#a16207', pale: '#fef9c3', paleDark: '#45401a' },
+  { theme: '#ec4899', text: '#db2777', pale: '#fce7f3', paleDark: '#4a2b3a' },
+  { theme: '#1e40af', text: '#1e40af', pale: '#dbeafe', paleDark: '#1d2a48' },
+  { theme: '#38bdf8', text: '#0284c7', pale: '#e0f2fe', paleDark: '#1d3448' },
+  { theme: '#a855f7', text: '#9333ea', pale: '#f3e8ff', paleDark: '#382440' },
+  { theme: '#16a34a', text: '#15803d', pale: '#dcfce7', paleDark: '#22382a' },
+  { theme: '#84cc16', text: '#4d7c0f', pale: '#ecfccb', paleDark: '#33401c' },
+  { theme: '#2dd4bf', text: '#0f766e', pale: '#ccfbf1', paleDark: '#1c3532' },
+  { theme: '#262626', text: '#262626', pale: '#e5e5e5', paleDark: '#333333' },
+  { theme: '#f8fafc', text: '#475569', pale: '#f1f5f9', paleDark: '#3a4149' },
 ];
 const DEFAULT_PRESETS = [
   { icon: '🛒', name: 'スーパー', amount: 5000, type: 'out', category: '食費' },
@@ -63,7 +69,7 @@ const store = {
 };
 
 let settings = Object.assign(
-  { myName: 'おぢ', partnerName: 'そばちゃん', themeIndex: 0, dark: false },
+  { myName: 'おぢ', partnerName: 'そばちゃん', themeIndex: 3, theme12: true, dark: false },
   store.get('settings', {})
 );
 let entries = store.get('entries', null);
@@ -1384,7 +1390,7 @@ function applyTheme() {
   const c = THEME_COLORS[settings.themeIndex] || THEME_COLORS[0];
   const root = document.documentElement.style;
   root.setProperty('--theme', c.theme);
-  root.setProperty('--theme-text', settings.dark && settings.themeIndex === 0 ? '#f48fb1' : c.text);
+  root.setProperty('--theme-text', settings.dark && settings.themeIndex === 3 ? '#f48fb1' : (settings.dark && settings.themeIndex === 10 ? '#a3a3a3' : c.text));
   root.setProperty('--theme-pale', settings.dark ? c.paleDark : c.pale);
   document.body.classList.toggle('dark', settings.dark);
   $('icon-moon').classList.toggle('hidden', settings.dark);
