@@ -1691,3 +1691,13 @@ $('btn-logout').addEventListener('click', async () => {
   await sb.auth.signOut();
   location.reload();
 });
+
+$('btn-email-login').addEventListener('click', async () => {
+  const email = window.prompt('メールアドレスを入力してください');
+  if (!email) return;
+  const password = window.prompt('パスワードを入力してください');
+  if (!password) return;
+  const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) { toast('ログインできなかったよ'); return; }
+  location.reload();
+});
