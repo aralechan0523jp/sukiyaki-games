@@ -2863,18 +2863,132 @@ function g2TickGuestVisual(dt) {
 }
 /* 弓矢（プレイヤー/仲間共通の味方矢） */
 var G2_BOW_DMG = 8, G2_BOW_RANGE = 240, G2_ARROW_SPD = 420;
+/* 弓モーション（2026-12-31。巌窟2だけ）：体絵はそのままで弓だけを前に出し、弦を引いてから放つ。
+   開始から G2_BOW_RELEASE 秒で矢が出て、全体 G2_BOW_DRAW_TIME 秒で弓を下ろす。
+   プレイヤーは射程内で見通せる一番近い敵へ任意角度で自動照準し、敵がいなければ向いている方向へ撃つ。
+   方向は引き始めに固定する（モーションの角度も同じ方向）。剣・ピッケルの振り表示にはしない。 */
+var G2_BOW_DRAW_TIME = 0.36, G2_BOW_RELEASE = 0.22;
 function g2ShootArrow(x, y, dx, dy, bullet) {
   var d = Math.sqrt(dx * dx + dy * dy) || 1;
   arrows.push({ x: x + dx / d * 16, y: y - 6 + dy / d * 16, vx: dx / d * G2_ARROW_SPD, vy: dy / d * G2_ARROW_SPD, life: G2_BOW_RANGE / G2_ARROW_SPD, friendly: 1, dmg: G2_BOW_DMG, bullet: bullet ? 1 : 0 });
   if (bullet) SE.turretShot(); else SE.bow(); /* 巌窟2: 青タレットは銃弾＋発砲音 */
 }
+function g2StartBow(ent, dx, dy) {
+  var d = Math.sqrt(dx * dx + dy * dy) || 1;
+  ent.bowT = G2_BOW_DRAW_TIME; ent.bowDx = dx / d; ent.bowDy = dy / d;
+  ent.bowShot = true; ent.bowSeq = (ent.bowSeq || 0) + 1; ent.swingT = 0;
+}
+function g2CancelBow(ent) { ent.bowT = 0; ent.bowShot = false; }
+function g2PlayerBowAim() {
+  var best = null, bd = G2_BOW_RANGE * G2_BOW_RANGE;
+  slimes.forEach(function (s) {
+    if (s.dead) return;
+    var d = dist2(player.x, player.y, s.x, s.y);
+    if (d < bd && !losBlocked(player.x, player.y, s.x, s.y)) { bd = d; best = s; }
+  });
+  if (best) return { dx: best.x - player.x, dy: best.y - player.y, foe: best };
+  return { dx: player.face.x, dy: player.face.y, foe: null };
+}
+/* 弓スワイプ狙い（2026-12-31ユーザー指定。巌窟2だけ）：弓選択中に👊を押してスワイプすると
+   スワイプ方向に狙い線が出て、離した時にその方向へ撃つ。タップ（ほぼ動かさず離す）は
+   従来通り一番近い敵へ自動照準。小さいスワイプ（タップと狙いの間）で離したらキャンセル。
+   掘る・殴る時の👊（弓以外を選択中／剣ボタン／キーボード）は今まで通り。 */
+var G2_BOW_TAP_PX = 10, G2_BOW_AIM_PX = 28;
+var g2BowAim = null;
+function g2FirePlayerBow(mdx, mdy) {
+  if (selKey !== 'bow' || (inv.bow || 0) <= 0) return false;
+  if (player.swingCd > 0 || player.bowT > 0) return true;
+  player.swingCd = 0.45;
+  addInv('bow', -1); /* 1回撃つごとに弓が1つ減る */
+  var aim = (mdx !== undefined && mdy !== undefined && (mdx || mdy)) ? { dx: mdx, dy: mdy, foe: true } : g2PlayerBowAim();
+  if (aim.foe) {
+    player.face.x = Math.abs(aim.dx) > Math.abs(aim.dy) ? Math.sign(aim.dx) : 0;
+    player.face.y = player.face.x === 0 ? Math.sign(aim.dy) : 0;
+  }
+  g2StartBow(player, aim.dx, aim.dy); // 矢は弦を放すタイミング（g2TickPlayerBow）で出る。ゲストも同じ
+  refreshHotbar(); return true;
+}
+function g2BowAimAvailable() {
+  return state === 'play' && selKey === 'bow' && (inv.bow || 0) > 0 && player && !player.down && !player.out && !(player.sleepT > 0)
+    && !panelType && !guestHostGoneInput() && !nearPunchFacility(62);
+}
+function g2BowAimBegin(id, x, y) {
+  if (g2BowAim || !g2BowAimAvailable()) return false;
+  g2BowAim = { id: id, sx: x, sy: y, dx: 0, dy: 0, dist: 0, active: false };
+  var b = document.getElementById('btnAction'); if (b) b.classList.add('holding');
+  return true;
+}
+function g2BowAimMove(id, x, y) {
+  if (!g2BowAim || g2BowAim.id !== id) return false;
+  g2BowAim.dx = x - g2BowAim.sx; g2BowAim.dy = y - g2BowAim.sy;
+  g2BowAim.dist = Math.sqrt(g2BowAim.dx * g2BowAim.dx + g2BowAim.dy * g2BowAim.dy);
+  g2BowAim.active = g2BowAim.dist >= G2_BOW_AIM_PX;
+  if (g2BowAim.active && player) { // 狙っている間、体の向きも近い軸へ
+    player.face.x = Math.abs(g2BowAim.dx) > Math.abs(g2BowAim.dy) ? Math.sign(g2BowAim.dx) : 0;
+    player.face.y = player.face.x === 0 ? Math.sign(g2BowAim.dy) : 0;
+  }
+  return true;
+}
+function g2BowAimEnd(id, x, y, cancelled) {
+  if (!g2BowAim || g2BowAim.id !== id) return false;
+  g2BowAimMove(id, x, y);
+  var aim = g2BowAim; g2BowAim = null;
+  var b = document.getElementById('btnAction'); if (b && !anyHold()) b.classList.remove('holding');
+  if (cancelled) return true;
+  if (!player || player.down || player.out || player.sleepT > 0 || panelType || selKey !== 'bow' || guestHostGoneInput()) return true;
+  if (aim.dist < G2_BOW_TAP_PX) g2FirePlayerBow(); // タップ：自動照準
+  else if (aim.dist >= G2_BOW_AIM_PX) g2FirePlayerBow(aim.dx, aim.dy); // スワイプ方向へ
+  // その間（小さいスワイプ）はキャンセル：撃たない・弓も減らない
+  return true;
+}
+function drawG2BowAim(ox, oy) {
+  if (!g2BowAim || !g2BowAim.active || !player) return;
+  var d = g2BowAim.dist || 1, ux = g2BowAim.dx / d, uy = g2BowAim.dy / d;
+  var x0 = player.x - ox, y0 = player.y - 6 - oy, x1 = x0 + ux * G2_BOW_RANGE, y1 = y0 + uy * G2_BOW_RANGE;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(241,147,212,0.28)'; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,214,240,0.95)'; ctx.lineWidth = 2.5;
+  if (ctx.setLineDash) ctx.setLineDash([9, 7]);
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  if (ctx.setLineDash) ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,214,240,0.95)';
+  ctx.beginPath(); ctx.arc(x1, y1, 5, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(241,147,212,0.9)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x1, y1, 9, 0, 7); ctx.stroke();
+  ctx.restore();
+}
+function g2TickPlayerBow(dt) {
+  if (!player || !(player.bowT > 0)) return;
+  if (player.bowShot && (player.down || player.out || player.sleepT > 0)) {
+    g2CancelBow(player); addInv('bow', 1); refreshHotbar(); return; // 放つ前に倒れたら弓は消費しない
+  }
+  player.bowT = Math.max(0, player.bowT - dt);
+  var elapsed = G2_BOW_DRAW_TIME - player.bowT;
+  if (player.bowShot && elapsed >= G2_BOW_RELEASE) {
+    player.bowShot = false;
+    g2ShootArrow(player.x, player.y, player.bowDx, player.bowDy);
+    if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'shoot', dx: player.bowDx, dy: player.bowDy });
+  }
+}
+function g2TickCompanionBow(c, dt) {
+  if (!(c.bowT > 0)) return;
+  if (c.bowShot && (c.down || c.out || c.sleepT > 0 || c.trappedBy)) { g2CancelBow(c); return; }
+  c.bowT = Math.max(0, c.bowT - dt);
+  if (c.bowShot && G2_BOW_DRAW_TIME - c.bowT >= G2_BOW_RELEASE) {
+    c.bowShot = false;
+    g2ShootArrow(c.x, c.y, c.bowDx, c.bowDy);
+  }
+}
 function g2CompanionShoot(c) {
+  if (c.bowT > 0) return true; // 引いている間はその場で構え続ける
   if (!isNight() || c.down || c.out || c.sleepT > 0 || c.trappedBy) return false;
   var foe = nearestSlime(c.x, c.y, G2_BOW_RANGE + 20);
   if (!foe || losBlocked(c.x, c.y, foe.x, foe.y)) return false;
   c.face.x = Math.abs(foe.x - c.x) > Math.abs(foe.y - c.y) ? Math.sign(foe.x - c.x) : 0;
   c.face.y = c.face.x === 0 ? Math.sign(foe.y - c.y) : 0;
-  if (c.atkCd <= 0) { c.atkCd = 1.2; c.swingT = 0.2; g2ShootArrow(c.x, c.y, foe.x - c.x, foe.y - c.y); }
+  if (c.atkCd <= 0) { c.atkCd = 1.2; g2StartBow(c, foe.x - c.x, foe.y - c.y); }
   return true;
 }
 
@@ -2882,7 +2996,7 @@ function g2CompanionShoot(c) {
 function makePlayer() {
   return {
     x: CX * T + T / 2, y: (CY + 2) * T + T / 2, r: 13, speed: CHEAT ? 280 : 100,
-    hp: pMaxHp(), hu: pMaxHu(), face: { x: 0, y: 1 }, swingT: 0, swingCd: 0, ifr: 0,
+    hp: pMaxHp(), hu: pMaxHu(), face: { x: 0, y: 1 }, swingT: 0, swingCd: 0, bowT: 0, bowDx: 0, bowDy: 1, bowShot: false, bowSeq: 0, ifr: 0,
     bobT: 0, moving: false, down: false, downT: 0, reviveT: 0, hurtT: 0, slowT: 0, fetch: null /* slowT=毒・ゲロの鈍足残り秒（巌窟2） */, sleepT: 0, out: false
   };
 }
@@ -2919,7 +3033,7 @@ function makeCompanions() {
       x: sp[0] * T + T / 2, y: sp[1] * T + T / 2, r: 12, speed: 80,
       baseMaxHp: d.hp || 100, // 基礎の最大HP（ガド200・他100。神モードと献上ボーナスは refreshCompanionMaxHp / 生成時に上乗せ）
       hp: (CHEAT ? 1000 : (d.hp || 100)) + partyBonus.hp, maxhp: (CHEAT ? 1000 : (d.hp || 100)) + partyBonus.hp, hurtT: 0, slowT: 0, down: false, downT: 0, revive: null, sleepT: 0, wake: null, out: false, respawnT: 0, /* 巌窟2: コア復活カウントダウン */
-      face: { x: 0, y: 1 }, swingT: 0, bobT: rnd(0, 6), bubble: '', bubbleT: 0,
+      face: { x: 0, y: 1 }, swingT: 0, bowT: 0, bowDx: 0, bowDy: 1, bowShot: false, bowSeq: 0, bobT: rnd(0, 6), bubble: '', bubbleT: 0,
       target: null, bag: {}, bagN: 0, state: 'idle', stateT: 0, stuckT: 0, lastX: 0, lastY: 0, atkCd: 0, cookT: 3,
       startWaitT: 1.5, // 階開始直後の小休止（その場で待機し、開始直後の画面を落ち着かせる）。献上・開始演出経由の遷移では、生成時点ではなくフェードイン開始時点で armCompanionStartWait() がこの値をセットし直すので、待機は「明け始め」から約1.5秒で終わる
       homeX: sp[0] * T + T / 2, homeY: sp[1] * T + T / 2
@@ -3330,7 +3444,7 @@ function endHold(id) {
     var bs = document.getElementById('btnSword'); if (bs) bs.classList.remove('holding');
   }
 }
-function endAllHolds() { holdSources = {}; holdSuppress = false; holdTimer = 0; holdMode = null; var b = document.getElementById('btnAction'); if (b) b.classList.remove('holding'); var bs = document.getElementById('btnSword'); if (bs) bs.classList.remove('holding'); }
+function endAllHolds() { holdSources = {}; holdSuppress = false; holdTimer = 0; holdMode = null; g2BowAim = null; var b = document.getElementById('btnAction'); if (b) b.classList.remove('holding'); var bs = document.getElementById('btnSword'); if (bs) bs.classList.remove('holding'); }
 function tickHold(dt) {
   if (guestHostGoneInput()) { endAllHolds(); return; }
   if (!anyHold() || state !== 'play' || holdSuppress) return;
@@ -3384,12 +3498,16 @@ document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   btn.addEventListener('pointerdown', function (e) {
     e.preventDefault(); initAudio();
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    if (state === 'play') beginHold('btn');
+    if (state !== 'play') return;
+    if (g2BowAimBegin(e.pointerId, e.clientX, e.clientY)) return; // 巌窟2: 弓選択中はスワイプ狙い（離して撃つ）
+    beginHold('btn');
   });
-  function btnUp(e) { endHold('btn'); }
+  btn.addEventListener('pointermove', function (e) { g2BowAimMove(e.pointerId, e.clientX, e.clientY); });
+  function btnUp(e) { if (g2BowAimEnd(e.pointerId, e.clientX, e.clientY, false)) return; endHold('btn'); }
+  function btnCancel(e) { if (g2BowAimEnd(e.pointerId, e.clientX, e.clientY, true)) return; endHold('btn'); }
   btn.addEventListener('pointerup', btnUp);
-  btn.addEventListener('pointercancel', btnUp);
-  btn.addEventListener('lostpointercapture', btnUp);
+  btn.addEventListener('pointercancel', btnCancel);
+  btn.addEventListener('lostpointercapture', btnCancel);
   var btnS = document.getElementById('btnSword');
   if (btnS) {
     btnS.addEventListener('pointerdown', function (e) {
@@ -4078,15 +4196,8 @@ var SWING_HUNGER_COST = 0.3;
 function autoPickEnabled() { try { return localStorage.getItem('gk_autoPick') !== '0'; } catch (e) { return true; } }
 function maybeAutoPick() { if (autoPickEnabled() && player.hu >= pMaxHu() * 0.8 && player.hp >= pMaxHp() * 0.8) { var bp = inv.pick4 > 0 ? 'pick4' : inv.pick3 > 0 ? 'pick3' : inv.pick2 > 0 ? 'pick2' : inv.pick1 > 0 ? 'pick1' : null; if (bp) selKey = bp; } }
 function useSelectedItem() {
-  // 弓を撃つ（巌窟2）
-  if (selKey === 'bow' && (inv.bow || 0) > 0) {
-    if (player.swingCd > 0) return true;
-    player.swingCd = 0.45; player.swingT = 0.22;
-    addInv('bow', -1); /* 1回撃つごとに弓が1つ減る */
-    g2ShootArrow(player.x, player.y, player.face.x, player.face.y);
-    if (typeof NET !== 'undefined' && NET.mode === 'guest') netReq({ t: 'shoot', dx: player.face.x, dy: player.face.y });
-    refreshHotbar(); return true;
-  }
+  // 弓を撃つ（巌窟2）：タップ・キーボード・スロット再タップは自動照準（スワイプ狙いは👊ボタン側）
+  if (selKey === 'bow' && (inv.bow || 0) > 0) return g2FirePlayerBow();
   // 爆弾を投げる
   if ((selKey === 'bomb' || selKey === 'bombBig' || selKey === 'bombCry') && (inv[selKey] || 0) > 0) { return throwBomb(selKey); }
   // 食べる（選択中が食べ物）
@@ -6008,6 +6119,7 @@ function update(dt) {
   var p = player;
   if (p.swingCd > 0) p.swingCd -= dt;
   if (p.swingT > 0) p.swingT -= dt;
+  g2TickPlayerBow(dt); // 弓モーション（弦を放すタイミングで矢が出る）
   if (p.ifr > 0) p.ifr -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
   if (p.slowT > 0) p.slowT -= dt; // 毒・ゲロの鈍足（巌窟2）
@@ -7325,6 +7437,7 @@ function updateCompanions(dt) {
     if (c.hurtT > 0) c.hurtT -= dt;
     if (c.slowT > 0) c.slowT -= dt; // 毒・ゲロの鈍足（巌窟2）
     if (c.swingT > 0) c.swingT -= dt;
+    g2TickCompanionBow(c, dt); // 弓モーション（弦を放すタイミングで矢が出る）
     if (c.atkCd > 0) c.atkCd -= dt;
     unstickEntity(c); // 保険：中心が壁タイル内に入っていたら、最も近い床タイルへ押し出す
 
@@ -8027,7 +8140,7 @@ function drawSprite(g, x, y, opt, tNow) {
   rrPath(g, -9 + legSwing, 14, 7.5, 6.5, 2.5); g.fill();
   rrPath(g, 1.5 - legSwing, 14, 7.5, 6.5, 2.5); g.fill();
   // 背面のときは道具を体の後ろに先に描く
-  if (dir === 'up') drawToolProp(g, opt, dir, tNow);
+  if (dir === 'up') { if (opt.toolKind === 'bow') drawBowProp(g, opt, flip); else drawToolProp(g, opt, dir, tNow); }
   if (opt.kind === 'cat') {
     // しっぽ（体の後ろに描く。歩行と時間で揺れる）
     var tailSw = Math.sin(tNow * 3.2 + (opt.phase || 0)) * 2.2 + (opt.moving ? Math.sin(opt.bobT || 0) * 3.4 : 0);
@@ -8066,12 +8179,13 @@ function drawSprite(g, x, y, opt, tNow) {
   }
   // 腕（袖＋手）
   var swingP = opt.swingT > 0 ? 1 - opt.swingT / 0.22 : -1;
+  var bowHeld = opt.toolKind === 'bow' && opt.bowT > 0; // 弓の時は振る腕を出さず、弓だけを前に出す
   g.fillStyle = D.bodyDark;
   g.beginPath(); g.arc(-13.5, 3, 4.4, 0, 7); g.fill();
-  if (swingP < 0) { g.beginPath(); g.arc(13.5, 3, 4.4, 0, 7); g.fill(); }
+  if (swingP < 0 && !bowHeld) { g.beginPath(); g.arc(13.5, 3, 4.4, 0, 7); g.fill(); }
   g.fillStyle = D.skin;
   g.beginPath(); g.arc(-13.5, 8, 3.1, 0, 7); g.fill();
-  if (swingP < 0) { g.beginPath(); g.arc(13.5, 8, 3.1, 0, 7); g.fill(); }
+  if (swingP < 0 && !bowHeld) { g.beginPath(); g.arc(13.5, 8, 3.1, 0, 7); g.fill(); }
   // 頭まわり（フードは頭の後ろから）
   if (opt.kind === 'lamp') {
     g.fillStyle = D.hat;
@@ -8154,7 +8268,7 @@ function drawSprite(g, x, y, opt, tNow) {
   // 頭の装備
   drawHeadgear(g, opt, D, dir, tNow);
   // 道具（正面・横向きは体の手前）
-  if (dir !== 'up') drawToolProp(g, opt, dir, tNow);
+  if (dir !== 'up') { if (opt.toolKind === 'bow') drawBowProp(g, opt, flip); else drawToolProp(g, opt, dir, tNow); }
   g.restore();
 }
 function drawHeadgear(g, opt, D, dir, tNow) {
@@ -8185,9 +8299,102 @@ function drawHeadgear(g, opt, D, dir, tNow) {
   }
   // ランのフードは drawSprite 側で描画済み
 }
+/* 弓モーション描画（巌窟2）：体絵はそのままで、弓だけを狙った方向の前に出して弦を引いて放つ。
+   ローカル座標は体中心（足元+20・頭頂-38）基準。flip は横向き左の左右反転（drawSprite 系の scale に乗る）。
+   bowDx/bowDy はワールド方向（任意角度）。引き始めに固定した方向へ弓の角度を合わせる。 */
+// 巌窟2: 矢は薄ピンクのクリスタル矢じり（D案。原点=矢の中心、+x方向に飛ぶ前提で回転済み）
+function drawG2PinkCrystalArrow(g) {
+  [[10, 0.18], [7, 0.29]].forEach(function (gl) {
+    g.fillStyle = 'rgba(255,150,215,' + gl[1] + ')';
+    g.beginPath(); g.arc(11, 0, gl[0], 0, 7); g.fill();
+  });
+  // 羽（淡いピンク）
+  g.fillStyle = '#ffcdeb'; g.strokeStyle = '#963c78'; g.lineWidth = 0.8;
+  [-1, 1].forEach(function (s) {
+    g.beginPath();
+    g.moveTo(-12, 0); g.lineTo(-20, 6.5 * s); g.lineTo(-19, 1.2 * s); g.lineTo(-14, 0.6 * s);
+    g.closePath(); g.fill(); g.stroke();
+  });
+  // 軸（太めの木）
+  g.lineCap = 'round';
+  g.strokeStyle = '#603e2c'; g.lineWidth = 4.2;
+  g.beginPath(); g.moveTo(-15, 0); g.lineTo(8, 0); g.stroke();
+  g.strokeStyle = '#b07c4c'; g.lineWidth = 2.8;
+  g.beginPath(); g.moveTo(-15, 0); g.lineTo(8, 0); g.stroke();
+  // クリスタル矢じり（薄ピンク＋影面）
+  g.fillStyle = '#ffaae1'; g.strokeStyle = '#aa3287'; g.lineWidth = 0.9;
+  g.beginPath(); g.moveTo(19, 0); g.lineTo(10, -5); g.lineTo(5.5, -2);
+  g.lineTo(8, 0); g.lineTo(5.5, 2); g.lineTo(10, 5); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#f069be';
+  g.beginPath(); g.moveTo(19, 0); g.lineTo(8, 0); g.lineTo(10, 5); g.lineTo(5.5, 2); g.closePath(); g.fill();
+}
+// 巌窟2: 青タレット弾は青エネルギーボルト（A案。原点=弾の中心、+x方向に飛ぶ前提で回転済み）
+function drawG2BlueEnergyBolt(g) {
+  g.lineJoin = 'round';
+  // 太い軌跡（外側・内側）
+  g.fillStyle = 'rgba(53,200,255,0.30)';
+  g.beginPath();
+  g.moveTo(-24, -1.2); g.lineTo(-5, -2.8); g.lineTo(-5, 2.8); g.lineTo(-24, 1.2);
+  g.closePath(); g.fill();
+  g.fillStyle = 'rgba(130,231,255,0.59)';
+  g.beginPath();
+  g.moveTo(-19, -0.8); g.lineTo(-4, -1.5); g.lineTo(-4, 1.5); g.lineTo(-19, 0.8);
+  g.closePath(); g.fill();
+  // 青く光る弾頭
+  g.fillStyle = '#23aeff'; g.strokeStyle = '#dffaff'; g.lineWidth = 1.1;
+  g.beginPath(); g.ellipse(0, 0, 7.5, 3.4, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#69deff'; g.strokeStyle = '#dffaff'; g.lineWidth = 0.8;
+  g.beginPath();
+  g.moveTo(4, -2.7); g.lineTo(11, 0); g.lineTo(4, 2.7);
+  g.closePath(); g.fill(); g.stroke();
+  // 白い芯
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.ellipse(1, 0, 4.2, 1.15, 0, 0, Math.PI * 2); g.fill();
+}
+function drawBowProp(g, opt, flip) {
+  if (!(opt.bowT > 0)) return;
+  var elapsed = G2_BOW_DRAW_TIME - opt.bowT;
+  var pull = clamp(elapsed / G2_BOW_RELEASE, 0, 1); // 0→1で弦を引く
+  pull = pull * pull * (3 - 2 * pull); // なめらかに引く
+  var released = elapsed >= G2_BOW_RELEASE;
+  var relP = released ? clamp((elapsed - G2_BOW_RELEASE) / (G2_BOW_DRAW_TIME - G2_BOW_RELEASE), 0, 1) : 0;
+  var dx = (typeof opt.bowDx === 'number') ? opt.bowDx : (opt.face ? opt.face.x : 0);
+  var dy = (typeof opt.bowDy === 'number') ? opt.bowDy : (opt.face ? opt.face.y : 1);
+  var d = Math.sqrt(dx * dx + dy * dy) || 1; dx /= d; dy /= d;
+  var ang = Math.atan2(dy, (flip || 1) * dx); // 反転座標でもワールドの狙い方向を向く
+  var raise = released ? 1 : clamp(elapsed / 0.09, 0, 1); // 構え始めに弓を前へ出す
+  var dist = 10 + 6 * raise + (released ? Math.sin(relP * Math.PI) * 2 : 0); // 放った瞬間に少し前へ反動
+  var cx = (flip || 1) * dx * dist, cy = -5 + dy * dist;
+  g.save();
+  if (relP > 0.72) g.globalAlpha = Math.max(0, 1 - (relP - 0.72) / 0.28); // 下ろす時に薄く消える
+  g.translate(cx, cy); g.rotate(ang);
+  // 弓本体（狙い方向=+x へ膨らむ弧。上下の先端に弦が張る）
+  g.lineCap = 'round';
+  g.strokeStyle = '#5e3a1a'; g.lineWidth = 4.6;
+  g.beginPath(); g.moveTo(1, -18); g.quadraticCurveTo(11, 0, 1, 18); g.stroke();
+  g.strokeStyle = '#9a6228'; g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(1, -18); g.quadraticCurveTo(11, 0, 1, 18); g.stroke();
+  g.strokeStyle = 'rgba(255,214,150,0.75)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(2.4, -15); g.quadraticCurveTo(10.4, 0, 2.4, 15); g.stroke();
+  // 握り（中央の巻き）
+  g.strokeStyle = '#3f2812'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(6.2, -3.4); g.quadraticCurveTo(7.6, 0, 6.2, 3.4); g.stroke();
+  // 弦：引くほど後ろへ。放った後はまっすぐに戻って小さく震える
+  var nockX = released ? 1 + Math.sin(relP * Math.PI * 3) * (1 - relP) * 1.6 : 1 - pull * 10;
+  g.strokeStyle = 'rgba(245,240,225,0.95)'; g.lineWidth = 1.3;
+  g.beginPath(); g.moveTo(1, -18); g.lineTo(nockX, 0); g.lineTo(1, 18); g.stroke();
+  if (!released) {
+    // つがえた矢（弦と一緒に後ろへ引かれる。飛ぶ矢と同じピンククリスタル）
+    g.save(); g.translate(nockX + 16, 0); g.scale(0.8, 0.8);
+    drawG2PinkCrystalArrow(g);
+    g.restore();
+  }
+  g.restore();
+}
 function drawToolProp(g, opt, dir, tNow) {
   var swingP = opt.swingT > 0 ? 1 - opt.swingT / 0.22 : -1;
   var tool = opt.toolKind || 'none';
+  if (tool === 'bow') { drawBowProp(g, opt, 1); return; }
   if (tool === 'lantern') {
     // 大きなランタンを体の横に提げる（ゆらゆら揺れる）
     var sway = Math.sin(tNow * 3 + (opt.phase || 0)) * 0.09 + (opt.moving ? Math.sin(opt.bobT || 0) * 0.05 : 0);
@@ -9354,12 +9561,12 @@ function render() {
   slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } netInterpEnt(s, 0.4); } drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); });
   if (NET.mode === 'guest') companions.forEach(function (c) { if (c.tx !== undefined) netInterpEnt(c, 0.35); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) {
-    drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, phase: r.phase, name: r.name, hp: r.hp, maxhp: r.maxhp || 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
+    drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, bowT: r.bowT || 0, bowDx: r.bowDx, bowDy: r.bowDy, phase: r.phase, name: r.name, hp: r.hp, maxhp: r.maxhp || 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
   });
   companions.forEach(function (c) {
     if (c.out && !c.down) return; // 帰っていった仲間は画面から消える
     drawables.push({ y: c.y, fn: function () {
-      var toolKind = c.role === 'miner' ? 'sword' : (c.role === 'lamp' ? 'lantern' : 'pan'); // ガドは銅剣を持つ（見た目のみの変更で、攻撃力は従来どおり3）
+      var toolKind = c.bowT > 0 ? 'bow' : (c.role === 'miner' ? 'sword' : (c.role === 'lamp' ? 'lantern' : 'pan')); // 弓を引いている間は弓だけ（剣振りにしない）。通常はガド銅剣
       if ((c.state === 'mining' || c.state === 'chopWood') && c.role !== 'miner') toolKind = 'pick'; // 掘る・叩く作業中はピッケルを描く（ククはフライパン prop が消えてピッケルだけが見える）
       // 近づいた時の案内：気絶中は「🖐️ 復活させる」、HPが減っていれば「🖐️ 食べ物を渡す」
       var promptText = null;
@@ -9369,14 +9576,14 @@ function render() {
         else if (!c.down && c.hp < c.maxhp && ITEMS[selKey] && ITEMS[selKey].food && (inv[selKey] || 0) > 0) promptText = '🖐️ 食べ物を渡す'; // 案内は食べ物を選択中だけ（常時表示は邪魔なため・2026-12-02）
       }
       // 座標は画面変換して描く
-      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, toolTier: 1, swingT: c.swingT, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, respawnT: c.respawnT || 0, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, /* 巌窟2 */ sleep: c.sleepT > 0, sleepT: c.sleepT, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText }); // toolTier: 剣は銅ティア(1)＝プレイヤーの銅剣と同じ見た目。ピッケル側も従来のデフォルト(1)のまま
+      drawChar(c.x - ox, c.y - oy, { kind: c.kind, sprite: true, spriteKind: COMP_SPRITE_KIND[c.role] || null, face: c.face, bobT: c.bobT, moving: !c.down, toolKind: toolKind, toolTier: 1, swingT: c.bowT > 0 ? 0 : c.swingT, bowT: c.bowT || 0, bowDx: c.bowDx, bowDy: c.bowDy, name: c.name, bubble: c.bubble, bubbleT: c.bubbleT, phase: c.x, hp: c.hp, maxhp: c.maxhp, down: c.down, downT: c.downT, out: c.out, respawnT: c.respawnT || 0, reviveP: c.revive ? c.revive.t / REVIVE_TIME : 0, /* 巌窟2 */ sleep: c.sleepT > 0, sleepT: c.sleepT, wakeP: c.wake ? c.wake.t / WAKE_TIME : 0, promptText: promptText }); // toolTier: 剣は銅ティア(1)＝プレイヤーの銅剣と同じ見た目。ピッケル側も従来のデフォルト(1)のまま
       if (c.slowT > 0 && !c.down) drawSlowFx(c.x - ox, c.y - oy); // 鈍足表示（巌窟2）
     } });
   });
   drawables.push({ y: player.y, fn: function () {
-    var dispKey = ((player.swingT > 0 || player.swingCd > 0) && player.swingToolKey) ? player.swingToolKey : selKey; var toolKind = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチ（フライパン優先）
+    var dispKey = ((player.swingT > 0 || player.swingCd > 0) && player.swingToolKey) ? player.swingToolKey : selKey; var toolKind = player.bowT > 0 ? 'bow' : ((player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none'))))); // 弓モーション中は弓だけ。料理中はフライパン、作業中はトンカチ
     var ownAlpha = ownNameAlpha();
-    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, name: ownAlpha > 0 ? (typeof myName !== 'undefined' ? myName : '') : '', nameAlpha: ownAlpha, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(dispKey) : pickTier, swingT: player.swingT, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, sleepT: player.sleepT, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
+    drawChar(player.x - ox, player.y - oy, { kind: myCharKind, sprite: true, name: ownAlpha > 0 ? (typeof myName !== 'undefined' ? myName : '') : '', nameAlpha: ownAlpha, face: player.face, bobT: player.bobT, moving: player.moving, toolKind: toolKind, toolTier: (toolKind === 'sword' || toolKind === 'pick') ? tierOfKey(dispKey) : pickTier, swingT: player.bowT > 0 ? 0 : player.swingT, bowT: player.bowT || 0, bowDx: player.bowDx, bowDy: player.bowDy, phase: 0, down: player.down, downT: player.downT, out: player.out, reviveP: player.down ? player.reviveT / REVIVE_TIME : 0, sleep: player.sleepT > 0, sleepT: player.sleepT, wakeP: player.wakeT ? clamp(player.wakeT / WAKE_TIME, 0, 1) : 0 });
     if (player.slowT > 0 && !player.down) drawSlowFx(player.x - ox, player.y - oy); // 鈍足表示（巌窟2）
     if (player.ifr > 0 && Math.floor(gameTime * 14) % 2 === 0) {
       ctx.fillStyle = 'rgba(255,80,60,0.25)';
@@ -9493,6 +9700,7 @@ function render() {
       ctx.fillText(label, px, py - 36);
     }
   });
+  drawG2BowAim(ox, oy); // 巌窟2: 弓スワイプ狙いの狙い線
   // 飛び道具：味方の矢／ゴブリンのゲロ玉（壁を越えて飛ぶ）
   arrows.forEach(function (a) {
     var ax = a.x - ox, ay = a.y - oy;
@@ -9511,21 +9719,14 @@ function render() {
       ctx.beginPath(); ctx.arc(ax + 3.4, ay + 2.6, 1.7, 0, 7); ctx.fill();
       return;
     }
-    if (a.bullet) { // 青タレットの銃弾（小さい弾＋曳光）
-      var blen = Math.sqrt(a.vx * a.vx + a.vy * a.vy) || 1, bux = a.vx / blen, buy = a.vy / blen;
-      ctx.strokeStyle = 'rgba(255,220,130,0.75)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(ax - bux * 14, ay - buy * 14); ctx.lineTo(ax, ay); ctx.stroke();
-      ctx.fillStyle = '#ffe9a8';
-      ctx.beginPath(); ctx.ellipse(ax, ay, 4, 2.4, Math.atan2(a.vy, a.vx), 0, 7); ctx.fill();
+    if (a.bullet) { // 青タレットのエネルギーボルト（A案）
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(a.vy, a.vx));
+      drawG2BlueEnergyBolt(ctx);
+      ctx.restore();
       return;
     }
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(a.vy, a.vx));
-    ctx.strokeStyle = '#d9b380'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(6, 0); ctx.stroke();
-    ctx.fillStyle = '#e8e8f0';
-    ctx.beginPath(); ctx.moveTo(10.5, 0); ctx.lineTo(4.5, -3); ctx.lineTo(4.5, 3); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-12.5, -3.6); ctx.moveTo(-8, 0); ctx.lineTo(-12.5, 3.6); ctx.stroke();
+    drawG2PinkCrystalArrow(ctx);
     ctx.restore();
   });
   // 爆弾（飛行中）：放物線で飛ぶ木樽。影は地面側の位置に落とす
@@ -11025,11 +11226,16 @@ function netRemoteDrawList() {
     else { d.x += (r.x - d.x) * 0.35; d.y += (r.y - d.y) * 0.35; } // ホスト側と、バッファが溜まるまでの間は従来方式
     var v = CHAR_VARIANTS[r.char || 0] || CHAR_VARIANTS[0];
     var moving = Math.abs(r.x - d.x) + Math.abs(r.y - d.y) > 2.5;
+    // 弓モーション同期：bowSeq が変わったら相手画面でも引き始めから再生する（方向は bowDx/bowDy）
+    var bowNow = performance.now();
+    if (r.bowSeq && d.bowSeq !== r.bowSeq) { d.bowSeq = r.bowSeq; d.bowT = (typeof G2_BOW_DRAW_TIME !== 'undefined') ? G2_BOW_DRAW_TIME : 0.36; d.bowDx = r.bowDx; d.bowDy = r.bowDy; }
+    if (d.bowT > 0 && d.bowTick) d.bowT = Math.max(0, d.bowT - (bowNow - d.bowTick) / 1000);
+    d.bowTick = bowNow;
     out.push({
       uid: id, x: d.x, y: d.y, kind: v.kind,
       face: (r.fx !== undefined) ? { x: r.fx, y: r.fy } : { x: 0, y: 1 },
       bobT: performance.now() / 95, moving: moving,
-      tool: r.tool || 'pick', tt: r.tt || 0, swingT: r.swing ? 0.15 : 0,
+      tool: (d.bowT > 0) ? 'bow' : (r.tool || 'pick'), tt: r.tt || 0, swingT: (d.bowT > 0) ? 0 : (r.swing ? 0.15 : 0), bowT: d.bowT || 0, bowDx: d.bowDx, bowDy: d.bowDy,
       name: r.name || '？', phase: id.length * 1.7,
       hp: (r.hp !== undefined ? r.hp : 100), maxhp: r.mhp || 100, down: !!r.down, out: !!r.out, downT: r.downT || 0, reviveP: r.reviveP || 0,
       sleep: !!r.slp, wakeP: r.wakeP || 0,
@@ -11082,7 +11288,7 @@ function netBuildWorld() {
     mt: companions.map(function (c) {
       return [Math.round(c.x), Math.round(c.y), c.face.x, c.face.y, Math.round(c.hp), c.down ? 1 : 0, Math.round(c.downT * 10) / 10,
         c.revive ? Math.round(c.revive.t / REVIVE_TIME * 100) / 100 : 0, c.swingT > 0 ? 1 : 0, (c.bubbleT > 0 ? c.bubble : ''), Math.round(c.bobT * 10) / 10,
-        Math.round((c.sleepT || 0) * 10) / 10, c.wake ? Math.round(c.wake.t / WAKE_TIME * 100) / 100 : 0, c.out ? 1 : 0, c.maxhp || 100, c.cooking ? 1 : 0, Math.round((c.respawnT || 0) * 10) / 10]; /* 巌窟2: コア復活までの秒数 */
+        Math.round((c.sleepT || 0) * 10) / 10, c.wake ? Math.round(c.wake.t / WAKE_TIME * 100) / 100 : 0, c.out ? 1 : 0, c.maxhp || 100, c.cooking ? 1 : 0, Math.round((c.respawnT || 0) * 10) / 10, c.bowSeq || 0, Math.round((c.bowDx || 0) * 1000) / 1000, Math.round((c.bowDy || 0) * 1000) / 1000]; /* 巌窟2: コア復活秒数／弓モーションの番号と方向 */
     })
   };
 }
@@ -11276,6 +11482,7 @@ function applyWorld(w) {
       c.maxhp = a[14] || c.maxhp || 100; // 最大HP（ガド200・他100。ゲスト側のHPバー割合を合わせる。同上）
       c.cooking = !!a[15]; // 自動料理中（ククの湯気演出用。同上）
       c.respawnT = a[16] || 0; /* 巌窟2: コア復活カウントダウン（ゲスト表示用） */
+      if (a[17] && c.bowSeq !== a[17]) { c.bowSeq = a[17]; c.bowT = (typeof G2_BOW_DRAW_TIME !== 'undefined') ? G2_BOW_DRAW_TIME : 0.36; c.bowDx = a[18]; c.bowDy = a[19]; c.swingT = 0; } /* 巌窟2: CPUの弓モーションをゲストでも再生 */
     });
   }
   NET.worldSeen = true; // 初回スナップショット適用済み（破壊音の誤発防止に、applyWorld の最後で立てる）
@@ -11923,14 +12130,14 @@ setInterval(function () {
   NET.pubCount++;
   if (state === 'play' && player && NET.myRef) {
     var dispKey = ((player.swingT > 0 || player.swingCd > 0) && player.swingToolKey) ? player.swingToolKey : selKey; // 剣ボタン長押し中は振っている剣の見た目を他プレイヤーにも同期する（自分の画面の dispKey 判定と同じ）
-    var tk = (player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none')))); // 料理中はフライパン、作業台クラフト・修復・作り直しの作業中はトンカチを持っていることを全員へ同期する（フライパン優先）
+    var tk = player.bowT > 0 ? 'bow' : ((player.cookPanT > 0) ? 'cookpan' : ((player.workHammerT > 0) ? 'hammer' : (isSwordKey(dispKey) ? 'sword' : (dispKey === 'lantern' ? 'lantern' : (isPickKey(dispKey) ? 'pick' : 'none'))))); // 弓モーション中は弓を同期。料理中はフライパン、作業中はトンカチ
     NET.myRef.update({
       name: myName, char: myCharIdx,
       x: Math.round(player.x), y: Math.round(player.y), fx: player.face.x, fy: player.face.y,
       hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, mhu: (typeof pMaxHu === 'function') ? pMaxHu() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
       downT: Math.round(player.downT * 10) / 10, reviveP: player.down ? Math.round(player.reviveT / REVIVE_TIME * 100) / 100 : 0,
       slp: player.sleepT > 0 ? 1 : 0, wakeP: player.sleepT > 0 ? Math.round((player.wakeT || 0) / WAKE_TIME * 100) / 100 : 0,
-      tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(dispKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
+      tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(dispKey) : pickTier, pk: pickTier, swing: (player.swingT > 0 && !(player.bowT > 0)) ? 1 : 0, bowSeq: player.bowSeq || 0, bowDx: Math.round((player.bowDx || 0) * 1000) / 1000, bowDy: Math.round((player.bowDy || 0) * 1000) / 1000, lastSeen: Date.now()
     });
   } else if (NET.pubCount % 20 === 0 && NET.myRef) {
     NET.myRef.update({ name: myName, char: myCharIdx, lastSeen: Date.now() });
@@ -12067,6 +12274,7 @@ function guestUpdate(dt) {
   var p = player;
   if (p.swingCd > 0) p.swingCd -= dt;
   if (p.swingT > 0) p.swingT -= dt;
+  if (typeof g2TickPlayerBow === 'function') g2TickPlayerBow(dt); // ゲストも弓を引き、放つタイミングでホストへ shoot を送る
   if (p.ifr > 0) p.ifr -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
   slimes.forEach(function (s) { if (s.hurtT > 0) s.hurtT -= dt; s.hopT += dt; });
@@ -12082,7 +12290,7 @@ function guestUpdate(dt) {
   for (var bmi = bombs.length - 1; bmi >= 0; bmi--) { var bb2 = bombs[bmi]; bb2.t += dt; var bbp = bombPos(bb2); bb2.x = bbp.x; bb2.y = bbp.y; if (bb2.t >= bb2.dur) bombs.splice(bmi, 1); }
   for (var bxi = booms.length - 1; bxi >= 0; bxi--) { booms[bxi].t += dt; if (booms[bxi].t > BOOM_TIME) booms.splice(bxi, 1); }
   for (var fbi = 0; fbi < fusedBombs.length; fbi++) fusedBombs[fbi].t += dt; // 待機中の爆弾のリング表示を滑らかに（実時刻はスナップショットで補正）
-  companions.forEach(function (c) { if (c.bubbleT > 0) c.bubbleT -= dt; if (c.hurtT > 0) c.hurtT -= dt; });
+  companions.forEach(function (c) { if (c.bubbleT > 0) c.bubbleT -= dt; if (c.hurtT > 0) c.hurtT -= dt; if (c.bowT > 0) c.bowT = Math.max(0, c.bowT - dt); if (c.swingT > 0) c.swingT -= dt; }); // CPUの弓モーション表示をゲストでも進める
   cacti.forEach(function (c) { if (c.atkT > 0) c.atkT -= dt; if (c.hurtT > 0) c.hurtT -= dt; }); // 巌窟2: タレットの攻撃表示・被弾表示（見た目のみ）
   for (var fpi = firePatches.length - 1; fpi >= 0; fpi--) { firePatches[fpi].t -= dt; if (firePatches[fpi].t <= 0) firePatches.splice(fpi, 1); } // 巌窟2: 地面の火の見た目
   if (p.down) {
@@ -13972,12 +14180,12 @@ function drawSpriteImg(g, x, y, opt, tNow) {
   // 背面のときは道具を体の後ろに先に描く（従来と同じ順序）
   // ※ランのランタンとククのフライパンはイラスト側に描かれているため、Canvas の prop は重ねない（二重表示防止）
   var skipTool = (opt.spriteKind === 'ran' && opt.toolKind === 'lantern') || (opt.spriteKind === 'kuku' && opt.toolKind === 'pan');
-  if (dir === 'up' && !skipTool) drawToolProp(g, opt, dir, tNow);
+  if (dir === 'up' && !skipTool) { if (opt.toolKind === 'bow') drawBowProp(g, opt, flip); else drawToolProp(g, opt, dir, tNow); }
   // 全身イラスト：足元 y=+20／頭頂 y=-38 に合わせて描く（横幅は画像の縦横比どおり）
   var ih = 58, iw = ih * (im.naturalWidth / im.naturalHeight);
   g.drawImage(im, -iw / 2, -38, iw, ih);
   // 道具（正面・横向きは体の手前。振りモーションは従来のCanvas描画を重ねる）
-  if (dir !== 'up' && !skipTool) drawToolProp(g, opt, dir, tNow);
+  if (dir !== 'up' && !skipTool) { if (opt.toolKind === 'bow') drawBowProp(g, opt, flip); else drawToolProp(g, opt, dir, tNow); } // 弓は体絵そのままで弓だけを狙い方向へ
   g.restore();
   return true;
 }
