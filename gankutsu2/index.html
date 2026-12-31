@@ -7832,6 +7832,7 @@ function startGaugeFx() {
   if (typeof SE !== 'undefined' && SE.gaugeUp) SE.gaugeUp();
   if (gaugeFxTimer) clearInterval(gaugeFxTimer);
   gaugeFxTimer = setInterval(function () {
+    if (typeof AD_FROZEN !== 'undefined' && AD_FROZEN && gaugeFxStartAt >= 0) { gaugeFxStartAt += 30; return; } // 広告中はゲージ演出も止める（2026-12-31）
     updateHUD();
     if (gaugeFxFactor() >= 1) { clearInterval(gaugeFxTimer); gaugeFxTimer = null; gaugeFxStartAt = -1; updateHUD(); }
   }, 30);
@@ -10392,8 +10393,11 @@ function attachNetListeners() {
       partyBonus = { hp: 0, hunger: 0, atk: 0, speed: 0 }; NET.pouchMap = {}; myPouches = 0; // 新規ラン開始：メダル献上のボーナスとポーチはリセット
       if (m.restored && m.floor) dungeonFloor = m.floor; // セーブ復元の部屋：階を合わせる（ボーナス等は復元側が後から当てる）
       startOnlineGame(m.seed || NET.seed); playStartCutscene();
-      if (NET.mode === 'guest') adStartCountBump(); // ゲストも開始回数を記録（判定はホスト基準、広告は meta.ad で参加）
-      else adStartCheck(m.restored ? 'continue' : 'start'); // 今日2回目以降の開始で広告（はじめから／続きから、全員待ち）
+      if (NET.mode === 'guest') adStartCountBump(); // ゲストも開始回数を記録（判定はホスト基準、広告は meta.ad で参加）。ホストの開始時広告は phase='play' の前に済ませる（広告の裏でゲームが始まらない。2026-12-31）
+    }
+    if (NET.mode === 'guest') { // 開始時広告は待合（未開始）でも参加する（2026-12-31）
+      if (m.ad && m.ad.id && m.ad.id !== NET.lastAd) { NET.lastAd = m.ad.id; adJoin(m.ad); } // モック広告に全員で参加
+      if (!m.ad && typeof adState !== 'undefined' && adState && adState.remote) adRemoteDone(); // ホストが再開した
     }
     if (!NET.started) renderLobbyList();
     /* 全員気絶の時間停止／やりなおしはホスト権威。ゲストは meta 経由で追随する */
@@ -10401,8 +10405,6 @@ function attachNetListeners() {
       if (m.gov && m.gov !== NET.lastGov) { NET.lastGov = m.gov; gameOverActive = true; clearRespawnCountdown(); clearGrace(); showGameOver(); } /* 巌窟2: ゲストも復活カウントダウンと回収猶予を消す */
       if (m.grace && m.grace.t && m.grace.t !== NET.lastGrace) { NET.lastGrace = m.grace.t; g2GraceDay = m.grace.day || g2DayNum(); g2GraceT = Math.max(0, (m.grace.sec || 10) - (Date.now() - m.grace.t) / 1000); slimes = []; arrows = []; firePatches = []; } /* 巌窟2: 回収猶予（ホスト権威で全員同じタイミング。タレットは朝も残る） */
       if (m.dawn && m.dawn.t && m.dawn.t !== NET.lastDawn) { NET.lastDawn = m.dawn.t; NET.tileDirty = {}; g2GraceT = 0; updateGraceHud(); g2DawnRegen(m.dawn.seed || 1); g2FadeDay(m.dawn.day || g2DayNum()); } /* 巌窟2: 朝のマップ更新 */
-      if (m.ad && m.ad.id && m.ad.id !== NET.lastAd) { NET.lastAd = m.ad.id; adJoin(m.ad); } // モック広告に全員で参加
-      if (!m.ad && typeof adState !== 'undefined' && adState && adState.remote) adRemoteDone(); // ホストが再開した
       if (m.saveCd && m.saveCd !== NET.lastSaveCd) { NET.lastSaveCd = m.saveCd; showSaveCountdown(m.saveCd); } // セーブのカウントダウン開始
       if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveNight ? '🌙 夜になったのでセーブは中止になった' : m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
       if (m.saveHold && !NET._saveHold) { NET._saveHold = true; WORLD_FROZEN = true; hideSaveCountdown(); toast('💾 ホストがセーブの確認中…', 2600); } // 最終確認中は世界停止に追随
@@ -13068,7 +13070,7 @@ function adBreak(reason, onDone) {
   if (NET.mode === 'guest') { if (onDone) onDone(); return; } // ゲストは meta.ad で参加する
   var id = Date.now();
   var participants = null;
-  if (NET.mode === 'host' && NET.roomRef && NET.started) {
+  if (NET.mode === 'host' && NET.roomRef) { // 待合での開始時広告も全員待ち（2026-12-31）
     participants = Object.keys(NET.players || {});
     if (participants.indexOf(NET.uid) < 0) participants.push(NET.uid);
   }
@@ -13117,6 +13119,14 @@ function adStartCountBump() {
   var count = (rec && rec.date === today) ? (rec.count || 0) + 1 : 1;
   try { localStorage.setItem(AD_START_KEY, JSON.stringify({ date: today, count: count })); } catch (e) {}
   return count;
+}
+/* 広告中は開始・やり直し・献上演出のタイマーも止める（広告の裏で演出が終わってゲームが始まって見える不具合の修正。2026-12-31） */
+function adCutPaused(cut) {
+  if (!AD_FROZEN) { cut._adLast = 0; return false; }
+  var now = performance.now();
+  if (cut._adLast) { var d = now - cut._adLast; cut.phaseT += d; if (cut.t0) cut.t0 += d; }
+  cut._adLast = now;
+  return true;
 }
 function adStartCheck(reason, onDone) {
   var count = adStartCountBump();
@@ -13182,6 +13192,7 @@ function startCutFinish() {
 }
 function startCutTick() {
   var sc = startCut; if (!sc) return;
+  if (adCutPaused(sc)) return; // 広告中は演出を進めない
   var now = performance.now();
   if (sc.phase === 'fade') {
     if (offerEls && offerEls.wrap.style.opacity !== '1') offerEls.wrap.style.opacity = '1'; // CSS transition でゆっくり暗転
@@ -13295,6 +13306,7 @@ function restartCutFinish() {
 }
 function restartCutTick() {
   var rc = restartCut; if (!rc) return;
+  if (adCutPaused(rc)) return; // 広告中は演出を進めない
   var now = performance.now();
   if (rc.phase === 'fade') {
     if (offerEls && offerEls.wrap.style.opacity !== '1') offerEls.wrap.style.opacity = '1'; // CSS transition でゆっくり暗転
@@ -13400,6 +13412,7 @@ function offerCutFinish() {
 }
 function offerCutTick() {
   var oc = offerCut; if (!oc) return;
+  if (adCutPaused(oc)) return; // 広告中は演出を進めない
   var now = performance.now();
   if (oc.phase === 'glow') {
     var p = Math.min(1, (now - oc.t0) / OFFER_GLOW_MS);
@@ -14344,7 +14357,11 @@ function showMatesDialog(cb, humans) {
   matesEls.wrap.style.display = 'flex';
 }
 function netAutoStartRestored() { /* 廃止：セーブ復元も待合画面で全員を待ち、ホスト操作で開始する */ }
-function netStartOnlineNow() {
+function netStartOnlineNow() { // 開始時広告をゲーム開始（phase='play'）より前に出す（2026-12-31）
+  if (typeof adState !== 'undefined' && adState) return; // 広告中の二重開始防止
+  adStartCheck(NET.restoredRoom ? 'continue' : 'start', netStartOnlineExec);
+}
+function netStartOnlineExec() {
   NET.roomRef.child('tiles').remove();
   NET.roomRef.child('world').remove();
   NET.roomRef.child('req').remove();
