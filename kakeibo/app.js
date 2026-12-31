@@ -418,6 +418,11 @@ function renderNoticeSettings() {
     row.appendChild(sw);
     box.appendChild(row);
   }
+  const onLabels = noticeDefs
+    .filter(([key, , , def]) => noticeSettings[key] === undefined ? def : noticeSettings[key])
+    .map(([, label]) => label.replace('が入ったら', '').replace('したら', ''));
+  const note = $('notice-note');
+  if (note) note.textContent = (onLabels.length ? onLabels.join('・') : 'オフ') + ' ›';
 }
 
 /* ---------- 履歴 ---------- */
@@ -1503,6 +1508,14 @@ async function initShared() {
 
 renderCatEditor();
 renderNoticeSettings();
+$('btn-notice-open').addEventListener('click', () => {
+  $('drawer-main').classList.add('hidden');
+  $('drawer-notice').classList.remove('hidden');
+});
+$('btn-notice-back').addEventListener('click', () => {
+  $('drawer-notice').classList.add('hidden');
+  $('drawer-main').classList.remove('hidden');
+});
 applyTheme();
 renderTokens();
 renderAll();

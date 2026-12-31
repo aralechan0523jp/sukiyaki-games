@@ -476,3 +476,11 @@ body.dark .preset-sheet input.invalid { border-color: #ff8a8e; box-shadow: 0 0 0
 .switch.on::after{left:25px}
 .drawer-section{font-weight:800;margin:16px 0 4px}
 .cal-cell.future .cal-amt{opacity:.45}
+
+/* タイマーと同じ透過ぼかしドロワー */
+.drawer{background:rgba(255,255,255,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+body.dark .drawer{background:rgba(0,0,0,.25)}
+.set-note{float:right;color:var(--muted);font-size:13px}
+.icon-btn-spacer{width:32px;flex:none}
+.notice-card{padding:4px 14px}
+.notice-card .notice-row:last-child{border-bottom:none}
