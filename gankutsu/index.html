@@ -588,7 +588,7 @@ function buildAudio() {
     ambientNodes = { g: g };
     resumeAudio();
     unlockAudio();
-  } catch (e) { AC = null; AC_OUT = null; ambientNodes = null; }
+  } catch (e) { if (AC && AC.state !== 'closed' && AC.close) { try { var cp2 = AC.close(); if (cp2 && cp2.catch) cp2.catch(function () {}); } catch (e2) {} } AC = null; AC_OUT = null; ambientNodes = null; }
 }
 function recreateAudio() { // 復帰しても鳴らないコンテキストを捨てて作り直す
   var old = AC;
@@ -603,7 +603,8 @@ function scheduleAudioWatch() { // resumeが効いたか見張る：runningで�
   var ctx = AC, t0 = ctx.currentTime || 0;
   AC_WATCH_T = setTimeout(function () {
     AC_WATCH_T = null;
-    if (document.hidden || !AC || AC !== ctx) return;
+    if (document.hidden || !AC) return;
+    if (AC !== ctx) { scheduleAudioWatch(); return; } // 見張り中に作り直されていたら、新しいACを見張り直す（無音の取りこぼし防止）
     var stuck = AC.state !== 'running' || ((AC.currentTime || 0) - t0 < 0.05);
     if (!stuck) { AC_RECREATE_TRIES = 0; return; }
     if (AC_RECREATE_TRIES >= 3) return; // 作り直し続けてもダメな時は次のタップ（initAudio(true)）で再挑戦
@@ -620,7 +621,7 @@ function initAudio(fromGesture) {
   scheduleAudioWatch();
 }
 function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）。同じ要素の二重接続はしない
-  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource && !a._routed) { a._routed = 1; AC.createMediaElementSource(a).connect(AC_OUT); } } catch (e) {}
+  try { if (AC && AC_OUT && AC.state === 'running' && AC.createMediaElementSource && !a._routed) { AC.createMediaElementSource(a).connect(AC_OUT); a._routed = 1; } } catch (e) {}
 }
 function beep(freq, dur, type, vol, slideTo) {
   if (!AC || muted || document.hidden) return;
@@ -5388,7 +5389,7 @@ function update(dt) {
   for (var i = drops.length - 1; i >= 0; i--) {
     var d = drops[i]; d.t += dt;
     if (d.pickCd > 0) d.pickCd -= dt; // 手で落とした直後の拾い直し防止クールダウン
-    d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.86; d.vy *= 0.86;
+    d.x += d.vx * dt; d.y += d.vy * dt; var decD = Math.pow(0.86, dt * 60); d.vx *= decD; d.vy *= decD; // 減衰はフレーム数でなく時間基準（低FPSで飛散距離が伸びないように。60fps時の挙動は従来通り）
     if (!p.down && d.t > 0.35 && !(d.pickCd > 0) && invFull(d.key) && dist2(p.x, p.y, d.x, d.y) < 36 * 36) noticeInvFull(p.x, p.y, d.key); // 上限ドロップに近づいたら控えめに表示
     if (!p.down && d.t > 0.35 && !(d.pickCd > 0) && !invFull(d.key)) { // 所持上限に達した種類は拾わない（地面に残る）
       var dd = dist2(p.x, p.y, d.x, d.y);
@@ -5926,7 +5927,7 @@ function update(dt) {
 
   /* --- パーティクル・フローター --- */
   tickCoreMotes(dt); // コアの光の粒（見た目のみ）
-  for (var pi = particles.length - 1; pi >= 0; pi--) { var q = particles[pi]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.mote) { q.x += Math.sin(q.t * 2 + (q.ph || 0)) * 6 * dt; } else if (q.smoke) { var decS = Math.pow(0.3, dt); q.vx *= decS; q.vy *= decS; q.size += (q.grow || 20) * dt; } else { q.vx *= 0.9; q.vy *= 0.9; } if (q.t > q.life) particles.splice(pi, 1); }
+  for (var pi = particles.length - 1; pi >= 0; pi--) { var q = particles[pi]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.mote) { q.x += Math.sin(q.t * 2 + (q.ph || 0)) * 6 * dt; } else if (q.smoke) { var decS = Math.pow(0.3, dt); q.vx *= decS; q.vy *= decS; q.size += (q.grow || 20) * dt; } else { var decP = Math.pow(0.9, dt * 60); q.vx *= decP; q.vy *= decP; } if (q.t > q.life) particles.splice(pi, 1); }
   for (var fi = floaters.length - 1; fi >= 0; fi--) { var fl = floaters[fi]; fl.t += dt; fl.y -= 26 * dt; if (fl.t > 1.15) floaters.splice(fi, 1); }
 
   if (shake > 0) shake = Math.max(0, shake - dt * 22);
@@ -6377,7 +6378,7 @@ function findRanShroomTarget(c) {
   var best = null, bd = (5 * T) * (5 * T);
   var bcx = CX * T + T / 2, bcy = CY * T + T / 2, baseMax = (20 * T) * (20 * T);
   function consider(kind, ref, x, y) {
-    if (c._shroomIgnore === ref && Date.now() < (c._shroomIgnoreUntil || 0)) return;
+    if (c._shroomIgnores && c._shroomIgnores.some(function (ig) { return ig.ref === ref && Date.now() < ig.until; })) return; // 届かない対象は複数同時に無視（1件だけだと2つある時に往復する）
     if (dist2(x, y, bcx, bcy) > baseMax) return;
     var d = dist2(c.x, c.y, x, y);
     if (d < bd) { bd = d; best = { kind: kind, ref: ref }; }
@@ -6402,7 +6403,7 @@ function updateRanShroom(c, dt, boxF) {
     return true;
   }
   moveToward(c, ref.x, ref.y, dt, 18);
-  if (c.stuckT > 2.4) { c.stuckT = 0; c._shroomIgnore = ref; c._shroomIgnoreUntil = Date.now() + 15000; c.state = 'idle'; c.mtarget = null; }
+  if (c.stuckT > 2.4) { c.stuckT = 0; c._shroomIgnores = (c._shroomIgnores || []).filter(function (ig) { return Date.now() < ig.until && ig.ref !== ref; }); c._shroomIgnores.push({ ref: ref, until: Date.now() + 15000 }); c.state = 'idle'; c.mtarget = null; }
   return true;
 }
 /* 拠点周辺（中心からマンハッタン26タイル以内）の未回収の木材ブロックのうち、仲間に一番近いものを探す。
@@ -6536,7 +6537,7 @@ function findFetchDigTarget(c, shore) {
   return null;
 }
 /* 蘇生中の護衛攻撃（2026-12-30 ユーザー指定：攻撃できて安全地帯にしていい）。
-   ガド・ランだけ。蘇生対象の72px以内にいる間、対象から140px以内の敵へ
+   ガド・ランだけ。蘇生判定範囲（プレイヤー42px／仲間72px）内にいる間、対象から140px以内の敵へ
    蘇生判定範囲（プレイヤー42px／仲間72px）を出ない微移動で寄って殴る。
    蘇生へ向かう途中は、既に近接範囲にいる敵だけ殴り、移動は止めない（到達を遅らせない）。
    攻撃力・間隔・LOSは通常戦闘と同じ（ガド4・ラン3、0.8秒）。戻り値true＝このフレームは護衛位置を維持する */
@@ -6544,7 +6545,7 @@ function companionReviveAttack(c, tx, ty, dt, keepD) {
   if (c.role !== 'miner' && c.role !== 'lamp') return false;
   var foe = nearestSlime(c.x, c.y, 140);
   if (!foe) return false;
-  var guarding = dist2(c.x, c.y, tx, ty) < 72 * 72 && dist2(foe.x, foe.y, tx, ty) < 140 * 140;
+  var guarding = dist2(c.x, c.y, tx, ty) < keepD * keepD && dist2(foe.x, foe.y, tx, ty) < 140 * 140; // 蘇生判定範囲（プレイヤー42px／仲間72px）に入ってから護衛位置を維持する。範囲外（42〜72px）で止まると蘇生が進まないため、攻撃だけして移動は止めない
   var reach = (foe.r || 13) + 20;
   var fd = Math.sqrt(dist2(c.x, c.y, foe.x, foe.y));
   c.face.x = Math.abs(foe.x - c.x) > Math.abs(foe.y - c.y) ? Math.sign(foe.x - c.x) : 0;
@@ -8719,7 +8720,7 @@ function loop(ts) {
   var frameMs = 1000 / FPS_CAPS[FPS_LEVEL]; // fps上限（発熱対策。60／45／30／20）
   if (frameDue && ts < frameDue - 1) return; // 次の描画時刻まで待つ（45でも60Hz機で30に落ちないよう予定時刻で刻む）
   frameDue = (frameDue && ts - frameDue < frameMs) ? frameDue + frameMs : ts + frameMs;
-  var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  var dt = Math.min(Math.max(0.05, frameMs * 1.5 / 1000), (ts - lastTs) / 1000 || 0.016); // 20fps時は間隔50msちょうどでジッタ分が捨てられゲームが実時間より遅れるため、上限を間隔の1.5倍まで許す（30fps以上は従来の0.05秒）
   lastTs = ts;
   lastFrameAt = performance.now();
   if (state === 'play' && player) { if (!WORLD_FROZEN) { if (NET.mode === 'guest') guestUpdate(dt); else update(dt); } render(); }
