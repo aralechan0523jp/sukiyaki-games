@@ -179,7 +179,10 @@ const monthEntries = (y, m) => {
 };
 function totals(list) {
   let inn = 0, out = 0;
-  for (const e of list) { if (e.type === 'in') inn += e.amount; else out += e.amount; }
+  for (const e of list) {
+    if (e.date > todayKey) continue; // 未来の金額は予定として集計に入れない
+    if (e.type === 'in') inn += e.amount; else out += e.amount;
+  }
   return { inn, out, rest: inn - out };
 }
 
@@ -264,7 +267,7 @@ function renderCalendar() {
     const dow = new Date(viewYear, viewMonth, d).getDay();
     const cell = document.createElement('div');
     cell.className = 'cal-cell' + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') +
-      (key === todayKey ? ' today' : '') + (key === selectedDate ? ' selected' : '');
+      (key === todayKey ? ' today' : '') + (key === selectedDate ? ' selected' : '') + (key > todayKey ? ' future' : '');
     let html = '<div class="d">' + d + '</div>';
     const day = byDay[d];
     if (day && day.inn === day.out) {
@@ -303,7 +306,7 @@ function planRow(pl) {
     '<span class="entry-title"></span></span>';
   btn.querySelector('.entry-title').textContent =
     (pl.time ? pl.time + '  ' : '') + pl.title + (pl.who ? '（' + pl.who + '）' : '');
-  btn.addEventListener('click', () => openPlanSheet(pl));
+  btn.addEventListener('click', () => openSheet(entries.find((e) => e.id === pl.entryId) || null, pl));
   return btn;
 }
 function renderDayList() {
@@ -636,14 +639,16 @@ $('btn-invite-code').addEventListener('click', () => {
 /* ---------- 入力シート ---------- */
 let sheetState = null; // { id|null, date, type, category, who, presetIndex }
 
-function openSheet(entry) {
+function openSheet(entry, plan) {
+  const linkedPlan = plan || (entry ? plans.find((pl) => pl.entryId === entry.id) : null);
   sheetState = entry
-    ? { id: entry.id, date: entry.date, type: entry.type, category: entry.category, who: entry.who, presetIndex: -1 }
-    : { id: null, date: selectedDate, type: 'out', category: categories.out[0].name, who: settings.myName, presetIndex: -1 };
-  $('sheet-title').textContent = entry ? '記録を編集' : '＋ 記録する';
+    ? { id: entry.id, planId: linkedPlan ? linkedPlan.id : null, date: entry.date, type: entry.type, category: entry.category, who: entry.who, presetIndex: -1 }
+    : { id: null, planId: linkedPlan ? linkedPlan.id : null, date: linkedPlan ? linkedPlan.date : selectedDate, type: 'out', category: categories.out[0].name, who: settings.myName, presetIndex: -1 };
+  $('sheet-title').textContent = (entry || linkedPlan) ? '編集する' : '＋ 入れる';
   $('amount-input').value = entry ? String(entry.amount) : '';
-  $('memo-input').value = entry ? (entry.memo || '') : '';
-  $('btn-delete').classList.toggle('hidden', !entry);
+  $('memo-input').value = entry ? (entry.memo || '') : (linkedPlan ? linkedPlan.title : '');
+  $('time-input').value = linkedPlan ? (linkedPlan.time || '') : '';
+  $('btn-delete').classList.toggle('hidden', !(entry || linkedPlan));
   renderSheet();
   $('sheet').classList.remove('hidden');
   $('sheet-backdrop').classList.remove('hidden');
@@ -655,10 +660,7 @@ function closeSheet() {
   $('sheet-backdrop').classList.add('hidden');
   sheetState = null;
 }
-$('btn-add').addEventListener('click', async () => {
-  const isRecord = await confirmDialog('どっちを入れる？', '記録', '予定');
-  if (isRecord) openSheet(null); else openPlanSheet(null);
-});
+$('btn-add').addEventListener('click', () => openSheet(null));
 $('btn-sheet-close').addEventListener('click', closeSheet);
 $('sheet-backdrop').addEventListener('click', closeSheet);
 
@@ -670,7 +672,7 @@ function sheetAmount() {
 function renderSheet() {
   if (!sheetState) return;
   const dateEl = $('sheet-date');
-  dateEl.textContent = formatDate(sheetState.date) + ' の記録';
+  dateEl.textContent = formatDate(sheetState.date) + ' に入れる';
   dateEl.classList.toggle('not-today', sheetState.date !== todayKey);
 
   // プリセット（各自別。長押しで現在の入力を上書き）
@@ -780,52 +782,82 @@ function renderSheetPresetsOnly() {
 
 $('btn-save').addEventListener('click', async () => {
   if (!sheetState) return;
+  const amountRaw = $('amount-input').value.replace(/[^0-9]/g, '');
   const amount = sheetAmount();
-  const dup = entries.find((e) =>
-    e.id !== sheetState.id && e.date === sheetState.date &&
-    e.type === sheetState.type && e.amount === amount && e.category === sheetState.category);
-  if (dup) {
-    const ok = await confirmDialog(
-      '同じ日に、同じ金額・同じカテゴリの記録があるよ。\n2人で二重に入れてない？\n\n' +
-      formatDate(dup.date) + ' ' + dup.category + ' ' + yen(dup.amount) + '（' + dup.who + '）',
-      'このまま保存');
-    if (!ok) return;
-  }
+  const time = $('time-input').value || '';
   const memo = $('memo-input').value.trim();
-  const payer = memberByName(sheetState.who);
-  const row = {
-    household_id: household.id,
-    entry_date: sheetState.date,
-    type: sheetState.type,
-    amount,
-    category: sheetState.category,
-    payer_id: payer ? payer.userId : myUserId,
-    payer_name: sheetState.who,
-    memo,
-    updated_at: new Date().toISOString(),
-  };
-  let error = null;
-  if (sheetState.id) {
-    ({ error } = await sb.from('entries').update(row).eq('id', sheetState.id));
-  } else {
-    row.created_by = myUserId;
-    row.created_by_name = settings.myName;
-    ({ error } = await sb.from('entries').insert(row));
+  if (!amountRaw && !time && !sheetState.id) { toast('金額か時刻を入れてね'); return; }
+  if (time && !memo) { toast('予定の名前を入れてね'); return; }
+  const wantEntry = !!amountRaw || !!sheetState.id;
+  if (wantEntry) {
+    const dup = entries.find((e) =>
+      e.id !== sheetState.id && e.date === sheetState.date &&
+      e.type === sheetState.type && e.amount === amount && e.category === sheetState.category);
+    if (dup) {
+      const ok = await confirmDialog(
+        '同じ日に、同じ金額・同じカテゴリの記録があるよ。\n2人で二重に入れてない？\n\n' +
+        formatDate(dup.date) + ' ' + dup.category + ' ' + yen(dup.amount) + '（' + dup.who + '）',
+        'このまま保存');
+      if (!ok) return;
+    }
   }
-  if (error) { toast('保存できなかった。通信を確認してね'); return; }
-  toast(sheetState.id ? '直したよ' : '保存したよ');
+  let entryId = sheetState.id;
+  if (wantEntry) {
+    const payer = memberByName(sheetState.who);
+    const row = {
+      household_id: household.id,
+      entry_date: sheetState.date,
+      type: sheetState.type,
+      amount,
+      category: sheetState.category,
+      payer_id: payer ? payer.userId : myUserId,
+      payer_name: sheetState.who,
+      memo,
+      updated_at: new Date().toISOString(),
+    };
+    let error = null;
+    if (sheetState.id) {
+      ({ error } = await sb.from('entries').update(row).eq('id', sheetState.id));
+    } else {
+      row.created_by = myUserId;
+      row.created_by_name = settings.myName;
+      const res = await sb.from('entries').insert(row).select('id').single();
+      error = res.error;
+      if (res.data) entryId = res.data.id;
+    }
+    if (error) { toast('保存できなかった。通信を確認してね'); return; }
+  }
+  // 時刻があれば予定も一緒に入れる／直す。時刻を消したら予定だけ消える
+  if (time) {
+    const prow = {
+      household_id: household.id, plan_date: sheetState.date, plan_time: time,
+      title: memo, entry_id: entryId || null, created_by_name: settings.myName,
+    };
+    let perr;
+    if (sheetState.planId) ({ error: perr } = await sb.from('plans').update(prow).eq('id', sheetState.planId));
+    else ({ error: perr } = await sb.from('plans').insert(Object.assign(prow, { created_by: myUserId })));
+    if (perr) { toast('予定の保存に失敗したよ'); return; }
+  } else if (sheetState.planId) {
+    await sb.from('plans').delete().eq('id', sheetState.planId);
+  }
+  toast((sheetState.id || sheetState.planId) ? '直したよ' : '保存したよ');
   closeSheet();
   await loadEntries();
+  await loadPlans();
   renderAll();
 });
 $('btn-delete').addEventListener('click', async () => {
-  if (!sheetState || !sheetState.id) return;
-  const ok = await confirmDialog('この記録を削除する？', '削除する');
+  if (!sheetState || (!sheetState.id && !sheetState.planId)) return;
+  const ok = await confirmDialog('これを削除する？', '削除する');
   if (!ok) return;
-  const { error } = await sb.from('entries').delete().eq('id', sheetState.id);
-  if (error) { toast('削除できなかった。通信を確認してね'); return; }
+  if (sheetState.planId) await sb.from('plans').delete().eq('id', sheetState.planId);
+  if (sheetState.id) {
+    const { error } = await sb.from('entries').delete().eq('id', sheetState.id);
+    if (error) { toast('削除できなかった。通信を確認してね'); return; }
+  }
   closeSheet();
   await loadEntries();
+  await loadPlans();
   renderAll();
   toast('削除したよ');
 });
@@ -1390,7 +1422,7 @@ async function loadPlans() {
   if (error) return;
   plans = data.map((r) => ({
     id: r.id, date: r.plan_date, time: r.plan_time ? r.plan_time.slice(0, 5) : '',
-    title: r.title, who: r.created_by_name || '',
+    title: r.title, who: r.created_by_name || '', entryId: r.entry_id || null,
   }));
   savePlans();
 }

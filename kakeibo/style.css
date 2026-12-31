@@ -475,3 +475,4 @@ body.dark .preset-sheet input.invalid { border-color: #ff8a8e; box-shadow: 0 0 0
 .switch.on{background:#f48fb1}
 .switch.on::after{left:25px}
 .drawer-section{font-weight:800;margin:16px 0 4px}
+.cal-cell.future .cal-amt{opacity:.45}

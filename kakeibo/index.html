@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261231a">
+<link rel="stylesheet" href="style.css?v=20261231b">
 </head>
 <body>
 <header class="topbar">
@@ -166,7 +166,10 @@
     <span id="who-label" class="who-label">払った人</span>
     <div id="who-chips" class="chip-row"></div>
   </div>
-  <input id="memo-input" class="memo-input" type="text" maxlength="30" placeholder="メモ（任意）">
+  <div class="who-row"><span class="who-label">時刻（任意）</span>
+    <input id="time-input" type="time" aria-label="時刻（入れると予定にもなる）">
+    <span class="note small">入れると予定にもなるよ</span></div>
+  <input id="memo-input" class="memo-input" type="text" maxlength="30" placeholder="名前・メモ（予定の名前にもなる）">
   <button type="button" id="btn-save" class="primary-btn">保存する</button>
   <button type="button" id="btn-delete" class="ghost-btn danger hidden">この記録を削除</button>
 </div>
@@ -245,6 +248,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261231a"></script>
+<script src="app.js?v=20261231b"></script>
 </body>
 </html>
