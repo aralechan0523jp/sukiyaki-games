@@ -513,3 +513,7 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .profile-card .theme-dots{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
 .profile-card .theme-dots::-webkit-scrollbar{display:none}
 .theme-dot{width:20px;height:20px}
+.drawer{font-size:15px}
+.set-card,.token-box button{font-size:15px}
+.profile-card .theme-dots{gap:10px;padding:6px}
+.theme-dot{width:15px;height:15px}
