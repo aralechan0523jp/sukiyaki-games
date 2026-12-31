@@ -684,6 +684,17 @@ function renderRegister() {
     row.className = 'pair-row';
     row.innerHTML = memberAvatarHTML(p.member, p.idx, 48) +
       '<div><div class="pair-name"></div><div class="pair-sub"></div></div>';
+    if (!p.member || p.member.isMe) {
+      const av = row.querySelector('.member-avatar');
+      av.style.cursor = 'pointer';
+      av.title = 'アイコンを変える';
+      av.addEventListener('click', () => {
+        openDrawer();
+        renderIconPicker();
+        $('drawer-main').classList.add('hidden');
+        $('drawer-icon').classList.remove('hidden');
+      });
+    }
     row.querySelector('.pair-name').textContent = p.name;
     row.querySelector('.pair-sub').textContent = p.sub;
     list.appendChild(row);
@@ -1400,6 +1411,9 @@ $('btn-dark').addEventListener('click', toggleDark);
 $('btn-drawer-dark').addEventListener('click', toggleDark);
 
 function openDrawer() {
+  $('drawer-icon').classList.add('hidden');
+  $('drawer-notice').classList.add('hidden');
+  $('drawer-main').classList.remove('hidden');
   renderTokens();
   $('setting-my-name').value = settings.myName;
   $('drawer').classList.add('open');
