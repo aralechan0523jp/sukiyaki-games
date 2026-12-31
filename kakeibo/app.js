@@ -1678,3 +1678,16 @@ $('btn-link-email').addEventListener('click', async () => {
   if (error) { toast('設定できなかったよ'); return; }
   toast('設定したよ。確認メールのリンクを開いてね');
 });
+
+$('btn-switch-account').addEventListener('click', async () => {
+  const ok = await confirmDialog('このアカウントには戻れなくなるよ。切り替える？', '切り替える');
+  if (!ok) return;
+  await sb.auth.signOut();
+  location.reload();
+});
+$('btn-logout').addEventListener('click', async () => {
+  const ok = await confirmDialog('ログアウトする？', 'ログアウト');
+  if (!ok) return;
+  await sb.auth.signOut();
+  location.reload();
+});
