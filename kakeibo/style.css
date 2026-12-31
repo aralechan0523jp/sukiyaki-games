@@ -520,3 +520,5 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .notice-minutes{display:flex;gap:8px;padding:0 0 14px;flex-wrap:wrap}
 .notice-minute{padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:inherit;font-size:14px;font-weight:700}
 .notice-minute.active{background:var(--theme);border-color:var(--theme);color:#fff}
+.summary-label{display:block;margin-right:0}
+.summary-value{display:block}
