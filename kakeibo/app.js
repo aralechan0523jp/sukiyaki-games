@@ -396,7 +396,7 @@ $('btn-plan-delete').addEventListener('click', async () => {
 /* 通知設定（試作: 端末保存のみ） */
 const noticeDefs = [
   ['planAdded', '予定が入ったら', '相手が予定を入れた時', true],
-  ['planSoon', '予定の少し前', '開始の10分前', true],
+  ['planSoon', '予定の少し前', '', true],
   ['recordAdded', '記録したら', '相手がお金を記録した時', false],
   ['morning', '今日のまとめ', '朝に今日の予定をまとめて', false],
 ];
@@ -423,6 +423,25 @@ function renderNoticeSettings() {
     });
     row.appendChild(sw);
     box.appendChild(row);
+    if (key === 'planSoon' && on) {
+      const mins = noticeSettings.planSoonMinutes || 10;
+      row.children[0].children[1].textContent = '開始の' + mins + '分前';
+      const chips = document.createElement('div');
+      chips.className = 'notice-minutes';
+      for (const m of [5, 10, 15, 30, 60]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'notice-minute' + (m === mins ? ' active' : '');
+        b.textContent = m + '分前';
+        b.addEventListener('click', () => {
+          noticeSettings.planSoonMinutes = m;
+          store.set('notice', noticeSettings);
+          renderNoticeSettings();
+        });
+        chips.appendChild(b);
+      }
+      box.appendChild(chips);
+    }
   }
   const onLabels = noticeDefs
     .filter(([key, , , def]) => noticeSettings[key] === undefined ? def : noticeSettings[key])

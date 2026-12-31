@@ -517,3 +517,6 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .set-card,.token-box button{font-size:15px}
 .profile-card .theme-dots{gap:10px;padding:6px}
 .theme-dot{width:15px;height:15px}
+.notice-minutes{display:flex;gap:8px;padding:0 0 14px;flex-wrap:wrap}
+.notice-minute{padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:inherit;font-size:14px;font-weight:700}
+.notice-minute.active{background:var(--theme);border-color:var(--theme);color:#fff}
