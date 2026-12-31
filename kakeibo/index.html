@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261231q">
+<link rel="stylesheet" href="style.css?v=20261231r">
 </head>
 <body>
 <header class="topbar">
@@ -197,6 +197,9 @@
   <div class="who-row"><span class="who-label">時刻（任意）</span>
     <input id="time-input" type="time" aria-label="時刻（入れると予定にもなる）">
     <span class="note small">入れると予定にもなるよ</span></div>
+  <div class="who-row"><span class="who-label">お知らせ（任意）</span>
+    <input id="remind-input" type="time" aria-label="お知らせ時刻">
+    <span class="note small">この時刻にお知らせ</span></div>
   <input id="memo-input" class="memo-input" type="text" maxlength="30" placeholder="名前・メモ（予定の名前にもなる）">
   <button type="button" id="btn-save" class="primary-btn">保存する</button>
   <button type="button" id="btn-delete" class="ghost-btn danger hidden">この記録を削除</button>
@@ -276,6 +279,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261231q"></script>
+<script src="app.js?v=20261231r"></script>
 </body>
 </html>

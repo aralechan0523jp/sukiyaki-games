@@ -774,6 +774,7 @@ function openSheet(entry, plan) {
   $('amount-input').value = entry ? String(entry.amount) : '';
   $('memo-input').value = entry ? (entry.memo || '') : (linkedPlan ? linkedPlan.title : '');
   $('time-input').value = linkedPlan ? (linkedPlan.time || '') : '';
+  $('remind-input').value = linkedPlan ? (linkedPlan.remindTime || '') : '';
   $('btn-delete').classList.toggle('hidden', !(entry || linkedPlan));
   renderSheet();
   $('sheet').classList.remove('hidden');
@@ -911,6 +912,7 @@ $('btn-save').addEventListener('click', async () => {
   const amountRaw = $('amount-input').value.replace(/[^0-9]/g, '');
   const amount = sheetAmount();
   const time = $('time-input').value || '';
+  const remindTime = $('remind-input').value || '';
   const memo = $('memo-input').value.trim();
   if (!amountRaw && !time && !sheetState.id) { toast('金額か時刻を入れてね'); return; }
   if (time && !memo) { toast('予定の名前を入れてね'); return; }
@@ -956,7 +958,7 @@ $('btn-save').addEventListener('click', async () => {
   // 時刻があれば予定も一緒に入れる／直す。時刻を消したら予定だけ消える
   if (time) {
     const prow = {
-      household_id: household.id, plan_date: sheetState.date, plan_time: time,
+      household_id: household.id, plan_date: sheetState.date, plan_time: time, remind_time: remindTime || null,
       title: memo, entry_id: entryId || null, created_by_name: settings.myName,
     };
     let perr;
@@ -1558,6 +1560,7 @@ async function loadPlans() {
   plans = data.map((r) => ({
     id: r.id, date: r.plan_date, time: r.plan_time ? r.plan_time.slice(0, 5) : '',
     title: r.title, who: r.created_by_name || '', entryId: r.entry_id || null,
+    remindTime: r.remind_time ? r.remind_time.slice(0, 5) : '',
   }));
   savePlans();
 }
