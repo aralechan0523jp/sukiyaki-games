@@ -2890,6 +2890,7 @@ function bestWeaponKey() {
 function guestHostGoneInput() { return typeof netGuestHostGone === 'function' && netGuestHostGone(); }
 function beginHold(id, mode) {
   if (guestHostGoneInput()) return;
+  if (typeof AD_FROZEN !== 'undefined' && AD_FROZEN) return; // モック広告中は入力を受け付けない
   if (holdSources[id]) return;
   holdSources[id] = true;
   if (mode) holdMode = mode;
@@ -5324,6 +5325,7 @@ document.getElementById('panelWrap').addEventListener('pointerdown', function (e
 var spawnT = 5, spawnT2 = 5, spawnT3 = 5, spawnT4 = 5, dayPrev = 1, panelTickT = 0; // spawnT3=黒スライム用、spawnT4=コウモリ用
 function update(dt) {
   if (typeof WORLD_FROZEN !== 'undefined' && WORLD_FROZEN) return; // 全員気絶中は時間を全て止める
+  if (typeof AD_FROZEN !== 'undefined' && AD_FROZEN) return; // モック広告中は時間を止める（全員待ち）
   if (spiritOffer || (typeof rouletteState !== 'undefined' && rouletteState)) return; // メダル献上の精霊選択中・ルーレット中は世界を止める（全画面演出でゲーム画面が見えないため。ルーレットの進行はタイマー駆動なので影響しない）
   gameTime += dt;
   tickHold(dt);
@@ -8898,6 +8900,7 @@ var NET = {
   fetchJobs: {}, sleepT: {}, wakeT: {}, // fetchJobs: uid->{t,x,y} ホスト権威の汲水チャンネル / sleepT: uid->残り睡眠秒数（催眠ガス・ホスト権威） / wakeT: uid->起こす作業の蓄積秒数（ホスト権威）
   wakingTarget: null, lastWakeWrite: 0, // 起こし中のリモートプレイヤー uid と wakeBy 書き込みの間引き
   lastGov: 0, // 最後に受けたゲームオーバー演出の通知（meta.gov）
+  lastAd: 0, // 最後に受けたモック広告の通知（meta.ad）
   lastOffer: 0, // 最後に受けた献上演出の通知（meta.offer）
   revivingTarget: null, hostGone: false, pubCount: 0, lastCpuRevive: 0, lastRst: 0,
   matesSel: null, // お手伝いダイアログの選択 [ガド,ラン,クク] の 1/0。ルームセッション中ずっと保持する
@@ -9160,11 +9163,14 @@ function attachNetListeners() {
       partyBonus = { hp: 0, hunger: 0, atk: 0, speed: 0 }; NET.pouchMap = {}; myPouches = 0; // 新規ラン開始：メダル献上のボーナスとポーチはリセット
       if (m.restored && m.floor) dungeonFloor = m.floor; // セーブ復元の部屋：階を合わせる（ボーナス等は復元側が後から当てる）
       startOnlineGame(m.seed || NET.seed); playStartCutscene();
+      if (m.restored && NET.mode !== 'guest') adBreak('continue'); // 続きから開始時は広告（全員待ち）
     }
     if (!NET.started) renderLobbyList();
     /* 全員気絶の時間停止／やりなおしはホスト権威。ゲストは meta 経由で追随する */
     if (NET.mode === 'guest' && NET.started) {
       if (m.gov && m.gov !== NET.lastGov) { NET.lastGov = m.gov; gameOverActive = true; showGameOver(); }
+      if (m.ad && m.ad.id && m.ad.id !== NET.lastAd) { NET.lastAd = m.ad.id; adJoin(m.ad); } // モック広告に全員で参加
+      if (!m.ad && typeof adState !== 'undefined' && adState && adState.remote) adRemoteDone(); // ホストが再開した
       if (m.saveCd && m.saveCd !== NET.lastSaveCd) { NET.lastSaveCd = m.saveCd; showSaveCountdown(m.saveCd); } // セーブのカウントダウン開始
       if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
       if (m.saveHold && !NET._saveHold) { NET._saveHold = true; WORLD_FROZEN = true; hideSaveCountdown(); toast('💾 ホストがセーブの確認中…', 2600); } // 最終確認中は世界停止に追随
@@ -11033,6 +11039,7 @@ function guestUpdate(dt) {
   }
   if (NET.hostGone && _hb) { NET.hostGone = false; NET.hostGoneSince = 0; NET.hostGoneDeadline = 0; hideHostGoneWait(); toast('ホストと再接続したよ', 3000); }
   if (WORLD_FROZEN) return; // 全員気絶中は時間を全て止める（ホストの meta.frozen に追随）
+  if (AD_FROZEN) return; // モック広告中は時間を止める（全員待ち）
   if (spiritOffer || rouletteState) return; // 精霊選択中・ルーレット中は世界を止める（権威と同時に止まる。spiritOffer は meta.spirit から同期される）
   gameTime += dt;
   tickHold(dt);
@@ -11734,12 +11741,14 @@ function startGameOverRestart() {
   showGameOver();
   if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta').update({ gov: Date.now() }); // 全員の画面に演出を出す
   setTimeout(function () {
+    adBreak('gameover', function () { // ゲームオーバーの広告（全員が閉じるまでリスタートしない）
     startRestartCutscene({
       instantBlack: true, // ゲームオーバー画面で既に真っ暗なので、暗転フェーズは省略して即ピークへ
       floorText: '地下1階',
       exec: function () { executeFloor1Restart(); },
       onPeak: function () { hideGameOver(); }, // 階数表示へ切り替わる時点で赤文字画面を消す（フェードインで下から覗かないように）
       onDone: function () { gameOverActive = false; }
+    });
     });
   }, 2600);
 }
@@ -11766,6 +11775,211 @@ function executeFloor1Restart() {
   }
   startGaugeFxHeld(); // ゲージ演出：暗転演出中はフェードイン開始まで抑止され、演出側が開始する（単独実行時は即開始）
   toast('🔄 地下1階からやりなおし！', 2600);
+}
+
+
+/* ---------------- モック広告（2026-12-31ユーザー決定） ----------------
+   タイミング: 続きから開始時／巌窟2は毎朝／岩窟1は階層移動／ゲームオーバー／今日2回目以降の起動。
+   表示は showMockAd の1か所に集約（本物AdMobへの差し替えはここだけ）。
+   オンラインではホストが meta.ad で全員へ知らせ、全員が閉じるまで世界を止める（AD_FROZEN）。
+   閉じた人は players/<uid>.adAck で知らせ、ホストは全員分そろうか AD_WAIT_TIMEOUT_MS 経過で再開する
+   （広告を見られない・閉じない・切断した端末がいても詰まらない）。
+   ゲストは meta.ad が消えるまで解凍しない（ホストが消えた場合はホスト切断の既存処理＋保険タイマー）。 */
+var AD_MOCK_SEC = 5; // モック広告を閉じられるまでの秒数
+var AD_WAIT_TIMEOUT_MS = 25000; // 全員待ちの上限（超えたら閉じていない人がいても再開する）
+var AD_GUEST_SAFETY_MS = 45000; // ゲスト側の保険（meta.ad の消去が来なくても解凍する）
+var AD_FROZEN = false; // 広告中は update／guestUpdate を止める（WORLD_FROZEN とは独立）
+var adState = null, adEls = null;
+function buildAdOverlay() {
+  if (adEls || typeof document === 'undefined' || !document.body) return;
+  var wrap = document.createElement('div');
+  wrap.style.position = 'fixed'; wrap.style.inset = '0'; wrap.style.zIndex = '9500';
+  wrap.style.display = 'none'; wrap.style.alignItems = 'center'; wrap.style.justifyContent = 'center';
+  wrap.style.background = 'linear-gradient(160deg,#14102a,#241a44 60%,#14102a)';
+  wrap.style.padding = '18px'; wrap.style.boxSizing = 'border-box';
+  var box = document.createElement('div');
+  box.style.display = 'flex'; box.style.flexDirection = 'column'; box.style.alignItems = 'center';
+  box.style.textAlign = 'center'; box.style.maxWidth = '420px'; box.style.width = '100%';
+  box.style.background = 'rgba(255,255,255,0.06)'; box.style.border = '2px solid rgba(255,217,77,0.5)';
+  box.style.borderRadius = '18px'; box.style.padding = '36px 20px 28px';
+  var label = document.createElement('div');
+  label.textContent = '広告';
+  label.style.fontSize = '13px'; label.style.fontWeight = '800'; label.style.letterSpacing = '0.3em';
+  label.style.color = '#ffd94d'; label.style.marginBottom = '14px';
+  var big = document.createElement('div');
+  big.textContent = 'テスト広告';
+  big.style.fontSize = '40px'; big.style.fontWeight = '900'; big.style.color = '#fff'; big.style.marginBottom = '12px';
+  var sub = document.createElement('div');
+  sub.textContent = 'モック広告だよ。本物の広告に差し替える前のテスト表示';
+  sub.style.fontSize = '14px'; sub.style.fontWeight = '700'; sub.style.color = '#d8c9a8'; sub.style.lineHeight = '1.6';
+  var count = document.createElement('div');
+  count.style.fontSize = '13px'; count.style.fontWeight = '700'; count.style.color = '#9a8fb8';
+  count.style.marginTop = '18px'; count.style.minHeight = '18px';
+  box.appendChild(label); box.appendChild(big); box.appendChild(sub); box.appendChild(count);
+  var closeBtn = document.createElement('button');
+  closeBtn.textContent = '✕';
+  closeBtn.setAttribute('aria-label', '広告を閉じる');
+  closeBtn.style.position = 'absolute'; closeBtn.style.top = 'calc(14px + env(safe-area-inset-top))'; closeBtn.style.right = '14px';
+  closeBtn.style.width = '48px'; closeBtn.style.height = '48px'; closeBtn.style.borderRadius = '50%';
+  closeBtn.style.border = '2px solid rgba(255,255,255,.65)'; closeBtn.style.background = 'rgba(0,0,0,.55)';
+  closeBtn.style.color = '#fff'; closeBtn.style.fontSize = '22px'; closeBtn.style.fontWeight = '900';
+  closeBtn.style.display = 'none'; closeBtn.style.alignItems = 'center'; closeBtn.style.justifyContent = 'center';
+  closeBtn.style.cursor = 'pointer';
+  closeBtn.addEventListener('click', function (e) { e.stopPropagation(); adCloseTap(); });
+  var waitMsg = document.createElement('div');
+  waitMsg.textContent = 'みんなを待ってるよ…';
+  waitMsg.style.display = 'none'; waitMsg.style.fontSize = '17px'; waitMsg.style.fontWeight = '800'; waitMsg.style.color = '#fff';
+  wrap.appendChild(box); wrap.appendChild(closeBtn); wrap.appendChild(waitMsg);
+  document.body.appendChild(wrap);
+  adEls = { wrap: wrap, adBox: box, count: count, closeBtn: closeBtn, waitMsg: waitMsg, _timer: null, _onClosed: null };
+}
+/* モック広告の表示本体。本物AdMobへ差し替える時はこの関数だけを置き換える
+   （閉じられたら onClosed を1回だけ呼ぶ、という約束を守る）。 */
+function showMockAd(reason, onClosed) {
+  buildAdOverlay();
+  if (!adEls) { if (onClosed) onClosed(); return; }
+  adEls.wrap.style.display = 'flex';
+  adEls.adBox.style.display = 'flex';
+  adEls.waitMsg.style.display = 'none';
+  adEls.closeBtn.style.display = 'none';
+  adEls._onClosed = onClosed || null;
+  function tick() {
+    var remain = AD_MOCK_SEC - (Date.now() - ((adState && adState.shownAt) || Date.now())) / 1000;
+    if (remain <= 0) {
+      adEls.count.textContent = '';
+      adEls.closeBtn.style.display = 'flex';
+      if (adEls._timer) { clearInterval(adEls._timer); adEls._timer = null; }
+    } else {
+      adEls.count.textContent = 'あと' + Math.ceil(remain) + '秒で閉じられるよ';
+    }
+  }
+  tick();
+  if (adEls._timer) clearInterval(adEls._timer);
+  adEls._timer = setInterval(tick, 200);
+}
+function adCloseTap() {
+  var st = adState;
+  if (!st || st.closedLocal) return;
+  if (Date.now() - st.shownAt < AD_MOCK_SEC * 1000) return; // 5秒前は閉じられない（ボタンも出ていないが保険）
+  st.closedLocal = true;
+  if (adEls) {
+    adEls.adBox.style.display = 'none';
+    adEls.closeBtn.style.display = 'none';
+    if (adEls._timer) { clearInterval(adEls._timer); adEls._timer = null; }
+  }
+  var cb = adEls && adEls._onClosed;
+  if (adEls) adEls._onClosed = null;
+  if (cb) cb();
+}
+function adBegin(id, reason, remote, onDone) {
+  if (adState) { if (onDone) onDone(); return false; } // 既に広告中は重ねない（後続処理は止めない）
+  adState = {
+    id: id, reason: reason || '', remote: !!remote, remoteDone: false,
+    closedLocal: false, shownAt: Date.now(), onDone: onDone || null,
+    participants: null, poll: null, safety: null
+  };
+  AD_FROZEN = true;
+  if (typeof endAllHolds === 'function') endAllHolds();
+  if (typeof padVec !== 'undefined' && padVec) { padVec.x = 0; padVec.y = 0; }
+  if (typeof keys !== 'undefined') keys = {};
+  if (typeof closePanel === 'function') closePanel();
+  showMockAd(reason, adLocalClosed);
+  return true;
+}
+function adLocalClosed() {
+  var st = adState;
+  if (!st) return;
+  if (NET.mode === 'guest' && st.remote) {
+    try { if (NET.myRef) NET.myRef.update({ adAck: st.id }); } catch (e) {}
+    if (st.remoteDone) { adFinish(); return; } // ホストは既に再開済み（タイムアウト）ならそのまま解凍
+    if (adEls) adEls.waitMsg.style.display = 'flex'; // 全員が閉じるまで待つ
+    st.safety = setTimeout(function () { if (adState === st) adFinish(); }, AD_GUEST_SAFETY_MS);
+    return;
+  }
+  if (NET.mode === 'host' && st.participants) { adHostPoll(); return; } // 自分の分は終わり。全員待ちを続ける
+  adFinish();
+}
+function adFinish() {
+  var st = adState;
+  if (!st) return;
+  adState = null;
+  AD_FROZEN = false;
+  if (st.poll) clearInterval(st.poll);
+  if (st.safety) clearTimeout(st.safety);
+  if (adEls) {
+    adEls.wrap.style.display = 'none';
+    adEls.waitMsg.style.display = 'none';
+    if (adEls._timer) { clearInterval(adEls._timer); adEls._timer = null; }
+    adEls._onClosed = null;
+  }
+  if (NET.mode === 'host' && NET.roomRef && st.participants) {
+    try { NET.roomRef.child('meta').update({ ad: null }); } catch (e) {} // ゲストへ再開を知らせる
+  }
+  if (st.onDone) st.onDone();
+}
+/* 広告ブレイク開始（ホスト／ソロ権威）。オンラインでは全員が閉じるまで onDone を遅らせる。 */
+function adBreak(reason, onDone) {
+  if (NET.mode === 'guest') { if (onDone) onDone(); return; } // ゲストは meta.ad で参加する
+  var id = Date.now();
+  var participants = null;
+  if (NET.mode === 'host' && NET.roomRef && NET.started) {
+    participants = Object.keys(NET.players || {});
+    if (participants.indexOf(NET.uid) < 0) participants.push(NET.uid);
+  }
+  if (!adBegin(id, reason, false, onDone)) return;
+  if (participants) {
+    adState.participants = participants;
+    try { NET.roomRef.child('meta').update({ ad: { id: id, reason: reason || '', t: id } }); } catch (e) {}
+    adState.poll = setInterval(adHostPoll, 250); // 自分が閉じる前でもタイムアウト判定のため回す
+  }
+}
+function adHostPoll() {
+  var st = adState;
+  if (!st || !st.participants) return;
+  var timedOut = Date.now() - st.shownAt >= AD_WAIT_TIMEOUT_MS;
+  if (!st.closedLocal && !timedOut) return;
+  var waiting = st.participants.filter(function (uid) {
+    if (uid === NET.uid) return !st.closedLocal;
+    var p = (NET.players || {})[uid];
+    if (!p) return false; // 抜けた人は待たない
+    return p.adAck !== st.id;
+  });
+  if (waiting.length && !timedOut) return;
+  adFinish();
+}
+function adJoin(ad) { // ゲスト: meta.ad を受けて同じ広告に参加する
+  if (!ad || !ad.id) return;
+  if (adState && adState.id === ad.id) return;
+  adBegin(ad.id, ad.reason || '', true, null);
+}
+function adRemoteDone() { // ゲスト: ホストが meta.ad を消した＝再開
+  var st = adState;
+  if (!st || !st.remote) return;
+  if (st.closedLocal) adFinish();
+  else st.remoteDone = true; // タイムアウトで先に進んだ場合。自分の広告を閉じたら解凍する
+}
+/* 今日2回目以降の起動で広告（1回目はなし）。日付は端末ローカル、回数は localStorage。
+   同じタブ／セッション内の再読み込み（タイトルへ戻る等）は起動に数えない。 */
+var AD_LAUNCH_KEY = 'gk_ad_launch_v1';
+function adLaunchCheck() {
+  try {
+    if (sessionStorage.getItem(AD_LAUNCH_KEY + '_session')) return;
+    sessionStorage.setItem(AD_LAUNCH_KEY + '_session', '1');
+  } catch (e) {}
+  var now = new Date();
+  var today = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+  var rec = null;
+  try { rec = JSON.parse(localStorage.getItem(AD_LAUNCH_KEY) || 'null'); } catch (e) {}
+  var count = (rec && rec.date === today) ? (rec.count || 0) + 1 : 1;
+  try { localStorage.setItem(AD_LAUNCH_KEY, JSON.stringify({ date: today, count: count })); } catch (e) {}
+  if (count < 2) return;
+  var iv = setInterval(function () {
+    if (document.getElementById('introScr')) return; // 導入ムービーが終わってから出す
+    clearInterval(iv);
+    if (typeof state !== 'undefined' && state === 'play') return; // 既に遊び始めていたら出さない
+    if (NET.started) return;
+    adBegin('launch-' + Date.now(), 'launch', false, null);
+  }, 400);
 }
 
 /* ---------------- ゲームスタート演出（開始時のみ） ----------------
@@ -12032,6 +12246,7 @@ function offerCutFadeIn(oc) {
   if (!allDownShown) WORLD_FROZEN = false; // 全員気絶で停止中だった場合はそちらの停止を優先
   armCompanionStartWait(); // 仲間の開始待機はこの時点から約1.5秒
   if (typeof startGaugeFx === 'function') startGaugeFx(); // ゲージ演出もフェードイン開始から満ち始める
+  if (!oc.ending && NET.mode !== 'guest') adBreak('floor'); // 階層移動の広告（全員待ち。ゲストは meta.ad で参加）
 }
 function offerCutFinish() {
   if (offerEls) { offerEls.wrap.style.display = 'none'; offerEls.wrap.style.opacity = '0'; offerEls.bigWrap.style.display = 'none'; offerEls.big.style.opacity = '0'; }
@@ -13064,6 +13279,7 @@ document.addEventListener('touchmove', function (e) {
 }, { passive: false });
 loadProfile();
 buildCharGrid();
+adLaunchCheck(); // 今日2回目以降の起動なら広告（導入ムービーの後）
 /* 前回のルームコードをコード欄に入れておく（名前と同じく端末に記憶。セーブがあればそのまま続きから入れる） */
 try {
   var lastCode = localStorage.getItem(GK_CODE_KEY);
