@@ -11026,6 +11026,7 @@ function netApplySaveHost(sv) {
   partyBonus = { hp: (sv.pb || {}).hp || 0, hunger: (sv.pb || {}).hunger || 0, atk: (sv.pb || {}).atk || 0, speed: (sv.pb || {}).speed || 0 };
   if (player) { player.hp = pMaxHp(); player.hunger = pMaxHu(); } // 再開時はHP・空腹マックス（精霊ボーナス込みの最大値まで）
   NET.pouchMap = sv.pouch || {}; myPouches = (NET.pouchMap && NET.pouchMap[NET.uid]) || sv.myPouch || 0;
+  refreshCompanionMaxHp(); // セーブ復元：精霊HPボーナスを仲間の最大HPへ反映してから現在HPを戻す
   companions.forEach(function (c) { // 役割で照合して戻す（編成が前回と違っても、その仲間の状態はその仲間へ）
     var a = null;
     if (sv.mates && !Array.isArray(sv.mates)) a = sv.mates[c.role];
