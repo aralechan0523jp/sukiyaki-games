@@ -407,25 +407,6 @@ function renderNoticeSettings() {
   const box = $('notice-settings');
   if (!box) return;
   box.innerHTML = '';
-  const permRow = document.createElement('div');
-  permRow.className = 'notice-row';
-  const permState = ('Notification' in window) ? Notification.permission : 'unsupported';
-  permRow.innerHTML = '<div><div>通知を許可する</div><div class="sub"></div></div>';
-  permRow.children[0].children[1].textContent =
-    permState === 'granted' ? '許可済み' : permState === 'denied' ? '拒否されています。iPhoneの設定から変更してね' : 'お知らせを受け取るために許可してね';
-  const permBtn = document.createElement('button');
-  permBtn.type = 'button';
-  permBtn.className = 'switch' + (permState === 'granted' ? ' on' : '');
-  permBtn.setAttribute('aria-label', '通知を許可する');
-  permBtn.addEventListener('click', async () => {
-    if (!('Notification' in window)) { toast('この端末では通知を使えないよ'); return; }
-    if (Notification.permission === 'granted') { toast('もう許可済みだよ'); return; }
-    if (Notification.permission === 'denied') { toast('iPhoneの設定から許可してね'); return; }
-    await Notification.requestPermission();
-    renderNoticeSettings();
-  });
-  permRow.appendChild(permBtn);
-  box.appendChild(permRow);
   for (const [key, label, sub, def] of noticeDefs) {
     const on = noticeSettings[key] === undefined ? def : noticeSettings[key];
     const row = document.createElement('div');

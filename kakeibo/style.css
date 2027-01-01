@@ -559,3 +559,4 @@ body.dark.guide-screen{background:#fef8ec}
 .guide-bottom{display:flex;flex-direction:column;align-items:center;padding:0 28px calc(20px + env(safe-area-inset-bottom));width:100%;box-sizing:border-box}
 .guide-dots{margin:0 0 16px}
 .tag.memo{background:#f59e0b;color:#fff}
+.perm-btn{flex:none;border:none;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;background:var(--theme);color:#fff}
