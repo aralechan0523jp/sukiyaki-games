@@ -6336,7 +6336,7 @@ function openPanel(type) {
     // セーブして中断（オンラインのホストだけ）：コアのパネルから行う
     if (typeof NET !== 'undefined' && NET.mode === 'host') {
       body.appendChild(el('<div class="psec">▼ セーブ</div>'));
-      row('💾', 'セーブして中断', '今の状態を保存してタイトルに戻る。同じルームコードで入ると続きから遊べる。セーブの保存期間は12日です', 'セーブ', function () {
+      row('💾', 'セーブして中断', '今の状態を保存してタイトルに戻る。同じルームコードで入ると続きから遊べる。セーブの保存期間は12日', 'セーブ', function () {
         closePanel();
         if (typeof netStartSaveGuard === 'function') netStartSaveGuard();
       }, false);
@@ -10530,6 +10530,7 @@ var NET_GAME_ID = 'gankutsu2';
    （1人+CPU3／2人+CPU2／3人+CPU1／4人+CPU0）。選択・初期選択・開始・続き・セーブ・途中変動の全経路で上限を守る。 */
 var NET_MAX_PLAYERS = 4, NET_MAX_PARTY = 4;
 function netMaxCpu(humans) { return Math.max(0, Math.min(3, NET_MAX_PARTY - (humans || 1))); }
+function netLivePlayerIds() { return Object.keys(NET.players).filter(function (id) { var r = NET.players[id] || {}; return id === NET.uid || !r.lastSeen || Date.now() - r.lastSeen <= 50000; }); } // 残留記録を人数に入れない
 function netCapMatesSel(sel, humans) { // 選択を上限まで切り詰める（ガド→ラン→ククの順に残す）
   if (!sel || sel.length !== 3) return null;
   var cap = netMaxCpu(humans), out = [0, 0, 0], kept = 0;
@@ -10682,6 +10683,7 @@ function enterRoom(code, asHost) {
     NET.roomRef.child('meta').set({ game: 'gankutsu2', ver: '2', host: NET.uid, phase: 'lobby', seed: NET.seed, hostBeat: Date.now(), cheat: NET.cheatRoom ? 1 : 0, restored: NET.restoredRoom ? 1 : 0, floor: NET.restoreSave ? (NET.restoreSave.floor || 1) : 1 });
     NET.roomRef.child('meta').onDisconnect().update({ hostBeat: 0 });
   }
+  if (asHost) { try { NET.roomRef.child('players').once('value').then(function (ps) { var pv = ps.val() || {}; Object.keys(pv).forEach(function (id) { var r = pv[id] || {}; if (id !== NET.uid && r.lastSeen && Date.now() - r.lastSeen > 50000) NET.roomRef.child('players/' + id).remove(); }); }); } catch (e) {} } // 前の残留プレイヤーを掃除
   attachNetListeners();
   document.getElementById('titleScr').style.display = 'none';
   // セーブ復元も通常ルームと同じ待合画面で全員を待ち、ホストの開始操作で始める（途中参加禁止のため自動開始しない）
@@ -10700,7 +10702,7 @@ function showRestoreLoading() {
 function hideRestoreLoading() { if (restoreLoadEls) { restoreLoadEls.wrap.remove(); restoreLoadEls = null; } }
 function renderLobbyList() {
   var list = document.getElementById('lobbyList'); if (!list || NET.started) return;
-  var ids = Object.keys(NET.players);
+  var ids = Object.keys(NET.players).filter(function (id) { var r = NET.players[id] || {}; return id === NET.uid || !r.lastSeen || Date.now() - r.lastSeen <= 50000; }); // 残留プレイヤーは待合に出さない
   list.innerHTML = '';
   ids.forEach(function (id) {
     var r = NET.players[id] || {};
@@ -10735,7 +10737,7 @@ function attachNetListeners() {
   rr.child('meta').on('value', function (s) {
     var m = s.val() || {}; NET.meta = m;
     CHEAT = !!m.cheat; // 神モード（チートルーム）かどうかを meta から全員で同期する
-    if (m.mates && m.mates.length === 3) NET.matesSel = netCapMatesSel(m.mates, Object.keys(NET.players).length || 1); // お手伝い編成を全員で共有（人間+CPU合計4人まで）
+    if (m.mates && m.mates.length === 3) NET.matesSel = netCapMatesSel(m.mates, netLivePlayerIds().length || 1); // お手伝い編成を全員で共有（人間+CPU合計4人まで）
     if (NET.mode === 'guest' && m.restored && !NET.started && !NET.guestSave && !NET._guestSaveFetching && NET.roomRef) {
       NET._guestSaveFetching = true; // 復元ルーム：開始前にセーブを先読み（開始と同時にホストがセーブを消費するため）
       NET.roomRef.child('save').once('value').then(function (svs) { NET.guestSave = svs.val(); NET._guestSaveFetching = false; });
@@ -10859,7 +10861,7 @@ function startOnlineGame(seed) {
   document.getElementById('lobbyScr').style.display = 'none';
   document.getElementById('titleScr').style.display = 'none';
   hideRestoreLoading(); // 復元ホストの読み込み画面も閉じる
-  var humans = Object.keys(NET.players).length || 1;
+  var humans = netLivePlayerIds().length || 1;
   startGameCore(seed || 1, humans);
   if (NET.restoreSave || NET.preSave || NET.lateJoin) { if ((inv.pick1 || 0) > 0) addInv('pick1', -1); refreshHotbar(); } // セーブ復元・途中参加は丸裸スタート（初期装備の石ピッケルを配らない）
   if (NET.mode === 'host' && NET.restoreSave) { // セーブ復元（ホスト）：生成直後に状態を上書きし、セーブは消費する（読み込んだら消える＝事故・強制終了でも巻き戻せない）
@@ -10908,7 +10910,7 @@ function netBuildSave() {
     pb: { hp: partyBonus.hp || 0, hunger: partyBonus.hunger || 0, atk: partyBonus.atk || 0, speed: partyBonus.speed || 0 },
     pouch: cp(NET.pouchMap), myPouch: myPouches || 0,
     mates: (function () { var o = {}; companions.forEach(function (c) { o[c.role] = [Math.round(c.hp), c.down ? 1 : 0, c.out ? 1 : 0, c.down ? Math.ceil(c.downT || DOWN_TIME) : 0, Math.round(c.x), Math.round(c.y), Math.ceil(c.respawnT || 0)]; }); return o; })(), // 役割キーで保存（HP・気絶・残り秒・位置・コア復活残り秒まで）/* 巌窟2 */
-    matesSel: netCapMatesSel(NET.matesSel, Object.keys(NET.players).length || 1), // お手伝い編成も引き継ぐ（人間+CPU合計4人まで）
+    matesSel: netCapMatesSel(NET.matesSel, netLivePlayerIds().length || 1), // お手伝い編成も引き継ぐ（人間+CPU合計4人まで）
     chests: chests.map(function (c) { return [c.content, c.opened ? 1 : 0, c.gone ? 1 : 0, c.hp]; }),
     shrooms: shrooms.map(function (sm) { return [sm.key, sm.taken ? 1 : 0]; }),
     plots: plots.map(function (p) { return [p.planted ? 1 : 0, p.key || '', p.stage || 0, p.wet ? 1 : 0, Math.round((p.timer || 0) * 10) / 10]; }), // 5番目は段階内の育ち具合（タイマー）も引き継ぐ
@@ -11032,7 +11034,7 @@ function showSaveCountdown(startTs) {
   var num = document.createElement('div');
   num.style.fontSize = '92px'; num.style.fontWeight = '900'; num.style.color = '#ffd94d'; num.style.textShadow = '0 4px 24px #000, 0 0 42px #f0a62c66'; num.style.lineHeight = '1.1';
   var note = document.createElement('div');
-  note.textContent = 'プレイヤーと施設がダメージを受けると中止（セーブの保存期間は12日です）';
+  note.textContent = 'プレイヤーと施設がダメージを受けると中止';
   note.style.fontSize = '14.5px'; note.style.fontWeight = '800'; note.style.color = '#ffb0a0'; note.style.textShadow = '0 2px 8px #000';
   wrap.appendChild(lb); wrap.appendChild(num); wrap.appendChild(note);
   document.body.appendChild(wrap);
@@ -11075,7 +11077,7 @@ function netExecuteSave() {
     var sv = netBuildSave();
     NET.roomRef.child('save').set(sv);
     rememberRoomCode(NET.code);
-    toast('💾 セーブしました（セーブの保存期間は12日です）', 3200);
+    toast('💾 セーブしました', 3200);
     setTimeout(function () {
       NET.roomRef.child('meta').update({ phase: 'saved', quit: Date.now(), saveHold: 0 }); // ゲストにもタイトルへ戻らせる
       setTimeout(function () { location.reload(); }, 800);
@@ -11181,7 +11183,7 @@ function netStartSaveGuard() {
       hideSaveCountdown();
       if (settingsSaveEls) { settingsSaveEls.wrap.remove(); settingsSaveEls = null; }
       settingsSaveEls = buildGiveUpCard(
-        'セーブして中断する？', '保存してタイトルに戻ります（全員の手持ちは共有ボックスに入ります）。セーブの保存期間は12日です',
+        'セーブして中断する？', '保存してタイトルに戻ります。',
         'セーブする', function () { netExecuteSave(); },
         'やめる', function () { hideSettingsSave(); netCancelSaveHold(); });
       if (settingsSaveEls) settingsSaveEls.wrap.style.display = 'flex';
@@ -12597,7 +12599,7 @@ setInterval(function () {
    開始後に人数が増えて上限を超えたら、超過分の仲間（編成の後ろから）が帰る。 */
 function netTrimCompanions() {
   if (NET.mode !== 'host' || typeof state === 'undefined' || state !== 'play') return;
-  var humans = Object.keys(NET.players).length;
+  var humans = netLivePlayerIds().length;
   var allowed = netMaxCpu(humans), active = companions.filter(function (c) { return !c.out; });
   if (active.length <= allowed) return;
   active.slice(allowed).forEach(function (c) {
@@ -14769,7 +14771,7 @@ function netStartOnlineExec() {
   NET.roomRef.child('req').remove();
   NET.roomRef.child('ev').remove();
   var upd = { phase: 'play', hostBeat: Date.now() };
-  if (NET.matesSel) { NET.matesSel = netCapMatesSel(NET.matesSel, Object.keys(NET.players).length || 1); upd.mates = NET.matesSel; } // お手伝い編成を phase と同じ更新で全員へ送る（人間+CPU合計4人まで）
+  if (NET.matesSel) { NET.matesSel = netCapMatesSel(NET.matesSel, netLivePlayerIds().length || 1); upd.mates = NET.matesSel; } // お手伝い編成を phase と同じ更新で全員へ送る（人間+CPU合計4人まで）
   NET.roomRef.child('meta').update(upd);
 }
 document.getElementById('btnStartOnline').addEventListener('click', function () {
