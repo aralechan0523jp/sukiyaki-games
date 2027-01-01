@@ -6887,21 +6887,42 @@ function update(dt) {
           tryMove(s, idxB, idyB);
           var intendedB = Math.sqrt(idxB * idxB + idyB * idyB);
           var movedB = Math.sqrt((s.x - oxB) * (s.x - oxB) + (s.y - oyB) * (s.y - oyB));
-          if (intendedB > 0.5 && movedB < intendedB * 0.25) {
+          if (intendedB > 0.5 && movedB < intendedB * 0.6) { // 片軸だけ滑っている状態も詰まり扱い（横滑り・回り込みの判定に回す。2027-01-01）
             blueBlock = blueBlocker(s, oxB + idxB, oyB + idyB, saB);
             if (blueBlock) s.stillT = 0; // 壊せる壁・木が塞いでいる：壊して進むので回り込みはしない
             else if ((facBlock = facilityBlocker(s, oxB + idxB, oyB + idyB, saB))) s.stillT = 0; // 壊せる施設が塞いでいる：壊して通過する（回り込むのはコアだけ）
             else if ((fenBlock = fenceBlocker(s, oxB + idxB, oyB + idyB, saB)) && !s.navPath) s.stillT = 0; // 防護柵が塞いでいる：回り道の経路が無い時だけ噛んで壊す（経路がある時は回り込む）
             else if ((cacBlock = cactusBlocker(s, oxB + idxB, oyB + idyB, saB)) && !s.navPath) s.stillT = 0; // 巌窟2: タレットが塞いでいる：回り道が無い時だけ噛む
             else {
-              // 壊せないもの（コア・宝箱・岩盤・水）で詰まった：少し待ってBFS経路で回り込む
+              /* 壊せないもの（コア・宝箱・岩盤・水）の角で詰まった時は、まず横へ滑って角を回る
+                 （2027-01-01 宝箱詰まり修正）。対象が宝箱の隣マスにいると直進方向の成分が
+                 ほぼ真っ直ぐで軸分離移動の横滑りが起きず、その場で止まり続けた。
+                 横12px先に体の円が収まる側へ1歩ずつ寄せ、進めたら詰まり扱いにしない。
+                 両側とも塞がれている時だけ従来通り少し待ってBFS経路で回り込む */
+              var sideMoved = false;
+              var perpX = -Math.sin(saB), perpY = Math.cos(saB);
+              /* 横滑りの向きは2秒保持する。角の際で反対側へ寄せ直すと左右に往復して
+                 その場で止まり続けたため、保持中は反対側を試さず、塞がれたらBFSに任せる */
+              if (s._sideT > 0) { s._sideT -= dt; if (s._sideT <= 0) s._sideSign = 0; }
+              var sideSigns = s._sideSign ? [s._sideSign] : [-1, 1];
+              for (var sgnI = 0; sgnI < sideSigns.length && !sideMoved; sgnI++) {
+                var sgn = sideSigns[sgnI];
+                var spx = perpX * sgn, spy = perpY * sgn;
+                if (collideCircle(s.x + spx * 12, s.y + spy * 12, s.r)) continue; // その側は壁・宝箱等で塞がれている
+                var sox = s.x, soy = s.y;
+                tryMove(s, spx * s.speed * dt, spy * s.speed * dt);
+                if (s.x !== sox || s.y !== soy) { sideMoved = true; s._sideSign = sgn; s._sideT = 2; }
+              }
+              if (sideMoved) s.stillT = 0;
+              else {
               s.stillT += dt;
               if (s.stillT >= 0.6 && s.navCd <= 0 && slimeNavBudget > 0) {
                 slimeNavBudget--; s.navCd = 1.2; s.stillT = 0;
                 s.navPath = navFindPath(s.x, s.y, target.x, target.y, s.r); // 体の半径込みで通れる経路だけを引く
               }
+              }
             }
-          } else s.stillT = 0;
+          } else { s.stillT = 0; s._sideSign = 0; s._sideT = 0; } // まともに進めたら横滑りの向き保持を解除
         } else if (s.kind === 'green' || s.kind === 'green2' || s.kind === 'green3' || s.kind === 'green4' || s.kind === 'red' || s.kind === 'yellow' || s.kind === 'purple') {
           // 経路探索D（2026-12-06）：壁の角に詰まった時だけBFS経路で回り込む。通常は直進、計算は詰まり検出時・1フレーム最大2体まで
           var mvTx = target.x, mvTy = target.y;
@@ -7090,14 +7111,13 @@ function navFindPath(sx, sy, gx, gy, r) {
   var stx = Math.floor(sx / T), sty = Math.floor(sy / T);
   var gtx = Math.floor(gx / T), gty = Math.floor(gy / T);
   if (stx < 0 || sty < 0 || stx >= MW || sty >= MH) return null;
-  if (isSolidTile(gtx, gty)) {
+  if (r <= 11 && isSolidTile(gtx, gty)) {
     var nf = navNearestFloor(gtx, gty, 6);
     if (!nf) return null;
     gtx = Math.floor(nf.x / T); gty = Math.floor(nf.y / T);
   }
   var N = MW * MH;
   if (!navPrev || navPrev.length !== N) { navPrev = new Int32Array(N); navSeen = new Int32Array(N); navStamp = 0; }
-  navStamp++;
   // 施設タイル（未破壊）と未収穫の木材ブロックは通行不可。BFS内判定を軽くするため index の集合を先に作る
   var facSet = {};
   // 青・ミミック・大型（r>11）の経路では、壊せる施設は障害物にしない（塞がれたら壊して通過する。2026-12-12 ユーザー決定）。
@@ -7114,32 +7134,73 @@ function navFindPath(sx, sy, gx, gy, r) {
   // タレット（cacti）も固体なので障害物に入れる。入れ忘れるとBFSがタレットを突っ切る経路を返し、
   // 仲間がタレットに張り付いて進めず、最終保険のワープで目的地へ飛んでいた（2026-12-20ユーザー報告で修正）
   if (typeof cacti !== 'undefined') for (var cai = 0; cai < cacti.length; cai++) facSet[cacti[cai].ty * MW + cacti[cai].tx] = 1;
-  var start = sty * MW + stx, goal = gty * MW + gtx;
-  var queue = [start];
-  navSeen[start] = navStamp; navPrev[start] = -1;
-  var head = 0, found = start === goal;
-  while (head < queue.length && !found) {
-    var cur = queue[head++];
-    var cx = cur % MW, cy = (cur / MW) | 0;
-    for (var dir = 0; dir < 4; dir++) {
-      var nx = cx + (dir === 0 ? 1 : dir === 1 ? -1 : 0);
-      var ny = cy + (dir === 2 ? 1 : dir === 3 ? -1 : 0);
-      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
-      var ni = ny * MW + nx;
-      if (navSeen[ni] === navStamp) continue;
-      var nt = grid[ni];
-      if (isWallTile(nt) || nt === 6 || facSet[ni]) continue;
-      if (r > 11 && ni !== goal && navCircleHit(nx * T + T / 2, ny * T + T / 2, r, facSet)) continue; // 大きい体が入らないタイルは通れない（ゴールだけは例外）
-      navSeen[ni] = navStamp; navPrev[ni] = cur;
-      if (ni === goal) { found = true; break; }
-      queue.push(ni);
+  var start = sty * MW + stx;
+  /* ゴール候補の決定（2027-01-01 宝箱詰まり修正）：
+     大型（r>11）は、対象マスの中心に体の円が収まらない場合（宝箱・壁・コアの隣マスなど）、
+     その中心をゴールにすると物理的に到達できず、直進→詰まる→同じ経路の再計算を繰り返して
+     攻撃範囲にも入らなかった。中心に体が収まる近くのマスを対象に近い順に候補にし、
+     到達できる最初の候補までの経路を返す（回り込んだ先で攻撃範囲に入る）。
+     小型・仲間（r<=11）は従来通り対象マス（固体なら最寄りの床）がゴール */
+  var goalCands = [];
+  if (r > 11) {
+    for (var gy2 = gty - 4; gy2 <= gty + 4; gy2++) for (var gx2 = gtx - 4; gx2 <= gtx + 4; gx2++) {
+      if (gx2 < 0 || gy2 < 0 || gx2 >= MW || gy2 >= MH) continue;
+      var gi = gy2 * MW + gx2;
+      if (gi === start) continue; // 今いるマスをゴールにしても前進しない
+      var gt = grid[gi];
+      if (isWallTile(gt) || gt === 6 || facSet[gi]) continue;
+      var gcx = gx2 * T + T / 2, gcy = gy2 * T + T / 2;
+      if (navCircleHit(gcx, gcy, r, facSet)) continue; // 中心に体の円が収まるマスだけ
+      goalCands.push({ i: gi, d: dist2(gcx, gcy, gx, gy) });
     }
+    goalCands.sort(function (a, b) { return a.d - b.d; });
+    goalCands = goalCands.slice(0, 8).map(function (c) { return c.i; });
+    if (!goalCands.length) return null;
+  } else {
+    goalCands = [gty * MW + gtx];
   }
-  if (!found) return null;
-  var tiles = [];
-  var node = goal;
-  while (node !== -1) { tiles.push(node); if (node === start) break; node = navPrev[node]; }
-  tiles.reverse();
+  var tiles = null;
+  /* 厳密な半径で経路が無い時だけ、途中のマスの判定を半マス分（20px）まで緩めて再試行する。
+     幅3マスの通路に宝箱があるような配置では、物理的には壁と宝箱の間を滑って通れても、
+     マス中心だけでは大型の円が収まる中心が無く、厳密判定では経路が引けなかった。
+     ゴール候補は緩和時も体の円が収まるマスのまま。緩和経路のウェイポイントへは
+     地上移動の軸分離で壁・宝箱の角を滑って進む（ホップ着地は従来通り厳密判定） */
+  var clearances = r > 20 ? [r, 20] : [r];
+  // 候補は対象に近い順を優先し、各候補で厳密→緩和の順に試す（遠い候補の厳密経路で
+  // 後退するより、近い候補への緩和経路で回り込む方が攻撃に届くため）
+  for (var gci = 0; gci < goalCands.length && !tiles; gci++) {
+  for (var cli = 0; cli < clearances.length && !tiles; cli++) {
+  var rc = clearances[cli];
+    var goal = goalCands[gci];
+    navStamp++;
+    var queue = [start];
+    navSeen[start] = navStamp; navPrev[start] = -1;
+    var head = 0, found = start === goal;
+    while (head < queue.length && !found) {
+      var cur = queue[head++];
+      var cx = cur % MW, cy = (cur / MW) | 0;
+      for (var dir = 0; dir < 4; dir++) {
+        var nx = cx + (dir === 0 ? 1 : dir === 1 ? -1 : 0);
+        var ny = cy + (dir === 2 ? 1 : dir === 3 ? -1 : 0);
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        var ni = ny * MW + nx;
+        if (navSeen[ni] === navStamp) continue;
+        var nt = grid[ni];
+        if (isWallTile(nt) || nt === 6 || facSet[ni]) continue;
+        if (r > 11 && navCircleHit(nx * T + T / 2, ny * T + T / 2, rc, facSet)) continue; // 大きい体が入らないタイルは通れない（ゴールも例外にしない：2027-01-01）
+        navSeen[ni] = navStamp; navPrev[ni] = cur;
+        if (ni === goal) { found = true; break; }
+        queue.push(ni);
+      }
+    }
+    if (!found) continue;
+    tiles = [];
+    var node = goal;
+    while (node !== -1) { tiles.push(node); if (node === start) break; node = navPrev[node]; }
+    tiles.reverse();
+  }
+  }
+  if (!tiles) return null;
   var pts = [];
   for (var i = 1; i < tiles.length; i++) pts.push({ x: (tiles[i] % MW) * T + T / 2, y: ((tiles[i] / MW) | 0) * T + T / 2 });
   if (!pts.length) pts.push({ x: gx, y: gy });
