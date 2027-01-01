@@ -159,7 +159,7 @@
       .pbtn.melt { background: linear-gradient(#a86ee8, #7b2cbf); color: #fff; }
       .pbtn.melt:disabled { background: #453d68; color: #8d83b5; }
       .pbtn:active:not(:disabled) { transform: scale(.95); }
-      .psec { font-size: 12.5px; font-weight: 800; color: #a5f0ff; margin: 12px 0 6px; }
+      .psec { font-size: 12.5px; font-weight: 800; color: #a5f0ff; margin: 12px 0 6px; } .psecBadge { display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 900; cursor: pointer; margin: 10px 0 6px; } .psecBadgeUp { background: rgba(80,200,255,.18); color: #7fd8ff; border: 1.5px solid rgba(80,200,255,.55); } .psecBadgeMelt { background: rgba(255,150,60,.16); color: #ffb066; border: 1.5px solid rgba(255,150,60,.55); }
       #coreProgOuter { height: 16px; background: #120e24; border-radius: 8px; overflow: hidden; border: 2px solid #00000066; margin: 6px 0 4px; }
       #coreProgFill { height: 100%; background: linear-gradient(90deg, #f193d4, #ffd7f2); width: 0%; transition: width .3s; }
       /* ---------- Title / overlays ---------- */
@@ -609,7 +609,7 @@ function buildAudio() {
     lfo.connect(lfoG); lfoG.connect(g.gain);
     src.connect(flt); flt.connect(g); g.connect(AC_OUT);
     src.start(); lfo.start();
-    ambientNodes = { g: g };
+    ambientNodes = { g: g, lfoG: lfoG };
     resumeAudio();
     unlockAudio();
   } catch (e) { if (AC && AC.state !== 'closed' && AC.close) { try { var cp2 = AC.close(); if (cp2 && cp2.catch) cp2.catch(function () {}); } catch (e2) {} } AC = null; AC_OUT = null; ambientNodes = null; }
@@ -1789,7 +1789,6 @@ function queueStatusHtml(kind) {
   var h = '<div style="font-size:13.5px;margin-bottom:6px;">📋 ' + (kind === 'smelt' ? '精錬' : (kind === 'craft' ? 'クラフト' : '料理')) + 'キュー：<b>' + q.length + ' / ' + JOB_QUEUE_MAX + ' 件</b>';
   if (q.length) {
     var j0 = q[0];
-    h += '<br>処理中：' + jobLabel(j0) + '（あと約 ' + Math.ceil(j0.t) + ' 秒）' + (q.length > 1 ? '　＋待ち ' + (q.length - 1) + ' 件' : '');
   }
   return h + '</div>';
 }
@@ -3733,7 +3732,7 @@ document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
 /* ---------------- アクション ---------------- */
 var panelType = null;
-var upSecOpen = false, coreUpSecOpen = false; // レベルアップ欄の開閉（既定は閉。パネルを閉じるとリセット）
+var upSecOpen = false, coreUpSecOpen = false, meltSecOpen = false; // レベルアップ欄の開閉（既定は閉。パネルを閉じるとリセット）
 function nearFacility(maxD) {
   var best = null, bd = maxD * maxD;
   facilities.forEach(function (f) {
@@ -6110,7 +6109,7 @@ function openPanel(type) {
       body.appendChild(el('<div id="coreProgOuter"><div id="coreProgFill" style="width:' + rpct3 + '%;background:linear-gradient(90deg,#43c465,#7ee787);"></div></div>'));
       body.appendChild(el('<div style="font-size:13px;color:#bdb2dd;">進みぐあい ' + rpct3 + '%（あと約 ' + Math.ceil(REPAIR_TIME - facObj.repairing.t) + ' 秒）</div>'));
     } else {
-      row('🔧', facObj.label + ' を修復する', costText(repCost) + '<br>修復には' + REPAIR_TIME + '秒の作業が必要（近くにいる間だけ進む）', '修復', function () {
+      row('🔧', facObj.label + ' を修復する', costText(repCost), '修復', function () {
         if (!canAffordPlus(repCost)) return;
         if (facObj.repairing) return; // 同時に1つだけ（二重消費防止）
         if (NET.mode === 'guest') {
@@ -6133,7 +6132,7 @@ function openPanel(type) {
 
   // レベルアップ欄（壊れていない施設のみ。何回でも可。既定は閉じていて、見出しタップで開く）
   if (facObj && FAC_UP_COST[type] && !facObj.broken) {
-    var upHead = el('<div class="psec" style="cursor:pointer;">' + (upSecOpen ? '▼' : '▶') + ' レベルアップ</div>');
+    var upHead = el('<div><span class="psecBadge psecBadgeUp">' + (upSecOpen ? '▼' : '▶') + ' レベルアップ</span></div>');
     upHead.addEventListener('click', function () { upSecOpen = !upSecOpen; openPanel(type); });
     body.appendChild(upHead);
     if (upSecOpen) {
@@ -6228,8 +6227,12 @@ function openPanel(type) {
       })(from, to);
     });
     var meltKeys = Object.keys(MELT_GEAR).filter(function (key) { return (inv[key] || 0) >= 1; }); // 手持ちの武具だけ1種1行
-    if (meltKeys.length) body.appendChild(el('<div style="font-size:14.5px;font-weight:800;margin:10px 0 6px;">溶かす（手持ちの武具）</div>'));
-    meltKeys.forEach(function (key) {
+    if (meltKeys.length) {
+      var meltHead = el('<div><span class="psecBadge psecBadgeMelt">' + (meltSecOpen ? '▼' : '▶') + ' 溶かす（手持ちの道具）</span></div>');
+      meltHead.addEventListener('click', function () { meltSecOpen = !meltSecOpen; openPanel(type); });
+      body.appendChild(meltHead);
+    }
+    if (meltSecOpen) meltKeys.forEach(function (key) {
       var have = inv[key] || 0;
       var mg = MELT_GEAR[key];
       (function (key, mg, have) {
@@ -10354,7 +10357,7 @@ document.getElementById('btnContinue').addEventListener('click', function () { d
 function toggleMute() {
   muted = !muted;
   var bm = document.getElementById('btnMute'); if (bm) bm.textContent = muted ? '🔇' : '🔊';
-  if (ambientNodes) ambientNodes.g.gain.value = muted ? 0 : 0.016;
+  if (ambientNodes) { ambientNodes.g.gain.value = muted ? 0 : 0.016; if (ambientNodes.lfoG) ambientNodes.lfoG.gain.value = muted ? 0 : 0.008; } // LFOのうねりも止める（オフでも風が残る不具合）
   return muted;
 }
 var _bm0 = document.getElementById('btnMute'); if (_bm0) _bm0.addEventListener('click', function () { toggleMute(); });
@@ -14556,7 +14559,16 @@ function netSpectateCam() {
 }
 
 /* ---------------- タイトル／ロビーのボタン ---------------- */
-document.getElementById('btnCreate').addEventListener('click', function () { createRoomFlow(false); });
+document.getElementById('btnCreate').addEventListener('click', function () {
+  var last = null; try { last = localStorage.getItem(GK_CODE_KEY); } catch (e) {}
+  if (!last) { createRoomFlow(false); return; }
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9998;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML = '<div style="background:#1a2242;border:2px solid #7a8fd0;border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;color:#fff"><div style="font-size:17px;font-weight:800;line-height:1.6">前回のルームコード ' + last + ' があるよ<br>新しく始める？</div><div style="display:flex;gap:10px;margin-top:16px"><button id="gkWarnCancel" style="flex:1;min-height:48px;border-radius:12px;border:none;background:#3a4670;color:#fff;font-size:16px;font-weight:800">やめる</button><button id="gkWarnOk" style="flex:1;min-height:48px;border-radius:12px;border:none;background:#2f7fe0;color:#fff;font-size:16px;font-weight:800">新しく始める</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#gkWarnCancel').addEventListener('click', function () { ov.remove(); });
+  ov.querySelector('#gkWarnOk').addEventListener('click', function () { ov.remove(); createRoomFlow(false); });
+});
 /* ルーム作成の共通処理。cheat=true の時は神モード（チート）ルームとして作る（コード欄に「753」と入れて参加ボタン、から呼ばれる） */
 function createRoomFlow(cheat) {
   initAudio();
@@ -14827,7 +14839,7 @@ var SPRITE_IMGS = {};
 /* キャラ別スケール（プレイヤースキン：オレンジとねこは他より小さく見えるため少し大きく描く）。
    仲間の spriteKind は ran/kuku が対象外＝1倍、gado（ガド）だけ頭身の関係で小さく見えるため 1.1 倍。
    立ち・歩行（drawSpriteImg）と気絶（drawDownSpriteImg）の両方に効く */
-var SPRITE_SCALE = { miner: 1.12, cat: 1.08, gado: 1.1 }; // 旧新キャラ4人は細身だったため拡大していたが、新デザインは既存キャラと同じ体格になったので等倍に戻した（2026-12-11）
+var SPRITE_SCALE = { miner: 1.12, cat: 1.08, gado: 1.1, saboran: 0.7 }; // 旧新キャラ4人は細身だったため拡大していたが、新デザインは既存キャラと同じ体格になったので等倍に戻した（2026-12-11）
 function spriteImg(kind, dirKey) {
   var urls = (typeof SPRITE_URLS !== 'undefined' && SPRITE_URLS) ? SPRITE_URLS[kind] : null;
   if (!urls || !urls[dirKey]) return null;
