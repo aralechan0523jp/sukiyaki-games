@@ -5200,7 +5200,7 @@ function payHandPortion(cost) {
   Object.keys(cost).forEach(function (k) { var n = Math.min(inv[k] || 0, cost[k]); if (n > 0) addInv(k, -n); });
 }
 
-function openPanel(type) {
+function openPanel(type) { if (typeof boxHoldStop !== 'undefined' && boxHoldStop) boxHoldStop();
   panelType = type;
   var wrap = document.getElementById('panelWrap');
   var title = document.getElementById('panelTitle');
@@ -5508,7 +5508,7 @@ document.getElementById('panelClose').addEventListener('click', closePanel);
 /* 「資材を入れる」対象：石・ゼリー（赤含む）・木材・鉱石・クリスタルのみ（2026-12-02に「全部入れる」から変更） */
 var BOX_MATERIALS = ['wood', 'stone', 'jelly', 'redJelly', 'blueJelly', 'yellowJelly', 'copperOre', 'ironOre', 'crystal', 'goldOre', 'goldIngot', 'water', 'mushroom', 'mushroomB', 'mushroomP', 'mushroomY', 'meat', 'copperIngot', 'ironIngot'];
 
-function bindBoxHold(btn, fn) { var t1 = null, t2 = null; function stop() { if (t1) clearTimeout(t1); if (t2) clearInterval(t2); t1 = t2 = null; } btn.addEventListener('pointerdown', function (e) { e.preventDefault(); fn(); stop(); t1 = setTimeout(function () { t2 = setInterval(fn, 70); }, 350); }); ['pointerup','pointerleave','pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); }); }
+var boxHoldStop = null; function bindBoxHold(btn, fn) { var t1 = null, t2 = null; function stop() { if (t1) clearTimeout(t1); if (t2) clearInterval(t2); t1 = t2 = null; if (boxHoldStop === stop) boxHoldStop = null; } btn.addEventListener('pointerdown', function (e) { e.preventDefault(); if (boxHoldStop) boxHoldStop(); boxHoldStop = stop; fn(); t1 = setTimeout(function () { t2 = setInterval(function () { if (!btn.isConnected) { stop(); return; } fn(); }, 70); }, 350); }); ['pointerup','pointerleave','pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); }); }
 /* 共有ボックスへ手持ちの資材だけをまとめて入れる */
 function boxInAll() {
   var moved = false;
