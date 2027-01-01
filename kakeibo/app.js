@@ -31,6 +31,12 @@ const DEFAULT_CATEGORIES = {
     { name: 'ボーナス', icon: '🎁', color: '#a5d6a7' },
     { name: 'その他', icon: '✨', color: '#c5cbe8' },
   ],
+  memo: [
+    { name: '予定', icon: '📅', color: '#a5d6a7' },
+    { name: '仕事', icon: '💼', color: '#90caf9' },
+    { name: '買い物', icon: '🛒', color: '#f48fb1' },
+    { name: 'その他', icon: '✨', color: '#c5cbe8' },
+  ],
 };
 const CAT_COLORS = ['#f48fb1', '#90caf9', '#a5d6a7', '#ffcc80', '#ce93d8', '#80cbc4', '#e6cf7a', '#b0bec5'];
 const CAT_NAME_MAX = 8;
@@ -77,7 +83,7 @@ let presets = store.get('presets', null) || JSON.parse(JSON.stringify(DEFAULT_PR
 
 function sanitizeCategories(raw) {
   const result = {};
-  for (const type of ['out', 'in']) {
+  for (const type of ['out', 'in', 'memo']) {
     const list = raw && Array.isArray(raw[type]) ? raw[type] : null;
     const seen = new Set();
     const cleaned = [];
@@ -312,7 +318,7 @@ function planRow(pl) {
   btn.innerHTML = '<span class="entry-main"><span class="tag plan">予定</span>' +
     '<span class="entry-title"></span></span>';
   btn.querySelector('.entry-title').textContent =
-    (pl.time ? pl.time + '  ' : '') + pl.title + (pl.who ? '（' + pl.who + '）' : '');
+    (pl.category ? catIcon('memo', pl.category) + ' ' : '') + (pl.time ? pl.time + '  ' : '') + pl.title + (pl.who ? '（' + pl.who + '）' : '');
   btn.addEventListener('click', () => openSheet(entries.find((e) => e.id === pl.entryId) || null, pl));
   return btn;
 }
@@ -794,7 +800,7 @@ function openSheet(entry, plan) {
   const linkedPlan = plan || (entry ? plans.find((pl) => pl.entryId === entry.id) : null);
   sheetState = entry
     ? { id: entry.id, planId: linkedPlan ? linkedPlan.id : null, date: entry.date, type: entry.type, category: entry.category, who: entry.who, presetIndex: -1 }
-    : { id: null, planId: linkedPlan ? linkedPlan.id : null, date: linkedPlan ? linkedPlan.date : selectedDate, type: linkedPlan && !linkedPlan.entryId ? 'memo' : 'out', category: categories.out[0].name, who: settings.myName, presetIndex: -1 };
+    : { id: null, planId: linkedPlan ? linkedPlan.id : null, date: linkedPlan ? linkedPlan.date : selectedDate, type: linkedPlan && !linkedPlan.entryId ? 'memo' : 'out', category: linkedPlan && linkedPlan.category ? linkedPlan.category : (linkedPlan && !linkedPlan.entryId ? categories.memo[0].name : categories.out[0].name), who: settings.myName, presetIndex: -1 };
   $('sheet-title').textContent = (entry || linkedPlan) ? '編集する' : '＋ 入れる';
   $('amount-input').value = entry ? String(entry.amount) : '';
   $('memo-input').value = entry ? (entry.memo || '') : (linkedPlan ? linkedPlan.title : '');
@@ -886,8 +892,8 @@ function renderSheet() {
   document.querySelector('.amount-row').classList.toggle('in', sheetState.type === 'in');
   const isMemo = sheetState.type === 'memo';
   document.querySelector('.amount-row').style.display = isMemo ? 'none' : '';
-  $('category-chips').style.display = isMemo ? 'none' : '';
-  document.querySelector('.cat-edit-row').style.display = isMemo ? 'none' : '';
+  $('category-chips').style.display = '';
+  document.querySelector('.cat-edit-row').style.display = '';
   document.querySelectorAll('.who-row')[0].style.display = isMemo ? 'none' : '';
   $('who-label').textContent = sheetState.type === 'in' ? '受け取った人' : '払った人';
 
@@ -996,7 +1002,7 @@ $('btn-save').addEventListener('click', async () => {
   if (time || isMemo) {
     const prow = {
       household_id: household.id, plan_date: sheetState.date, plan_time: time || null, remind_time: remindTime || null,
-      title: memo, entry_id: entryId || null, created_by_name: settings.myName,
+      title: memo, category: isMemo ? sheetState.category : null, entry_id: entryId || null, created_by_name: settings.myName,
     };
     let perr;
     if (sheetState.planId) ({ error: perr } = await sb.from('plans').update(prow).eq('id', sheetState.planId));
@@ -1602,7 +1608,7 @@ async function loadPlans() {
   if (error) return;
   plans = data.map((r) => ({
     id: r.id, date: r.plan_date, time: r.plan_time ? r.plan_time.slice(0, 5) : '',
-    title: r.title, who: r.created_by_name || '', entryId: r.entry_id || null,
+    title: r.title, who: r.created_by_name || '', entryId: r.entry_id || null, category: r.category || null,
     remindTime: r.remind_time ? r.remind_time.slice(0, 5) : '',
   }));
   savePlans();
