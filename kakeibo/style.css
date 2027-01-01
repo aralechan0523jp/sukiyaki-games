@@ -558,3 +558,4 @@ body.dark.guide-screen{background:#fef8ec}
 .guide-img{width:min(100%,360px);height:auto;border-radius:34px}
 .guide-bottom{display:flex;flex-direction:column;align-items:center;padding:0 28px calc(20px + env(safe-area-inset-bottom));width:100%;box-sizing:border-box}
 .guide-dots{margin:0 0 16px}
+.tag.memo{background:#f59e0b;color:#fff}

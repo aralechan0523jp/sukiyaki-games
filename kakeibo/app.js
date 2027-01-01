@@ -228,11 +228,11 @@ function entryRow(e) {
   btn.type = 'button';
   btn.className = 'entry-row';
   btn.innerHTML =
-    '<span class="entry-main"><span class="entry-title"></span>' +
+    creatorAvatarHTML(e.createdBy) + '<span class="entry-main"><span class="entry-title"></span>' +
     '<span class="entry-sub"></span></span>' +
     '<span class="entry-amount ' + e.type + '">' +
     (e.amount === 0 ? '' : e.type === 'in' ? '+' : '−') + yen(e.amount) + '</span>';
-  const whoText = (e.who || '') + (e.who && e.createdBy && e.createdBy !== e.who ? '（入れた人: ' + e.createdBy + '）' : '');
+  const whoText = e.who || '';
   if (e.memo) {
     btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + e.memo;
     btn.querySelector('.entry-sub').textContent = ' ' + whoText;
@@ -315,10 +315,10 @@ function planRow(pl) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'entry-row';
-  btn.innerHTML = '<span class="entry-main"><span class="tag plan">予定</span>' +
-    '<span class="entry-title"></span></span>';
+  btn.innerHTML = creatorAvatarHTML(pl.who) + '<span class="entry-main">' +
+     '<span class="entry-title"></span><span class="entry-sub"></span></span>';
   btn.querySelector('.entry-title').textContent =
-    (pl.category ? catIcon('memo', pl.category) + ' ' : '') + (pl.time ? pl.time + '  ' : '') + pl.title + (pl.who ? '（' + pl.who + '）' : '');
+    (pl.category ? catIcon('memo', pl.category) + ' ' : '') + (pl.time ? pl.time + '  ' : '') + pl.title;
   btn.addEventListener('click', () => openSheet(entries.find((e) => e.id === pl.entryId) || null, pl));
   return btn;
 }
@@ -336,10 +336,6 @@ function renderDayList() {
   for (const pl of dayPlans) container.appendChild(planRow(pl));
   for (const e of dayEntries) {
     const row = entryRow(e);
-    const tag = document.createElement('span');
-    tag.className = 'tag record';
-    tag.textContent = '記録';
-    row.querySelector('.entry-main').prepend(tag);
     container.appendChild(row);
   }
 }
@@ -663,6 +659,10 @@ function memberIconColor(m, idx) {
   if (m && m.iconColor) return m.iconColor;
   if (m && m.isMe) return ICON_COLORS[settings.themeIndex];
   return MEMBER_ICONS[memberIconIndex(m, idx)][0];
+}
+function creatorAvatarHTML(name) {
+  const idx = members.findIndex((m) => m.name === name);
+  return memberAvatarHTML(idx >= 0 ? members[idx] : null, idx >= 0 ? idx : 0, 30);
 }
 function memberAvatarHTML(m, idx, size) {
   const i = memberIconIndex(m, idx);
