@@ -397,7 +397,6 @@ $('btn-plan-delete').addEventListener('click', async () => {
 /* 通知設定（試作: 端末保存のみ） */
 const noticeDefs = [
   ['planAdded', '予定が入ったら', '相手が予定を入れた時', true],
-  ['planSoon', '予定の少し前', '', true],
   ['recordAdded', '記録したら', '相手がお金を記録した時', false],
   ['morning', '今日のまとめ', '朝に今日の予定をまとめて', false],
 ];
@@ -406,6 +405,25 @@ function renderNoticeSettings() {
   const box = $('notice-settings');
   if (!box) return;
   box.innerHTML = '';
+  const permRow = document.createElement('div');
+  permRow.className = 'notice-row';
+  const permState = ('Notification' in window) ? Notification.permission : 'unsupported';
+  permRow.innerHTML = '<div><div>通知を許可する</div><div class="sub"></div></div>';
+  permRow.children[0].children[1].textContent =
+    permState === 'granted' ? '許可済み' : permState === 'denied' ? '拒否されています。iPhoneの設定から変更してね' : 'お知らせを受け取るために許可してね';
+  const permBtn = document.createElement('button');
+  permBtn.type = 'button';
+  permBtn.className = 'switch' + (permState === 'granted' ? ' on' : '');
+  permBtn.setAttribute('aria-label', '通知を許可する');
+  permBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) { toast('この端末では通知を使えないよ'); return; }
+    if (Notification.permission === 'granted') { toast('もう許可済みだよ'); return; }
+    if (Notification.permission === 'denied') { toast('iPhoneの設定から許可してね'); return; }
+    await Notification.requestPermission();
+    renderNoticeSettings();
+  });
+  permRow.appendChild(permBtn);
+  box.appendChild(permRow);
   for (const [key, label, sub, def] of noticeDefs) {
     const on = noticeSettings[key] === undefined ? def : noticeSettings[key];
     const row = document.createElement('div');
@@ -636,7 +654,9 @@ function memberIconIndex(m, idx) {
   return Number.isFinite(n) && MEMBER_ICONS[n] ? n : (idx || 0) % MEMBER_ICONS.length;
 }
 function memberIconColor(m, idx) {
-  return (m && m.iconColor) || MEMBER_ICONS[memberIconIndex(m, idx)][0];
+  if (m && m.iconColor) return m.iconColor;
+  if (m && m.isMe) return ICON_COLORS[settings.themeIndex];
+  return MEMBER_ICONS[memberIconIndex(m, idx)][0];
 }
 function memberAvatarHTML(m, idx, size) {
   const i = memberIconIndex(m, idx);
@@ -654,6 +674,9 @@ async function loadMemberIcons() {
       const m = members.find((x) => x.userId === r.user_id);
       if (m) { m.icon = r.icon; m.iconColor = r.icon_color; }
     }
+    const me = members.find((x) => x.isMe);
+    const saved = store.get('my-icon', null);
+    if (me && saved && (!me.iconColor || !me.icon)) { me.icon = saved.icon; me.iconColor = saved.color; }
   } catch (e) { /* アイコン列がまだ無ければ自動割り当て */ }
 }
 let pickerIcon = 0;
@@ -707,6 +730,7 @@ async function saveMyIconColorOnly() {
 async function saveMyIcon() {
   const me = members.find((m) => m.isMe);
   if (me) { me.icon = String(pickerIcon); me.iconColor = pickerColor; }
+  store.set('my-icon', { icon: String(pickerIcon), color: pickerColor });
   renderRegister();
   renderMyAvatar();
   if (!sb || !household || !me) return;
@@ -770,7 +794,7 @@ function openSheet(entry, plan) {
   const linkedPlan = plan || (entry ? plans.find((pl) => pl.entryId === entry.id) : null);
   sheetState = entry
     ? { id: entry.id, planId: linkedPlan ? linkedPlan.id : null, date: entry.date, type: entry.type, category: entry.category, who: entry.who, presetIndex: -1 }
-    : { id: null, planId: linkedPlan ? linkedPlan.id : null, date: linkedPlan ? linkedPlan.date : selectedDate, type: 'out', category: categories.out[0].name, who: settings.myName, presetIndex: -1 };
+    : { id: null, planId: linkedPlan ? linkedPlan.id : null, date: linkedPlan ? linkedPlan.date : selectedDate, type: linkedPlan && !linkedPlan.entryId ? 'memo' : 'out', category: categories.out[0].name, who: settings.myName, presetIndex: -1 };
   $('sheet-title').textContent = (entry || linkedPlan) ? '編集する' : '＋ 入れる';
   $('amount-input').value = entry ? String(entry.amount) : '';
   $('memo-input').value = entry ? (entry.memo || '') : (linkedPlan ? linkedPlan.title : '');
@@ -827,6 +851,7 @@ function renderSheet() {
           icon: catIcon(sheetState.type, sheetState.category),
           name: [...(memo || sheetState.category)].slice(0, PRESET_NAME_MAX).join(''),
           amount, type: sheetState.type, category: sheetState.category,
+          memo, time: $('time-input').value || '', remind: $('remind-input').value || '', who: sheetState.who,
         };
         savePresets();
         sheetState.presetIndex = i;
@@ -844,7 +869,11 @@ function renderSheet() {
       sheetState.category = categories[p.type].some((c) => c.name === p.category)
         ? p.category : categories[p.type][0].name;
       sheetState.presetIndex = i;
-      $('amount-input').value = String(p.amount);
+      $('amount-input').value = p.amount ? String(p.amount) : '';
+      if (p.memo !== undefined) $('memo-input').value = p.memo;
+      if (p.time !== undefined) $('time-input').value = p.time;
+      if (p.remind !== undefined) $('remind-input').value = p.remind;
+      if (p.who !== undefined) sheetState.who = p.who;
       renderSheet();
     });
     row.appendChild(btn);
@@ -855,12 +884,17 @@ function renderSheet() {
     btn.classList.toggle('active', btn.dataset.type === sheetState.type);
   }
   document.querySelector('.amount-row').classList.toggle('in', sheetState.type === 'in');
+  const isMemo = sheetState.type === 'memo';
+  document.querySelector('.amount-row').style.display = isMemo ? 'none' : '';
+  $('category-chips').style.display = isMemo ? 'none' : '';
+  document.querySelector('.cat-edit-row').style.display = isMemo ? 'none' : '';
+  document.querySelectorAll('.who-row')[0].style.display = isMemo ? 'none' : '';
   $('who-label').textContent = sheetState.type === 'in' ? '受け取った人' : '払った人';
 
   // カテゴリ（削除済みカテゴリの記録を編集する時は、そのチップも出す）
   const cats = $('category-chips');
   cats.innerHTML = '';
-  const chipCats = categories[sheetState.type].slice();
+  const chipCats = categories[sheetState.type] ? categories[sheetState.type].slice() : [];
   if (!chipCats.some((c) => c.name === sheetState.category)) {
     chipCats.unshift({ name: sheetState.category, icon: '✨' });
   }
@@ -892,7 +926,7 @@ for (const btn of $('type-seg').querySelectorAll('button')) {
   btn.addEventListener('click', () => {
     if (!sheetState || sheetState.type === btn.dataset.type) return;
     sheetState.type = btn.dataset.type;
-    sheetState.category = categories[sheetState.type][0].name;
+    if (categories[sheetState.type]) sheetState.category = categories[sheetState.type][0].name;
     sheetState.presetIndex = -1;
     renderSheet();
   });
@@ -915,9 +949,11 @@ $('btn-save').addEventListener('click', async () => {
   const time = $('time-input').value || '';
   const remindTime = $('remind-input').value || '';
   const memo = $('memo-input').value.trim();
-  if (!amountRaw && !time && !sheetState.id) { toast('金額か時刻を入れてね'); return; }
+  const isMemo = sheetState.type === 'memo';
+  if (isMemo && !memo) { toast('メモを入れてね'); return; }
+  if (!isMemo && !amountRaw && !time && !sheetState.id) { toast('金額か時刻を入れてね'); return; }
   if (time && !memo) { toast('予定の名前を入れてね'); return; }
-  const wantEntry = !!amountRaw || !!sheetState.id;
+  const wantEntry = !isMemo && (!!amountRaw || !!sheetState.id);
   if (wantEntry) {
     const dup = entries.find((e) =>
       e.id !== sheetState.id && e.date === sheetState.date &&
@@ -957,9 +993,9 @@ $('btn-save').addEventListener('click', async () => {
     if (error) { toast('保存できなかった。通信を確認してね'); return; }
   }
   // 時刻があれば予定も一緒に入れる／直す。時刻を消したら予定だけ消える
-  if (time) {
+  if (time || isMemo) {
     const prow = {
-      household_id: household.id, plan_date: sheetState.date, plan_time: time, remind_time: remindTime || null,
+      household_id: household.id, plan_date: sheetState.date, plan_time: time || null, remind_time: remindTime || null,
       title: memo, entry_id: entryId || null, created_by_name: settings.myName,
     };
     let perr;
@@ -1051,7 +1087,7 @@ function fixPresetCategories() {
   if (changed) savePresets();
   if (sheetState && !categories[sheetState.type].some((c) => c.name === sheetState.category)) {
     // 編集中の記録が削除済みカテゴリの場合はそのまま残す。新規入力だけ寄せる
-    if (!sheetState.id) sheetState.category = categories[sheetState.type][0].name;
+    if (!sheetState.id) if (categories[sheetState.type]) sheetState.category = categories[sheetState.type][0].name;
   }
 }
 function afterCategoriesChanged() {
@@ -1583,6 +1619,7 @@ function subscribeEntries() {
     .subscribe();
 }
 async function enterApp() {
+  hideLoading();
   $('start-screen').classList.add('hidden');
   await loadEntries();
   await loadPlans();
@@ -1626,8 +1663,9 @@ $('btn-start').addEventListener('click', async () => {
     $('btn-start').disabled = false;
   }
 });
+function hideLoading(){ $('loading-screen').classList.add('hidden'); }
 async function initShared() {
-  if (!sb) { $('start-screen').classList.remove('hidden'); return; }
+  if (!sb) { hideLoading(); $('start-screen').classList.remove('hidden'); return; }
   const invite = new URLSearchParams(location.search).get('invite');
   const { data: sessionData } = await sb.auth.getSession();
   if (sessionData.session && !invite) {
@@ -1635,6 +1673,7 @@ async function initShared() {
     myUserId = userData.user.id;
     if (await loadHousehold()) {
       await enterApp();
+      hideLoading();
       if (tokens <= 0) showTokenZeroDialog();
       return;
     }
@@ -1643,6 +1682,7 @@ async function initShared() {
     $('start-note').textContent = '招待された家計簿に参加します。名前を入れてね。';
   }
   if (settings.myName && settings.myName !== 'おぢ') $('start-name').value = settings.myName;
+  hideLoading();
   $('start-screen').classList.remove('hidden');
 }
 

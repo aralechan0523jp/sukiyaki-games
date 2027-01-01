@@ -536,3 +536,10 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .faq-item summary{font-weight:700;cursor:pointer}
 .faq-body{margin-top:8px;color:var(--muted);font-size:14px;line-height:1.6}
 .guide-img{width:min(78vw,380px);height:auto;display:block;margin:0 auto}
+
+.loading-screen{position:fixed;inset:0;z-index:200;background:#fef8ec;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.loading-screen.hidden{display:none}
+.loading-icon{width:96px;height:96px;border-radius:24px}
+.loading-spinner{width:44px;height:44px;border-radius:50%;border:5px solid rgba(0,0,0,.08);border-top-color:var(--theme,#ec4899);animation:loading-spin .9s linear infinite}
+@keyframes loading-spin{to{transform:rotate(360deg)}}
+.loading-text{color:#666;font-size:15px}

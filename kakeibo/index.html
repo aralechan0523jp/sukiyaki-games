@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20270101a">
+<link rel="stylesheet" href="style.css?v=20270101b">
 </head>
 <body>
 <header class="topbar">
@@ -195,6 +195,7 @@
   <div class="seg" id="type-seg">
     <button type="button" data-type="out" class="active">支出</button>
     <button type="button" data-type="in">収入</button>
+    <button type="button" data-type="memo">メモ</button>
   </div>
   <div class="amount-row">
     <span id="amount-yen" class="amount-yen">¥</span>
@@ -281,6 +282,12 @@
   <button type="button" id="btn-plan-close" class="ghost-btn">閉じる</button>
 </div>
 
+<div id="loading-screen" class="loading-screen">
+  <img class="loading-icon" src="icons/icon-192.png" alt="">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">読み込み中…</div>
+</div>
+
 <!-- はじめ画面 -->
 <div id="start-screen" class="start-screen hidden">
   <img class="start-icon" src="icons/icon-192.png" alt="">
@@ -302,6 +309,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20270101a"></script>
+<script src="app.js?v=20270101b"></script>
 </body>
 </html>
