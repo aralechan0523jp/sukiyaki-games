@@ -179,8 +179,16 @@
       .bigBtn:active { transform: scale(.96); }
       .howto { margin: 20px auto 0; text-align: left; background: #17122bb8; border: 2px solid #372d5e; border-radius: 14px; padding: 12px 16px; font-size: 13px; line-height: 1.75; color: #ddd5f7; max-width: 460px; }
       .howto b { color: #ffd94d; }
-      #helpScr, #clearScr { background: #05030dd8; display: none; z-index: 21; }
-      #helpScr.open, #clearScr.open { display: flex; }
+      #helpScr, #clearScr, #rankScr { background: #05030dd8; display: none; z-index: 21; }
+      #helpScr.open, #clearScr.open, #rankScr.open { display: flex; }
+      #rankScr .helpCard { max-width: 520px; }
+      .rankRow { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; margin: 5px 0; background: rgba(255,255,255,.06); border-radius: 10px; text-align: left; }
+      .rankRow .rkPos { flex: 0 0 34px; font-weight: 900; color: #ffd94d; font-size: 15px; }
+      .rankRow .rkMain { flex: 1; min-width: 0; }
+      .rankRow .rkFloor { font-weight: 900; color: #fff; font-size: 15px; }
+      .rankRow .rkNames { color: #ffe9c9; font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
+      .rankRow .rkSub { color: #a99fd0; font-size: 11.5px; line-height: 1.5; }
+      .rankMsg { color: #bdb2dd; text-align: center; padding: 18px 0; font-weight: 700; }
       .helpCard { background: #1d1833; border: 2px solid #57489a; border-radius: 18px; padding: 20px 22px; max-width: 480px; width: 100%; max-height: 84vh; overflow-y: auto; font-size: 14px; line-height: 1.8; }
       .helpCard h2 { margin: 0 0 8px; font-size: 20px; }
       .helpCard b { color: #ffd94d; }
@@ -360,6 +368,7 @@
       <div id="charGrid"></div>
       <div class="startRow"><button class="bigBtn goldBtn" id="btnCreate">ゲームを始める</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
       <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
+      <button class="bigBtn sub2" id="btnRanking" style="margin-top:8px;min-height:44px;font-size:16px;padding:8px 10px;background:linear-gradient(#7a5fd0,#54389e);color:#fff;box-shadow:0 3px 0 #3a2670;">🏆 ランキング</button>
       <div id="titleErr"></div>
     </div>
     <div class="titleLinks"><a href="https://odimai.github.io/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://odimai.github.io/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
@@ -404,8 +413,23 @@
         <div style="font-size:52px;">🏆✨</div>
         <h2>エンディング ― 地下12階クリア！</h2>
         <p id="clearStats" style="line-height:1.9;"></p>
-        <p style="color:#bdb2dd;font-size:13px;">最深部に光が満ちて、みんなで生き延びることができた。<br />このまま12階で自由に探索をつづけることもできるよ。</p>
-        <button class="bigBtn" id="btnContinue" style="font-size:16px;min-height:48px;padding:8px 30px;">つづけて遊ぶ</button>
+        <p id="clearNote" style="color:#bdb2dd;font-size:13px;">最深部に光が満ちて、みんなで生き延びることができた。<br />このまま12階で自由に探索をつづけることも、地下13階へ進むこともできるよ。</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+          <button class="bigBtn" id="btnNextFloor" style="font-size:16px;min-height:48px;padding:8px 30px;">地下13階へ</button>
+          <button class="bigBtn" id="btnContinue" style="font-size:16px;min-height:48px;padding:8px 30px;">つづけて遊ぶ</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="rankScr">
+      <div class="helpCard">
+        <button class="helpCloseTop" id="btnRankClose" aria-label="閉じる">✕</button>
+        <h2>🏆 到達階ランキング</h2>
+        <p style="color:#bdb2dd;font-size:12.5px;margin:0 0 8px;">一番深く行った記録だよ。地下2階に着いたら登録されるよ。</p>
+        <div id="rankList"><div class="rankMsg">読み込み中…</div></div>
+        <div style="text-align:center;margin-top:12px;">
+          <button class="bigBtn" id="btnRankClose2" style="font-size:16px;min-height:48px;padding:8px 34px;">閉じる</button>
+        </div>
       </div>
     </div>
 
@@ -2795,7 +2819,7 @@ function tickCoreMotes(dt) {
   while (coreMoteAcc >= 1) {
     coreMoteAcc -= 1;
     if (n >= 24) break; // 同時最大24個
-    var rgb = CORE_FLOOR_RGB[Math.max(0, Math.min(11, (dungeonFloor || 1) - 1))];
+    var rgb = CORE_FLOOR_RGB[(((dungeonFloor || 1) - 1) % 12 + 12) % 12];
     particles.push({ x: cf.x + rnd(-26, 26), y: cf.y + rnd(-4, 12), vx: rnd(-3, 3), vy: rnd(-20, -10), t: 0, life: rnd(2, 3), color: 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')', size: rnd(2.5, 5), mote: 1, ph: rnd(0, 6.28) });
     n++;
   }
@@ -4977,21 +5001,27 @@ function resolveSpiritChoice(kind) {
 /* 献上時は演出（オンライン層の startOfferCutscene：時間停止→コア発光→暗転→「地下◯階」表示→再開）を経由する。
    演出側が暗転のピークで advanceFloorNow を呼ぶ。演出が無い環境では従来どおり即時に進める */
 function advanceFloor() {
-  if (typeof startOfferCutscene === 'function') { startOfferCutscene(false); return; }
+  if (typeof startOfferCutscene === 'function') return startOfferCutscene(false);
   advanceFloorNow();
+  return true;
 }
 /* 階を進める：道具・持ち物・ボックス・施設は全部持ち越しで、新しいマップになる。HP・空腹は全回復。
-   累計の記録（経過時間・討伐数・採掘数）も引き継ぐ。地下12階の献上はエンディング（マップはそのまま） */
+   累計の記録（経過時間・討伐数・採掘数）も引き継ぐ。地下12階の献上はエンディング（マップはそのまま）。
+   エンディングで「地下13階へ」を選ぶと FORCE_NEXT_FLOOR が立って通常の階移動になり、
+   13階以降は献上のたびに次の階へ進み続ける（上限なし。エンディングは12階クリア時のみ） */
 var FAC_UP_KEEP = false; // 階移動時の施設強化引き継ぎフラグ（advanceFloorNow が立て、genMap が消費する。通常のゲーム開始では立たない）
+var FORCE_NEXT_FLOOR = false; // エンディング／クリア後のコアから地下13階へ進む時だけ立てる（advanceFloorNow が消費する）
 function advanceFloorNow() {
-  if (dungeonFloor >= 12) {
-    if (!ended) {
-      ended = true; cleared = true;
-      SE.levelup();
-      showEnding();
-    }
+  if (dungeonFloor === 12 && !FORCE_NEXT_FLOOR) {
+    ended = true; cleared = true;
+    SE.levelup();
+    if (typeof registerRanking === 'function') registerRanking(); // 12階クリア時点でも到達階ランキングを更新（ホストだけ・失敗しても止めない）
+    showEnding();
     return;
   }
+  FORCE_NEXT_FLOOR = false;
+  ended = false;
+  document.getElementById('clearScr').classList.remove('open');
   var keep = { t: gameTime, k: killCount, m: minedCount };
   if (typeof FLOOR_KEEP_ALL !== 'undefined') FLOOR_KEEP_ALL = true; // 階移動では所持品・ボックス・装備を丸ごと持ち越す（次の startGameCore が消費する）
   FAC_UP_KEEP = true; // 施設の強化（レベルアップ・コア強化）も階を変わっても引き継ぐ（genMap が消費する。キノコ畑は対象外）
@@ -5001,13 +5031,32 @@ function advanceFloorNow() {
   gameTime = keep.t; killCount = keep.k; minedCount = keep.m; dayPrev = Math.floor(gameTime / dayLen) + 1;
   toast('🏺 献上！地下' + dungeonFloor + '階へ（全回復）', 3400);
   updateHUD();
+  if (typeof registerRanking === 'function') registerRanking(); // 新しい階に到達したら到達階ランキングを登録／更新（ホストだけ・2階から）
 }
-/* エンディング画面（地下12階クリア）。「つづけて遊ぶ」で12階のマップをそのまま探索できる */
+/* エンディングから地下13階へ進む（ホスト／ソロだけ。ゲストはホストの階移動に追随する）。
+   献上と同じ演出・同期（advanceFloor）を通すので、全員が13階へ移る */
+function goNextFloorFromEnding() {
+  if (dungeonFloor !== 12 || isGuestMode()) return;
+  document.getElementById('clearScr').classList.remove('open');
+  FORCE_NEXT_FLOOR = true;
+  if (!advanceFloor()) {
+    FORCE_NEXT_FLOOR = false;
+    setTimeout(goNextFloorFromEnding, 350);
+  }
+}
+/* エンディング画面（地下12階クリア）。「地下13階へ」で次の階へ、「つづけて遊ぶ」で12階のマップをそのまま探索できる。
+   ゲストには「地下13階へ」を出さない（進めるのはホストだけ。ホストが進めたら自動で移る） */
 function showEnding() {
   var day = Math.floor(gameTime / dayLen) + 1;
   var mm = Math.floor(gameTime / 60), ss = Math.floor(gameTime % 60);
   document.getElementById('clearStats').innerHTML =
     '到達：<b>地下12階クリア！</b><br>かかった日数：<b>' + day + '日</b><br>プレイ時間：' + mm + '分' + ss + '秒<br>掘った壁：' + minedCount + ' マス<br>倒したモンスター：' + killCount + ' 匹';
+  var nb = document.getElementById('btnNextFloor');
+  if (nb) nb.style.display = isGuestMode() ? 'none' : '';
+  var cn = document.getElementById('clearNote');
+  if (cn) cn.innerHTML = isGuestMode()
+    ? '最深部に光が満ちて、みんなで生き延びることができた。<br />ホストが地下13階へ進むと、みんなで移るよ。このまま12階で探索をつづけてもいいよ。'
+    : '最深部に光が満ちて、みんなで生き延びることができた。<br />このまま12階で自由に探索をつづけることも、地下13階へ進むこともできるよ。';
   document.getElementById('clearScr').classList.add('open');
 }
 /* 仲間がスライムから受けるダメージ。0になったら気絶（60秒）し、プレイヤーの🖐️復活を待つ */
@@ -5330,13 +5379,19 @@ function openPanel(type) {
     body.appendChild(el('<div style="font-size:14px;line-height:1.7;">コアは岩窟の心臓であり、アーティファクトを献上する祭壇。</div>'));
     body.appendChild(el('<div class="psec">▼ アーティファクトの献上</div>'));
     if ((inv.artifact || 0) > 0) {
-      row(itemIconHtml('artifact'), 'アーティファクトを献上する', dungeonFloor >= 12 ? '最後のアーティファクト！献上するとエンディングへ' : '献上すると地下' + (dungeonFloor + 1) + '階へ進む', '献上する', function () {
+      row(itemIconHtml('artifact'), 'アーティファクトを献上する', dungeonFloor === 12 ? (cleared ? '献上するとエンディング画面へ' : '最後のアーティファクト！献上するとエンディングへ') : '献上すると地下' + (dungeonFloor + 1) + '階へ進む', '献上する', function () {
         addInv('artifact', -1);
         closePanel();
         offerArtifact();
       }, false);
     } else {
       body.appendChild(el('<div style="font-size:13px;color:#bdb2dd;">アーティファクトを持っていないよ。</div>'));
+    }
+    if (dungeonFloor === 12 && cleared && countPlus('artifact') === 0) {
+      row(itemIconHtml('artifact'), '地下13階へ進む', isGuestMode() ? 'ホストが進めると、みんなで地下13階へ移るよ' : '12階クリア済み。このまま地下13階へ進める', '進む', function () {
+        closePanel();
+        goNextFloorFromEnding();
+      }, isGuestMode());
     }
     body.appendChild(el('<div class="psec">▼ 幸せメダルの献上</div>'));
     var medalN = countPlus('gold');
@@ -7123,7 +7178,7 @@ function dimCoreImg(i, img) { // 消火中のコア用：絵の不透明部分�
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(18,22,36,0.52)'; g.fillRect(0, 0, c.width, c.height);
   coreDimCache[i] = c; return c;
 }
-var CORE_FLOOR_RGB = [[62, 159, 199], [170, 138, 222], [241, 147, 212], [159, 242, 149], [202, 63, 98], [105, 62, 199], [203, 102, 63], [157, 202, 63], [62, 196, 186], [203, 169, 69], [191, 41, 155], [235, 240, 255]]; // 項目15：階ごとのコアの光色（1階青・2階薄紫・3階薄ピンク・4階薄緑・5階赤・6階紫・7階オレンジ・8階黄緑・9階水色・10階黄・11階濃いピンク・12階白）
+var CORE_FLOOR_RGB = [[62, 159, 199], [170, 138, 222], [241, 147, 212], [159, 242, 149], [202, 63, 98], [105, 62, 199], [203, 102, 63], [157, 202, 63], [62, 196, 186], [203, 169, 69], [191, 41, 155], [235, 240, 255]]; // 項目15：階ごとのコアの光色（1階青・2階薄紫・3階薄ピンク・4階薄緑・5階赤・6階紫・7階オレンジ・8階黄緑・9階水色・10階黄・11階濃いピンク・12階白。13階以降は12色を繰り返す）
 function imgReady(im) { return !!(im && im.complete && im.naturalWidth > 0); }
 function loadGameSprites() {
   function mk(url) { if (!url) return null; var im = new Image(); im.src = url; return im; }
@@ -8320,7 +8375,7 @@ function render() {
     } else if (f.type === 'core') {
       // 焚き火が消えている間はコアも発光せず、くすんだ色で静止する（ただし献上演出中は強く光る）
       var coreLit = fireFuel > 0 || og > 0;
-      var coreIdx = Math.max(0, Math.min(11, (dungeonFloor || 1) - 1));
+      var coreIdx = (((dungeonFloor || 1) - 1) % 12 + 12) % 12;
       var coreImg = coreSpriteImgs[coreIdx]; // 項目15：階ごとの色の絵
       if (imgReady(coreImg)) { // 項目15：地面から生えるクリスタル群の絵（画像が無い/読込前は従来の図形描画）
         // ずっしり静止（脈動なし）・大きさは従来の2倍。消火中は「絵の部分だけ暗くした版」を使う（背景は透過のままなので四角く暗くならない）
@@ -8770,7 +8825,7 @@ function render() {
     if (fireFuel <= 0 && !(f.type === 'core' && og > 0)) return; // 消火中は焚き火のグローもコアのグローもなし（献上演出中はコアだけ光る）
     var r = f.type === 'core' ? 130 * (1 + og * 1.6) : 74;
     var g2 = ctx.createRadialGradient(f.x - ox, f.y - oy, 4, f.x - ox, f.y - oy, r);
-    var coreRgb = CORE_FLOOR_RGB[Math.max(0, Math.min(11, (dungeonFloor || 1) - 1))]; // 項目15：コアの光の色も階の色に合わせる
+    var coreRgb = CORE_FLOOR_RGB[(((dungeonFloor || 1) - 1) % 12 + 12) % 12]; // 項目15：コアの光の色も階の色に合わせる
     g2.addColorStop(0, f.type === 'core' ? 'rgba(' + coreRgb[0] + ',' + coreRgb[1] + ',' + coreRgb[2] + ',' + (0.20 + og * 0.35) + ')' : 'rgba(255,150,50,0.20)');
     g2.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g2;
@@ -8891,6 +8946,8 @@ var _btnHelpClose = document.getElementById('btnHelpClose'); if (_btnHelpClose) 
 var _btnHelpCloseTop = document.getElementById('btnHelpCloseTop'); if (_btnHelpCloseTop) _btnHelpCloseTop.addEventListener('click', closeHelpScr);
 document.getElementById('helpScr').addEventListener('click', function (e) { if (e.target === this) closeHelpScr(); });
 document.getElementById('btnContinue').addEventListener('click', function () { document.getElementById('clearScr').classList.remove('open'); });
+var _btnNextFloor = document.getElementById('btnNextFloor');
+if (_btnNextFloor) _btnNextFloor.addEventListener('click', goNextFloorFromEnding);
 /* 音量オン/オフの切り替え（⚙️設定メニューのトグルから呼ばれる。旧HUDボタン #btnMute は撤去済み） */
 function toggleMute() {
   muted = !muted;
@@ -9243,7 +9300,7 @@ function attachNetListeners() {
       if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
       if (m.saveHold && !NET._saveHold) { NET._saveHold = true; WORLD_FROZEN = true; hideSaveCountdown(); toast('💾 ホストがセーブの確認中…', 2600); } // 最終確認中は世界停止に追随
       if (!m.saveHold && NET._saveHold) { NET._saveHold = false; if (!m.frozen) WORLD_FROZEN = false; }
-      if (m.offer && m.offer !== NET.lastOffer) { NET.lastOffer = m.offer; startOfferCutscene(true, !!m.offerEnd); } // 献上演出を全員で同期再生
+      if (m.offer && m.offer !== NET.lastOffer) { NET.lastOffer = m.offer; if (!m.offerEnd) { var _cs = document.getElementById('clearScr'); if (_cs) _cs.classList.remove('open'); } startOfferCutscene(true, !!m.offerEnd); } // 献上演出を全員で同期再生（通常の階移動ならエンディング画面は閉じる）
       if (m.rou && m.rou.id && m.rou.id !== NET.lastRou) { NET.lastRou = m.rou.id; netStartRouletteFromMeta(m.rou); } // メダル献上ルーレットの開始（ホスト配信のパラメータで全員が同じアニメーションを描く）
       if (m.spirit && m.spirit.id && m.spirit.id !== NET.lastSpirit) { NET.lastSpirit = m.spirit.id; netStartSpiritFromMeta(m.spirit); } // メダル献上：精霊フェーズの開始（ホストが選んだ2種を全員の画面に出す）
       if (!m.spirit) { spiritOffer = null; if (spiritEls && spiritEls.wrap.style.display !== 'none') hideSpiritOverlay(); } // 精霊フェーズ終了（選択が確定した）→状態を消して演出を閉じ、世界を再開する
@@ -9271,6 +9328,7 @@ function attachNetListeners() {
         NET.fetchJobs = {}; NET.sleepT = {};
         hideAllDownDialog();
         hideGameOver(); gameOverActive = false; hideGiveUpDialog();
+        { var _cs2 = document.getElementById('clearScr'); if (_cs2) _cs2.classList.remove('open'); } // 階が移ったらエンディング画面は閉じたままにする
         netHidePouchPanel(); // 階遷移が来たらポーチ選択パネルは閉じる（未確定分は「選ばなかった」扱い）
         spiritOffer = null; // 階リセット時は精霊フェーズ状態も確実に消す（genMap でも消えるが保険）
         hideSpiritOverlay(); // 精霊フェーズ中だった場合も演出を閉じる（階リセットで spiritOffer は消えている）
@@ -9396,7 +9454,8 @@ function netBuildSave() {
     fn: fences.map(function (f) { return [f.tx, f.ty, f.kind, Math.round(f.hp)]; }), // 防護柵
     tr: traps.filter(function (t) { return !t.sprung; }).map(function (t) { return [t.tx, t.ty]; }), // 未発動のトラバサミだけ引き継ぐ
     wood: woodBlocks.map(function (w) { return [w.hp, w.taken ? 1 : 0, Math.round(w.respawnT || 0)]; }),
-    cleared: (typeof cleared !== 'undefined' && cleared) ? 1 : 0, ended: (typeof ended !== 'undefined' && ended) ? 1 : 0
+    cleared: (typeof cleared !== 'undefined' && cleared) ? 1 : 0, ended: (typeof ended !== 'undefined' && ended) ? 1 : 0,
+    rankKey: NET.rankKey || null // 到達階ランキングのランキー（続きから再開しても同じ記録を更新する）
   };
 }
 function netSaveCopyInto(dst, src) { Object.keys(dst).forEach(function (k) { delete dst[k]; }); Object.keys(src || {}).forEach(function (k) { dst[k] = src[k]; }); }
@@ -9447,7 +9506,8 @@ function netApplySaveHost(sv) {
   traps = []; (sv.tr || []).forEach(function (a) { addTrap(a[0], a[1], null, false, 0); }); // トラバサミを戻す（セーブ復元は味方無発なし）
   (sv.wood || []).forEach(function (a, i) { var w = woodBlocks[i]; if (!w) return; w.hp = a[0]; w.taken = !!a[1]; w.respawnT = a[2] || 0; });
   if (typeof cleared !== 'undefined') cleared = !!sv.cleared;
-  if (typeof ended !== 'undefined') ended = !!sv.ended;
+  if (typeof ended !== 'undefined') ended = !!sv.ended && dungeonFloor === 12; // ended は12階クリア直後だけの状態（13階以降では進行を止めない）
+  NET.rankKey = rankCleanKey(sv.rankKey); // ランキングのランキーを引き継ぐ（旧セーブは null＝次の登録で新規発行）
   updateHUD();
 }
 function netApplySaveGuest(sv) { // ゲスト：マップ差分はセーブから当てる。ボックス・施設・仲間は world スナップショットで届く（手持ちはボックスから取り直す）
@@ -10157,7 +10217,7 @@ function applyWorld(w) {
   gameTime = w.t || 0;
   fireFuel = (typeof w.fire === 'number') ? w.fire : 45;
   coreEnergy = w.ce || 0; coreLv = w.cl || 1;
-  if (w.cleared && !cleared) { cleared = true; ended = true; showEnding(); }
+  if (w.cleared && !cleared) { cleared = true; if ((w.fl || dungeonFloor) === 12) { ended = true; showEnding(); } } // エンディング表示は12階の時だけ（13階以降は cleared の記録だけ受け取る）
   if (w.box) box = w.box;
   if (w.fx) w.fx.forEach(function (f) { if (f[2] !== NET.uid) SE.slime(0.25); }); // 他人・CPUの打撃音はゲスト画面で25%（自分の分は攻撃時に100%で鳴らしている）
   { // スライム（欠落＝0体）
@@ -12294,9 +12354,9 @@ function buildOfferOverlay() {
   offerEls = { wrap: wrap, bigWrap: bigWrap, big: big };
 }
 function startOfferCutscene(remote, endingHint) {
-  if (offerCut) return; // 二重発動防止（同時に2人が献上しても演出は1回だけ。階も1つだけ進む）
+  if (offerCut) return false; // 二重発動防止（同時に2人が献上しても演出は1回だけ。階も1つだけ進む）
   if (typeof primeGaugeFx === 'function') primeGaugeFx(); // ゲージ演出：遷移開始時点で表示係数を 0 にしておく（フェードイン開始で満ち始める）
-  var ending = (typeof endingHint === 'boolean') ? endingHint : (dungeonFloor >= 12);
+  var ending = (typeof endingHint === 'boolean') ? endingHint : (dungeonFloor === 12 && !(typeof FORCE_NEXT_FLOOR !== 'undefined' && FORCE_NEXT_FLOOR)); // エンディングは12階クリア時だけ（13階以降・地下13階へ進む時は通常の階移動演出）
   offerCut = { remote: !!remote, ending: ending, phase: 'glow', t0: performance.now(), phaseT: performance.now(), transitioned: false, rstDone: false, timer: null };
   WORLD_FROZEN = true; // 全員の時間を止める（メインループ／ウォッチドッグ／guestUpdate が update を止める）
   if (typeof closePanel === 'function') closePanel();
@@ -12310,6 +12370,7 @@ function startOfferCutscene(remote, endingHint) {
     NET.roomRef.child('meta').update({ offer: Date.now(), offerEnd: ending ? 1 : 0 }); // ゲストにも演出開始を伝える
   }
   offerCut.timer = setInterval(offerCutTick, 50);
+  return true;
 }
 function offerCutFadeIn(oc) {
   oc.phase = 'fadein'; oc.phaseT = performance.now();
@@ -12352,8 +12413,8 @@ function offerCutTick() {
     // 暗転のピーク：ここで階遷移を実行する（ゲストは meta.rst 経由で既に遷移済み／遷移待ち）
     if (!oc.remote && !oc.transitioned) {
       // ポーチ所持者がいる階遷移では、切り替わる前に持ち越し選択を挟む（世界は演出で止まったまま待つ。
-      // 12階エンディングでは階が進まないのでポーチは使わない。神モードの階ジャンプはこの演出を通らないので対象外）
-      if (!oc.ending && dungeonFloor < 12) {
+      // 12階エンディングでは階が進まないのでポーチは使わない。地下13階へ・13階以降は通常どおり使う。神モードの階ジャンプはこの演出を通らないので対象外）
+      if (!oc.ending) {
         if (!oc.pouchStarted) { oc.pouchStarted = true; startPouchPhase(); }
         if (pouchPhase && !pouchPhase.finished) { tickPouchPhase(); if (!pouchPhase.finished) return; } // 全員の確定（または30秒の上限）待ち
         if (pouchPhase && pouchPhase.finished) finishPouchPhase(); // ポーチ全消費＋持ち越し確定（advanceFloorNow より前に呼ぶ）
@@ -13332,6 +13393,7 @@ function netStartOnlineNow() { // 開始時広告をゲーム開始（phase='pla
   adStartCheck(NET.restoredRoom ? 'continue' : 'start', netStartOnlineExec);
 }
 function netStartOnlineExec() {
+  if (!NET.restoredRoom) NET.rankKey = null; // 新しいランはランキング記録も新規（続きからはセーブのランキーを引き継ぐ）
   NET.roomRef.child('tiles').remove();
   NET.roomRef.child('world').remove();
   NET.roomRef.child('req').remove();
@@ -13394,6 +13456,178 @@ buildSpectateUI();
 buildAllDownModal();
 buildGiveUpModal();
 buildGameOverOverlay();
+
+/* ---------------- 到達階ランキング（2027-01-01） ----------------
+   保存先は rooms/gankutsuRanking/<ランキー>（RTDBルールが rooms/<コード> 配下のみ許可のため。
+   4桁ルームコードと衝突しない名前）。ホストが新しい階に到達した時（2階から）と
+   12階クリア時に、同じランキーへ上書き登録する。ランキーはセーブにも入れて
+   続きから再開しても同じ記録を更新する。通信失敗は握りつぶしてゲームを止めない。
+   神モード（チート）ルームは登録しない。表示はタイトルの「🏆 ランキング」から上位20件。 */
+var RANK_PATH = 'rooms/gankutsuRanking';
+function rankClampInt(v, lo, hi, def) {
+  v = Math.floor(Number(v));
+  if (!isFinite(v)) return def;
+  return Math.max(lo, Math.min(hi, v));
+}
+function rankCleanName(s) {
+  s = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 10);
+  return s || 'あなた';
+}
+function rankCleanKey(k) {
+  k = String(k == null ? '' : k).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  return k.length >= 8 ? k : null;
+}
+function rankRunKey() {
+  if (!NET.rankKey) {
+    NET.rankKey = (NET.code || 'solo') + '_' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+  }
+  return NET.rankKey;
+}
+function registerRanking() {
+  try {
+    if (NET.mode !== 'host') return; // 登録はホストだけ（ゲストはしない）
+    if (NET.cheatRoom || (NET.meta && NET.meta.cheat) || (typeof CHEAT !== 'undefined' && CHEAT)) return; // 神モードは対象外
+    var floor = rankClampInt(typeof dungeonFloor !== 'undefined' ? dungeonFloor : 1, 1, 9999, 1);
+    if (floor < 2) return; // 1階到達だけでは登録しない
+    if (!fbInit() || !netDb) return;
+    var names = [];
+    var uids = Object.keys(NET.players || {});
+    uids.sort(function (a, b) { return (a === NET.uid ? -1 : 0) - (b === NET.uid ? -1 : 0); }); // ホストを先頭に
+    uids.forEach(function (u) {
+      var p = NET.players[u];
+      if (p && typeof p.name === 'string') names.push(rankCleanName(p.name));
+    });
+    if (!names.length) names.push(rankCleanName(myName));
+    names = names.slice(0, 4);
+    var data = {
+      floor: floor,
+      day: rankClampInt(Math.floor((gameTime || 0) / dayLen) + 1, 1, 99999, 1),
+      time: rankClampInt(gameTime || 0, 0, 9999999, 0),
+      names: names,
+      name: names.join('・').slice(0, 60),
+      kills: rankClampInt(killCount || 0, 0, 9999999, 0),
+      mined: rankClampInt(minedCount || 0, 0, 9999999, 0),
+      at: Date.now()
+    };
+    var p = netDb.ref(RANK_PATH + '/' + rankRunKey()).set(data);
+    if (p && p.catch) p.catch(function () {});
+  } catch (e) {}
+}
+function rankFmtTime(sec) {
+  sec = rankClampInt(sec, 0, 9999999, 0);
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return h + '時間' + m + '分';
+  if (m > 0) return m + '分' + s + '秒';
+  return s + '秒';
+}
+function rankRender(rows) {
+  var list = document.getElementById('rankList');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!rows.length) {
+    var msg = document.createElement('div');
+    msg.className = 'rankMsg';
+    msg.textContent = 'まだ記録がないよ。地下2階まで行くと載るよ。';
+    list.appendChild(msg);
+    return;
+  }
+  rows.forEach(function (r, i) {
+    var row = document.createElement('div');
+    row.className = 'rankRow';
+    var pos = document.createElement('div');
+    pos.className = 'rkPos';
+    pos.textContent = (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '位');
+    var main = document.createElement('div');
+    main.className = 'rkMain';
+    var head = document.createElement('div');
+    var fl = document.createElement('span');
+    fl.className = 'rkFloor';
+    fl.textContent = '地下' + r.floor + '階';
+    var nm = document.createElement('span');
+    nm.className = 'rkNames';
+    nm.textContent = '　' + r.name;
+    head.appendChild(fl);
+    head.appendChild(nm);
+    var sub = document.createElement('div');
+    sub.className = 'rkSub';
+    var d = r.at ? new Date(r.at) : null;
+    var dateStr = d && isFinite(d.getTime()) ? '　' + (d.getMonth() + 1) + '/' + d.getDate() : '';
+    sub.textContent = r.day + '日　プレイ' + rankFmtTime(r.time) + '　倒した' + r.kills + '匹　掘った' + r.mined + 'マス' + dateStr;
+    main.appendChild(head);
+    main.appendChild(sub);
+    row.appendChild(pos);
+    row.appendChild(main);
+    list.appendChild(row);
+  });
+}
+function rankShowMsg(text) {
+  var list = document.getElementById('rankList');
+  if (!list) return;
+  list.innerHTML = '';
+  var msg = document.createElement('div');
+  msg.className = 'rankMsg';
+  msg.textContent = text;
+  list.appendChild(msg);
+}
+function openRanking() {
+  var scr = document.getElementById('rankScr');
+  if (!scr) return;
+  scr.classList.add('open');
+  rankShowMsg('読み込み中…');
+  if (!fbInit() || !netDb) { rankShowMsg('ランキングを読み込めなかったよ。通信を確認してね。'); return; }
+  var done = false;
+  var timer = setTimeout(function () {
+    if (!done) { done = true; rankShowMsg('ランキングを読み込めなかったよ。通信を確認してね。'); }
+  }, 8000);
+  try {
+    netDb.ref(RANK_PATH).once('value').then(function (snap) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      var v = snap.val() || {};
+      var rows = [];
+      Object.keys(v).forEach(function (k) {
+        var r = v[k];
+        if (!r || typeof r !== 'object') return;
+        var floor = rankClampInt(r.floor, 0, 9999, 0);
+        if (floor < 2) return;
+        var names = [];
+        if (Array.isArray(r.names)) r.names.slice(0, 4).forEach(function (n) { names.push(rankCleanName(n)); });
+        var name = names.length ? names.join('・') : String(r.name == null ? 'あなた' : r.name).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
+        rows.push({
+          floor: floor,
+          day: rankClampInt(r.day, 1, 99999, 1),
+          time: rankClampInt(r.time, 0, 9999999, 0),
+          name: name || 'あなた',
+          kills: rankClampInt(r.kills, 0, 9999999, 0),
+          mined: rankClampInt(r.mined, 0, 9999999, 0),
+          at: rankClampInt(r.at, 0, 9999999999999, 0)
+        });
+      });
+      rows.sort(function (a, b) { return b.floor - a.floor || a.time - b.time || a.at - b.at; }); // 深い順、同階は速い順
+      rankRender(rows.slice(0, 20));
+    }).catch(function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      rankShowMsg('ランキングを読み込めなかったよ。通信を確認してね。');
+    });
+  } catch (e) {
+    if (!done) { done = true; clearTimeout(timer); rankShowMsg('ランキングを読み込めなかったよ。通信を確認してね。'); }
+  }
+}
+function closeRanking() {
+  var scr = document.getElementById('rankScr');
+  if (scr) scr.classList.remove('open');
+}
+(function () {
+  var b = document.getElementById('btnRanking');
+  if (b) b.addEventListener('click', function () { initAudio(); openRanking(); });
+  var c1 = document.getElementById('btnRankClose');
+  if (c1) c1.addEventListener('click', closeRanking);
+  var c2 = document.getElementById('btnRankClose2');
+  if (c2) c2.addEventListener('click', closeRanking);
+})();
 
 /* ---------------- スプライト版：プレイヤー全身イラスト描画 ----------------
    プレイヤー（スキン8種）と仲間3人（spriteKind: gado/ran/kuku）を全身イラストのスプライトで描く。
