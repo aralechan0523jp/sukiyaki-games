@@ -9154,7 +9154,8 @@ var NET_GAME_ID = 'gankutsu';
    （1人+CPU3／2人+CPU2／3人+CPU1／4人+CPU0）。選択・初期選択・開始・続き・セーブ・途中変動の全経路で上限を守る。 */
 var NET_MAX_PLAYERS = 4, NET_MAX_PARTY = 4;
 function netMaxCpu(humans) { return Math.max(0, Math.min(3, NET_MAX_PARTY - (humans || 1))); }
-function netLivePlayerIds() { return Object.keys(NET.players).filter(function (id) { var r = NET.players[id] || {}; return id === NET.uid || !r.lastSeen || Date.now() - r.lastSeen <= 50000; }); } // 残留記録を人数に入れない
+function netIsLivePlayer(id, r, now) { r = r || {}; return id === NET.uid || !r.lastSeen || (now || Date.now()) - r.lastSeen <= 50000; } // 残留記録（50秒以上更新なし）は人数に入れない
+function netLivePlayerIds() { var now = Date.now(); return Object.keys(NET.players).filter(function (id) { return netIsLivePlayer(id, NET.players[id], now); }); }
 function netCapMatesSel(sel, humans) { // 選択を上限まで切り詰める（ガド→ラン→ククの順に残す）
   if (!sel || sel.length !== 3) return null;
   var cap = netMaxCpu(humans), out = [0, 0, 0], kept = 0;
@@ -9250,7 +9251,9 @@ function netEnterGuestChecked(code, meta, createCollision) {
   if (meta.phase !== 'lobby') { netCancelEntering(code, createCollision ? 'コードが重なった！もう一度「ゲームを始める」を押してね' : netJoinRejectMsg(meta)); return; }
   NET.restoreSave = null; NET.restoredRoom = false; NET.cheatRoom = false; NET.matesSel = null; NET.seed = meta.seed || NET.seed;
   netDb.ref('rooms/' + code + '/players').once('value').then(function (ps) {
-    var pv = ps.val() || {}, n = Object.keys(pv).length;
+    var pvAll = ps.val() || {}, pv = {}, nowMs = Date.now();
+    Object.keys(pvAll).forEach(function (id) { if (netIsLivePlayer(id, pvAll[id], nowMs)) pv[id] = pvAll[id]; }); // 待合に残った古い記録で満員にしない
+    var n = Object.keys(pv).length;
     if (meta.host && !pv[meta.host]) n++; // claim直後でホストのplayer記録がまだ無い分も数える
     if (n > NET_MAX_PLAYERS) {
       // 同時参加の競合対策（2026-12-30）：3人待合に2人が同時に入ると、両方とも人数5を見て「満員」で弾かれてしまう。
@@ -9325,7 +9328,7 @@ function showRestoreLoading() {
 function hideRestoreLoading() { if (restoreLoadEls) { restoreLoadEls.wrap.remove(); restoreLoadEls = null; } }
 function renderLobbyList() {
   var list = document.getElementById('lobbyList'); if (!list || NET.started) return;
-  var ids = Object.keys(NET.players).filter(function (id) { var r = NET.players[id] || {}; return id === NET.uid || !r.lastSeen || Date.now() - r.lastSeen <= 50000; }); // 残留プレイヤーは待合に出さない
+  var ids = netLivePlayerIds(); // 残留プレイヤーは待合に出さない
   list.innerHTML = '';
   ids.forEach(function (id) {
     var r = NET.players[id] || {};
@@ -11188,7 +11191,15 @@ function netCleanStalePlayers() {
 }
 /* ホストの生存ビート（ゲストが切断検知に使う） */
 setInterval(function () {
-  if (NET.mode === 'host' && NET.roomRef) NET.roomRef.child('meta/hostBeat').set(Date.now());
+  if (NET.mode !== 'host' || !NET.roomRef) return;
+  NET.roomRef.child('meta/hostBeat').set(Date.now());
+  if (!NET.started) { // 待合中も古い残留記録を掃除する（プレイ中の掃除は netCleanStalePlayers）
+    var now = Date.now();
+    Object.keys(NET.players || {}).forEach(function (id) {
+      var r = NET.players[id] || {};
+      if (id !== NET.uid && r.lastSeen && now - r.lastSeen > 50000) NET.roomRef.child('players/' + id).remove();
+    });
+  }
 }, 3000);
 
 /* ---------------- ホスト切断の再接続待ち（2026-12-30。1・2共通） ----------------
@@ -13593,8 +13604,7 @@ buildGameOverOverlay();
 
 /* ---------------- 到達階ランキング（2027-01-01） ----------------
    保存先は rooms/gankutsuRanking/<ランキー>（RTDBルールが rooms/<コード> 配下のみ許可のため。
-   4桁ルームコードと衝突しない名前）。ホストが新しい階に到達した時（2階から）と
-   12階クリア時、さらにラン終了時（ゲームオーバー／タイトルに戻る）に、
+   4桁ルームコードと衝突しない名前）。ラン終了時（ゲームオーバー／タイトルに戻る）にだけ、
    同じランキーへ上書き登録する（日数・プレイ時間は最後の登録時点＝終わった時点の値。
    セーブして中断する時は登録しない）。ランキーはセーブにも入れて
    続きから再開しても同じ記録を更新する。通信失敗は握りつぶしてゲームを止めない。
@@ -13683,7 +13693,7 @@ function rankRender(rows) {
   if (!rows.length) {
     var msg = document.createElement('div');
     msg.className = 'rankMsg';
-    msg.textContent = 'まだ記録がないよ。地下2階まで行くと載るよ。';
+    msg.textContent = 'まだ記録がないよ。地下2階まで行って、ゲームオーバーかタイトルに戻ると載るよ。';
     list.appendChild(msg);
     return;
   }
