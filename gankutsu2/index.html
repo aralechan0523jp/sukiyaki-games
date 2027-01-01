@@ -1542,9 +1542,9 @@ var ITEMS = {
   water:        { name: '水',           icon: '💧' },
   artifact:     { name: 'アーティファクト', icon: '🏺' },
   meat:         { name: '肉',           icon: '🍗' },
-  grilledMush:  { name: '焼ききのこ',   icon: '🍢', food: { hu: 40, hp: 15, mateHp: 40 } },
-  stew:         { name: 'シチュー',     icon: '🍲', food: { hu: 70, hp: 25, mateHp: 70 } },
-  grilledMeat:  { name: '焼いた肉',     icon: '🍖', food: { hu: 100, hp: 50, mateHp: 100 } },
+  grilledMush:  { name: '焼ききのこ',   icon: '🍢', food: { hu: 30, hp: 5, mateHp: 40 } },
+  stew:         { name: 'シチュー',     icon: '🍲', food: { hu: 70, hp: 24, mateHp: 70 } },
+  grilledMeat:  { name: '焼いた肉',     icon: '🍖', food: { hu: 120, hp: 48, mateHp: 100 } },
   htorch:       { name: 'たいまつ',     icon: '🔥' },
   torch:        { name: '篝火',         icon: '🪔' },
   bomb:         { name: '樽爆弾',       icon: '💣' },
@@ -1810,9 +1810,9 @@ function humanNearPos(x, y, maxD) {
 }
 /* 焚き火の料理メニュー（料理には別途 💧水 が1品につき1個必要。2026-12-05：焼いた肉にも水1が必要になった） */
 var DISHES = [
-  { icon: '🍢', name: '焼ききのこ', desc: '空腹+40／体力+15', cost: { mushroom: 1 }, give: 'grilledMush' },
-  { icon: '🍲', name: 'きのこシチュー', desc: '空腹+70／体力+25（回復ごはん）', cost: { mushroom: 2, jelly: 1 }, give: 'stew' },
-  { icon: '🍖', name: '焼いた肉', desc: '空腹+100／体力+50', cost: { meat: 1 }, give: 'grilledMeat' }
+  { icon: '🍢', name: '焼ききのこ', desc: '空腹+30／体力+5', cost: { mushroom: 1 }, give: 'grilledMush' },
+  { icon: '🍲', name: 'きのこシチュー', desc: '空腹+70／体力+24（回復ごはん）', cost: { mushroom: 2, jelly: 1 }, give: 'stew' },
+  { icon: '🍖', name: '焼いた肉', desc: '空腹+120／体力+48', cost: { meat: 1 }, give: 'grilledMeat' }
 ];
 /* 料理の注文：材料＋水1個を注文時に消費してキューに積む（焼いた肉も水1が必要。2026-12-05変更）。注文できたら true */
 function orderDish(d) {
@@ -4407,7 +4407,7 @@ var SWING_HUNGER_COST = 0.3;
 /* 項目21：設定トグル「満腹でピッケル」（既定オン、localStorage 'gk_autoPick' に保持。トグルUIは netchunk の⚙️設定メニュー）。
    食べた直後に空腹・HPがどちらも最大値の80%以上になったら、選択を自動でピッケルに戻す（2026-12-06：絶対値90→80%に変更） */
 function autoPickEnabled() { try { return localStorage.getItem('gk_autoPick') !== '0'; } catch (e) { return true; } }
-function maybeAutoPick() { if (autoPickEnabled() && player.hu >= pMaxHu() * 0.8 && player.hp >= pMaxHp() * 0.8) { var bp = inv.pick4 > 0 ? 'pick4' : inv.pick3 > 0 ? 'pick3' : inv.pick2 > 0 ? 'pick2' : inv.pick1 > 0 ? 'pick1' : null; if (bp) selKey = bp; } }
+function maybeAutoPick() { if (autoPickEnabled() && player.hu >= pMaxHu() * 0.7 && player.hp >= pMaxHp() * 0.7) { var bp = inv.pick4 > 0 ? 'pick4' : inv.pick3 > 0 ? 'pick3' : inv.pick2 > 0 ? 'pick2' : inv.pick1 > 0 ? 'pick1' : null; if (bp) selKey = bp; } }
 function useSelectedItem() {
   // 弓を撃つ（巌窟2）：タップ・キーボード・スロット再タップは自動照準（スワイプ狙いは👊ボタン側）
   if (selKey === 'bow' && (inv.bow || 0) > 0) return g2FirePlayerBow();
@@ -7950,12 +7950,15 @@ function updateCompanions(dt) {
             if ((box.meat || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMeat || 0) < KUKU_COOK_CAP) {
               addBox('meat', -1); addBox('water', -1); // 焼いた肉も水1が必要（2026-12-05）
               c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMeat'; SE.sizzle(0.5); // 焚き火の料理は1品3秒（プレイヤーと同じ）。調理開始でシュー（ククは音量50%）
-            } else if ((box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) {
+            } else if (!c.cookAlt && (box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) {
               addBox('mushroom', -2); addBox('jelly', -1); addBox('water', -1);
-              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'stew'; SE.sizzle(0.5);
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'stew'; c.cookAlt = true; SE.sizzle(0.5);
             } else if ((box.mushroom || 0) >= 1 && (box.water || 0) >= 1 && (box.grilledMush || 0) < KUKU_COOK_CAP) {
               addBox('mushroom', -1); addBox('water', -1);
-              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; SE.sizzle(0.5);
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'grilledMush'; c.cookAlt = false; SE.sizzle(0.5);
+            } else if ((box.mushroom || 0) >= 2 && (box.jelly || 0) >= 1 && (box.water || 0) >= 1 && (box.stew || 0) < KUKU_COOK_CAP) {
+              addBox('mushroom', -2); addBox('jelly', -1); addBox('water', -1);
+              c.cooking = true; c.cookT = COOK_TIME; c.cookGive = 'stew'; c.cookAlt = true; SE.sizzle(0.5);
             } else c.state = 'idle';
           }
           // 料理キューがある間は焚き火のそばで順番待ちする
