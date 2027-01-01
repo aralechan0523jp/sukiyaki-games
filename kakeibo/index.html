@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20270101b">
+<link rel="stylesheet" href="style.css?v=20270102a">
 </head>
 <body>
 <header class="topbar">
@@ -301,14 +301,16 @@
 
 <!-- 使い方ガイド -->
 <div id="guide-screen" class="guide-screen hidden">
-  <div class="guide-page" id="guide-page"></div>
-  <div class="guide-dots" id="guide-dots"></div>
-  <button type="button" id="btn-guide-next" class="primary-btn guide-next">次へ</button>
-  <button type="button" id="btn-guide-skip" class="ghost-btn">スキップ</button>
+  <div class="guide-top"><span class="guide-pagenum" id="guide-pagenum">1 / 3</span><button type="button" id="btn-guide-skip" class="guide-skip">スキップ</button></div>
+  <div class="guide-track" id="guide-track"></div>
+  <div class="guide-bottom">
+    <div class="guide-dots" id="guide-dots"></div>
+    <button type="button" id="btn-guide-next" class="primary-btn guide-next">次へ</button>
+  </div>
 </div>
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20270101b"></script>
+<script src="app.js?v=20270102a"></script>
 </body>
 </html>

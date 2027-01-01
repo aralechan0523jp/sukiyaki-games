@@ -543,3 +543,18 @@ body.dark .drawer{background:rgba(0,0,0,.25)}
 .loading-spinner{width:44px;height:44px;border-radius:50%;border:5px solid rgba(0,0,0,.08);border-top-color:var(--theme,#ec4899);animation:loading-spin .9s linear infinite}
 @keyframes loading-spin{to{transform:rotate(360deg)}}
 .loading-text{color:#666;font-size:15px}
+
+.guide-screen{padding:0;justify-content:flex-start;color:#292524;padding-top:env(safe-area-inset-top)}
+body.dark.guide-screen{background:#fef8ec}
+.guide-top{display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0;max-width:520px;width:100%;margin:0 auto;box-sizing:border-box}
+.guide-pagenum{font-size:13px;font-weight:700;color:#c4b49a;letter-spacing:.08em}
+.guide-skip{width:auto;margin:0;padding:6px 0;background:transparent;color:#a8a29e;border:none;box-shadow:none;font-size:14px}
+.guide-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;min-height:0;width:100%}
+.guide-track::-webkit-scrollbar{display:none}
+.guide-page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:22px 28px 18px;gap:16px;box-sizing:border-box}
+.guide-page>*{width:100%;max-width:400px}
+.guide-title{font-size:27px;font-weight:800;line-height:1.35;margin:6px 0 0;color:#292524}
+.guide-sub{font-size:15px;margin:0;line-height:1.85;color:#78716c}
+.guide-img{width:min(100%,360px);height:auto;border-radius:34px}
+.guide-bottom{display:flex;flex-direction:column;align-items:center;padding:0 28px calc(20px + env(safe-area-inset-bottom));width:100%;box-sizing:border-box}
+.guide-dots{margin:0 0 16px}

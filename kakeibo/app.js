@@ -1757,26 +1757,45 @@ const GUIDE_PAGES = [
 ];
 let guideIndex = 0;
 function renderGuide() {
-  const [icon, title, sub] = GUIDE_PAGES[guideIndex];
-  $('guide-page').innerHTML = '<div class="guide-icon"></div><div class="guide-title"></div><div class="guide-sub"></div>';
-  $('guide-page').children[0].innerHTML = '<img class="guide-img" src="' + icon + '" alt="">';
-  $('guide-page').children[1].textContent = title;
-  $('guide-page').children[2].textContent = sub;
+  const track = $('guide-track');
+  if (!track.children.length) {
+    for (const [icon, title, sub] of GUIDE_PAGES) {
+      const page = document.createElement('div');
+      page.className = 'guide-page';
+      page.innerHTML = '<img class="guide-img" alt=""><div class="guide-title"></div><div class="guide-sub"></div>';
+      page.children[0].src = icon;
+      page.children[1].textContent = title;
+      page.children[2].textContent = sub;
+      track.appendChild(page);
+    }
+    track.addEventListener('scroll', () => {
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i !== guideIndex && i >= 0 && i < GUIDE_PAGES.length) { guideIndex = i; renderGuide(); }
+    }, { passive: true });
+  }
+  $('guide-pagenum').textContent = (guideIndex + 1) + ' / ' + GUIDE_PAGES.length;
   $('guide-dots').innerHTML = GUIDE_PAGES.map((_, i) => '<span class="' + (i === guideIndex ? 'on' : '') + '"></span>').join('');
   $('btn-guide-next').textContent = guideIndex === GUIDE_PAGES.length - 1 ? 'はじめる' : '次へ';
+  $('btn-guide-skip').style.visibility = guideIndex === GUIDE_PAGES.length - 1 ? 'hidden' : '';
+}
+function guideGo(i) {
+  guideIndex = i;
+  $('guide-track').scrollTo({ left: i * $('guide-track').clientWidth, behavior: 'smooth' });
+  renderGuide();
 }
 function closeGuide() {
   $('guide-screen').classList.add('hidden');
   store.set('guide-seen', true);
 }
 $('btn-guide-next').addEventListener('click', () => {
-  if (guideIndex < GUIDE_PAGES.length - 1) { guideIndex++; renderGuide(); }
+  if (guideIndex < GUIDE_PAGES.length - 1) guideGo(guideIndex + 1);
   else closeGuide();
 });
 $('btn-guide-skip').addEventListener('click', closeGuide);
 if (!store.get('guide-seen', false)) {
   guideIndex = 0;
   renderGuide();
+  $('guide-track').scrollLeft = 0;
   $('guide-screen').classList.remove('hidden');
 }
 
@@ -1815,6 +1834,7 @@ $('btn-help-back').addEventListener('click', () => {
 $('btn-help-guide').addEventListener('click', () => {
   guideIndex = 0;
   renderGuide();
+  $('guide-track').scrollLeft = 0;
   $('guide-screen').classList.remove('hidden');
 });
 
@@ -1829,8 +1849,6 @@ $('stats-next').addEventListener('click', () => {
   renderAll();
 });
 
-let guideTouchX = null;
-$('guide-screen').addEventListener('touchstart', (e) => { guideTouchX = e.touches[0].clientX; }, { passive: true });
 $('guide-screen').addEventListener('touchend', (e) => {
   if (guideTouchX === null) return;
   const dx = e.changedTouches[0].clientX - guideTouchX;
