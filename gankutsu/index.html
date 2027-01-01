@@ -2659,12 +2659,13 @@ function makeSlime(x, y, kind) {
   };
   var d = defs[kind] || defs.green;
   var hp = d.fixed ? d.hp1 : Math.round(d.hp1 * baseHp / 6); // HPスケーリング：1日目（基礎HP6）で基準値と完全一致。全種が5日毎に伸びる（2026-12-06：エリートも固定をやめて同ルールに）
+  var atkMul = 1 + Math.max(0, (typeof dungeonFloor !== 'undefined' ? dungeonFloor : 1) - 12) * 0.05; // 13階以降は1階ごとに攻撃力+5%（2027-01-01）
   return {
     sid: ++SLIME_SID,
     x: x, y: y, r: d.r, big: d.big, kind: kind || 'green',
     fly: !!d.fly, elite: !!d.elite,
     hp: hp, maxhp: hp,
-    speed: d.speed, atk: d.atk, aggroT: 0, lockT: null, // lockT：完全執念（青・ミミック・大型）の固定対象。それ以外は未使用
+    speed: d.speed, atk: d.atk * atkMul, aggroT: 0, lockT: null, // lockT：完全執念（青・ミミック・大型）の固定対象。それ以外は未使用
     hopT: rnd(0, 1), vx: 0, vy: 0, hurtT: 0, atkCd: 0, brkCd: 0, dead: false,
     jump: null, jumpH: 0, hopCd: rnd(0, 0.2), squashT: 0, retargetT: rnd(2, 3), onWater: false, waterFrom: null, navPath: null, navCd: 0, stillT: 0, // 経路探索D（2026-12-06）：通常スライムが壁の角に詰まった時だけBFSで回り込む // 青・大型専用：ジャンプ移動と標的切り替え用（onWater=湖渡りで水面に着地中、waterFrom=入ってきた岸）
     whimsyT: rnd(2.5, 5), // 青スライム・ミミック・大型の気まぐれ破壊の次回判定までの秒数（それ以外は未使用）
@@ -4325,7 +4326,8 @@ var GOBLIN_LEASH = 480;      // 番人の位置からこれ以上離れたら帰
 var GOBLIN_RESPAWN_MIN = 60;  // 復活までの秒数（最小。倒すたび60〜120秒でランダム。2026-12-26ユーザー指定）
 var GOBLIN_RESPAWN_MAX = 120; // 復活までの秒数（最大）
 var GOBLIN_SHOOT_CD = 1.6;   // 発射間隔(秒)
-var GOBLIN_ARROW_DMG = 8;   // 矢のダメージ（バランス調整で半分に）
+var GOBLIN_ARROW_DMG = 8;
+function goblinArrowDmg() { return GOBLIN_ARROW_DMG * (1 + Math.max(0, (typeof dungeonFloor !== 'undefined' ? dungeonFloor : 1) - 12) * 0.05); } // 13階以降は矢も+5%/階   // 矢のダメージ（バランス調整で半分に）
 var GOBLIN_ARROW_SPD = 250;  // 矢の速度(px/秒)
 var GOBLIN_ARROW_LIFE = 1.38; // 矢の寿命(秒)。壁は無視して直進する。矢速250化に合わせ、到達距離が従来（≒345px）と同等になるよう 1.15→1.38 に延長
 function goblinTarget(s) {
@@ -4394,16 +4396,16 @@ function arrowHitCheck(a) {
     if (dist2(a.x, a.y, e.x, e.y) < 17 * 17) { apply(); return true; }
     return false;
   }
-  if (tryHit(player, function () { hurtPlayer(GOBLIN_ARROW_DMG); })) return true;
+  if (tryHit(player, function () { hurtPlayer(goblinArrowDmg()); })) return true;
   for (var i = 0; i < companions.length; i++) {
     var c = companions[i];
-    if (tryHit(c, (function (cc) { return function () { hurtCompanion(cc, GOBLIN_ARROW_DMG); }; })(c))) return true;
+    if (tryHit(c, (function (cc) { return function () { hurtCompanion(cc, goblinArrowDmg()); }; })(c))) return true;
   }
   if (typeof NET !== 'undefined' && NET.mode === 'host' && typeof netRemoteEnts === 'function') {
     var es = netRemoteEnts();
     for (var j = 0; j < es.length; j++) {
       var e = es[j];
-      if (tryHit(e, (function (uid) { return function () { netSendEvent(uid, { type: 'hurt', dmg: GOBLIN_ARROW_DMG }); }; })(e.uid))) return true;
+      if (tryHit(e, (function (uid) { return function () { netSendEvent(uid, { type: 'hurt', dmg: goblinArrowDmg() }); }; })(e.uid))) return true;
     }
   }
   return false;
