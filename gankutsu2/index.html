@@ -3791,9 +3791,11 @@ function updateCacti(dt) {
     if (c.atkT > 0) c.atkT -= dt;
     if (c.atkCd > 0) c.atkCd -= dt;
     var def = CACTUS_DEF[c.kind];
+    if (c._scanT > 0) c._scanT -= dt; // 索敵は約0.12秒間隔（毎フレーム全敵走査しない。2027-01-01重さ対策）
     if (c.kind === 'red') {
       /* 赤タレット：火炎放射。一番近い敵へノズルから炎を吹き出し、扇形範囲内の敵に毎秒5ダメージ */
-      var rfoe = nearestSlime(c.x, c.y, def.range);
+      if (!(c._scanT > 0)) { c._scanT = 0.12; c._foe = nearestSlime(c.x, c.y, def.range); }
+      var rfoe = (c._foe && !c._foe.dead && dist2(c.x, c.y, c._foe.x, c._foe.y) <= (def.range + 20) * (def.range + 20)) ? c._foe : null;
       if (!rfoe || losBlocked(c.x, c.y, rfoe.x, rfoe.y)) { c.flameTick = 0; return; }
       c.face = rfoe.x >= c.x ? 1 : -1;
       c.flameAng = Math.atan2(rfoe.y - (c.y - 18), rfoe.x - c.x);
@@ -3828,6 +3830,8 @@ function updateCacti(dt) {
       return;
     }
     if (c.atkCd > 0) return;
+    if (c._scanT > 0) return; // 索敵間隔中は待つ（最大約0.12秒の遅れのみ）
+    c._scanT = 0.12;
     var foe = nearestSlime(c.x, c.y, def.range);
     if (!foe || losBlocked(c.x, c.y, foe.x, foe.y)) return;
     c.face = foe.x >= c.x ? 1 : -1; // 向きは左右のみ
@@ -9159,6 +9163,8 @@ function render() {
   var tx0 = Math.max(0, Math.floor(ox / T)), ty0 = Math.max(0, Math.floor(oy / T));
   var tx1 = Math.min(MW - 1, Math.ceil((ox + W) / T)), ty1 = Math.min(MH - 1, Math.ceil((oy + H) / T));
   var wFrame = Math.floor(gameTime * 7) % 8; // 水キラキラ：8フレーム明滅（約1.14秒周期）
+  // 画面外カリング（2027-01-01 重さ対策・巌窟2）：画面外の設置物・敵・ドロップ等は描かない（見た目不変）
+  function inView(px, py, m) { return px >= -m && py >= -m && px <= W + m && py <= H + m; }
   for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
     var t = grid[tIdx(tx, ty)], px = tx * T - ox, py = ty * T - oy;
     if (t === 6) { ctx.drawImage(tileImgs.water[wFrame], px, py); continue; }
@@ -9180,6 +9186,7 @@ function render() {
   // 菜園・キノコ畑（未植え＝空の土だけ／植えると芽が出る／水をあげると土が黒くなる／収穫可能はキノコ絵。2026-12-22簡素化）
   plots.forEach(function (pl) {
     var px = pl.x - ox, py = pl.y - oy;
+    if (!inView(px, py, 70)) return;
     drawGardenA1(px, py, pl.wet); // A1木枠42×32・土33×23（水やりで黒土。未植えも同じ枠）
     if (!pl.planted) return; // 未植えは空の土だけ（芽もキノコも出ない）
     if (pl.stage >= 3) { var plIm = itemSpriteImg(MUSH_KEYS.indexOf(pl.key) >= 0 ? pl.key : 'mushroom'); if (plIm) ctx.drawImage(plIm, px - 11, py - 11, 22, 22); else { ctx.font = '21px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍄', px, py); } }
@@ -9190,6 +9197,7 @@ function render() {
   // 篝火（設置済み）
   torches.forEach(function (tc) {
     var px = tc.x - ox, py = tc.y - oy;
+    if (!inView(px, py, 60)) return;
     var torchImg = facSpriteImgs.torchBody;
     if (imgReady(torchImg)) {
       // 篝火の絵（三脚の火鉢・炎なし本体）：高さ34px・足元は従来の棒の下端に合わせて py+11
@@ -9213,6 +9221,7 @@ function render() {
   // トラバサミ（地面に平たく。発動中は赤く光ってHPバー表示）
   traps.forEach(function (tr) {
     var px = tr.x - ox, py = tr.y - oy;
+    if (!inView(px, py, 60)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(px, py + 8, 17, 5, 0, 0, 7); ctx.fill();
     var trIm = itemSpriteImg('trap');
@@ -9231,6 +9240,7 @@ function render() {
   // 防護柵（1マス占有。ダメージを受けたらHPバー表示）
   fences.forEach(function (f) {
     var px = f.x - ox, py = f.y - oy;
+    if (!inView(px, py, 70)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(px, py + 14, 19, 5, 0, 0, 7); ctx.fill();
     var fIm = itemSpriteImg(FENCE_KEY[f.kind]);
@@ -9247,6 +9257,7 @@ function render() {
   // 巌窟2: タレット（昼も夜も稼働。高さ約45px＝プレイヤーより一回り小さい（2026-12-18縮小）。向きは左右のみ。赤は揺らめく火炎放射、青はマズルフラッシュ、緑は回転刃の軌跡）
   cacti.forEach(function (c) {
     var px = c.x - ox, py = c.y - oy;
+    if (!inView(px, py, 170)) return; // 赤タレットの炎（半径122）ぶん余白を取る
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(px, py + 16, 16, 5, 0, 0, 7); ctx.fill();
     var cap = c.kind[0].toUpperCase() + c.kind.slice(1);
@@ -9286,10 +9297,13 @@ function render() {
       var nx = px + c.face * chW * 0.44, ny = py + 18 - chH * 0.58, fa = c.flameAng || 0; // ノズル先端から放射
       ctx.save(); ctx.translate(nx, ny); ctx.rotate(fa);
       ctx.globalCompositeOperation = 'lighter'; // 炎らしく発光させる
-      var glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 122); // 根元の熱い光
-      glow.addColorStop(0, 'rgba(255,240,190,0.55)');
-      glow.addColorStop(0.35, 'rgba(255,150,50,0.28)');
-      glow.addColorStop(1, 'rgba(255,70,20,0)');
+      // 根元の熱い光（グラデーションは毎フレーム作らず再利用。2027-01-01重さ対策）
+      var glow = window.__flameGlowGrad;
+      if (!glow) { glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 122);
+        glow.addColorStop(0, 'rgba(255,240,190,0.55)');
+        glow.addColorStop(0.35, 'rgba(255,150,50,0.28)');
+        glow.addColorStop(1, 'rgba(255,70,20,0)');
+        window.__flameGlowGrad = glow; }
       ctx.fillStyle = glow;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 122, -0.52, 0.52); ctx.closePath(); ctx.fill();
       // 外側の赤い炎 → 橙 → 黄 → 白い芯の順に、長さ・向き・先端が揺らめく舌を重ねる
@@ -9309,8 +9323,13 @@ function render() {
           var fwid = lay.wid * (0.85 + 0.25 * Math.sin(ph * 1.6 + 0.8));
           var sway = Math.sin(ph * 1.3) * (3 + li * 1.6); // 先端の揺らめき
           ctx.save(); ctx.rotate(off + Math.sin(ph * 0.9) * 0.045);
-          var fg = ctx.createLinearGradient(0, 0, flen, 0);
-          fg.addColorStop(0, lay.c0); fg.addColorStop(0.65, lay.c0); fg.addColorStop(1, lay.c1);
+          // 炎の舌グラデーションは層×長さ4px刻みで再利用（毎フレーム25個作らない）
+          var fgKey = li + ':' + Math.round(flen / 4);
+          var fgCache = window.__flameGradCache || (window.__flameGradCache = {});
+          var fg = fgCache[fgKey];
+          if (!fg) { fg = ctx.createLinearGradient(0, 0, Math.round(flen / 4) * 4, 0);
+            fg.addColorStop(0, lay.c0); fg.addColorStop(0.65, lay.c0); fg.addColorStop(1, lay.c1);
+            fgCache[fgKey] = fg; }
           ctx.fillStyle = fg;
           ctx.beginPath(); ctx.moveTo(0, 0);
           ctx.bezierCurveTo(flen * 0.25, -fwid, flen * 0.65, -fwid * 0.55 + sway * 0.4, flen, sway);
@@ -9374,6 +9393,7 @@ function render() {
   shrooms.forEach(function (s) {
     if (s.taken) return;
     var smX = s.x - ox, smY = s.y - oy;
+    if (!inView(smX, smY, 40)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(smX, smY + 8, 8, 3, 0, 0, 7); ctx.fill();
     var smIm = itemSpriteImg(s.key || 'mushroom');
@@ -9384,6 +9404,7 @@ function render() {
   woodBlocks.forEach(function (wb) {
     if (wb.taken) return;
     var px = wb.x - ox, py = wb.y - oy;
+    if (!inView(px, py, 60)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(px, py + 10, 19, 5, 0, 0, 7); ctx.fill();
     if (imgReady(woodLogImg)) { // 項目18：丸太の絵（幅38pxで1マスに収まる。当たり判定・占有も1タイル）。項目17：木ブロックに劣化表示はなし
@@ -9410,6 +9431,7 @@ function render() {
   // 施設
   facilities.forEach(function (f) {
     var px = f.x - ox, py = f.y - oy;
+    if (!inView(px, py, 190)) return; // コアの絵（高さ104）ぶん余白を取る
     // 作業演出：トンカチの打撃の瞬間は施設全体が小さく揺れる（shakeT は tickWorkFx が管理）
     if (f.shakeT > 0) px += Math.sin(f.shakeT * 60) * 1.4 * Math.min(1, f.shakeT / 0.12);
     if (f.type !== 'core') { // コアの下には影を描かない（ユーザーの要望）。他の施設の影は従来どおり
@@ -9628,6 +9650,7 @@ function render() {
   // ドロップ
   drops.forEach(function (d) {
     var px = d.x - ox, py = d.y - oy + Math.sin(gameTime * 4 + d.x) * 2;
+    if (!inView(px, py, 40)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(d.x - ox, d.y - oy + 8, 8, 3, 0, 0, 7); ctx.fill();
     var dIm = itemSpriteImg(d.key);
@@ -9640,7 +9663,7 @@ function render() {
   });
   // スライム・仲間・プレイヤー（Y順に描く）
   var drawables = [];
-  slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } netInterpEnt(s, 0.4); } drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); });
+  slimes.forEach(function (s) { if (NET.mode === 'guest') { if (s.tx === undefined) { s.tx = s.x; s.ty = s.y; } netInterpEnt(s, 0.4); } if (inView(s.x - ox, s.y - oy, 120)) drawables.push({ y: s.y, fn: function () { drawSlime(s, ox, oy); } }); }); // 画面外の敵は描かない（2027-01-01重さ対策）
   if (NET.mode === 'guest') companions.forEach(function (c) { if (c.tx !== undefined) netInterpEnt(c, 0.35); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) {
     drawables.push({ y: r.y, fn: function () { drawChar(r.x - ox, r.y - oy, { kind: r.kind, sprite: true, face: r.face, bobT: r.bobT, moving: r.moving, toolKind: r.tool, toolTier: r.tt, swingT: r.swingT, bowT: r.bowT || 0, bowDx: r.bowDx, bowDy: r.bowDy, phase: r.phase, name: r.name, hp: r.hp, maxhp: r.maxhp || 100, down: r.down, downT: r.downT, out: r.out, reviveP: r.reviveP, sleep: r.sleep, wakeP: r.wakeP, promptText: r.promptText }); } });
@@ -9690,6 +9713,7 @@ function render() {
   // 暗闇オーバーレイとの前後関係は従来どおり（この後段で暗闇が上から描かれる）
   facilities.forEach(function (f) {
     var px = f.x - ox, py = f.y - oy;
+    if (!inView(px, py, 190)) return;
     if (f.shakeT > 0) px += Math.sin(f.shakeT * 60) * 1.4 * Math.min(1, f.shakeT / 0.12);
     // 巌窟2: コアHPバー（頭上に常時表示。数字付き）
     if (f.type === 'core' && !f.broken) {
@@ -9786,6 +9810,7 @@ function render() {
   // 飛び道具：味方の矢／ゴブリンのゲロ玉（壁を越えて飛ぶ）
   arrows.forEach(function (a) {
     var ax = a.x - ox, ay = a.y - oy;
+    if (!inView(ax, ay, 60)) return;
     if (a.vomit) { // 緑色のゲロ玉（丸い塊＋後ろのしぶき。ぷるぷる揺れる）
       var vw = 1 + Math.sin(gameTime * 18 + a.x * 0.05) * 0.15;
       var vlen = Math.sqrt(a.vx * a.vx + a.vy * a.vy) || 1, vux = a.vx / vlen, vuy = a.vy / vlen;
@@ -9814,6 +9839,7 @@ function render() {
   // 爆弾（飛行中）：放物線で飛ぶ木樽。影は地面側の位置に落とす
   bombs.forEach(function (b) {
     var bp = bombPos(b), kk = clamp(b.t / b.dur, 0, 1);
+    if (!inView(bp.x - ox, bp.y - oy, 60)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(b.x0 + (b.x1 - b.x0) * kk - ox, b.y0 + (b.y1 - b.y0) * kk - oy, 10, 4, 0, 0, 7); ctx.fill();
     var bim = itemSpriteImg(b.cry ? 'bombCry' : b.big ? 'bombBig' : 'bomb');
@@ -9823,6 +9849,7 @@ function render() {
   // 着弾した爆弾（導火線で待機中）：残り時間のリング付きでその場に置かれる
   fusedBombs.forEach(function (f2) {
     var fx = f2.x - ox, fy = f2.y - oy;
+    if (!inView(fx, fy, 60)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(fx, fy + 9, 9, 3.5, 0, 0, 7); ctx.fill();
     var fim = itemSpriteImg(f2.cry ? 'bombCry' : f2.big ? 'bombBig' : 'bomb');
@@ -9834,6 +9861,7 @@ function render() {
   });
   // 爆発の見た目：広がる炎の輪（フラッシュ光は明かり処理側で出す）
   booms.forEach(function (b) {
+    if (!inView(b.x - ox, b.y - oy, 120)) return;
     var bk = clamp(b.t / BOOM_TIME, 0, 1);
     ctx.globalAlpha = (1 - bk) * 0.85;
     var bsc = 1; // 爆発の輪は半径2マスに合わせた大きさ（大樽も同じ半径）
@@ -9845,6 +9873,7 @@ function render() {
   });
   // パーティクル（キャラより手前に描く。煙は円く大きく、薄れて消える）
   particles.forEach(function (q) {
+    if (!inView(q.x - ox, q.y - oy, 60)) return;
     if (q.mote) {
       // コアの光の粒：ふわっと現れて消える柔らかい円（外側は薄く大きく、中心は少し明るく）
       var ma = Math.sin(Math.PI * clamp(q.t / q.life, 0, 1));
@@ -9873,6 +9902,7 @@ function render() {
   ctx.globalAlpha = 1;
   // フローター
   floaters.forEach(function (fl) {
+    if (!inView(fl.x - ox, fl.y - oy, 80)) return;
     ctx.globalAlpha = clamp(1.3 - fl.t, 0, 1);
     ctx.font = '800 13.5px "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -9946,12 +9976,21 @@ function render() {
     if (f.type !== 'core' && f.type !== 'fire') return;
     if (f.type === 'fire' && fireFuel <= 0) return; // 巌窟2: コアのグローは焚き火が消えていても常時表示
     var r = f.type === 'core' ? 130 * (1 + og * 1.6) : 74;
-    var g2 = ctx.createRadialGradient(f.x - ox, f.y - oy, 4, f.x - ox, f.y - oy, r);
+    if (!inView(f.x - ox, f.y - oy, r + 10)) return; // 画面外のグローは描かない
+    // グロー用グラデーションは種類×半径×濃さ刻みで再利用（毎フレーム作らない。2027-01-01重さ対策）
     var coreRgb = CORE2_RGB; // 巌窟2: 薄ピンク固定
-    g2.addColorStop(0, f.type === 'core' ? 'rgba(' + coreRgb[0] + ',' + coreRgb[1] + ',' + coreRgb[2] + ',' + (0.20 + og * 0.35) + ')' : 'rgba(255,150,50,0.20)');
-    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    var gAlpha = f.type === 'core' ? (0.20 + og * 0.35) : 0.20;
+    var gKey = f.type + ':' + Math.round(r / 4) + ':' + Math.round(gAlpha * 20);
+    var gCache = window.__glowGradCache || (window.__glowGradCache = {});
+    var g2 = gCache[gKey];
+    if (!g2) { g2 = ctx.createRadialGradient(0, 0, 4, 0, 0, Math.round(r / 4) * 4);
+      g2.addColorStop(0, f.type === 'core' ? 'rgba(' + coreRgb[0] + ',' + coreRgb[1] + ',' + coreRgb[2] + ',' + gAlpha + ')' : 'rgba(255,150,50,0.20)');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      gCache[gKey] = g2; }
+    ctx.save(); ctx.translate(f.x - ox, f.y - oy);
     ctx.fillStyle = g2;
-    ctx.beginPath(); ctx.arc(f.x - ox, f.y - oy, r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.restore();
   });
   ctx.globalCompositeOperation = 'source-over';
 
