@@ -185,7 +185,7 @@
       .rankRow { padding: 6px 10px; margin: 5px 0; background: rgba(255,255,255,.06); border-radius: 10px; text-align: left; line-height: 1.45; }
       .rankRow .rkHead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
       .rankRow .rkPosInline { font-weight: 900; color: #c9a8ff; }
-      .rankRow .rkFloor { font-weight: 900; color: #ff6b5e; }
+      .rankRow .rkFloor { font-weight: 900; color: #2878ff; }
       .rankRow .rkDay { color: #bdb2dd; font-weight: 700; }
       .rankRow .rkNameLine { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px 6px; margin-top: 1px; white-space: nowrap; overflow: hidden; }
       .rankRow .rkHost { color: #7fd8ff; font-weight: 800; white-space: nowrap; }
@@ -193,7 +193,7 @@
       .rankRow .rkMeta { color: #a99fd0; font-size: 11px; }
       .rankTop { padding: 10px 12px; margin: 7px 0; background: rgba(255,217,77,.09); border: 1px solid rgba(255,217,77,.25); }
       .rankTop .rkPosInline { font-size: 17px; }
-      .rankTop .rkFloor { font-size: 22px; letter-spacing: .02em; text-shadow: 1px 0 0 #57489a, -1px 0 0 #57489a, 0 1px 0 #57489a, 0 -1px 0 #57489a, 0 0 10px rgba(255,217,77,.55); }
+      .rankTop .rkFloor { font-size: 22px; letter-spacing: .02em; text-shadow: 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff, 0 0 10px rgba(120,220,255,.8); }
       .rankTop .rkDay { font-size: 13px; } .rankTop .rkDayNum { font-size: 17px; font-weight: 900; color: #c9a8ff; } .rankSmall .rkDayNum { font-weight: 900; color: #c9a8ff; } .rankRow .rkPlay { color: #bdb2dd; font-weight: 700; } .rankTop .rkPlay { font-size: 11px; } .rankSmall .rkPlay { font-size: 11px; }
       .rankTop .rkHost { font-size: 15px; }
       .rankTop .rkBadge { font-size: 11px; padding: 0 8px; }
@@ -9639,6 +9639,7 @@ function netApplySaveHost(sv) {
   partyBonus = { hp: (sv.pb || {}).hp || 0, hunger: (sv.pb || {}).hunger || 0, atk: (sv.pb || {}).atk || 0, speed: (sv.pb || {}).speed || 0 };
   if (player) { player.hp = pMaxHp(); player.hunger = pMaxHu(); } // 再開時はHP・空腹マックス（精霊ボーナス込みの最大値まで）
   NET.pouchMap = sv.pouch || {}; myPouches = (NET.pouchMap && NET.pouchMap[NET.uid]) || sv.myPouch || 0;
+  refreshCompanionMaxHp(); // セーブ復元：精霊HPボーナスを仲間の最大HPへ反映してから現在HPを戻す
   companions.forEach(function (c) { // 役割で照合して戻す（編成が前回と違っても、その仲間の状態はその仲間へ）
     var a = null;
     if (sv.mates && !Array.isArray(sv.mates)) a = sv.mates[c.role];
