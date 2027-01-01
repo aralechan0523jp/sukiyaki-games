@@ -182,12 +182,31 @@
       #helpScr, #clearScr, #rankScr { background: #05030dd8; display: none; z-index: 21; }
       #helpScr.open, #clearScr.open, #rankScr.open { display: flex; }
       #rankScr .helpCard { max-width: 520px; }
-      .rankRow { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; margin: 5px 0; background: rgba(255,255,255,.06); border-radius: 10px; text-align: left; }
-      .rankRow .rkPos { flex: 0 0 34px; font-weight: 900; color: #ffd94d; font-size: 15px; }
-      .rankRow .rkMain { flex: 1; min-width: 0; }
-      .rankRow .rkFloor { font-weight: 900; color: #fff; font-size: 15px; }
-      .rankRow .rkNames { color: #ffe9c9; font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
-      .rankRow .rkSub { color: #a99fd0; font-size: 11.5px; line-height: 1.5; }
+      .rankRow { padding: 6px 10px; margin: 5px 0; background: rgba(255,255,255,.06); border-radius: 10px; text-align: left; line-height: 1.45; }
+      .rankRow .rkHead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+      .rankRow .rkPosInline { font-weight: 900; color: #ffd94d; }
+      .rankRow .rkFloor { font-weight: 900; color: #fff; }
+      .rankRow .rkDay { color: #bdb2dd; font-weight: 700; }
+      .rankRow .rkNameLine { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px 6px; margin-top: 1px; white-space: nowrap; overflow: hidden; }
+      .rankRow .rkHost { color: #ffe9c9; font-weight: 800; white-space: nowrap; }
+      .rankRow .rkBadge { display: inline-block; white-space: nowrap; flex: none; border-radius: 999px; font-weight: 800; line-height: 1.5; border: 1px solid rgba(255,255,255,.35); }
+      .rankRow .rkMeta { color: #a99fd0; font-size: 11px; }
+      .rankTop { padding: 10px 12px; margin: 7px 0; background: rgba(255,217,77,.09); border: 1px solid rgba(255,217,77,.25); }
+      .rankTop .rkPosInline { font-size: 17px; }
+      .rankTop .rkFloor { font-size: 22px; letter-spacing: .02em; text-shadow: 1px 0 0 #57489a, -1px 0 0 #57489a, 0 1px 0 #57489a, 0 -1px 0 #57489a, 0 0 10px rgba(255,217,77,.55); }
+      .rankTop .rkDay { font-size: 13px; }
+      .rankTop .rkHost { font-size: 15px; }
+      .rankTop .rkBadge { font-size: 11px; padding: 0 8px; }
+      .rankTop .rkStats { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px; }
+      .rankTop .rkStatLabel { color: #bdb2dd; font-size: 11.5px; font-weight: 700; }
+      .rankTop .rkStatNum { color: #ffd94d; font-size: 20px; font-weight: 900; margin-right: 8px; }
+      .rankSmall { padding: 5px 10px; margin: 4px 0; }
+      .rankSmall .rkPosInline { font-size: 11.5px; }
+      .rankSmall .rkFloor { font-size: 13.5px; }
+      .rankSmall .rkDay { font-size: 11px; }
+      .rankSmall .rkHost { font-size: 12px; }
+      .rankSmall .rkBadge { font-size: 10px; padding: 0 6px; }
+      .rankSmall .rkMeta { font-size: 10px; }
       .rankMsg { color: #bdb2dd; text-align: center; padding: 18px 0; font-weight: 700; }
       .helpCard { background: #1d1833; border: 2px solid #57489a; border-radius: 18px; padding: 20px 22px; max-width: 480px; width: 100%; max-height: 84vh; overflow-y: auto; font-size: 14px; line-height: 1.8; }
       .helpCard h2 { margin: 0 0 8px; font-size: 20px; }
@@ -368,7 +387,7 @@
       <div id="charGrid"></div>
       <div class="startRow"><button class="bigBtn goldBtn" id="btnCreate">ゲームを始める</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
       <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
-      <button class="bigBtn sub2" id="btnRanking" style="margin-top:8px;min-height:44px;font-size:16px;padding:8px 10px;background:linear-gradient(#7a5fd0,#54389e);color:#fff;box-shadow:0 3px 0 #3a2670;">🏆 ランキング</button>
+      <button class="bigBtn sub2" id="btnRanking" style="margin-top:8px;min-height:44px;font-size:16px;padding:8px 10px;background:linear-gradient(#7a5fd0,#54389e);color:#fff;box-shadow:0 3px 0 #3a2670;">ランキング</button>
       <div id="titleErr"></div>
     </div>
     <div class="titleLinks"><a href="https://odimai.github.io/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://odimai.github.io/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
@@ -424,7 +443,7 @@
     <div class="overlay" id="rankScr">
       <div class="helpCard">
         <button class="helpCloseTop" id="btnRankClose" aria-label="閉じる">✕</button>
-        <h2>🏆 到達階ランキング</h2>
+        <h2>ランキング</h2>
         <p style="color:#bdb2dd;font-size:12.5px;margin:0 0 8px;">一番深く行った記録だよ。地下2階に着いたら登録されるよ。</p>
         <div id="rankList"><div class="rankMsg">読み込み中…</div></div>
         <div style="text-align:center;margin-top:12px;">
@@ -11763,6 +11782,7 @@ function settingsAskTitle() {
 function hideSettingsTitle() { if (settingsTitleEls) settingsTitleEls.wrap.style.display = 'none'; }
 function settingsTitleYes() {
   hideSettingsTitle(); hideSettingsMenu();
+  registerRanking(); // タイトルに戻る＝ラン終了：終わった時点の階・日数・プレイ時間でランキング記録を更新（ホストだけ・セーブ中断は別経路なのでここには来ない）
   if (NET.mode === 'host' && NET.roomRef) {
     NET.roomRef.child('meta').update({ quit: Date.now() }); // ゲストにもタイトルへ戻らせる
     setTimeout(function () { location.reload(); }, 700); // ゲストが通知を受け取るのを少し待つ
@@ -11866,6 +11886,8 @@ function hideGameOver() {
 function startGameOverRestart() {
   if (gameOverActive) return;
   gameOverActive = true;
+  registerRanking(); // ゲームオーバー＝ラン終了：終わった時点の階・日数・プレイ時間でランキング記録を更新（ホストだけ・統計リセット前に呼ぶ）
+  NET.rankKey = null; // 次のラン（地下1階から）はランキング記録も新規にする（同じ部屋で続けて遊んでも前の記録を上書きしない）
   netDeleteSave(); // ゲームオーバー：セーブは消す
   hideGiveUpDialog();
   showGameOver();
@@ -13460,9 +13482,11 @@ buildGameOverOverlay();
 /* ---------------- 到達階ランキング（2027-01-01） ----------------
    保存先は rooms/gankutsuRanking/<ランキー>（RTDBルールが rooms/<コード> 配下のみ許可のため。
    4桁ルームコードと衝突しない名前）。ホストが新しい階に到達した時（2階から）と
-   12階クリア時に、同じランキーへ上書き登録する。ランキーはセーブにも入れて
+   12階クリア時、さらにラン終了時（ゲームオーバー／タイトルに戻る）に、
+   同じランキーへ上書き登録する（日数・プレイ時間は最後の登録時点＝終わった時点の値。
+   セーブして中断する時は登録しない）。ランキーはセーブにも入れて
    続きから再開しても同じ記録を更新する。通信失敗は握りつぶしてゲームを止めない。
-   神モード（チート）ルームは登録しない。表示はタイトルの「🏆 ランキング」から上位20件。 */
+   神モード（チート）ルームは登録しない。表示はタイトルの「ランキング」から上位100件。 */
 var RANK_PATH = 'rooms/gankutsuRanking';
 function rankClampInt(v, lo, hi, def) {
   v = Math.floor(Number(v));
@@ -13477,6 +13501,25 @@ function rankCleanKey(k) {
   k = String(k == null ? '' : k).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
   return k.length >= 8 ? k : null;
 }
+function rankCleanChar(v) {
+  v = Math.floor(Number(v));
+  if (!isFinite(v) || v < 0 || v >= CHAR_VARIANTS.length) return -1;
+  return v;
+}
+var RANK_CHAR_COLORS = { ichigo: '#e2483d', usagi: '#f2a7c3', oji: '#9aa3ad', mogura: '#8a5a33' };
+function rankCharColor(charIdx) {
+  var v = CHAR_VARIANTS[charIdx];
+  if (!v) return '#57489a';
+  var d = CHAR_DESIGNS[v.kind];
+  return (d && d.body) || RANK_CHAR_COLORS[v.kind] || '#57489a';
+}
+function rankBadgeTextColor(hex) {
+  var m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  var n = parseInt(m[1], 16);
+  var lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.62 ? '#241a38' : '#fff';
+}
 function rankRunKey() {
   if (!NET.rankKey) {
     NET.rankKey = (NET.code || 'solo') + '_' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
@@ -13490,20 +13533,21 @@ function registerRanking() {
     var floor = rankClampInt(typeof dungeonFloor !== 'undefined' ? dungeonFloor : 1, 1, 9999, 1);
     if (floor < 2) return; // 1階到達だけでは登録しない
     if (!fbInit() || !netDb) return;
-    var names = [];
+    var names = [], chars = [];
     var uids = Object.keys(NET.players || {});
     uids.sort(function (a, b) { return (a === NET.uid ? -1 : 0) - (b === NET.uid ? -1 : 0); }); // ホストを先頭に
     uids.forEach(function (u) {
       var p = NET.players[u];
-      if (p && typeof p.name === 'string') names.push(rankCleanName(p.name));
+      if (p && typeof p.name === 'string') { names.push(rankCleanName(p.name)); chars.push(rankCleanChar(p.char)); }
     });
-    if (!names.length) names.push(rankCleanName(myName));
-    names = names.slice(0, 4);
+    if (!names.length) { names.push(rankCleanName(myName)); chars.push(rankCleanChar(myCharIdx)); }
+    names = names.slice(0, 4); chars = chars.slice(0, 4);
     var data = {
       floor: floor,
       day: rankClampInt(Math.floor((gameTime || 0) / dayLen) + 1, 1, 99999, 1),
       time: rankClampInt(gameTime || 0, 0, 9999999, 0),
       names: names,
+      chars: chars,
       name: names.join('・').slice(0, 60),
       kills: rankClampInt(killCount || 0, 0, 9999999, 0),
       mined: rankClampInt(minedCount || 0, 0, 9999999, 0),
@@ -13532,33 +13576,101 @@ function rankRender(rows) {
     return;
   }
   rows.forEach(function (r, i) {
+    var top = i < 10;
     var row = document.createElement('div');
-    row.className = 'rankRow';
-    var pos = document.createElement('div');
-    pos.className = 'rkPos';
-    pos.textContent = (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '位');
-    var main = document.createElement('div');
-    main.className = 'rkMain';
+    row.className = 'rankRow' + (top ? ' rankTop' : ' rankSmall');
     var head = document.createElement('div');
+    head.className = 'rkHead';
+    var pos = document.createElement('span');
+    pos.className = 'rkPosInline';
+    pos.textContent = (i + 1) + '位';
     var fl = document.createElement('span');
     fl.className = 'rkFloor';
     fl.textContent = '地下' + r.floor + '階';
-    var nm = document.createElement('span');
-    nm.className = 'rkNames';
-    nm.textContent = '　' + r.name;
+    var dy = document.createElement('span');
+    dy.className = 'rkDay';
+    dy.textContent = r.day + '日';
+    head.appendChild(pos);
     head.appendChild(fl);
-    head.appendChild(nm);
-    var sub = document.createElement('div');
-    sub.className = 'rkSub';
+    head.appendChild(dy);
+    row.appendChild(head);
+    var names = (r.names && r.names.length) ? r.names : [r.name || 'あなた'];
+    var nameLine = document.createElement('div');
+    nameLine.className = 'rkNameLine';
+    var host = document.createElement('span');
+    host.className = 'rkHost';
+    host.textContent = names[0];
+    nameLine.appendChild(host);
+    if (top) {
+      for (var j = 1; j < names.length; j++) {
+        var badge = document.createElement('span');
+        badge.className = 'rkBadge';
+        var bg = rankCharColor(r.chars ? r.chars[j] : -1);
+        badge.style.background = bg;
+        badge.style.color = rankBadgeTextColor(bg);
+        badge.textContent = (typeof shortName2 === 'function') ? shortName2(names[j]) : String(names[j]).slice(0, 2);
+        nameLine.appendChild(badge);
+      }
+    } else if (names.length > 1) {
+      var badge2 = document.createElement('span');
+      badge2.className = 'rkMeta';
+      badge2.textContent = 'ほか';
+      nameLine.appendChild(badge2);
+    }
+    row.appendChild(nameLine);
     var d = r.at ? new Date(r.at) : null;
-    var dateStr = d && isFinite(d.getTime()) ? '　' + (d.getMonth() + 1) + '/' + d.getDate() : '';
-    sub.textContent = r.day + '日　プレイ' + rankFmtTime(r.time) + '　倒した' + r.kills + '匹　掘った' + r.mined + 'マス' + dateStr;
-    main.appendChild(head);
-    main.appendChild(sub);
-    row.appendChild(pos);
-    row.appendChild(main);
+    var dateStr = d && isFinite(d.getTime()) ? (d.getMonth() + 1) + '/' + d.getDate() : '';
+    if (top) {
+      var stats = document.createElement('div');
+      stats.className = 'rkStats';
+      var lab1 = document.createElement('span');
+      lab1.className = 'rkStatLabel';
+      lab1.textContent = '討伐';
+      var num1 = document.createElement('span');
+      num1.className = 'rkStatNum';
+      num1.textContent = r.kills.toLocaleString();
+      var lab2 = document.createElement('span');
+      lab2.className = 'rkStatLabel';
+      lab2.textContent = '採掘';
+      var num2 = document.createElement('span');
+      num2.className = 'rkStatNum';
+      num2.textContent = r.mined.toLocaleString();
+      var meta = document.createElement('span');
+      meta.className = 'rkMeta';
+      meta.textContent = 'プレイ' + rankFmtTime(r.time) + (dateStr ? '　' + dateStr : '');
+      stats.appendChild(lab1);
+      stats.appendChild(num1);
+      stats.appendChild(lab2);
+      stats.appendChild(num2);
+      stats.appendChild(meta);
+      row.appendChild(stats);
+    } else if (dateStr) {
+      var meta2 = document.createElement('div');
+      meta2.className = 'rkMeta';
+      meta2.textContent = dateStr;
+      row.appendChild(meta2);
+    }
     list.appendChild(row);
   });
+  rankFitNameLines(list);
+}
+function rankFitNameLines(list) {
+  try {
+    var lines = list.querySelectorAll('.rkNameLine');
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var avail = line.clientWidth;
+      if (!avail) continue;
+      var need = line.scrollWidth;
+      if (need <= avail) continue;
+      var ratio = Math.max(0.55, avail / need);
+      var kids = line.children;
+      for (var j = 0; j < kids.length; j++) {
+        var fs = parseFloat(window.getComputedStyle(kids[j]).fontSize) || 12;
+        kids[j].style.fontSize = Math.max(8, fs * ratio) + 'px';
+      }
+    }
+  } catch (e) {}
 }
 function rankShowMsg(text) {
   var list = document.getElementById('rankList');
@@ -13591,21 +13703,26 @@ function openRanking() {
         if (!r || typeof r !== 'object') return;
         var floor = rankClampInt(r.floor, 0, 9999, 0);
         if (floor < 2) return;
-        var names = [];
-        if (Array.isArray(r.names)) r.names.slice(0, 4).forEach(function (n) { names.push(rankCleanName(n)); });
+        var names = [], chars = [];
+        if (Array.isArray(r.names)) r.names.slice(0, 4).forEach(function (n, ni) {
+          names.push(rankCleanName(n));
+          chars.push(rankCleanChar(Array.isArray(r.chars) ? r.chars[ni] : -1));
+        });
         var name = names.length ? names.join('・') : String(r.name == null ? 'あなた' : r.name).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
         rows.push({
           floor: floor,
           day: rankClampInt(r.day, 1, 99999, 1),
           time: rankClampInt(r.time, 0, 9999999, 0),
           name: name || 'あなた',
+          names: names,
+          chars: chars,
           kills: rankClampInt(r.kills, 0, 9999999, 0),
           mined: rankClampInt(r.mined, 0, 9999999, 0),
           at: rankClampInt(r.at, 0, 9999999999999, 0)
         });
       });
       rows.sort(function (a, b) { return b.floor - a.floor || a.time - b.time || a.at - b.at; }); // 深い順、同階は速い順
-      rankRender(rows.slice(0, 20));
+      rankRender(rows.slice(0, 100));
     }).catch(function () {
       if (done) return;
       done = true;
