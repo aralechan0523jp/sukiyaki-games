@@ -226,7 +226,7 @@ function entryRow(e) {
     '<span class="entry-sub"></span></span>' +
     '<span class="entry-amount ' + e.type + '">' +
     (e.amount === 0 ? '' : e.type === 'in' ? '+' : '−') + yen(e.amount) + '</span>';
-  const whoText = e.who + (e.createdBy && e.createdBy !== e.who ? '（入れた人: ' + e.createdBy + '）' : '');
+  const whoText = (e.who || '') + (e.who && e.createdBy && e.createdBy !== e.who ? '（入れた人: ' + e.createdBy + '）' : '');
   if (e.memo) {
     btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + e.memo;
     btn.querySelector('.entry-sub').textContent = ' ' + whoText;
@@ -254,7 +254,8 @@ function renderCalendar() {
   $('sum-in-label').textContent = (viewMonth + 1) + '月 収入';
   $('sum-in').textContent = yen(t.inn);
   $('sum-out').textContent = yen(t.out);
-  $('sum-rest').textContent = (t.rest < 0 ? '−' : '') + yen(t.rest);
+  const allRest = totals(entries).rest;
+  $('sum-rest').textContent = (allRest < 0 ? '−' : '') + yen(allRest);
   $('cal-title').textContent = viewYear + '年' + (viewMonth + 1) + '月';
 
   const byDay = {};
@@ -883,7 +884,7 @@ function renderSheet() {
     chip.type = 'button';
     chip.className = 'chip' + (sheetState.who === name ? ' active' : '');
     chip.textContent = name;
-    chip.addEventListener('click', () => { sheetState.who = name; renderSheet(); });
+    chip.addEventListener('click', () => { sheetState.who = sheetState.who === name ? '' : name; renderSheet(); });
     who.appendChild(chip);
   }
 }
@@ -938,7 +939,7 @@ $('btn-save').addEventListener('click', async () => {
       type: sheetState.type,
       amount,
       category: sheetState.category,
-      payer_id: payer ? payer.userId : myUserId,
+      payer_id: payer ? payer.userId : null,
       payer_name: sheetState.who,
       memo,
       updated_at: new Date().toISOString(),
@@ -1488,7 +1489,12 @@ $('setting-my-name').addEventListener('change', async (ev) => {
   saveSettings();
   if (sb && household) {
     await sb.rpc('rename_me', { p_display_name: name });
+    await sb.from('entries').update({ payer_name: name }).eq('household_id', household.id).eq('payer_id', myUserId);
+    await sb.from('entries').update({ created_by_name: name }).eq('household_id', household.id).eq('created_by', myUserId);
+    await sb.from('plans').update({ created_by_name: name }).eq('household_id', household.id).eq('created_by', myUserId);
     await loadHousehold();
+    await loadEntries();
+    await loadPlans();
   }
   applyTheme(); renderAll();
 });
@@ -1771,3 +1777,25 @@ $('btn-help-guide').addEventListener('click', () => {
   renderGuide();
   $('guide-screen').classList.remove('hidden');
 });
+
+$('stats-prev').addEventListener('click', () => {
+  const d = new Date(viewYear, viewMonth - 1, 1);
+  viewYear = d.getFullYear(); viewMonth = d.getMonth();
+  renderAll();
+});
+$('stats-next').addEventListener('click', () => {
+  const d = new Date(viewYear, viewMonth + 1, 1);
+  viewYear = d.getFullYear(); viewMonth = d.getMonth();
+  renderAll();
+});
+
+let guideTouchX = null;
+$('guide-screen').addEventListener('touchstart', (e) => { guideTouchX = e.touches[0].clientX; }, { passive: true });
+$('guide-screen').addEventListener('touchend', (e) => {
+  if (guideTouchX === null) return;
+  const dx = e.changedTouches[0].clientX - guideTouchX;
+  guideTouchX = null;
+  if (Math.abs(dx) < 50) return;
+  if (dx < 0 && guideIndex < GUIDE_PAGES.length - 1) { guideIndex++; renderGuide(); }
+  if (dx > 0 && guideIndex > 0) { guideIndex--; renderGuide(); }
+}, { passive: true });

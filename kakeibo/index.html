@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261231z">
+<link rel="stylesheet" href="style.css?v=20270101a">
 </head>
 <body>
 <header class="topbar">
@@ -57,7 +57,7 @@
   <!-- 統計 -->
   <section id="view-stats" class="view hidden">
     <div class="card">
-      <div class="card-head"><h2 id="stats-cat-title">今月の支出</h2><span id="stats-compare" class="card-head-note"></span></div>
+      <div class="card-head"><button type="button" id="stats-prev" class="icon-btn" aria-label="前の月">‹</button><h2 id="stats-cat-title">今月の支出</h2><button type="button" id="stats-next" class="icon-btn" aria-label="次の月">›</button><span id="stats-compare" class="card-head-note"></span></div>
       <div id="stats-cats"></div>
     </div>
     <div class="card">
@@ -302,6 +302,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20261231z"></script>
+<script src="app.js?v=20270101a"></script>
 </body>
 </html>
