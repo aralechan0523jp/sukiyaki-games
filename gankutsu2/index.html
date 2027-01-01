@@ -372,7 +372,7 @@
       <div class="nameRow"><span style="color:#ffe9c9;font-weight:700">名前</span><input id="inName" maxlength="10" placeholder="名前を入力" autocomplete="off"></div>
       <div id="charGrid"></div>
       <div class="startRow"><button class="bigBtn goldBtn" id="btnCreate">ゲームを始める</button><button class="bigBtn sub2" id="btnHelpTitle" aria-label="遊び方" title="遊び方">？</button></div>
-      <div class="joinRow"><input id="inCode" maxlength="4" inputmode="numeric" placeholder="1234" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">🚪 入室</button></div>
+      <div class="joinRow"><input id="inCode" maxlength="5" inputmode="numeric" placeholder="12345" autocomplete="off"><button class="bigBtn blueBtn" id="btnJoin">入室</button></div>
       <div id="titleErr"></div>
     </div>
     <div class="titleLinks"><a href="https://odimai.github.io/gankutsu2/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a> ｜ <a href="https://odimai.github.io/gankutsu2/support.html" target="_blank" rel="noopener">お問い合わせ</a></div>
@@ -380,7 +380,7 @@
 </div>
 <div class="overlay" id="lobbyScr">
   <div class="lobbyPanel">
-    <div class="ttl2">🚪 ルーム</div>
+    <div class="ttl2">ルーム</div>
     <div style="color:#d8c9a8;font-size:13px;margin-top:4px">このコードを仲間に伝えてね</div>
     <div id="lobbyCode">----</div>
     <ul id="lobbyList"></ul>
@@ -540,14 +540,15 @@ function crackVariant(tx, ty) {
   n = (n ^ (n >> 13)) | 0; n = Math.imul(n, 1274126177);
   return ((n ^ (n >> 16)) >>> 0) % 8;
 }
-function drawCrack(img, px, py, tx, ty) {
+function drawCrack(img, px, py, tx, ty, g) {
+  g = g || ctx;
   var v = crackVariant(tx, ty);
-  ctx.save();
-  ctx.translate(px + T / 2, py + T / 2);
-  ctx.rotate((v % 4) * Math.PI / 2);
-  if (v >= 4) ctx.scale(-1, 1);
-  ctx.drawImage(img, -T / 2, -T / 2, T, T);
-  ctx.restore();
+  g.save();
+  g.translate(px + T / 2, py + T / 2);
+  g.rotate((v % 4) * Math.PI / 2);
+  if (v >= 4) g.scale(-1, 1);
+  g.drawImage(img, -T / 2, -T / 2, T, T);
+  g.restore();
 }
 
 /* ---------------- 音（WebAudio簡易シンセ） ---------------- */
@@ -645,7 +646,56 @@ function initAudio(fromGesture) {
   scheduleAudioWatch();
 }
 function routeHtmlAudio(a) { // HTMLAudioのSE（レジ・ゾンビ声・ゲロ）もリミッター経由に。AC停止中は素通し再生（無音化防止）。同じ要素の二重接続はしない
-  try { if (AC && AC_OUT && AC.state === 'running' && !AC_SUSPECT && AC.createMediaElementSource && !a._routed) { AC.createMediaElementSource(a).connect(AC_OUT); a._routed = 1; } } catch (e) {}
+  try { if (AC && AC_OUT && AC.state === 'running' && !AC_SUSPECT && AC.createMediaElementSource && !a._routed) { AC.createMediaElementSource(a).connect(AC_OUT); a._routed = 1; a._routedCtx = AC; } } catch (e) {}
+}
+/* HTMLAudio SEの再利用（2027-01-01 夜の処理落ち対策）：毎回 new Audio(dataURL) すると
+   iOSでデコード・要素生成が重なるため、URLごとに最大3要素をプールして使い回す。
+   AudioContextが作り直された／疑い中は、古い経路に繋がった要素を再利用しない（無音化防止）。 */
+var _htmlAudioPools = {};
+function playPooledHtmlAudio(url, volume, rate) {
+  var pool = _htmlAudioPools[url] || (_htmlAudioPools[url] = []);
+  var a = null;
+  for (var i = 0; i < pool.length; i++) {
+    var cand = pool[i];
+    var routeOk = cand._routed ? (cand._routedCtx === AC && !AC_SUSPECT) : true;
+    if (routeOk && (cand.paused || cand.ended)) { a = cand; break; }
+  }
+  if (!a) {
+    if (pool.length < 3) { a = new Audio(url); pool.push(a); }
+    else {
+      // 全要素再生中：経路が使える最古要素を巻き戻して使う（同時発音は最大3まで）
+      for (var j = 0; j < pool.length; j++) {
+        var c2 = pool[j];
+        if (!c2._routed || (c2._routedCtx === AC && !AC_SUSPECT)) { a = c2; break; }
+      }
+      if (!a) a = new Audio(url); // 古いAC経路しかない時は新規（素通しで鳴らす）
+    }
+  }
+  try { a.pause(); a.currentTime = 0; } catch (e) {}
+  a.volume = volume;
+  a.playbackRate = rate || 1;
+  routeHtmlAudio(a);
+  var pr = a.play(); if (pr && pr.catch) pr.catch(function () {});
+  return a;
+}
+/* 共有ノイズバッファ：hitRock等が毎回バッファ生成＋全サンプル埋めをしていたのを1秒分を使い回す */
+var _sharedNoiseBuf = null, _sharedNoiseCtx = null;
+function sharedNoiseBuffer() {
+  if (_sharedNoiseBuf && _sharedNoiseCtx === AC) return _sharedNoiseBuf;
+  var len = Math.floor(AC.sampleRate * 1.0);
+  var buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  _sharedNoiseBuf = buf; _sharedNoiseCtx = AC;
+  return buf;
+}
+function noiseOffset(dur) { return Math.random() * Math.max(0, 0.95 - dur); }
+/* 同種SEの集約：敵の大群が柵・コアを叩く音が毎フレーム何十回も重なるのを間引く（音色・音量は不変） */
+var _seGateAt = {};
+function seGate(name, gapMs) {
+  var now = performance.now();
+  if (_seGateAt[name] && now - _seGateAt[name] < gapMs) return false;
+  _seGateAt[name] = now;
+  return true;
 }
 function beep(freq, dur, type, vol, slideTo) {
   if (!AC || muted || document.hidden) return;
@@ -661,25 +711,24 @@ function beep(freq, dur, type, vol, slideTo) {
 function noiseBurst(dur, vol, freq) {
   if (!AC || muted || document.hidden) return;
   try {
-    var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    var s = AC.createBufferSource(); s.buffer = buf;
+    var s = AC.createBufferSource(); s.buffer = sharedNoiseBuffer(); // 共有バッファ＋ゲイン減衰（従来のサンプル減衰と同等）
     var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 900;
-    var g = AC.createGain(); g.gain.value = vol || 0.12;
-    s.connect(f); f.connect(g); g.connect(AC_OUT); s.start();
+    var g = AC.createGain();
+    var t0 = AC.currentTime;
+    g.gain.setValueAtTime(vol || 0.12, t0);
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f); f.connect(g); g.connect(AC_OUT); s.start(t0, noiseOffset(dur), dur);
   } catch (e) {}
 }
-function brkNz(ts, dur, lp, vol, tau, hp) { // 壊れる音（ドスン／キラッ）用ノイズ
-  var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
-  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-  var s = AC.createBufferSource(); s.buffer = buf;
+function brkNz(ts, dur, lp, vol, tau, hp) { // 壊れる音（ドスン／キラッ）用ノイズ（共有バッファ再利用）
+  var s = AC.createBufferSource(); s.buffer = sharedNoiseBuffer();
   var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
   var g = AC.createGain();
   g.gain.setValueAtTime(vol, ts);
   g.gain.setTargetAtTime(0, ts, tau);
   var head = s;
   if (hp) { var hf = AC.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = hp; s.connect(hf); head = hf; }
-  head.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts); s.stop(ts + dur + 0.05);
+  head.connect(f); f.connect(g); g.connect(AC_OUT); s.start(ts, noiseOffset(dur), dur + 0.05); s.stop(ts + dur + 0.05);
 }
 function brkTone(ts, freq, dur, type, vol, slideTo, tau) { // 壊れる音（ドスン／キラッ）用トーン
   var o = AC.createOscillator(), g = AC.createGain();
@@ -725,7 +774,7 @@ var SE = {
       });
     } catch (e) {}
   },
-  hitRock: function () { noiseBurst(0.09, 0.14, 500); beep(90, 0.07, 'triangle', 0.06); },
+  hitRock: function () { if (!seGate('hitRock', 70)) return; noiseBurst(0.09, 0.14, 500); beep(90, 0.07, 'triangle', 0.06); }, // 大群の叩く音を70msに1回へ集約（単独の掘削音は間隔が空くので不変）
   poi: function () { // 爆弾を投げる音「ポイ」（2026-12-10：試聴サンプル throw_poi1 と同じ作り）：サイン波ポップ 700→180Hz・0.15秒
     if (!AC || muted || document.hidden) return;
     try {
@@ -943,10 +992,7 @@ var SE = {
   register: function () { // レジの「ジャキーン」売買SE（2026-12-17ユーザー提供のオリジナル音源そのもの。assets/se_register.mp3をpatch2.pyがdata URI埋め込み）
     if (muted || document.hidden || typeof REGISTER_SE_URL === 'undefined' || !REGISTER_SE_URL) return;
     try {
-      var a = new Audio(REGISTER_SE_URL);
-      a.volume = 0.2; // 元音源はピーク0dBなので、他SEに合わせて抑える（2026-12-18に0.4から半分）
-      routeHtmlAudio(a); var pr = a.play();
-      if (pr && pr.catch) pr.catch(function () {});
+      playPooledHtmlAudio(REGISTER_SE_URL, 0.2, 1); // 元音源はピーク0dBなので抑える（要素は再利用）
     } catch (e) {}
   },
   zombie: function (voice, vol) { // ゾンビの声9パターン・キャラごとに固定（2026-12-18ユーザー決定。assets/se_zombie1〜9.mp3をpatch2.pyがdata URI埋め込み）
@@ -955,10 +1001,7 @@ var SE = {
     if (nowZ - (SE._zLast || 0) < 450) return; // 同時再生の制限（うるさくならないよう全体で0.45秒に1回まで）
     SE._zLast = nowZ;
     try {
-      var a = new Audio(ZOMBIE_SE_URLS[Math.abs(voice | 0) % ZOMBIE_SE_URLS.length]);
-      a.volume = Math.max(0, Math.min(1, 0.35 * (vol == null ? 1 : vol))); // 他SEと揃える
-      routeHtmlAudio(a); var pr = a.play();
-      if (pr && pr.catch) pr.catch(function () {});
+      playPooledHtmlAudio(ZOMBIE_SE_URLS[Math.abs(voice | 0) % ZOMBIE_SE_URLS.length], Math.max(0, Math.min(1, 0.35 * (vol == null ? 1 : vol))), 1); // 要素は再利用
     } catch (e) {}
   },
   kachi: function () { noiseBurst(0.05, 0.22, 9000); setTimeout(function () { noiseBurst(0.05, 0.16, 9000); }, 50); }, // ルーレット停止ボタン「カチッ」（2026-12-18案9で決定、レジ音から変更）
@@ -1321,10 +1364,7 @@ var SE = {
   vomit: function () { // ゲロゾンビがゲロを吐く音「どろべちゃ」（2026-12-18ユーザー採用。assets/se_vomit.mp3をpatch2.pyがdata URI埋め込み）
     if (muted || document.hidden || typeof VOMIT_SE_URL === 'undefined' || !VOMIT_SE_URL) return;
     try {
-      var a = new Audio(VOMIT_SE_URL);
-      a.volume = 0.35; // 他SEと揃える（ゾンビの声と同じ）
-      routeHtmlAudio(a); var pr = a.play();
-      if (pr && pr.catch) pr.catch(function () {});
+      playPooledHtmlAudio(VOMIT_SE_URL, 0.35, 1); // 要素は再利用（ゲロ複数でも最大3要素）
     } catch (e) {}
   },
   levelup: function () { var n = [523, 659, 784, 1047]; for (var i = 0; i < n.length; i++) (function (f, k) { setTimeout(function () { beep(f, 0.16, 'square', 0.06); }, k * 110); })(n[i], i); },
@@ -2029,19 +2069,24 @@ function goldIconHtml() {
     return '<img src="' + ITEM_SPRITE_URLS.goldcoin + '" alt="ゴールド" style="height:1.2em;vertical-align:middle">';
   return '🪙';
 }
+var _hudEls = {}, _hudVals = {};
+function hudEl(id) { return _hudEls[id] || (_hudEls[id] = document.getElementById(id)); }
+function hudSetText(id, v) { v = String(v); if (_hudVals[id] === v) return; _hudVals[id] = v; var el = hudEl(id); if (el) el.textContent = v; }
+function hudSetWidth(id, pct) { var v = (Math.round(pct * 10) / 10) + '%'; if (_hudVals[id] === v) return; _hudVals[id] = v; var el = hudEl(id); if (el) el.style.width = v; }
 function updateGoldHud() {
-  var gn = document.getElementById('goldNum');
-  if (gn) gn.textContent = partyGold.toLocaleString('ja-JP');
-  var gi = document.getElementById('goldIcon');
+  hudSetText('goldNum', partyGold.toLocaleString('ja-JP'));
+  var gi = hudEl('goldIcon');
   if (gi && !gi.dataset.done) { gi.innerHTML = goldIconHtml(); gi.dataset.done = '1'; }
 }
 function isGuestMode2() { return typeof NET !== 'undefined' && NET.mode === 'guest'; }
-/* 巌窟2: 万屋・換金所は夜フェーズ（22時〜6時）は店じまい（2026-12-18ユーザー要望）。昼になればまた開く */
-function shopClosedAtNight(type) { return (type === 'exchange' || type === 'yorozuya') && isNight(); }
+/* 巌窟2: 万屋・換金所は夜（22時〜6時）と朝6時の回収猶予3秒の間は営業時間外（猶予中も閉めるのは2027-01-01ユーザー指定）。
+   猶予が終わって朝のマップ更新が済んだら開く。猶予中は夜扱いを終えている（isNight=false）ため g2GraceT も見る */
+function shopClosedNow() { return isNight() || (typeof g2GraceT !== 'undefined' && g2GraceT > 0); }
+function shopClosedAtNight(type) { return (type === 'exchange' || type === 'yorozuya') && shopClosedNow(); }
 /* 万屋で買う。ゲストはホスト権威（req→ホストがゴールド検証・差し引き→shopGive で本人へ）。
    ホスト/ソロはその場で差し引いて giveCrafted（上限超過分は共有ボックスへ） */
 function shopBuy(key) {
-  if (isNight()) { toast('営業時間外'); return false; } /* 巌窟2: 夜は万屋で買えない */
+  if (shopClosedNow()) { toast('営業時間外'); return false; } /* 巌窟2: 夜・朝の回収猶予中は万屋で買えない */
   var it = shopItemByKey(key);
   if (!it) return false;
   if (partyGold < it.price) { toast('ゴールドが足りない', 2200); return false; }
@@ -2057,7 +2102,7 @@ function shopBuy(key) {
 /* 換金所で売る（手持ちアイテムだけ。共有ボックスの中身は売れない。2026-12-17 ユーザー指定）。
    ゲストは手持ち分を先に払い、ホストがゴールドに換える */
 function shopSell(key, n) {
-  if (isNight()) { toast('営業時間外'); return false; } /* 巌窟2: 夜は換金所で売れない（手持ちは減らさない） */
+  if (shopClosedNow()) { toast('営業時間外'); return false; } /* 巌窟2: 夜・朝の回収猶予中は換金所で売れない（手持ちは減らさない） */
   var price = SELL_PRICES[key];
   if (!price || n <= 0) return false;
   var hand = Math.min(inv[key] || 0, n);
@@ -2230,8 +2275,8 @@ function genMap() {
   carveCircle(lx - ldx * 2, ly - ldy * 2, 3, 6); // 小さい方の円は中心寄りに重ねる（従来の南西配置の (+2,-2) を8方向に一般化）
   // 四隅の洞：4つの隅（右上・右下・左下・左上）のうち1つが、その階のクリスタル洞になる。
   // どの隅がクリスタル洞かは階ごとにシード付き乱数で決める（オンラインでも全員一致）。
-  // クリスタル洞の中身は固定（青い大スライム1体＋ゴブリン3体）。残り3つは中身が階ごとにランダム
-  // （青い大スライム35%／ゴブリン1〜5体。抽選はシード付き乱数）。
+  // クリスタル洞の中身は固定（青い大スライム1体＋ゴブリン1体）。残り3つは中身が階ごとにランダム
+  // （青い大スライム35%／ゴブリン1〜3体。抽選はシード付き乱数）。
   // 四隅の洞はスタート（拠点）と直結しない：部屋だけを掘り抜き、プレイヤーが壁を掘ってたどり着く仕様
   // 地底湖（中心は8方向いずれも拠点から約22タイル、広がりは最大約5.7タイル）とは、
   // 斜め方向の湖中心と最寄りの洞中心との距離が約45.7タイルあり、洞の半径（約6.7）と合わせても重ならない
@@ -2242,7 +2287,7 @@ function genMap() {
   cornerPts.forEach(function (cp, ci) {
     carveCircle(cp[0], cp[1], ci === cryIdx ? 8 : 6, 0); // クリスタル洞だけ広め（半径8）。他は6
     if (ci === cryIdx) caves.push({ x: cp[0], y: cp[1], crystal: true });
-    else caves.push({ x: cp[0], y: cp[1], crystal: false, blue: rnd(0, 1) < 0.35, gobN: irnd(1, 5) });
+    else caves.push({ x: cp[0], y: cp[1], crystal: false, blue: rnd(0, 1) < 0.35, gobN: irnd(1, 3) /* 巌窟2: ゲロは他洞1〜3体（2027-01-01） */ });
   });
   // 外周の洞窟（ランダムな空間）：四隅の洞とは別に、中心から35〜70タイルの範囲へ6個。
   // 角度は円周を個数で等分して散らし（ポケットと同じ方式）、中心は湖・四隅の洞・外周洞窟同士と
@@ -2715,7 +2760,11 @@ function chestSpotOk(tx, ty) {
 /* ===== 巌窟サバイバーズ2: 昼夜・波・朝のマップ更新 ===== */
 var G2_NIGHT_START = 960; // 昼16分=960秒で22時（夜は22時〜6時の8分）
 var g2NightPrev = false, g2WaveIdx = -1, g2DayShown = 1; // g2WaveIdx: その夜に湧かせ済みの波番号（時刻から決める）
-var g2GraceT = 0, g2GraceDay = 0; /* 巌窟2: 朝のアイテム回収猶予（10秒）。猶予中は夜扱いを終え、時計は6:00で止まる */
+var G2_GRACE_SEC = 3; /* 巌窟2: 朝のアイテム回収猶予は3秒（2027-01-01ユーザー指定。旧10秒） */
+/* 巌窟2: 昼の敵上限は従来の約1/3（2027-01-01ユーザー指定。処理落ち対策）。
+   緑系・赤5／黄・紫6／カラス6／蜘蛛7。朝の初期配置もこの上限内に収める。夜の波は不変。 */
+var G2_DAY_CAP_GREEN_RED = 5, G2_DAY_CAP_YELLOW_PURPLE = 6, G2_DAY_CAP_CROW = 6, G2_DAY_CAP_SPIDER = 7;
+var g2GraceT = 0, g2GraceDay = 0; /* 巌窟2: 朝のアイテム回収猶予（3秒）。猶予中は夜扱いを終え、時計は6:00で止まる */
 function g2DayNum() { return Math.floor(gameTime / dayLen) + 1; }
 function g2DayElapsed() { return gameTime % dayLen; }
 function isNight() { return g2GraceT <= 0 && g2DayElapsed() >= G2_NIGHT_START; } /* 巌窟2: 猶予中は夜扱いを終える */
@@ -2728,13 +2777,81 @@ function g2ClockText() {
 /* 巌窟2: 回収猶予のアナウンス表示は出さない（2026-12-17 ユーザー指定。猶予自体は維持） */
 function updateGraceHud() {}
 /* 巌窟2: ゲームオーバー・やり直し・開始時は回収猶予を必ず消す（夜→朝の誤判定で猶予が始まるのも防ぐ） */
-function clearGrace() { g2GraceT = 0; g2GraceDay = 0; g2NightPrev = false; g2WaveIdx = -1; updateGraceHud(); hideDayBig(); }
-/* 巌窟2: 朝6時。モンスターを消して10秒のアイテム回収猶予に入る（暗転・マップ更新・コア全回復・初期位置は猶予の後） */
+function clearGrace() { g2GraceT = 0; g2GraceDay = 0; g2NightPrev = false; g2WaveIdx = -1; g2DawnFxT = 0; g2DawnParticles = []; updateGraceHud(); hideDayBig(); }
+
+/* 巌窟2: 朝6時の演出（2027-01-01ユーザー指定）。朝の光が差し、敵・タレット・防護柵が光の粒になって消える。
+   ドロップ・素材返却はなし、回収猶予は3秒。粒は総数上限つきで暗闇の上に描く（重くしない）。 */
+var G2_DAWN_FX_TIME = 2.4, g2DawnFxT = 0, g2DawnParticles = [];
+function g2StartDawnFx() {
+  g2DawnFxT = G2_DAWN_FX_TIME; g2DawnParticles = [];
+  var sources = [];
+  slimes.filter(function (e) { return e && !e.dead; }).forEach(function (e) {
+    var big = (e.r || 13) > 20;
+    sources.push({ x: e.x, y: e.y - 18, radius: big ? 34 : 18, extra: big ? 3 : 0, size: big ? 4.2 : 3.2 });
+  });
+  fences.forEach(function (f) { sources.push({ x: f.x, y: f.y - 14, radius: 16, extra: 0, size: 3.0 }); });
+  cacti.forEach(function (c) { sources.push({ x: c.x, y: c.y - 22, radius: 20, extra: 1, size: 3.4 }); });
+  if (!sources.length) return;
+  var per = Math.max(1, Math.min(8, Math.floor(160 / sources.length))); // 粒は最大約160個
+  var maxN = per + 3;
+  // 上限に達しても敵・柵・タレットのどれかだけに偏らないよう、1個ずつ順番に出す
+  for (var i = 0; i < maxN && g2DawnParticles.length < 180; i++) {
+    for (var j = 0; j < sources.length && g2DawnParticles.length < 180; j++) {
+      var src = sources[j];
+      if (i >= per + src.extra) continue;
+      var a = Math.random() * 6.283, d = Math.random() * src.radius;
+      g2DawnParticles.push({ x: src.x + Math.cos(a) * d, y: src.y + Math.sin(a) * d * 0.7,
+        vx: rnd(-9, 9), vy: rnd(-46, -24), t: -Math.random() * 0.35, life: rnd(1.1, 1.9),
+        size: rnd(1.8, src.size), hue: Math.random() });
+    }
+  }
+}
+/* 巌窟2: 朝6時にタレット・防護柵は素材返却なしで消える。篝火・トラバサミ・菜園・施設は残る */
+function g2ClearDawnDefenses() {
+  fences = []; fenceMap = {}; cacti = []; cactusMap = {}; firePatches = [];
+}
+function g2TickDawnFx(dt) {
+  if (g2DawnFxT > 0) g2DawnFxT = Math.max(0, g2DawnFxT - dt);
+  for (var i = g2DawnParticles.length - 1; i >= 0; i--) {
+    var q = g2DawnParticles[i]; q.t += dt;
+    if (q.t > 0) { q.x += (q.vx + Math.sin(q.t * 5 + q.hue * 9) * 7) * dt; q.y += q.vy * dt; q.vy -= 9 * dt; }
+    if (q.t > q.life) g2DawnParticles.splice(i, 1);
+  }
+}
+function drawG2DawnFx(ox, oy) {
+  if (g2DawnFxT <= 0 && !g2DawnParticles.length) return;
+  var k = clamp(1 - g2DawnFxT / G2_DAWN_FX_TIME, 0, 1);
+  var env = Math.sin(Math.PI * Math.min(1, k * 1.12)); // ふわっと差して、ゆっくり引く
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // 朝の暖かい光の膜
+  ctx.fillStyle = 'rgba(255,190,110,' + (0.13 * env).toFixed(3) + ')';
+  ctx.fillRect(0, 0, W, H);
+  // 斜めの光の筋（数本だけ。グラデーションは作らず薄い多角形で）
+  for (var i = 0; i < 5; i++) {
+    var bx = W * (0.08 + i * 0.21) + Math.sin(k * 3 + i) * 8, bw = W * 0.055;
+    ctx.fillStyle = 'rgba(255,220,150,' + ((i % 2 ? 0.05 : 0.085) * env).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.moveTo(bx, -20); ctx.lineTo(bx + bw, -20);
+    ctx.lineTo(bx + bw - H * 0.34, H + 20); ctx.lineTo(bx - H * 0.34, H + 20);
+    ctx.closePath(); ctx.fill();
+  }
+  // 敵が変わった光の粒
+  g2DawnParticles.forEach(function (q) {
+    if (q.t < 0 || !inView(q.x - ox, q.y - oy, 30)) return;
+    var a = Math.sin(Math.PI * clamp(q.t / q.life, 0, 1));
+    ctx.globalAlpha = a * 0.28; ctx.fillStyle = q.hue < 0.35 ? '#ffd9ec' : '#ffe6a8';
+    ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, q.size * 2.6, 0, 7); ctx.fill();
+    ctx.globalAlpha = a * 0.95; ctx.fillStyle = '#fff7dd';
+    ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, q.size, 0, 7); ctx.fill();
+  });
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+/* 巌窟2: 朝6時。モンスターを消して3秒のアイテム回収猶予に入る（暗転・マップ更新・コア全回復・初期位置は猶予の後） */
 function g2StartGrace(day) {
-  g2GraceDay = day; g2GraceT = 10;
+  g2GraceDay = day; g2GraceT = G2_GRACE_SEC;
   gameTime = (day - 1) * dayLen; // 時計を6:00で止める（猶予の分だけ昼は減らない）
-  slimes = []; arrows = [];
-  firePatches = []; /* 巌窟2: タレットは朝になっても残る（壊れるまで稼働） */
+  g2StartDawnFx(); // 敵・タレット・防護柵を消す前に光の粒へ（ドロップ・素材返却なし）
+  slimes = []; arrows = []; g2ClearDawnDefenses();
   updateGraceHud();
   if (typeof netGraceStart === 'function') netGraceStart(day); // ホスト権威で全員同じタイミング
 }
@@ -2754,10 +2871,10 @@ function g2FadeDay(day) {
   g2DayBigTimers.push(setTimeout(function () { if (f) f.style.opacity = 0; }, 900));
   g2DayBigTimers.push(setTimeout(function () { if (b) b.classList.remove('show'); }, 2600));
 }
-/* 朝のマップ更新: 施設・柵・篝火・トラバサミ・菜園はそのまま残し、外側を作り直す。
+/* 朝のマップ更新: 施設・篝火・トラバサミ・菜園はそのまま残し、外側を作り直す。タレット・防護柵は朝6時に消えている。
    seed指定時はシード付き乱数で全員同じマップになる（オンライン）。 */
 function g2DawnRegen(seed) {
-  var keepFac = facilities, keepFences = fences, keepTraps = traps, keepTorches = torches, keepPlots = plots, keepCacti = cacti; /* 巌窟2: タレットも朝のマップ更新で残る */
+  var keepFac = facilities, keepTraps = traps, keepTorches = torches, keepPlots = plots;
   var keepFire = fireFuel;
   slimes = []; arrows = []; drops = []; /* 巌窟2: 取り残した地面アイテムは朝のマップ更新で消える */
   if (seed && typeof mapSeed !== 'undefined') { mapSeed = seed; rngState = (seed >>> 0) || 1; }
@@ -2769,20 +2886,15 @@ function g2DawnRegen(seed) {
   facilities = keepFac.filter(function (f) { return f.type !== 'exchange' && f.type !== 'yorozuya'; }).concat(newShops);
   facilityTiles = {};
   facilities.forEach(function (f) { facilityTiles[f.tx + ',' + f.ty] = f; grid[tIdx(f.tx, f.ty)] = 0; });
-  fences = keepFences; fenceMap = {};
-  fences.forEach(function (f) { fenceMap[f.tx + ',' + f.ty] = f; grid[tIdx(f.tx, f.ty)] = 0; tileHp[tIdx(f.tx, f.ty)] = 0; });
+  g2ClearDawnDefenses(); /* 猶予中に置いた分も含め、朝のマップ更新では引き継がない */
   traps = keepTraps; traps.forEach(function (t) { grid[tIdx(t.tx, t.ty)] = 0; });
   torches = keepTorches; torches.forEach(function (t) { grid[tIdx(t.tx, t.ty)] = 0; });
   plots = keepPlots; plots.forEach(function (p) { grid[tIdx(p.tx, p.ty)] = 0; });
-  cacti = keepCacti; cactusMap = {};
-  cacti.forEach(function (c) { cactusMap[c.tx + ',' + c.ty] = c; grid[tIdx(c.tx, c.ty)] = 0; tileHp[tIdx(c.tx, c.ty)] = 0; }); /* 巌窟2: タレットのマスは床に戻す */
-  /* genMap は引き継いだ柵・タレット・トラバサミ・篝火・菜園を知らないので、
+  /* genMap は引き継いだトラバサミ・篝火・菜園を知らないので、
      新しく置いた木材ブロック・野生キノコ・宝箱がその上に重なることがある。
      木とキノコは重なった分を取り除き、宝箱は重ならない場所へ置き直す（2026-12-19） */
   (function dawnOverlapFix() {
     var occ = {};
-    fences.forEach(function (f) { occ[f.tx + ',' + f.ty] = 1; });
-    cacti.forEach(function (c) { occ[c.tx + ',' + c.ty] = 1; });
     traps.forEach(function (t) { occ[t.tx + ',' + t.ty] = 1; });
     torches.forEach(function (t) { occ[t.tx + ',' + t.ty] = 1; });
     plots.forEach(function (p) { occ[p.tx + ',' + p.ty] = 1; });
@@ -2800,11 +2912,11 @@ function g2DawnRegen(seed) {
       c.tx = spot.tx; c.ty = spot.ty; c.x = spot.tx * T + T / 2; c.y = spot.ty * T + T / 2;
     });
   })();
-  /* 店が引き継いだ柵・トラバサミ・篝火・菜園と重なったら、配置ルールに合う場所へずらす */
+  /* 店が引き継いだトラバサミ・篝火・菜園と重なったら、配置ルールに合う場所へずらす */
   facilities.forEach(function (f) {
     if (f.type !== 'exchange' && f.type !== 'yorozuya') return;
     var clash = function (tx, ty) {
-      return fenceMap[tx + ',' + ty] || cactusMap[tx + ',' + ty] || traps.some(function (t) { return t.tx === tx && t.ty === ty; }) ||
+      return traps.some(function (t) { return t.tx === tx && t.ty === ty; }) ||
         torches.some(function (t) { return t.tx === tx && t.ty === ty; }) ||
         plots.some(function (p) { return p.tx === tx && p.ty === ty; }) ||
         facilities.some(function (o) { return o !== f && o.tx === tx && o.ty === ty; });
@@ -2872,14 +2984,16 @@ function g2SpawnWave(waveIdx) {
     var kind = kinds[irnd(0, kinds.length - 1)];
     if (kind === 'green') kind = g2GreenKind(); // 巌窟2: 緑枠は緑・緑2・緑3・緑4に分散
     if (waveIdx === 6 && i === 0) kind = 'blue'; // クマゾンビ（青・大型）は1日目から、最後の波（5時）に1体（2026-12-20ユーザー決定）
-    var s = makeSlime(spot.x, spot.y, kind, 1); // 夜の波の敵だけHP3倍（2026-12-20ユーザー指定。元々いた敵は3倍にしない）
+    var s = makeSlime(spot.x, spot.y, kind, 1); // 夜の波はHP3倍（昼の2倍とは重ねない。2027-01-01）
     s.aggroT = 9999; // 夜はコアを狙って拠点へ向かう（近くのプレイヤー・仲間がいればそちら優先）
     slimes.push(s);
   }
 }
 /* ホスト/ソロ権威の昼夜遷移。ゲストは g2TickGuestVisual + meta.dawn で追随する */
 function g2TickDayNight(dt) {
+  g2TickDawnFx(dt);
   if (g2GraceT > 0) { /* 巌窟2: 回収猶予中。終わったら暗転してマップ更新＋「N日目」＋初期位置へ */
+    if (shopClosedAtNight(panelType)) closePanel(); /* 巌窟2: 猶予中も万屋・換金所は営業時間外。開いていたら閉じる */
     g2GraceT -= dt;
     if (g2GraceT <= 0) {
       g2GraceT = 0; updateGraceHud();
@@ -2901,7 +3015,7 @@ function g2TickDayNight(dt) {
   }
   if (night && (panelType === 'core' || shopClosedAtNight(panelType))) closePanel(); /* 巌窟2: 夜になったらコア・店のパネルは閉じる（開いている最中でも） */
   if (!night && g2NightPrev) {
-    // 朝6時: モンスターを消して10秒のアイテム回収猶予へ（暗転・マップ更新は猶予の後）
+    // 朝6時: モンスターを消して3秒のアイテム回収猶予へ（暗転・マップ更新は猶予の後）
     g2StartGrace(day);
   }
   if (night) {
@@ -2913,10 +3027,11 @@ function g2TickDayNight(dt) {
   if (day !== g2DayShown) g2DayShown = day;
 }
 function g2TickGuestVisual(dt) {
+  g2TickDawnFx(dt);
   if (g2GraceT > 0) { g2GraceT -= dt || 0; if (g2GraceT <= 0) g2GraceT = 0; } /* 巌窟2: ゲストも猶予を数えるだけ（表示なし。開始・終了はホスト権威） */
   var night = isNight();
   if (night && !g2NightPrev) buzz('night'); // 夜が来たら中くらい1回（ゲストも。2026-12-31）
-  if (night && (panelType === 'core' || shopClosedAtNight(panelType))) closePanel(); /* 巌窟2: ゲストも夜になったらコア・店のパネルを閉じる */
+  if ((night && panelType === 'core') || shopClosedAtNight(panelType)) closePanel(); /* 巌窟2: ゲストも夜はコア、夜・朝の回収猶予中は店のパネルを閉じる */
   g2NightPrev = night;
 }
 /* 弓矢（プレイヤー/仲間共通の味方矢） */
@@ -2948,8 +3063,9 @@ function g2PlayerBowAim() {
   return { dx: player.face.x, dy: player.face.y, foe: null };
 }
 /* 弓スワイプ狙い（2026-12-31ユーザー指定。巌窟2だけ）：弓選択中に👊を押してスワイプすると
-   スワイプ方向に狙い線が出て、離した時にその方向へ撃つ。タップ（ほぼ動かさず離す）は
+   スワイプ方向に狙い線が出て、ボタン内で離した時にその方向へ撃つ。タップ（ほぼ動かさず離す）は
    従来通り一番近い敵へ自動照準。小さいスワイプ（タップと狙いの間）で離したらキャンセル。
+   ボタンの外までスワイプして離したらキャンセル（2027-01-01ユーザー指定。狙い線は灰色＋×で表示）。
    掘る・殴る時の👊（弓以外を選択中／剣ボタン／キーボード）は今まで通り。 */
 var G2_BOW_TAP_PX = 10, G2_BOW_AIM_PX = 28;
 var g2BowAim = null;
@@ -2976,8 +3092,14 @@ function g2BowAimBegin(id, x, y) {
   if (g2BowAim && g2BowAim.id === id) return true;
   if (g2BowAim) g2BowAim = null;
   if (!g2BowAimAvailable()) return false;
-  g2BowAim = { id: id, sx: x, sy: y, dx: 0, dy: 0, dist: 0, active: false };
-  var b = document.getElementById('btnAction'); if (b) b.classList.add('holding');
+  var b = document.getElementById('btnAction');
+  // ボタンの円（中心・半径）を押下時点で固定する。holdingで縮む前の実寸で外判定するため。
+  var r = (b && b.getBoundingClientRect) ? b.getBoundingClientRect() : null;
+  g2BowAim = { id: id, sx: x, sy: y, dx: 0, dy: 0, dist: 0, active: false, outside: false,
+    btnCx: r && r.width > 0 ? r.left + r.width / 2 : 0,
+    btnCy: r && r.height > 0 ? r.top + r.height / 2 : 0,
+    btnR: r && r.width > 0 && r.height > 0 ? Math.min(r.width, r.height) / 2 : 0 };
+  if (b) b.classList.add('holding');
   return true;
 }
 function g2BowAimMove(id, x, y) {
@@ -2985,7 +3107,11 @@ function g2BowAimMove(id, x, y) {
   g2BowAim.dx = x - g2BowAim.sx; g2BowAim.dy = y - g2BowAim.sy;
   g2BowAim.dist = Math.sqrt(g2BowAim.dx * g2BowAim.dx + g2BowAim.dy * g2BowAim.dy);
   g2BowAim.active = g2BowAim.dist >= G2_BOW_AIM_PX;
-  if (g2BowAim.active && player) { // 狙っている間、体の向きも近い軸へ
+  if (g2BowAim.btnR > 0) { // ボタンの円の外に出たらキャンセル状態（戻れば解除）
+    var bx = x - g2BowAim.btnCx, by = y - g2BowAim.btnCy;
+    g2BowAim.outside = bx * bx + by * by > g2BowAim.btnR * g2BowAim.btnR;
+  }
+  if (g2BowAim.active && !g2BowAim.outside && player) { // 狙っている間、体の向きも近い軸へ
     player.face.x = Math.abs(g2BowAim.dx) > Math.abs(g2BowAim.dy) ? Math.sign(g2BowAim.dx) : 0;
     player.face.y = player.face.x === 0 ? Math.sign(g2BowAim.dy) : 0;
   }
@@ -2996,7 +3122,7 @@ function g2BowAimEnd(id, x, y, cancelled) {
   g2BowAimMove(id, x, y);
   var aim = g2BowAim; g2BowAim = null;
   var b = document.getElementById('btnAction'); if (b && !anyHold()) b.classList.remove('holding');
-  if (cancelled) return true;
+  if (cancelled || aim.outside) return true; // ボタン外で離したらキャンセル（撃たない・弓も減らない）
   if (!player || player.down || player.out || player.sleepT > 0 || panelType || selKey !== 'bow' || guestHostGoneInput()) return true;
   if (aim.dist < G2_BOW_TAP_PX) g2FirePlayerBow(); // タップ：自動照準
   else if (aim.dist >= G2_BOW_AIM_PX) g2FirePlayerBow(aim.dx, aim.dy); // スワイプ方向へ
@@ -3004,21 +3130,29 @@ function g2BowAimEnd(id, x, y, cancelled) {
   return true;
 }
 function drawG2BowAim(ox, oy) {
-  if (!g2BowAim || !g2BowAim.active || !player || selKey !== 'bow' || state !== 'play') return;
+  if (!g2BowAim || !player || selKey !== 'bow' || state !== 'play') return;
+  var cancel = !!g2BowAim.outside; // ボタン外＝キャンセル状態。灰色の狙い線＋先端の×で分かるようにする
+  if (!g2BowAim.active && !(cancel && g2BowAim.dist >= G2_BOW_TAP_PX)) return;
   var d = g2BowAim.dist || 1, ux = g2BowAim.dx / d, uy = g2BowAim.dy / d;
   var x0 = player.x - ox, y0 = player.y - 6 - oy, x1 = x0 + ux * G2_BOW_RANGE, y1 = y0 + uy * G2_BOW_RANGE;
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(241,147,212,0.28)'; ctx.lineWidth = 7;
+  ctx.strokeStyle = cancel ? 'rgba(170,170,185,0.20)' : 'rgba(241,147,212,0.28)'; ctx.lineWidth = 7;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,214,240,0.95)'; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = cancel ? 'rgba(200,200,215,0.80)' : 'rgba(255,214,240,0.95)'; ctx.lineWidth = 2.5;
   if (ctx.setLineDash) ctx.setLineDash([9, 7]);
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   if (ctx.setLineDash) ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(255,214,240,0.95)';
-  ctx.beginPath(); ctx.arc(x1, y1, 5, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(241,147,212,0.9)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(x1, y1, 9, 0, 7); ctx.stroke();
+  if (cancel) {
+    ctx.strokeStyle = 'rgba(220,220,235,0.95)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x1 - 7, y1 - 7); ctx.lineTo(x1 + 7, y1 + 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1 + 7, y1 - 7); ctx.lineTo(x1 - 7, y1 + 7); ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(255,214,240,0.95)';
+    ctx.beginPath(); ctx.arc(x1, y1, 5, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(241,147,212,0.9)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x1, y1, 9, 0, 7); ctx.stroke();
+  }
   ctx.restore();
 }
 function g2TickPlayerBow(dt) {
@@ -3104,7 +3238,7 @@ function makeCompanions() {
 }
 /* スライム：緑（HP6・攻撃4・速さ80）／赤（HP18・攻撃6・速さ220。2026-12-20ユーザー指定で140から）／黄（HP45・攻撃12・速さ160。2026-12-20ユーザー指定で200から）／紫（HP22・攻撃8・速さ100。2026-12-20ユーザー指定で弱体化）／青大（HP120・攻撃22・速さ300・ボス）
    ※HPは「地下1階・1日目」の基準値。日数では HP = round(基準値 × 基礎HP / 6) でスケーリングし（階では増えない。2026-12-06に階数スケーリング廃止）、攻撃・速さは固定
-   黄・紫は外周グループ：ホストから25タイルより外側のマップ全体の床に出現し、緑・赤とは独立の上限（固定24体）で数える
+   黄・紫は外周グループ：ホストから25タイルより外側のマップ全体の床に出現し、緑・赤とは独立の上限（6体）で数える
    緑は従来より速く（52→80）、索敵600px・一度見つけたら追い続ける
    ゴブリン：四隅の洞の番人。HPは基準値40、速さ150、ゲロ吐きの遠距離攻撃（巌窟2。仕様は弓矢と同じ。詳細は GOBLIN_* 定数）
    ミミック：宝箱から出現。HP80・攻撃18・速さ300。倒すと金70%で1個＋クリスタル1を落とすお宝モンスター
@@ -3112,9 +3246,9 @@ function makeCompanions() {
      倒してもその日は復活しない。赤大型（HP140・攻撃21・速さ320）は3日目〜、黄大型（HP180・攻撃19・速さ360）は6日目〜、
      紫大型（HP220・攻撃24・速さ380）は9日目〜。ドロップはクリスタル×10＋赤・青・黄ゼリー各25%（青大と同じ）
    蜘蛛ゾンビ（内部kind black。2026-12-20に黒スライムから差し替え）：HP60（基準値・スケールする）・攻撃18・速さ120、9日目〜。飛行（壁・木ブロック・水をすり抜ける）。
-     初期10体＋10秒ごとに1体（上限20）。ドロップはゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー1%
+     初期7体＋30秒ごとに1体（上限7）。ドロップはゼリー5〜10＋クリスタル1〜5＋金3%＋赤いゼリー1%
    カラス（内部kind bat）：HP20（基準値・スケールする）・攻撃6・速さ100、2日目〜。飛行。3体グループで出現し、
-     初期18体（6グループ）＋10秒ごとに3体（上限27）。ドロップなし
+     初期6体（2グループ）＋30秒ごとに3体（上限6）。ドロップなし
    基礎HP = 6 + 5日ごとのステップ（1〜5日目=6、6〜10日目=7…。階によらず1日目=6） */
 var SLIME_SID = 0; // スライムの個体ID（ホストが採番しスナップショットで同期。ゲストの攻撃はこのIDで対象を指定する）
 /* 巌窟2: 緑枠の抽選。1日目は緑4割・緑2 3割・緑3 2割・緑4 1割。
@@ -3128,7 +3262,7 @@ function g2GreenKind() {
   if (r < 0.90 - sh / 2) return 'green3';
   return 'green4';
 }
-function makeSlime(x, y, kind, boost) { // boost=1 の時だけHP3倍（夜の波専用。2026-12-20）
+function makeSlime(x, y, kind, boost) { // boost=1（夜の波）はHP3倍、昼に出る敵はHP2倍（2027-01-01）
   var baseHp = 6 + Math.floor(Math.floor(gameTime / dayLen) / 5); // 基礎HP = 6 + 5日ごとのステップ（2026-12-06：階数スケーリング廃止＋日数も5日毎に緩和）
   var defs = {
     green:  { r: 13, hp1: 6,   speed: 80,  atk: 5,  big: false },
@@ -3149,7 +3283,11 @@ function makeSlime(x, y, kind, boost) { // boost=1 の時だけHP3倍（夜の�
   };
   var d = defs[kind] || defs.green;
   var hp = d.fixed ? d.hp1 : Math.round(d.hp1 * baseHp / 6);
-  var g2Boost = boost ? 1 : 0; if (g2Boost) hp *= 3; /* 巌窟2: HP3倍は夜の波で出る敵だけ（2026-12-20ユーザー指定。元々いた敵・夜に宝箱から出るミミック・ゲロ復活などは3倍にしない） */ // HPスケーリング：1日目（基礎HP6）で基準値と完全一致。全種が5日毎に伸びる（2026-12-06：エリートも固定をやめて同ルールに）
+  var g2Boost = boost ? 1 : 0;
+  /* 巌窟2: 昼に出る敵はHP2倍（2027-01-01ユーザー指定。敵を約1/3に減らした分）。
+     夜の波は従来どおりHP3倍で、2倍と重ねて6倍にはしない。攻撃・速さは不変。
+     夜に宝箱から出るミミックなど波以外の夜生成は等倍。ゲロ復活は生成時のmaxhpのまま。 */
+  hp *= g2Boost ? 3 : (isNight() ? 1 : 2); // HPスケーリング：全種が5日毎に伸びる（2026-12-06：エリートも固定をやめて同ルールに）
   return {
     sid: ++SLIME_SID,
     x: x, y: y, r: d.r, big: d.big, kind: kind || 'green',
@@ -3202,15 +3340,15 @@ function goblinSpots(cx, cy, n) {
   }
   return out;
 }
-/* 洞のモンスター初期配置：クリスタル洞（四隅のどれか1つ。場所は階ごとにランダム）は青い大スライム1体＋ゴブリン3体で固定。
-   追加の洞（左上・右下・左下）は genMap の抽選どおり（青35%／ゴブリン1〜5体） */
+/* 洞のモンスター初期配置：クリスタル洞（四隅のどれか1つ。場所は階ごとにランダム）は青い大スライム1体＋ゴブリン1体で固定。
+   追加の洞（左上・右下・左下）は genMap の抽選どおり（青35%／ゴブリン1〜3体。2027-01-01に減量） */
 function placeCaveMonsters(spots) {
   slimes.push(makeSlime(spots.gx * T + T / 2, spots.gy * T + T / 2, 'blue'));
-  goblinSpots(spots.gx, spots.gy, 3).forEach(function (gp) { slimes.push(makeSlime(gp.x, gp.y, 'goblin')); });
+  goblinSpots(spots.gx, spots.gy, 1).forEach(function (gp) { slimes.push(makeSlime(gp.x, gp.y, 'goblin')); });
   (spots.caves || []).forEach(function (cv) {
     if (cv.crystal) return;
     if (cv.blue) slimes.push(makeSlime(cv.x * T + T / 2, cv.y * T + T / 2, 'blue'));
-    goblinSpots(cv.x, cv.y, cv.gobN || 1).forEach(function (gp) { slimes.push(makeSlime(gp.x, gp.y, 'goblin')); });
+    goblinSpots(cv.x, cv.y, Math.min(3, cv.gobN || 1)).forEach(function (gp) { slimes.push(makeSlime(gp.x, gp.y, 'goblin')); });
   });
   placeSpecialMonsters();
 }
@@ -3231,8 +3369,8 @@ function farFloorSpot(minTiles) {
   return null;
 }
 /* 朝の固定配置（巌窟2: 献上が無く階が上がらないため解禁階を日数に読み替え）：
-   大型（解禁日から各種1体だけ）・蜘蛛ゾンビ初期10体（9日目〜）・カラス初期18体＝6グループ×3体（2日目〜）。
-   いずれも拠点から離れた床に置く。動的スポーンの上限カウントには含めない（出現管理は update 側の専用タイマー）。
+   大型（解禁日から各種1体だけ）・蜘蛛ゾンビ初期は上限7体（9日目〜）・カラス初期は上限6体＝2グループ×3体（2日目〜）。
+   いずれも拠点から離れた床に置く。初期配置も昼上限内（2027-01-01）。動的スポーンは同じ上限で数える。
    呼ばれるのは開始時（gameTime=0で1日目）と朝のマップ更新時（回収猶予の開始で gameTime が新日の頭に
    固定済み）と、セーブ復元時（netApplySaveHost がセーブ時刻を戻した後）なので、g2DayNum() がその日を指す */
 function placeSpecialMonsters() {
@@ -3241,10 +3379,10 @@ function placeSpecialMonsters() {
   if (day >= 6) { var e2 = farFloorSpot(25); if (e2) slimes.push(makeSlime(e2.x, e2.y, 'yellowL')); }
   if (day >= 9) { var e3 = farFloorSpot(25); if (e3) slimes.push(makeSlime(e3.x, e3.y, 'purpleL')); }
   if (day >= 9) {
-    for (var bi = 0; bi < 10; bi++) { var bs = farFloorSpot(25); if (bs) slimes.push(makeSlime(bs.x, bs.y, 'black')); }
+    for (var bi = 0; bi < G2_DAY_CAP_SPIDER; bi++) { var bs = farFloorSpot(25); if (bs) slimes.push(makeSlime(bs.x, bs.y, 'black')); }
   }
   if (day >= 2) {
-    for (var gi = 0; gi < 6; gi++) {
+    for (var gi = 0; gi < G2_DAY_CAP_CROW / 3; gi++) {
       var gs = farFloorSpot(25);
       if (!gs) continue;
       for (var gj = 0; gj < 3; gj++) {
@@ -3742,7 +3880,7 @@ function damageTrap(tr, dmg) {
   if (tr.hp <= 0) { burst(tr.x, tr.y, '#cbbffa', 10, 100); SE.brkSmall(); removeTrap(tr); }
 }
 /* ===== 巌窟2: タレット防衛（2026-12-18 サボテンから置き換え） =====
-   万屋で買って地面に直接設置する。設置したら昼も夜もすぐ稼働し、朝になっても残る（壊れたら消える）。
+   万屋で買って地面に直接設置する。設置したら昼も夜もすぐ稼働し、朝6時に光の粒になって消える（壊れたら消える）。
    動けない・向きは左右のみ。内部の配列名 cacti / アイテムキー seed* は旧セーブ互換のため維持。
    緑＝回転刃（近距離10ダメージ/1秒）／青＝マシンガン（敵めがけて銃弾8ダメージ・射程6マス/1.2秒）／
    赤＝火炎放射（ノズルから炎を吹き出し、範囲内の敵に毎秒5ダメージの継続ダメージ） */
@@ -4969,13 +5107,33 @@ var GOBLIN_SHOOT_CD = 1.6;   // 発射間隔(秒)
 var GOBLIN_ARROW_DMG = 8;   // 矢のダメージ（バランス調整で半分に）
 var GOBLIN_ARROW_SPD = 250;  // 矢の速度(px/秒)
 var GOBLIN_ARROW_LIFE = 1.38; // 矢の寿命(秒)。壁は無視して直進する。矢速250化に合わせ、到達距離が従来（≒345px）と同等になるよう 1.15→1.38 に延長
+var _g2FrameRemotes = null, _g2FrameCore = null; // 敵更新1フレーム分の共有スナップショット（敵ごとに作り直さない）
 function goblinTarget(s) {
   // 一番近いプレイヤー/仲間/リモートプレイヤー（施設は対象外・気絶中は対象外。眠っている間も通常通り狙う）
   var best = null, bd = 1e18;
   if (player && !player.down) { best = player; bd = dist2(s.x, s.y, player.x, player.y); }
   companions.forEach(function (c) { if (c.down || c.out) return; var d = dist2(s.x, s.y, c.x, c.y); if (d < bd) { bd = d; best = c; } });
-  if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (e.down || e.sleep) return; var d = dist2(s.x, s.y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
+  var rems = _g2FrameRemotes || (typeof netRemoteEnts === 'function' ? netRemoteEnts() : []);
+  rems.forEach(function (e) { if (e.down || e.sleep) return; var d = dist2(s.x, s.y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
   return { t: best, d2: bd };
+}
+/* 巌窟2: 夜のゲロゾンビの狙いは他の敵と同じ優先順位（2027-01-01ユーザー指定でコア攻撃を追加）。
+   1) 2マス以内のプレイヤー・仲間 2) 3マス以内の防護柵・篝火 3) コア。
+   昼は従来通り持ち場の番人（goblinTarget）で、コアは狙わない */
+function g2GoblinNightTarget(s) {
+  var gt = goblinTarget(s);
+  if (gt.t && gt.d2 <= 80 * 80) return { t: gt.t, d2: gt.d2, obj: null }; // 近くの味方が最優先
+  var nearObj = null, nearObjD = 120 * 120 + 1, nearKind = null; // 3マス以内の柵・篝火（軸で先に弾く）
+  fences.forEach(function (fn) { if (Math.abs(fn.x - s.x) > 120 || Math.abs(fn.y - s.y) > 120) return; var fd = dist2(s.x, s.y, fn.x, fn.y); if (fd < nearObjD) { nearObj = fn; nearObjD = fd; nearKind = 'fence'; } });
+  torches.forEach(function (tc) { if (Math.abs(tc.x - s.x) > 120 || Math.abs(tc.y - s.y) > 120) return; var td2 = dist2(s.x, s.y, tc.x, tc.y); if (td2 < nearObjD) { nearObj = tc; nearObjD = td2; nearKind = 'torch'; } });
+  if (nearObj) return { t: nearObj, d2: nearObjD, obj: nearKind };
+  var coreF = _g2FrameCore || facByType('core');
+  if (coreF && !coreF.broken) {
+    // 狙う点はコアの縁（他の敵と同じ。コアは2マス分の高さ）
+    var pt = { x: clamp(s.x, coreF.tx * T, coreF.tx * T + T), y: clamp(s.y, (coreF.ty - 1) * T, coreF.ty * T + T) };
+    return { t: pt, d2: dist2(s.x, s.y, pt.x, pt.y), obj: 'core' };
+  }
+  return { t: gt.t, d2: gt.d2, obj: null }; // コアが無い/壊れている時は味方狙いに戻る
 }
 function shootArrow(s, t) {
   var dx = t.x - s.x, dy = (t.y - 4) - s.y;
@@ -4991,9 +5149,8 @@ function updateGoblin(s, dt) {
     var sd = dist2(s.x, s.y, o.x, o.y);
     if (sd < 30 * 30 && sd > 0.01) { var sa = Math.atan2(s.y - o.y, s.x - o.x); tryMove(s, Math.cos(sa) * 42 * dt, Math.sin(sa) * 42 * dt); }
   });
-  var gt = goblinTarget(s);
+  var gt = isNight() ? g2GoblinNightTarget(s) : goblinTarget(s); /* 巌窟2: 夜は持ち場を離れ、近い味方→近い柵・篝火→コアの順で狙う（2027-01-01） */
   var homeD2 = dist2(s.x, s.y, s.homeX, s.homeY);
-  if (isNight() && player && !player.down) gt = { t: player, d2: dist2(s.x, s.y, player.x, player.y) }; /* 巌窟2: 夜は持ち場を離れて来る */
   if (!gt.t || (!isNight() && (gt.d2 > GOBLIN_SIGHT * GOBLIN_SIGHT || homeD2 > GOBLIN_LEASH * GOBLIN_LEASH))) {
     // 相手がいない／遠すぎる／番人の位置から離れすぎ：持ち場に戻る
     if (homeD2 > 20 * 20) {
@@ -5013,8 +5170,8 @@ function updateGoblin(s, dt) {
       var gb = blueBlocker(s, gox + dx / d * s.speed * dt, goy + dy / d * s.speed * dt, Math.atan2(dy, dx));
       if (gb) { s.brkCd = 0.5; if (gb.wb) slimeBreakWood(gb.wb, s.atk || 8); else slimeBreakTile(gb.tx, gb.ty, s.atk || 8); }
     }
-  } else if (d < GOBLIN_KEEP) {
-    tryMove(s, -dx / d * s.speed * dt, -dy / d * s.speed * dt); // 近すぎる：後退して距離を取る
+  } else if (d < GOBLIN_KEEP && !gt.obj) {
+    tryMove(s, -dx / d * s.speed * dt, -dy / d * s.speed * dt); // 近すぎる：後退して距離を取る（コア・柵・篝火相手は下がらずそのまま吐く）
   } else {
     s.aimT = 0.12; // 射程内：立ち止まってゲロを吐く構え
     if (s.shootCd <= 0) { s.shootCd = GOBLIN_SHOOT_CD; shootArrow(s, gt.t); }
@@ -5051,6 +5208,21 @@ function arrowHitCheck(a) {
       var e = es[j];
       if (tryHit(e, (function (uid) { return function () { netSendEvent(uid, { type: 'hurt', dmg: GOBLIN_ARROW_DMG, slow: a.vomit ? 1 : 0 }); }; })(e.uid))) return true;
     }
+  }
+  /* 巌窟2: 夜のゲロ玉は防護柵・篝火・コアにも当たる（2027-01-01。柵が盾になる）。
+     ダメージはホスト/ソロ権威で、コアHP・柵・篝火は既存のworldスナップショットでゲストへ同期される。
+     ゲスト画面のゲロ玉は見た目だけ（ここでは何も削らない） */
+  if (a.vomit && isNight() && !(typeof NET !== 'undefined' && NET.mode === 'guest')) {
+    for (var fi2 = 0; fi2 < fences.length; fi2++) {
+      var fn2 = fences[fi2];
+      if (a.x >= fn2.tx * T - 4 && a.x <= fn2.tx * T + T + 4 && a.y >= fn2.ty * T - 4 && a.y <= fn2.ty * T + T + 4) { damageFence(fn2, GOBLIN_ARROW_DMG); return true; }
+    }
+    for (var ti2 = 0; ti2 < torches.length; ti2++) {
+      var tc2 = torches[ti2];
+      if (dist2(a.x, a.y, tc2.x, tc2.y) < 20 * 20) { damageTorchBySlime(tc2, { kind: 'goblin' }); return true; }
+    }
+    var cf2 = facByType('core');
+    if (cf2 && !cf2.broken && a.x >= cf2.tx * T - 6 && a.x <= cf2.tx * T + T + 6 && a.y >= (cf2.ty - 1) * T - 6 && a.y <= cf2.ty * T + T + 6) { damageCore(GOBLIN_ARROW_DMG); return true; }
   }
   return false;
 }
@@ -5873,7 +6045,7 @@ function payHandPortion(cost) {
 
 function openPanel(type) {
   if (type === 'core' && isNight()) { toast('夜はコアを開けない'); return; } /* 巌窟2: コアはずっと光っているが、夜はメニューを開けない */
-  if (shopClosedAtNight(type)) { if (panelType === type) closePanel(); toast('営業時間外'); return; } /* 巌窟2: 万屋・換金所は夜は店じまい（🖐️でも開かない） */
+  if (shopClosedAtNight(type)) { if (panelType === type) closePanel(); toast('営業時間外'); return; } /* 巌窟2: 万屋・換金所は夜・朝の回収猶予中は店じまい（🖐️でも開かない） */
   panelType = type;
   var wrap = document.getElementById('panelWrap');
   var title = document.getElementById('panelTitle');
@@ -6161,7 +6333,7 @@ function openPanel(type) {
     // セーブして中断（オンラインのホストだけ）：コアのパネルから行う
     if (typeof NET !== 'undefined' && NET.mode === 'host') {
       body.appendChild(el('<div class="psec">▼ セーブ</div>'));
-      row('💾', 'セーブして中断', '今の状態を保存してタイトルに戻る。同じルームコードで入ると続きから遊べる', 'セーブ', function () {
+      row('💾', 'セーブして中断', '今の状態を保存してタイトルに戻る。同じルームコードで入ると続きから遊べる。セーブの保存期間は12日です', 'セーブ', function () {
         closePanel();
         if (typeof netStartSaveGuard === 'function') netStartSaveGuard();
       }, false);
@@ -6457,10 +6629,10 @@ function update(dt) {
 
   /* --- スライム出現 --- */
   spawnT -= dt;
-  var aliveN = slimes.filter(function (s) { return !s.dead && s.kind !== 'goblin' && s.kind !== 'mimic' && s.kind !== 'yellow' && s.kind !== 'purple' && s.kind !== 'black' && s.kind !== 'bat' && !s.elite; }).length; // ゴブリン（番人）とミミック（宝箱）は通常スポーンの上限に数えない。黄・紫は外周グループとして独立に数える。黒・カラス・大型もそれぞれ独立管理なので数えない
+  var aliveN = slimes.filter(function (s) { return !s.dead && (s.kind === 'green' || s.kind === 'green2' || s.kind === 'green3' || s.kind === 'green4' || s.kind === 'red'); }).length; // 緑系・赤だけ数える（上限5。クマ・ゲロ・ミミック・大型は別枠。2027-01-01）
   if (spawnT <= 0) {
     spawnT = 30; // 湧き間隔3倍（2026-12-25決定、1・2共通）
-    if (!isNight() && g2GraceT <= 0 && aliveN < 14) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    if (!isNight() && g2GraceT <= 0 && aliveN < G2_DAY_CAP_GREEN_RED) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr = 0; tr < 14; tr++) {
         var ang = rnd(0, Math.PI * 2), rd = rnd(11, 25) * T;
         var sx = p.x + Math.cos(ang) * rd, sy = p.y + Math.sin(ang) * rd;
@@ -6481,7 +6653,7 @@ function update(dt) {
   var aliveN2 = slimes.filter(function (s) { return !s.dead && (s.kind === 'yellow' || s.kind === 'purple'); }).length;
   if (spawnT2 <= 0) {
     spawnT2 = 30; // 外周グループ専用の間隔（緑・赤と同じ30秒）
-    if (!isNight() && g2GraceT <= 0 && aliveN2 < 18) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    if (!isNight() && g2GraceT <= 0 && aliveN2 < G2_DAY_CAP_YELLOW_PURPLE) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       // マップ全体からランダムにタイルを引き、床・ホストから25タイル超・拠点中心から11タイル超なら出現させる。
       // 外側の上限はない（マップ端まで対象）。床以外・近すぎるタイルは引き直し（試行60回）。
       // 床タイルはマップ全体の2割前後あるため、ホストがマップ端にいても失敗が続くことはほぼない
@@ -6499,12 +6671,12 @@ function update(dt) {
       }
     }
   }
-  /* --- 蜘蛛ゾンビ出現（9日目〜：10秒ごとに1体ずつ、上限20体。飛行なので床タイルなら到達不能な場所でもよい） --- */
+  /* --- 蜘蛛ゾンビ出現（9日目〜：30秒ごとに1体ずつ、上限7体。飛行なので床タイルなら到達不能な場所でもよい） --- */
   spawnT3 -= dt;
   var aliveBlk = slimes.filter(function (s) { return !s.dead && s.kind === 'black'; }).length;
   if (spawnT3 <= 0) {
     spawnT3 = 30;
-    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 9 && aliveBlk < 20) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 9 && aliveBlk < G2_DAY_CAP_SPIDER) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr3 = 0; tr3 < 60; tr3++) {
         var stx3 = irnd(2, MW - 3), sty3 = irnd(2, MH - 3);
         if (tileAt(stx3, sty3) !== 0) continue;
@@ -6518,12 +6690,12 @@ function update(dt) {
       }
     }
   }
-  /* --- カラス出現（2日目〜：10秒ごとに3体グループ、上限27体） --- */
+  /* --- カラス出現（2日目〜：30秒ごとに3体グループ、上限6体） --- */
   spawnT4 -= dt;
   var aliveBat = slimes.filter(function (s) { return !s.dead && s.kind === 'bat'; }).length;
   if (spawnT4 <= 0) {
     spawnT4 = 30;
-    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 2 && aliveBat < 18) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
+    if (!isNight() && g2GraceT <= 0 && g2DayNum() >= 2 && aliveBat < G2_DAY_CAP_CROW) { /* 巌窟2: 夜は通常スポーンを止めて波だけ */
       for (var tr4 = 0; tr4 < 60; tr4++) {
         var stx4 = irnd(2, MW - 3), sty4 = irnd(2, MH - 3);
         if (tileAt(stx4, sty4) !== 0) continue;
@@ -6532,7 +6704,7 @@ function update(dt) {
         if (!pos4) continue;
         if (dist2(pos4.x, pos4.y, p.x, p.y) <= 25 * T * 25 * T) continue;
         if (dist2(pos4.x, pos4.y, CX * T, CY * T) <= 11 * T * 11 * T) continue;
-        var nb = Math.min(3, 18 - aliveBat);
+        var nb = Math.min(3, G2_DAY_CAP_CROW - aliveBat);
         for (var gj2 = 0; gj2 < nb; gj2++) {
           // 各個体のずらし先も空きタイル中央へ寄せる（寄せ先が無ければその個体は見送る）
           var bpos4 = findSpawnPos(Math.floor((pos4.x + (gj2 - 1) * 30) / T), Math.floor((pos4.y + (gj2 % 2) * 24 - 12) / T), slimeKindR('bat'), 2);
@@ -6544,6 +6716,9 @@ function update(dt) {
   }
   /* --- スライム --- */
   slimeNavBudget = 2; // 経路探索D：フレームごとに予算リセット
+  var nightNow = isNight(); // 夜判定・コア・リモート一覧はフレームで1回だけ（敵ごとに作り直さない。2027-01-01処理落ち対策）
+  _g2FrameCore = facByType('core');
+  _g2FrameRemotes = (typeof netRemoteEnts === 'function') ? netRemoteEnts() : [];
   for (var si = slimes.length - 1; si >= 0; si--) {
     var s = slimes[si];
     if (s.dead) {
@@ -6551,7 +6726,7 @@ function update(dt) {
         // ゲロゾンビは消滅しない：120〜210秒のランダムで番人の位置（home）に全回復して復活する
         s.respawnT -= dt;
         if (s.respawnT <= 0) {
-          s.dead = false; s.hp = s.maxhp; // ゲロゾンビは元々いる番人なので夜に復活してもHP3倍にしない（2026-12-20ユーザー指定。3倍は夜の波だけ）
+          s.dead = false; s.hp = s.maxhp; // ゲロゾンビは生成時（昼2倍）のmaxhpで復活。夜の波の3倍にはしない
           // 持ち場が塞がれている（木ブロック・施設・宝箱など）場合は、近くの空きタイル中央へずらして復活させる
           var ghpos = findSpawnPos(Math.floor(s.homeX / T), Math.floor(s.homeY / T), s.r, 4);
           if (ghpos) { s.x = ghpos.x; s.y = ghpos.y; } else { s.x = s.homeX; s.y = s.homeY; }
@@ -6582,29 +6757,31 @@ function update(dt) {
     // 狙いは「自分から一番近い対象」：プレイヤー・仲間・壊れていない4施設（製錬炉・作業台・焚き火・共有ボックス）・篝火（巌窟2）。
     // 気絶中のキャラは狙われない（対象から外す）。催眠で眠っているキャラは通常通り狙われる
     var target = null, td = 1e18, targetFac = null, targetTorch = null, targetCactus = null, targetFence = null, targetCore = null;
-    if (!p.down) { target = p; td = dist2(s.x, s.y, p.x, p.y); }
-    companions.forEach(function (c) { if (c.down || c.out) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; targetTorch = null; targetCactus = null; } });
-    facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; targetTorch = null; targetCactus = null; } });
+    if (!nightNow) { // 夜は下の優先順位で上書きされるため、昼用の一番近い対象スキャンは丸ごと省く（結果不変）
+      if (!p.down) { target = p; td = dist2(s.x, s.y, p.x, p.y); }
+      companions.forEach(function (c) { if (c.down || c.out) return; var cd = dist2(s.x, s.y, c.x, c.y); if (cd < td) { td = cd; target = c; targetFac = null; targetTorch = null; targetCactus = null; } });
+      facilities.forEach(function (f) { if (!REBUILD_COST[f.type] || f.broken) return; var fd = dist2(s.x, s.y, f.x, f.y); if (fd < td) { td = fd; target = f; targetFac = f; targetTorch = null; targetCactus = null; } });
     netRemoteEnts().forEach(function (e) { if (e.down) return; var rd2 = dist2(s.x, s.y, e.x, e.y); if (rd2 < td) { td = rd2; target = e; targetFac = null; targetTorch = null; targetCactus = null; } });
-    torches.forEach(function (tc) { var tcd = dist2(s.x, s.y, tc.x, tc.y); if (tcd < td) { td = tcd; target = tc; targetFac = null; targetTorch = tc; targetCactus = null; } }); // 巌窟2: 篝火も狙う
-    cacti.forEach(function (cc) { var ccd = dist2(s.x, s.y, cc.x, cc.y); if (ccd < td) { td = ccd; target = cc; targetFac = null; targetTorch = null; targetCactus = cc; } }); // 巌窟2: タレットも施設と同じ優先度で噛む（夜は下でコア優先に上書き）
-    if (!isNight()) { var coreD = facByType('core'); if (coreD && !coreD.broken) { var cex = clamp(s.x, coreD.tx * T, coreD.tx * T + T), cey = clamp(s.y, (coreD.ty - 1) * T, coreD.ty * T + T); var ced = dist2(s.x, s.y, cex, cey); if (ced < td) { td = ced; target = coreD; targetFac = null; targetTorch = null; targetCactus = null; targetCore = coreD; } } } // 巌窟2: 昼はコアも施設くらいの優先度で狙う（2026-12-18ユーザー指定。夜は下で最優先）
+      torches.forEach(function (tc) { var tcd = dist2(s.x, s.y, tc.x, tc.y); if (tcd < td) { td = tcd; target = tc; targetFac = null; targetTorch = tc; targetCactus = null; } }); // 巌窟2: 篝火も狙う
+      cacti.forEach(function (cc) { var ccd = dist2(s.x, s.y, cc.x, cc.y); if (ccd < td) { td = ccd; target = cc; targetFac = null; targetTorch = null; targetCactus = cc; } }); // 巌窟2: タレットも施設と同じ優先度で噛む
+      var coreD = _g2FrameCore; if (coreD && !coreD.broken) { var cex = clamp(s.x, coreD.tx * T, coreD.tx * T + T), cey = clamp(s.y, (coreD.ty - 1) * T, coreD.ty * T + T); var ced = dist2(s.x, s.y, cex, cey); if (ced < td) { td = ced; target = coreD; targetFac = null; targetTorch = null; targetCactus = null; targetCore = coreD; } } // 巌窟2: 昼はコアも施設くらいの優先度で狙う（2026-12-18ユーザー指定。夜は下で最優先）
+    }
     var nearT = target, nearTd = td, nearFac = targetFac, nearTorch = targetTorch, nearCactus = targetCactus, nearCore = targetCore; // 標的切り替え判定用：この時点の「一番近い対象」
     /* 巌窟2 コア防衛: 夜の優先順位は 1) 近く（2マス以内）のプレイヤー・仲間
        2) 近く（3マス以内）の防護柵・篝火（2026-12-18: 回り道があっても壊しに来る） 3) コア。
        施設は進路を塞いでいる時だけ噛む（下の blocker 判定）。昼は上の一番近い対象のまま */
-    if (isNight()) { targetCore = null;
-      var nearEnt = null, nearEntD = 80 * 80 + 1; // 2マス以内（ちょうど2マスも含む）
-      if (!p.down) { var pd0 = dist2(s.x, s.y, p.x, p.y); if (pd0 < nearEntD) { nearEnt = p; nearEntD = pd0; } }
-      companions.forEach(function (c) { if (c.down || c.out) return; var cd0 = dist2(s.x, s.y, c.x, c.y); if (cd0 < nearEntD) { nearEnt = c; nearEntD = cd0; } });
-      if (typeof netRemoteEnts === 'function') netRemoteEnts().forEach(function (e) { if (e.down) return; var rd0 = dist2(s.x, s.y, e.x, e.y); if (rd0 < nearEntD) { nearEnt = e; nearEntD = rd0; } });
+    if (nightNow) { targetCore = null;
+      var nearEnt = null, nearEntD = 80 * 80 + 1; // 2マス以内（ちょうど2マスも含む。軸で先に弾く）
+      if (!p.down && Math.abs(p.x - s.x) <= 80 && Math.abs(p.y - s.y) <= 80) { var pd0 = dist2(s.x, s.y, p.x, p.y); if (pd0 < nearEntD) { nearEnt = p; nearEntD = pd0; } }
+      companions.forEach(function (c) { if (c.down || c.out || Math.abs(c.x - s.x) > 80 || Math.abs(c.y - s.y) > 80) return; var cd0 = dist2(s.x, s.y, c.x, c.y); if (cd0 < nearEntD) { nearEnt = c; nearEntD = cd0; } });
+      _g2FrameRemotes.forEach(function (e) { if (e.down || Math.abs(e.x - s.x) > 80 || Math.abs(e.y - s.y) > 80) return; var rd0 = dist2(s.x, s.y, e.x, e.y); if (rd0 < nearEntD) { nearEnt = e; nearEntD = rd0; } });
       var nearObj = null, nearObjD = 120 * 120 + 1, nearObjTorch = null, nearObjFence = null; // 3マス以内の柵・篝火
-      fences.forEach(function (fn) { var fd0 = dist2(s.x, s.y, fn.x, fn.y); if (fd0 < nearObjD) { nearObj = fn; nearObjD = fd0; nearObjFence = fn; nearObjTorch = null; } });
-      torches.forEach(function (tc) { var td0 = dist2(s.x, s.y, tc.x, tc.y); if (td0 < nearObjD) { nearObj = tc; nearObjD = td0; nearObjTorch = tc; nearObjFence = null; } });
+      fences.forEach(function (fn) { if (Math.abs(fn.x - s.x) > 120 || Math.abs(fn.y - s.y) > 120) return; var fd0 = dist2(s.x, s.y, fn.x, fn.y); if (fd0 < nearObjD) { nearObj = fn; nearObjD = fd0; nearObjFence = fn; nearObjTorch = null; } });
+      torches.forEach(function (tc) { if (Math.abs(tc.x - s.x) > 120 || Math.abs(tc.y - s.y) > 120) return; var td0 = dist2(s.x, s.y, tc.x, tc.y); if (td0 < nearObjD) { nearObj = tc; nearObjD = td0; nearObjTorch = tc; nearObjFence = null; } });
       if (nearEnt) { target = nearEnt; td = nearEntD; targetFac = null; targetTorch = null; targetCactus = null; }
       else if (nearObj) { target = nearObj; td = nearObjD; targetFac = null; targetTorch = nearObjTorch; targetCactus = null; targetFence = nearObjFence; }
       else {
-        var coreF = facByType('core');
+        var coreF = _g2FrameCore;
         if (coreF && !coreF.broken) {
           targetCore = coreF;
           // 狙う点はコアの縁（コアは2マス分の高さがあるので、中心ではなく一番近い縁を狙う）
@@ -6622,9 +6799,9 @@ function update(dt) {
     if (persistent && s.lockT) {
       // リモートプレイヤーの対象は毎回作り直されるスナップショットなので、そのままだと座標が凍結して
       // 「いない場所を攻撃し続け、本人の現在位置にダメージが届く」バグになる。毎フレーム最新位置に差し替える
-      if (s.lockT.isRemote && typeof netRemoteEnts === 'function') {
+      if (s.lockT.isRemote) {
         var freshLt = null;
-        netRemoteEnts().forEach(function (e) { if (e.uid === s.lockT.uid) freshLt = e; });
+        _g2FrameRemotes.forEach(function (e) { if (e.uid === s.lockT.uid) freshLt = e; });
         if (typeof NET !== 'undefined' && NET.players && NET.players[s.lockT.uid] && NET.players[s.lockT.uid].out) freshLt = null; // 脱落した人は対象外
         if (!freshLt) s.lockT = null; else s.lockT = freshLt;
       }
@@ -7876,9 +8053,12 @@ function updatePartyHud() {
   partyEls.forEach(function (pe, i) {
     var c = companions[i]; if (!c) return;
     var pct = clamp(c.hp * gaugeFxFactor() / c.maxhp * 100, 0, 100);
-    pe.fill.style.width = pct + '%';
-    pe.num.textContent = (c.out && c.respawnT > 0) ? '💎' + Math.ceil(c.respawnT) : (c.out ? '💀' : (c.down ? '😵' + Math.ceil(c.downT) : Math.ceil(c.hp * gaugeFxFactor()))); /* 巌窟2: コア復活までの秒数 */
-    pe.row.classList.toggle('low', c.down || pct <= 30);
+    var w = (Math.round(pct * 10) / 10) + '%';
+    if (pe._w !== w) { pe._w = w; pe.fill.style.width = w; }
+    var num = String((c.out && c.respawnT > 0) ? '💎' + Math.ceil(c.respawnT) : (c.out ? '💀' : (c.down ? '😵' + Math.ceil(c.downT) : Math.ceil(c.hp * gaugeFxFactor())))); /* 巌窟2: コア復活までの秒数 */
+    if (pe._num !== num) { pe._num = num; pe.num.textContent = num; }
+    var low = !!(c.down || pct <= 30);
+    if (pe._low !== low) { pe._low = low; pe.row.classList.toggle('low', low); }
   });
 }
 /* ---------------- オンライン仲間（他の人間プレイヤー）のHP行 ----------------
@@ -7941,9 +8121,12 @@ function updateRemoteHud() {
   remoteEls.forEach(function (re) {
     var r = byUid[re.uid]; if (!r) return;
     var pct = clamp(r.hp / (r.maxhp || 100) * 100, 0, 100); // 最大HPは通常100・神モード1000（配信値 mhp 由来）
-    re.fill.style.width = pct + '%';
-    re.num.textContent = r.out ? '💀' : (r.down ? '😵' + Math.ceil(r.downT) : Math.ceil(r.hp));
-    re.row.classList.toggle('low', r.down || pct <= 30);
+    var w = (Math.round(pct * 10) / 10) + '%';
+    if (re._w !== w) { re._w = w; re.fill.style.width = w; }
+    var num = String(r.out ? '💀' : (r.down ? '😵' + Math.ceil(r.downT) : Math.ceil(r.hp)));
+    if (re._num !== num) { re._num = num; re.num.textContent = num; }
+    var low = !!(r.down || pct <= 30);
+    if (re._low !== low) { re._low = low; re.row.classList.toggle('low', low); }
   });
 }
 /* ---------------- 低HP・低空腹の警告表示（自分の分だけ） ----------------
@@ -7991,14 +8174,15 @@ function updateLowWarn() {
 function updateHUD() {
   updateLowWarn();
   if (!player) return;
-  var gf = gaugeFxFactor(); // スタート演出中だけ 0→1 に満ちる表示補間（通常は1）
-  document.getElementById('hpFill').style.width = clamp(player.hp / pMaxHp() * 100 * gf, 0, 100) + '%';
-  document.getElementById('hpNum').textContent = Math.ceil(player.hp * gf);
-  document.getElementById('huFill').style.width = clamp(player.hu / pMaxHu() * 100 * gf, 0, 100) + '%';
-  document.getElementById('huNum').textContent = Math.ceil(player.hu * gf);
-  document.getElementById('floorDayLine').textContent = (g2GraceT > 0 ? Math.max(1, g2GraceDay - 1) : g2DayNum()) + '日目'; /* 巌窟2: 猶予中は前日表示（暗転後にN日目） */
-  document.getElementById('clock').textContent = g2ClockText();
-  document.getElementById('dayBox').classList.toggle('night', isNight()); /* 巌窟2: 夜は時間表示が赤い（ゲストも同じ判定） */
+  var gf = gaugeFxFactor(); // スタート演出中だけ 0→1 に満ちる表示補間（通常は1）。DOMは値が変わった時だけ書く
+  hudSetWidth('hpFill', clamp(player.hp / pMaxHp() * 100 * gf, 0, 100));
+  hudSetText('hpNum', Math.ceil(player.hp * gf));
+  hudSetWidth('huFill', clamp(player.hu / pMaxHu() * 100 * gf, 0, 100));
+  hudSetText('huNum', Math.ceil(player.hu * gf));
+  hudSetText('floorDayLine', (g2GraceT > 0 ? Math.max(1, g2GraceDay - 1) : g2DayNum()) + '日目'); /* 巌窟2: 猶予中は前日表示（暗転後にN日目） */
+  hudSetText('clock', g2ClockText());
+  var nightHud = isNight();
+  if (_hudVals.dayNight !== nightHud) { _hudVals.dayNight = nightHud; var db = hudEl('dayBox'); if (db) db.classList.toggle('night', nightHud); } /* 巌窟2: 夜は時間表示が赤い（ゲストも同じ判定） */
   updateGoldHud();
   updatePartyHud();
   updateRemoteHud();
@@ -9154,6 +9338,73 @@ function drawGardenA1(px, py, wet) {
   }); });
 }
 var lightCv = document.createElement('canvas'), lightCtx = lightCv.getContext('2d');
+/* 静的タイル層キャッシュ（2027-01-01 夜の処理落ち対策）：
+   毎フレーム全タイル（壁は床＋壁絵で2回）を描き直す代わりに、画面＋周囲2マス分を
+   オフスクリーンへ描いて1枚貼る。タイル種・ヒビ段階・水フレーム・画像準備・解像度が
+   変わった時だけ作り直す。見た目は従来と同一（同じ絵を同じ位置へ）。 */
+var tileLayerCv = document.createElement('canvas'), tileLayerCtx = tileLayerCv.getContext('2d');
+var tileLayerCache = null; // {tx0,ty0,tx1,ty1,dpr,wFrame,sig:Uint16Array,ready}
+function tileReadySig() {
+  var bits = 0, keys = ['rock', 'dirt', 'copper', 'iron', 'crystal', 'gold', 'bedrock'];
+  for (var i = 0; i < keys.length; i++) if (imgReady(tileSpriteImgs[keys[i]])) bits |= (1 << i);
+  for (var j = 0; j < 3; j++) if (imgReady(crackImgs[j])) bits |= (1 << (7 + j));
+  return bits;
+}
+function tileSigAt(tx, ty) {
+  var idx = tIdx(tx, ty), t = grid[idx];
+  var stage = 0;
+  var maxHp = TILE_HP[t];
+  if (maxHp < 1e8 && tileHp[idx] < maxHp && ((t >= 1 && t <= 5) || t === 8)) {
+    var hpR = tileHp[idx] / maxHp;
+    stage = hpR <= 0.20 ? 3 : hpR <= 0.45 ? 2 : hpR <= 0.75 ? 1 : 0; // ヒビ段階+1
+  }
+  return t * 4 + stage;
+}
+function drawTileLayer(ox, oy, tx0, ty0, tx1, ty1, wFrame) {
+  var dpr = (typeof DPR !== 'undefined' && DPR) ? DPR : 1;
+  var ready = tileReadySig();
+  var c = tileLayerCache;
+  var need = !c || c.dpr !== dpr || c.ready !== ready || tx0 < c.tx0 || ty0 < c.ty0 || tx1 > c.tx1 || ty1 > c.ty1;
+  if (!need && c.hasWater && c.wFrame !== wFrame) need = true;
+  if (!need) { // 表示範囲のタイル署名を照合（掘削・朝の再生成・ゲスト同期で変われば作り直す）
+    var wdt = c.tx1 - c.tx0 + 1;
+    for (var ty = ty0; ty <= ty1 && !need; ty++) for (var tx = tx0; tx <= tx1; tx++) {
+      if (c.sig[(ty - c.ty0) * wdt + (tx - c.tx0)] !== tileSigAt(tx, ty)) { need = true; break; }
+    }
+  }
+  if (need) {
+    var cx0 = Math.max(0, tx0 - 2), cy0 = Math.max(0, ty0 - 2);
+    var cx1 = Math.min(MW - 1, tx1 + 2), cy1 = Math.min(MH - 1, ty1 + 2);
+    var lw = (cx1 - cx0 + 1) * T, lh = (cy1 - cy0 + 1) * T;
+    tileLayerCv.width = Math.max(1, Math.round(lw * dpr));
+    tileLayerCv.height = Math.max(1, Math.round(lh * dpr));
+    var g = tileLayerCtx;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, lw, lh);
+    var sig = new Uint16Array((cx1 - cx0 + 1) * (cy1 - cy0 + 1)), hasWater = false, si = 0;
+    for (var ty2 = cy0; ty2 <= cy1; ty2++) for (var tx2 = cx0; tx2 <= cx1; tx2++, si++) {
+      var t = grid[tIdx(tx2, ty2)], px = (tx2 - cx0) * T, py = (ty2 - cy0) * T;
+      sig[si] = tileSigAt(tx2, ty2);
+      if (t === 6) { hasWater = true; g.drawImage(tileImgs.water[wFrame], px, py); continue; }
+      if (isWallTile(t)) {
+        g.drawImage(tileImgs.floor[0], px, py);
+        var sprK = t === 1 ? 'rock' : t === 2 ? 'dirt' : t === 3 ? 'copper' : t === 4 ? 'iron' : t === 5 ? 'crystal' : t === 8 ? 'gold' : t === 7 ? 'bedrock' : null;
+        var sprI = sprK ? tileSpriteImgs[sprK] : null;
+        if (imgReady(sprI)) g.drawImage(sprI, px, py, T, T); else g.drawImage(tileImgFor(t, tx2, ty2), px, py);
+        var maxHp = TILE_HP[t];
+        if (maxHp < 1e8 && tileHp[tIdx(tx2, ty2)] < maxHp) {
+          var hpR = tileHp[tIdx(tx2, ty2)] / maxHp;
+          if ((t >= 1 && t <= 5) || t === 8) {
+            var cStage = hpR <= 0.20 ? 2 : hpR <= 0.45 ? 1 : hpR <= 0.75 ? 0 : -1;
+            if (cStage >= 0 && imgReady(crackImgs[cStage])) drawCrack(crackImgs[cStage], px, py, tx2, ty2, g);
+          }
+        }
+      } else g.drawImage(tileImgFor(0, tx2, ty2), px, py);
+    }
+    c = tileLayerCache = { tx0: cx0, ty0: cy0, tx1: cx1, ty1: cy1, dpr: dpr, wFrame: wFrame, sig: sig, ready: ready, hasWater: hasWater, lw: lw, lh: lh };
+  }
+  ctx.drawImage(tileLayerCv, c.tx0 * T - ox, c.ty0 * T - oy, c.lw, c.lh);
+}
 function render() {
   ctx.fillStyle = '#070512'; ctx.fillRect(0, 0, W, H);
   if (!player) return;
@@ -9165,24 +9416,7 @@ function render() {
   var wFrame = Math.floor(gameTime * 7) % 8; // 水キラキラ：8フレーム明滅（約1.14秒周期）
   // 画面外カリング（2027-01-01 重さ対策・巌窟2）：画面外の設置物・敵・ドロップ等は描かない（見た目不変）
   function inView(px, py, m) { return px >= -m && py >= -m && px <= W + m && py <= H + m; }
-  for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
-    var t = grid[tIdx(tx, ty)], px = tx * T - ox, py = ty * T - oy;
-    if (t === 6) { ctx.drawImage(tileImgs.water[wFrame], px, py); continue; }
-    if (isWallTile(t)) {
-      ctx.drawImage(tileImgs.floor[0], px, py);
-      var sprK = t === 1 ? 'rock' : t === 2 ? 'dirt' : t === 3 ? 'copper' : t === 4 ? 'iron' : t === 5 ? 'crystal' : t === 8 ? 'gold' : t === 7 ? 'bedrock' : null; // 項目16：壁タイル画像化
-      var sprI = sprK ? tileSpriteImgs[sprK] : null;
-      if (imgReady(sprI)) ctx.drawImage(sprI, px, py, T, T); else ctx.drawImage(tileImgFor(t, tx, ty), px, py);
-      var maxHp = TILE_HP[t];
-      if (maxHp < 1e8 && tileHp[tIdx(tx, ty)] < maxHp) {
-        var hpR = tileHp[tIdx(tx, ty)] / maxHp; // 項目17：劣化表示（残りHP割合：75%以下＝少し／45%以下＝多め／20%以下＝ボロボロ）
-        if ((t >= 1 && t <= 5) || t === 8) { // 岩・土・銅・鉄・クリスタル・金鉱石は共通の黒ヒビ画像（累積式）を重ねる。向きはタイル座標で決まる8パターン（回転・反転）。岩盤・木ブロックは劣化表示なし
-          var cStage = hpR <= 0.20 ? 2 : hpR <= 0.45 ? 1 : hpR <= 0.75 ? 0 : -1;
-          if (cStage >= 0 && imgReady(crackImgs[cStage])) drawCrack(crackImgs[cStage], px, py, tx, ty);
-        }
-      }
-    } else ctx.drawImage(tileImgFor(0, tx, ty), px, py);
-  }
+  drawTileLayer(ox, oy, tx0, ty0, tx1, ty1, wFrame); // 静的タイル層はキャッシュ1枚貼り（変化時だけ作り直し）
   // 菜園・キノコ畑（未植え＝空の土だけ／植えると芽が出る／水をあげると土が黒くなる／収穫可能はキノコ絵。2026-12-22簡素化）
   plots.forEach(function (pl) {
     var px = pl.x - ox, py = pl.y - oy;
@@ -9593,7 +9827,7 @@ function render() {
       }
     } else if (f.type === 'exchange' || f.type === 'yorozuya') {
       // 換金所＝金貨看板の小屋／万屋＝赤い屋根のお店（切り抜きスプライト。無ければ絵文字）
-      var shopNight = isNight(); /* 巌窟2: 夜は店じまい（暗くして看板を出す） */
+      var shopNight = shopClosedNow(); /* 巌窟2: 夜・朝の回収猶予中は店じまい（暗くして営業時間外の看板を出す） */
       var shopImg = facSpriteImgs[f.type];
       ctx.save();
       if (shopNight) ctx.globalAlpha = 0.55;
@@ -9614,7 +9848,7 @@ function render() {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('営業時間外', px, py + 6.5);
       }
-      // 名前表示（少し離れていても分かるように常時。夜は店じまい表示で灰色）
+      // 名前表示（少し離れていても分かるように常時。営業時間外は店じまい表示で灰色）
       drawPillLabel(px, py - 52, shopNight ? f.label + '（営業時間外）' : f.label, shopNight ? '#9a93b8' : '#ffd94d');
     } else {
       ctx.font = '29px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -9718,11 +9952,14 @@ function render() {
     // 巌窟2: コアHPバー（頭上に常時表示。数字付き）
     if (f.type === 'core' && !f.broken) {
       var coreRatio = clamp(f.hp / f.maxhp, 0, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(px - 28, py - 102, 56, 8);
+      var coreHpText = '💎 ' + Math.ceil(f.hp) + ' / ' + f.maxhp;
+      ctx.font = '800 10.5px "M PLUS Rounded 1c", sans-serif';
+      var coreBarW = ctx.measureText(coreHpText).width; // ゲージ外枠を表示全体の横幅に合わせる（桁が変わっても揃う）
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(px - coreBarW / 2, py - 102, coreBarW, 8);
       ctx.fillStyle = coreRatio > 0.5 ? '#f193d4' : (coreRatio > 0.25 ? '#ffc46b' : '#ff5f4d');
-      ctx.fillRect(px - 27, py - 101, 54 * coreRatio, 6);
-      ctx.font = '800 10.5px "M PLUS Rounded 1c", sans-serif'; ctx.fillStyle = '#ffe3f6'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText('💎 ' + Math.ceil(f.hp) + ' / ' + f.maxhp, px, py - 104);
+      ctx.fillRect(px - coreBarW / 2 + 1, py - 101, Math.max(0, coreBarW - 2) * coreRatio, 6);
+      ctx.fillStyle = '#ffe3f6'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(coreHpText, px, py - 104);
     }
     // 施設HPバー（壊せる施設で、減っている時だけ。再点火中・修復中は進捗バーと重なるので出さない）
     // ※頭上ステータス表示は案内ラベル（ピル py-46〜py-27）と重ならないよう、バー上端 py-54・文字 py-57 に統一
@@ -9796,7 +10033,7 @@ function render() {
     // 近ければラベル
     if (player && facDist2(f) < 62 * 62) {
       ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
-      var label = shopClosedAtNight(f.type) ? f.label + '（営業時間外）' : (HAND_FACILITIES[f.type] ? '🖐️ ' : '👊 ') + f.label + (f.broken ? '（壊れている）' : ''); /* 巌窟2: 夜の店は🖐️案内を出さない */
+      var label = shopClosedAtNight(f.type) ? f.label + '（営業時間外）' : (HAND_FACILITIES[f.type] ? '🖐️ ' : '👊 ') + f.label + (f.broken ? '（壊れている）' : ''); /* 巌窟2: 営業時間外の店は🖐️案内を出さない */
       var tw = pillTextWidth(label) + 14;
       ctx.fillStyle = 'rgba(10,8,24,0.82)';
       ctx.beginPath();
@@ -9948,12 +10185,12 @@ function render() {
   facilities.forEach(function (f) {
     if (f.type === 'core') punch(f.x - ox, f.y - oy, (215 + coreLv * 26 + (f.up || 0) * 15 + Math.sin(gameTime * 2.2) * 9) * (1 + og * 1.15), 0.97); // 巌窟2: コアは常時発光。強化で光の範囲が広がる
     if (f.type === 'fire' && fireFuel > 0) punch(f.x - ox, f.y - oy, 128 + Math.sin(gameTime * 11) * 8, 0.92);
-    if (f.type === 'exchange' || f.type === 'yorozuya') { if (isNight()) punch(f.x - ox, f.y - oy, 42, 0.5); else punch(f.x - ox, f.y - oy, 90 + Math.sin(gameTime * 3 + f.x) * 4, 0.9); } /* 巌窟2: 店は篝火より少し弱めに光る。夜は店じまいで明かりも弱い */
+    if (f.type === 'exchange' || f.type === 'yorozuya') { if (shopClosedNow()) punch(f.x - ox, f.y - oy, 42, 0.5); else punch(f.x - ox, f.y - oy, 90 + Math.sin(gameTime * 3 + f.x) * 4, 0.9); } /* 巌窟2: 店は篝火より少し弱めに光る。営業時間外は店じまいで明かりも弱い */
   });
   punch(player.x - ox, player.y - oy, isNight() ? 60 : (hasLantern ? 180 : ((inv.htorch || 0) > 0 ? 120 : 60)), 0.95); /* 巌窟2: 夜は手持ちたいまつ・ランタンが光らない */
   companions.forEach(function (c) { if (c.out && !c.down) return; punch(c.x - ox, c.y - oy, (c.role === 'lamp' && !isNight()) ? 138 : 74, 0.9); });
   if (NET.mode !== 'solo') netRemoteDrawList().forEach(function (r) { if (!r.down) punch(r.x - ox, r.y - oy, isNight() ? 60 : 110, 0.9); });
-  torches.forEach(function (tc) { punch(tc.x - ox, tc.y - oy, 100 + Math.sin(gameTime * 9 + tc.x) * 5, 0.92); }); // 篝火の明かり半径100（2026-12-02変更）
+  torches.forEach(function (tc) { var lx = tc.x - ox, ly = tc.y - oy; if (lx < -110 || ly < -110 || lx > W + 110 || ly > H + 110) return; punch(lx, ly, 100 + Math.sin(gameTime * 9 + tc.x) * 5, 0.92); }); // 篝火の明かり半径100（画面外は先に弾く）
   drops.forEach(function (d) { if (d.lit && !isNight()) punch(d.x - ox, d.y - oy, 60 + Math.sin(gameTime * 9 + d.x) * 3, 0.92); }); // 落としたたいまつの明かり：半径60（2026-12-02変更）
   drops.forEach(function (d) { if (d.key === 'lantern' && !isNight()) punch(d.x - ox, d.y - oy, 180, 0.95); }); // 落としたランタンは消えず、まわりを照らし続ける（半径180）
   bombs.forEach(function (b) { var bp2 = bombPos(b); punch(bp2.x - ox, bp2.y - oy, BOMB_FLAME_R + Math.sin(gameTime * 9 + b.x0) * 3, 0.92); }); // 飛行中の爆弾：導火線の火が落としたたいまつ（半径60）程度に照らす
@@ -9965,10 +10202,10 @@ function render() {
     for (var ty2 = ty0; ty2 <= ty1; ty2++) for (var tx2 = tx0; tx2 <= tx1; tx2++) {
       if (grid[tIdx(tx2, ty2)] === 5) punch(tx2 * T + T / 2 - ox, ty2 * T + T / 2 - oy, 44, 0.4); // クリスタル壁はキノコ（32/0.2）よりはっきり光る（2026-12-18、32/0.28から増光。金のタイル種8は光らない）
     }
-    shrooms.forEach(function (s) { if (!s.taken) punch(s.x - ox, s.y - oy, 32, 0.2); });
+    shrooms.forEach(function (s) { if (s.taken) return; var lx = s.x - ox, ly = s.y - oy; if (lx < -40 || ly < -40 || lx > W + 40 || ly > H + 40) return; punch(lx, ly, 32, 0.2); });
   }
   // 青スライムだけがぼんやりと発光する（暗闇でも居場所がうっすら分かる）
-  slimes.forEach(function (s) { if (s.kind === 'blue' && s.hp > 0) punch(s.x - ox, s.y - oy, 56, 0.3); });
+  slimes.forEach(function (s) { if (s.kind !== 'blue' || s.hp <= 0) return; var lx = s.x - ox, ly = s.y - oy; if (lx < -64 || ly < -64 || lx > W + 64 || ly > H + 64) return; punch(lx, ly, 56, 0.3); });
   ctx.drawImage(lightCv, 1, 1, lightW - 2, lightH - 2, 0, 0, W, H); // 余白1テクセルを除いて画面へ（端の暗闇が薄くならない）
   // コアと焚き火の暖色グロー（暗闇の上にうっすら）
   ctx.globalCompositeOperation = 'lighter';
@@ -9993,6 +10230,7 @@ function render() {
     ctx.restore();
   });
   ctx.globalCompositeOperation = 'source-over';
+  drawG2DawnFx(ox, oy); // 朝の光と光の粒は暗闇の上に
 
   /* --- 方位磁石の針（暗闇と光の上に描くので、真っ暗な場所でも見える） --- */
   if (hasCompass && player && !player.down) {
@@ -10297,13 +10535,64 @@ function netPrewriteMyPlayer(code) { NET.joinAt = Date.now(); var r = netDb.ref(
 function netRemoveMyPlayer(code) { try { netDb.ref('rooms/' + code + '/players/' + NET.uid).remove(); } catch (e) {} }
 function netBeginEntering() { if (NET._entering) return false; NET._entering = true; return true; }
 function netCancelEntering(code, msg) { NET._entering = false; if (code) netRemoveMyPlayer(code); if (msg) titleError(msg); }
+/* 同時接続50人制限＋セーブ期限12日（2027-01-01、1・2共通。Firebase無料枠の同時接続100人を守るため）。
+   在席は rooms/gankutsuPresence/<uid>（4桁コードと衝突しない名前。1と2で共通に数える）。
+   入室前に1回だけ数え、2分以上更新のない古い在席は数えず掃除する。通信失敗時は入室を止めない。 */
+var NET_PRESENCE_PATH = 'rooms/gankutsuPresence';
+var NET_PRESENCE_MAX = 50;
+var NET_PRESENCE_STALE_MS = 120000;
+var NET_SAVE_EXPIRY_MS = 12 * 24 * 60 * 60 * 1000;
+function netPresenceCount(v, now) {
+  var n = 0;
+  Object.keys(v || {}).forEach(function (id) {
+    if (id === NET.uid) return;
+    var at = v[id] && typeof v[id].at === 'number' ? v[id].at : 0;
+    if (at && now - at <= NET_PRESENCE_STALE_MS) n++;
+  });
+  return n;
+}
+function netRegisterPresence() {
+  try {
+    var r = netDb.ref(NET_PRESENCE_PATH + '/' + NET.uid);
+    r.set({ at: Date.now(), game: NET_GAME_ID });
+    r.onDisconnect().remove();
+    if (NET._presenceTimer) clearInterval(NET._presenceTimer);
+    NET._presenceTimer = setInterval(function () {
+      try { netDb.ref(NET_PRESENCE_PATH + '/' + NET.uid).update({ at: Date.now() }); } catch (e) {}
+    }, 30000);
+  } catch (e) {}
+}
+function netPresenceGate(cb) {
+  var done = false;
+  var proceed = function () { if (!done) { done = true; netRegisterPresence(); cb(); } };
+  try {
+    netDb.ref(NET_PRESENCE_PATH).once('value').then(function (snap) {
+      var v = snap.val() || {}, now = Date.now();
+      Object.keys(v).forEach(function (id) {
+        var at = v[id] && typeof v[id].at === 'number' ? v[id].at : 0;
+        if (id !== NET.uid && (!at || now - at > NET_PRESENCE_STALE_MS)) {
+          try { netDb.ref(NET_PRESENCE_PATH + '/' + id).remove(); } catch (e) {}
+        }
+      });
+      if (netPresenceCount(v, now) >= NET_PRESENCE_MAX) {
+        done = true;
+        netCancelEntering(null, '部屋がいっぱいです。少し待ってから試してね。');
+        return;
+      }
+      proceed();
+    }).catch(function () { proceed(); });
+  } catch (e) { proceed(); }
+}
+function netSaveExpired(sv) {
+  return !!(sv && typeof sv.at === 'number' && sv.at > 0 && Date.now() - sv.at > NET_SAVE_EXPIRY_MS);
+}
 function netSameMeta(a, b) { return !!(a && b && a.host === b.host && a.phase === b.phase && (a.hostBeat || 0) === (b.hostBeat || 0)); }
 function netCanClaimHost(cur, opt, now) {
   if (opt.kind === 'create') return !cur;
   if (!cur) return true;
   if (cur.game !== NET_GAME_ID) return false;
   if (cur.phase === 'saved') return true;
-  if (opt.kind === 'restore' && cur.phase === 'play') return !cur.hostBeat || now - cur.hostBeat > 90000;
+  if ((opt.kind === 'restore' || opt.kind === 'takeover') && cur.phase === 'play') return !cur.hostBeat || now - cur.hostBeat > 90000;
   if (cur.phase === 'lobby') return cur.hostBeat === 0 || netSameMeta(cur, opt.expected);
   return false;
 }
@@ -10460,7 +10749,7 @@ function attachNetListeners() {
     /* 全員気絶の時間停止／やりなおしはホスト権威。ゲストは meta 経由で追随する */
     if (NET.mode === 'guest' && NET.started) {
       if (m.gov && m.gov !== NET.lastGov) { NET.lastGov = m.gov; gameOverActive = true; clearRespawnCountdown(); clearGrace(); showGameOver(); } /* 巌窟2: ゲストも復活カウントダウンと回収猶予を消す */
-      if (m.grace && m.grace.t && m.grace.t !== NET.lastGrace) { NET.lastGrace = m.grace.t; g2GraceDay = m.grace.day || g2DayNum(); g2GraceT = Math.max(0, (m.grace.sec || 10) - (Date.now() - m.grace.t) / 1000); slimes = []; arrows = []; firePatches = []; } /* 巌窟2: 回収猶予（ホスト権威で全員同じタイミング。タレットは朝も残る） */
+      if (m.grace && m.grace.t && m.grace.t !== NET.lastGrace) { NET.lastGrace = m.grace.t; g2GraceDay = m.grace.day || g2DayNum(); g2GraceT = Math.max(0, (m.grace.sec || (typeof G2_GRACE_SEC !== 'undefined' ? G2_GRACE_SEC : 3)) - (Date.now() - m.grace.t) / 1000); if (typeof g2StartDawnFx === 'function') g2StartDawnFx(); slimes = []; arrows = []; if (typeof g2ClearDawnDefenses === 'function') g2ClearDawnDefenses(); else { fences = []; fenceMap = {}; cacti = []; cactusMap = {}; firePatches = []; } /* 朝の光の粒（ゲストも敵・タレット・防護柵） */ } /* 巌窟2: 回収猶予（ホスト権威で全員同じタイミング） */
       if (m.dawn && m.dawn.t && m.dawn.t !== NET.lastDawn) { NET.lastDawn = m.dawn.t; NET.tileDirty = {}; g2GraceT = 0; updateGraceHud(); g2DawnRegen(m.dawn.seed || 1); g2FadeDay(m.dawn.day || g2DayNum()); } /* 巌窟2: 朝のマップ更新 */
       if (m.saveCd && m.saveCd !== NET.lastSaveCd) { NET.lastSaveCd = m.saveCd; showSaveCountdown(m.saveCd); } // セーブのカウントダウン開始
       if (m.saveAbort && m.saveAbort !== NET.lastSaveAbort) { NET.lastSaveAbort = m.saveAbort; hideSaveCountdown(); toast(m.saveNight ? '🌙 夜になったのでセーブは中止になった' : m.saveLow ? ('💔 ' + m.saveLow + ' のHPか空腹が25以下になったのでセーブは中止になった') : m.saveFar ? ('🚶 ' + m.saveFar + ' がコアから離れたのでセーブは中止になった') : '⚠️ ダメージを受けたのでセーブは中止になった', 3200); }
@@ -10737,7 +11026,7 @@ function showSaveCountdown(startTs) {
   var num = document.createElement('div');
   num.style.fontSize = '92px'; num.style.fontWeight = '900'; num.style.color = '#ffd94d'; num.style.textShadow = '0 4px 24px #000, 0 0 42px #f0a62c66'; num.style.lineHeight = '1.1';
   var note = document.createElement('div');
-  note.textContent = 'プレイヤーと施設がダメージを受けると中止';
+  note.textContent = 'プレイヤーと施設がダメージを受けると中止（セーブの保存期間は12日です）';
   note.style.fontSize = '14.5px'; note.style.fontWeight = '800'; note.style.color = '#ffb0a0'; note.style.textShadow = '0 2px 8px #000';
   wrap.appendChild(lb); wrap.appendChild(num); wrap.appendChild(note);
   document.body.appendChild(wrap);
@@ -10780,7 +11069,7 @@ function netExecuteSave() {
     var sv = netBuildSave();
     NET.roomRef.child('save').set(sv);
     rememberRoomCode(NET.code);
-    toast('💾 セーブしました', 2600);
+    toast('💾 セーブしました（セーブの保存期間は12日です）', 3200);
     setTimeout(function () {
       NET.roomRef.child('meta').update({ phase: 'saved', quit: Date.now(), saveHold: 0 }); // ゲストにもタイトルへ戻らせる
       setTimeout(function () { location.reload(); }, 800);
@@ -10886,7 +11175,7 @@ function netStartSaveGuard() {
       hideSaveCountdown();
       if (settingsSaveEls) { settingsSaveEls.wrap.remove(); settingsSaveEls = null; }
       settingsSaveEls = buildGiveUpCard(
-        'セーブして中断する？', '保存してタイトルに戻ります（全員の手持ちは共有ボックスに入ります）',
+        'セーブして中断する？', '保存してタイトルに戻ります（全員の手持ちは共有ボックスに入ります）。セーブの保存期間は12日です',
         'セーブする', function () { netExecuteSave(); },
         'やめる', function () { hideSettingsSave(); netCancelSaveHold(); });
       if (settingsSaveEls) settingsSaveEls.wrap.style.display = 'flex';
@@ -11913,7 +12202,7 @@ function netProcessReq(q) {
     }
     case 'shoot': { var rp2 = NET.players[q.u]; if (rp2 && typeof rp2.x === 'number') g2ShootArrow(rp2.x, rp2.y, q.dx || 0, q.dy || 1, 0, q.u); break; } // 撃破振動は撃ったゲスト本人へ（2026-12-31）
     case 'shopBuy': { // 万屋（ホスト権威）：ゴールドを検証・差し引いてから購入品を本人へ（二重使用防止）
-      if (isNight()) { netSendEvent(q.u, { type: 'toast', msg: '営業時間外' }); break; } /* 巌窟2: 夜は店じまい（ゲスト申告もホストで止める） */
+      if (isNight() || (typeof g2GraceT !== 'undefined' && g2GraceT > 0)) { netSendEvent(q.u, { type: 'toast', msg: '営業時間外' }); break; } /* 巌窟2: 夜・朝の回収猶予中は店じまい（ゲスト申告もホストで止める） */
       var sit = shopItemByKey(q.key);
       if (sit && partyGold >= sit.price) {
         partyGold -= sit.price; updateGoldHud();
@@ -11924,7 +12213,7 @@ function netProcessReq(q) {
     case 'shopSell': { // 換金所（ホスト権威）：手持ち分だけをゴールドに換える（共有ボックスは売れない。q.box は無視）。手持ち分はゲストが支払い済み
       var sprice = SELL_PRICES[q.key];
       var shand = Math.max(0, Math.min(9999, q.hand | 0));
-      if (isNight()) { if (ITEMS[q.key] && shand > 0) netGive(q.u, q.key, shand); netSendEvent(q.u, { type: 'toast', msg: '営業時間外' }); break; } /* 巌窟2: 夜は店じまい。支払い済みの手持ち分は本人へ返す */
+      if (isNight() || (typeof g2GraceT !== 'undefined' && g2GraceT > 0)) { if (ITEMS[q.key] && shand > 0) netGive(q.u, q.key, shand); netSendEvent(q.u, { type: 'toast', msg: '営業時間外' }); break; } /* 巌窟2: 夜・朝の回収猶予中は店じまい。支払い済みの手持ち分は本人へ返す */
       if (sprice && shand > 0) {
         partyGold += sprice * shand; updateGoldHud();
         netSendEvent(q.u, { type: 'shopSold', msg: ITEMS[q.key].name + ' ×' + shand + ' を売った！（+' + (sprice * shand) + '）' });
@@ -12850,7 +13139,19 @@ function settingsTitleYes() {
   clearRespawnCountdown(); clearGrace(); /* 巌窟2: タイトルに戻る前に復活カウントダウンと回収猶予を消す */
   if (NET.mode === 'host' && NET.roomRef) {
     NET.roomRef.child('meta').update({ quit: Date.now() }); // ゲストにもタイトルへ戻らせる
-    setTimeout(function () { location.reload(); }, 700); // ゲストが通知を受け取るのを少し待つ
+    var _rr = NET.roomRef;
+    setTimeout(function () {
+      try {
+        _rr.child('save').once('value').then(function (ss) {
+          var keepSave = ss.val();
+          ['meta', 'world', 'players', 'tiles', 'thp', 'req', 'ev'].forEach(function (k) {
+            try { _rr.child(k).remove(); } catch (e) {}
+          });
+          if (!keepSave) { try { _rr.remove(); } catch (e) {} }
+        }).catch(function () {});
+      } catch (e) {}
+      setTimeout(function () { location.reload(); }, 500);
+    }, 700); // ゲストが通知を受け取るのを少し待ってから部屋の記録を消す（saveだけ残す）
     return;
   }
   if (NET.mode === 'guest') { try { if (NET.myRef) NET.myRef.remove(); } catch (e) {} }
@@ -14262,15 +14563,18 @@ function createRoomFlow(cheat) {
   if (!fbInit()) { titleError('通信の初期化に失敗しました（ネット接続を確認してね）'); return; }
   if (!netBeginEntering()) return;
   titleError(cheat ? '✨ 神モードで準備中…' : 'ゲームを準備中…');
-  var code = String(Math.floor(1000 + Math.random() * 9000));
+  netPresenceGate(function () {
+  var code = String(Math.floor(10000 + Math.random() * 90000)); // 新しい部屋は5桁（2027-01-01。既存の4桁部屋にも入れる）
   netDb.ref('rooms/' + code).once('value').then(function (s) {
     var rv0 = s.val() || {};
+    if (rv0.save && netSaveExpired(rv0.save) && !rv0.meta) { try { netDb.ref('rooms/' + code + '/save').remove(); } catch (e) {} rv0.save = null; }
     if (rv0.meta || rv0.save) { netCancelEntering(null, 'コードが重なった！もう一度「ゲームを始める」を押してね'); return; }
     NET.seed = Math.floor(Math.random() * 2000000000) + 1;
     NET.cheatRoom = !!cheat;
     NET.restoreSave = null; NET.restoredRoom = false;
     netClaimHostAndEnter(code, { kind: 'create', seed: NET.seed, cheat: !!cheat, restored: 0, floor: 1 });
   }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
+  });
 }
 document.getElementById('btnJoin').addEventListener('click', function () {
   initAudio();
@@ -14279,15 +14583,27 @@ document.getElementById('btnJoin').addEventListener('click', function () {
   saveProfile();
   var code = (document.getElementById('inCode').value || '').trim();
   if (code === '753') { createRoomFlow(true); return; } // 神モード：コード「753」は参加ではなくチートルームの新規作成（ホストになる）
-  if (!/^\d{4}$/.test(code)) { titleError('4桁のルームコードを入力してね'); return; }
+  if (!/^\d{4,5}$/.test(code)) { titleError('ルームコードを入力してね'); return; } // 既存の4桁と新しい5桁の両方を受け付ける
   if (!fbInit()) { titleError('通信の初期化に失敗しました（ネット接続を確認してね）'); return; }
   if (!netBeginEntering()) return;
   titleError('ルームを探しています…');
+  netPresenceGate(function () {
   netDb.ref('rooms/' + code).once('value').then(function (s) {
     var rv = s.val() || {};
     var m = rv.meta, sv = rv.save;
     if (m && (m.game !== 'gankutsu2' || String(m.ver) !== '2')) { netCancelEntering(null, 'そのコードは別のゲームのルームです'); return; }
     if (sv && sv.ver && String(sv.ver) !== '2') { netCancelEntering(null, 'そのコードは別のゲームのセーブです'); return; }
+    if (sv && netSaveExpired(sv)) {
+      try { netDb.ref('rooms/' + code + '/save').remove(); } catch (e) {}
+      sv = null;
+      if (!m || m.phase === 'saved' || (m.phase === 'play' && (!m.hostBeat || Date.now() - m.hostBeat > 90000))) {
+        NET.seed = Math.floor(Math.random() * 2000000000) + 1;
+        NET.cheatRoom = false;
+        NET.restoreSave = null; NET.restoredRoom = false; NET.matesSel = null;
+        netClaimHostAndEnter(code, { kind: 'takeover', expected: m, seed: NET.seed, cheat: false, restored: 0, floor: 1 });
+        return;
+      }
+    }
     // セーブがある部屋（中断済み or ホスト不在）→ 自分がホストになって続きから復元する
     if (sv && (!m || m.phase === 'saved' || (m.phase === 'play' && (!m.hostBeat || Date.now() - m.hostBeat > 90000)))) {
       NET.seed = sv.seed || 1;
@@ -14338,6 +14654,7 @@ document.getElementById('btnJoin').addEventListener('click', function () {
       netEnterGuestIfLobby(code);
     }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
   }).catch(function () { netCancelEntering(null, '通信エラー。もう一度試してね'); });
+  });
 });
 /* お手伝いダイアログの選択 [ガド,ラン,クク]（1=連れて行く）。NET.matesSel → meta.mates の順で解決する */
 function netMatesSel() {
@@ -14577,7 +14894,7 @@ function drawDownSpriteImg(g, x, y, opt) {
 /* 巌窟2: ホストの回収猶予開始（meta.grace で全員同じタイミングに） */
 function netGraceStart(day) {
   if (NET.mode !== 'host' || !NET.roomRef) return;
-  NET.roomRef.child('meta').update({ grace: { t: Date.now(), sec: 10, day: day } });
+  NET.roomRef.child('meta').update({ grace: { t: Date.now(), sec: (typeof G2_GRACE_SEC !== 'undefined' ? G2_GRACE_SEC : 3), day: day } });
 }
 /* 巌窟2: ホストの朝マップ更新（新シードを meta.dawn で全員へ） */
 function netDawnRegen(day) {
