@@ -257,7 +257,7 @@ function renderEntryList(container, list) {
 function renderCalendar() {
   const list = monthEntries(viewYear, viewMonth);
   const t = totals(list);
-  $('sum-in-label').textContent = (viewMonth + 1) + '月 収入';
+  $('sum-in-label').textContent = '収入';
   $('sum-in').textContent = yen(t.inn);
   $('sum-out').textContent = yen(t.out);
   $('sum-total').textContent = (t.rest < 0 ? '−' : '') + yen(t.rest);
@@ -475,6 +475,7 @@ function renderNoticeSettings() {
     b.textContent = name;
     b.addEventListener('click', () => {
       noticeSettings.sound = id;
+      playNoticeSound(id);
       store.set('notice', noticeSettings);
       renderNoticeSettings();
     });
@@ -838,6 +839,26 @@ $('btn-leave').addEventListener('click', async () => {
   toast('解除したよ');
   location.reload();
 });
+
+
+function playNoticeSound(id) {
+  try {
+    const ctx = playNoticeSound.ctx || (playNoticeSound.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state === 'suspended') ctx.resume();
+    const notes = {A:[880,880,1320],B:[1568],D:[1047,1047,1047,1047],E:[1047,784],F:[1568,1568,1568],G:[220],H:[659,523,587,784],I:[880,880,880],J:[523,659,784],K:[784],L:[523],M:[1175],N:[1319],O:[2093,1760],P:[392],Q:[988,1319],R:[659],S:[2093],T:[784,659,523],U:[440,440],V:[1568,2093,2637]};
+    (notes[id] || notes.A).forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = (id === 'G' || id === 'U') ? 'square' : 'sine';
+      o.frequency.value = f;
+      const t = ctx.currentTime + i * 0.14;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g).connect(ctx.destination);
+      o.start(t); o.stop(t + 0.4);
+    });
+  } catch (e) {}
+}
 
 /* ---------- 入力シート ---------- */
 let sheetState = null; // { id|null, date, type, category, who, presetIndex }
@@ -1520,7 +1541,10 @@ function applyTheme() {
   $('icon-moon').classList.toggle('hidden', settings.dark);
   $('icon-sun').classList.toggle('hidden', !settings.dark);
   $('btn-drawer-dark').textContent = settings.dark ? '☀️ ライトにする' : '🌙 ダークにする';
-  $('name-pill').textContent = memberNames().join(' & ');
+  const names = memberNames();
+  const pillText = names.length > 4 ? names[0] + ' & 他' + (names.length - 1) + '人' : names.join(' & ');
+  $('name-pill').textContent = pillText;
+  $('name-pill').style.fontSize = (pillText.length <= 12 ? 13 : Math.max(9, Math.floor(13 * 12 / pillText.length))) + 'px';
   const dots = $('theme-dots');
   dots.innerHTML = '';
   THEME_COLORS.forEach((color, i) => {

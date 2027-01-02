@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20270102h">
+<link rel="stylesheet" href="style.css?v=20270102i">
 </head>
 <body>
 <header class="topbar">
@@ -21,17 +21,17 @@
     <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg>
     <svg id="icon-sun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg>
   </button>
+  <div class="summary-row">
+    <div class="summary-card in"><div class="summary-label" id="sum-in-label">収入</div><div class="summary-value" id="sum-in">¥0</div></div>
+    <div class="summary-card out"><div class="summary-label">支出</div><div class="summary-value" id="sum-out">¥0</div></div>
+    <div class="summary-card total"><div class="summary-label">収支</div><div class="summary-value" id="sum-total">¥0</div></div>
+    <div class="summary-card rest"><div class="summary-label">合計</div><div class="summary-value" id="sum-rest">¥0</div></div>
+  </div>
 </header>
 
 <main>
   <!-- カレンダー -->
   <section id="view-calendar" class="view">
-    <div class="summary-row">
-      <div class="summary-card in"><div class="summary-label" id="sum-in-label">収入</div><div class="summary-value" id="sum-in">¥0</div></div>
-      <div class="summary-card out"><div class="summary-label">支出</div><div class="summary-value" id="sum-out">¥0</div></div>
-      <div class="summary-card total"><div class="summary-label">合計</div><div class="summary-value" id="sum-total">¥0</div></div>
-      <div class="summary-card rest"><div class="summary-label">資産</div><div class="summary-value" id="sum-rest">¥0</div></div>
-    </div>
     <div class="card">
       <div class="cal-head">
         <button type="button" id="cal-prev" class="cal-nav" aria-label="前の月">‹</button>
@@ -317,6 +317,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20270102h"></script>
+<script src="app.js?v=20270102i"></script>
 </body>
 </html>
