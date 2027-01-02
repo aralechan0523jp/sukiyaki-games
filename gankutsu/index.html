@@ -194,7 +194,7 @@
       .rankTop { padding: 10px 12px; margin: 7px 0; background: rgba(255,217,77,.09); border: 1px solid rgba(255,217,77,.25); }
       .rankTop .rkPosInline { font-size: 15px; }
       .rankTop .rkFloor { font-size: 22px; letter-spacing: .02em; text-shadow: 1px 0 0 #7fd8ff, -1px 0 0 #7fd8ff, 0 1px 0 #7fd8ff, 0 -1px 0 #7fd8ff, 0 0 10px rgba(40,120,255,.9); }
-      .rankTop .rkDay { font-size: 9px; } .rankTop .rkDayNum { font-size: 15px; font-weight: 900; color: #c9a8ff; } .rankSmall .rkDayNum { font-weight: 900; color: #c9a8ff; } .rankRow .rkPlay { color: #bdb2dd; font-weight: 700; } .rankTop .rkPlay { font-size: 11px; } .rankSmall .rkPlay { font-size: 11px; }
+      .rankTop .rkDay { font-size: 9px; } .rankTop .rkDayNum { font-size: 15px; font-weight: 900; color: #c9a8ff; } .rankSmall .rkDayNum { font-weight: 900; color: #c9a8ff; } .rankRow .rkPlay { color: #bdb2dd; font-weight: 700; white-space: nowrap; } .rankTop .rkPlay { font-size: 11px; } .rankSmall .rkPlay { font-size: 11px; }
       .rankTop .rkHost { font-size: 14px; }
       .rankTop .rkBadge { font-size: 11px; padding: 0 8px; }
       .rankTop .rkMeta { font-size: 9px; } .rankTop .rkStats { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px; }
@@ -9502,6 +9502,7 @@ function attachNetListeners() {
       if (m.ad && m.ad.id && m.ad.id !== NET.lastAd) { NET.lastAd = m.ad.id; adJoin(m.ad); } // モック広告に全員で参加
       if (!m.ad && typeof adState !== 'undefined' && adState && adState.remote) adRemoteDone(); // ホストが再開した
     }
+    if (NET.mode === 'guest' && !NET.started && typeof showMatesGuest === 'function') showMatesGuest(m.matesPick);
     if (!NET.started) renderLobbyList();
     /* 全員気絶の時間停止／やりなおしはホスト権威。ゲストは meta 経由で追随する */
     if (NET.mode === 'guest' && NET.started) {
@@ -11254,7 +11255,7 @@ setInterval(function () {
       hp: Math.ceil(player.hp), hu: Math.ceil(player.hu), mhp: (typeof pMaxHp === 'function') ? pMaxHp() : 100, mhu: (typeof pMaxHu === 'function') ? pMaxHu() : 100, down: player.down ? 1 : 0, out: player.out ? 1 : 0,
       downT: Math.round(player.downT * 10) / 10, reviveP: player.down ? Math.round(player.reviveT / REVIVE_TIME * 100) / 100 : 0,
       slp: player.sleepT > 0 ? 1 : 0, wakeP: player.sleepT > 0 ? Math.round((player.wakeT || 0) / WAKE_TIME * 100) / 100 : 0,
-      tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(dispKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, lastSeen: Date.now()
+      tool: tk, tt: (tk === 'sword' || tk === 'pick') ? tierOfKey(dispKey) : pickTier, pk: pickTier, swing: player.swingT > 0 ? 1 : 0, fruit: (inv['revive'] || 0), lastSeen: Date.now()
     });
   } else if (NET.pubCount % 20 === 0 && NET.myRef) {
     NET.myRef.update({ name: myName, char: myCharIdx, lastSeen: Date.now() });
@@ -11583,8 +11584,8 @@ function buildGiveUpModal() {
     card.appendChild(b);
     return b;
   }
-  var bGoldRevive = mkBtn('復活の実1個で 復活', 'その場で復活', true);
-  var bGoldRestart = mkBtn('復活の実1個で リスタート', 'この階層からやり直し', true);
+  var bGoldRevive = mkBtn('復活', 'その場で復活', true);
+  var bGoldRestart = mkBtn('リスタート', 'この階層からやり直し', true);
   var bWait = mkBtn('助けを待つ', '', false);
   var bGive = mkBtn('諦める', '', false);
   bGoldRevive.addEventListener('click', function () { giveUpReviveSelf(); });
@@ -11593,7 +11594,7 @@ function buildGiveUpModal() {
   bGive.addEventListener('click', function () { giveUpAskConfirm(); });
   wrap.appendChild(card);
   document.body.appendChild(wrap);
-  giveUpEls = { wrap: wrap, goldLine: goldLine, bGoldRevive: bGoldRevive, bGoldRestart: bGoldRestart, bMain: bGive, bSub: bWait };
+  giveUpEls = { wrap: wrap, goldLine: goldLine, bGoldRevive: bGoldRevive, bGoldRestart: bGoldRestart, bMain: bGive, bSub: bWait, bGive: bGive };
 }
 /* 復活の実の所持数（手持ち＋共有ボックス。ボックス破壊中はボックス分を使えない＝countPlus と同じ規則） */
 function reviveCountPlus() { return countPlus('revive'); }
@@ -11604,6 +11605,7 @@ function refreshGiveUpRevive() {
   // 復活の実が0の間は、所持行とボタンを半透明で出すのではなく丸ごと隠す（入ったら表示する）
   var disp = n >= 1 ? '' : 'none';
   giveUpEls.goldLine.style.display = disp;
+  if (giveUpEls.bGive) giveUpEls.bGive.style.display = n >= 1 ? 'none' : 'block'; // 実がある時は諦めるを出さない
   [giveUpEls.bGoldRevive, giveUpEls.bGoldRestart].forEach(function (b) {
     if (!b) return;
     b.style.display = n >= 1 ? 'block' : 'none';
@@ -11617,8 +11619,8 @@ function buildGiveUpConfirmModal() {
   giveUpConfirmEls = buildGiveUpCard(
     '本当にあきらめますか？',
     '全員ゲームオーバーになり、地下1階からやり直しになります。',
-    'はい', function () { giveUpYes(); },
-    'いいえ', function () { giveUpBack(); });
+    '諦める', function () { giveUpYes(); },
+    'つづける', function () { giveUpBack(); });
 }
 function showGiveUpDialog() {
   buildGiveUpModal();
@@ -11769,7 +11771,7 @@ function buildSettingsMenu() {
   row.style.display = 'flex'; row.style.gap = '12px'; row.style.justifyContent = 'center';
   function mkBtn(label, danger) {
     var b = document.createElement('button');
-    b.textContent = label;
+    b.innerHTML = label;
     b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '11px 16px';
     b.style.borderRadius = '12px'; b.style.cursor = 'pointer'; b.style.width = '100%'; b.style.textAlign = 'left';
     if (danger) { b.style.border = '2px solid #c05a5a'; b.style.background = '#6e3438'; b.style.color = '#ffd9d4'; }
@@ -11958,8 +11960,8 @@ function settingsAskGiveUp() { // 「諦める」：メニューを閉じて確�
   if (!settingsConfirmEls) {
     settingsConfirmEls = buildGiveUpCard(
       '本当に諦める？', '全員ゲームオーバーになって地下1階からやり直しになる',
-      'はい', function () { settingsGiveUpYes(); },
-      'やめる', function () { hideSettingsConfirm(); });
+      '諦める', function () { settingsGiveUpYes(); },
+      'つづける', function () { hideSettingsConfirm(); });
   }
   if (settingsConfirmEls) settingsConfirmEls.wrap.style.display = 'flex';
 }
@@ -11975,8 +11977,8 @@ function settingsAskTitle() {
     : (NET.mode === 'guest' ? '自分だけ部屋を抜けてタイトルに戻ります' : 'タイトルに戻ります');
   settingsTitleEls = buildGiveUpCard(
     'タイトルに戻る？', sub,
-    'はい', function () { settingsTitleYes(); },
-    'やめる', function () { hideSettingsTitle(); });
+    '戻る', function () { settingsTitleYes(); },
+    'つづける', function () { hideSettingsTitle(); });
   if (settingsTitleEls) settingsTitleEls.wrap.style.display = 'flex';
 }
 function hideSettingsTitle() { if (settingsTitleEls) settingsTitleEls.wrap.style.display = 'none'; }
@@ -12055,7 +12057,10 @@ setInterval(function () {
     if (allDownShown) { if (giveUpOpen || giveUpConfirmOpen) hideGiveUpDialog(); return; } // 全員気絶ダイアログ表示中はあきらめ窓を出さない
     if (!giveUpOpen && !giveUpConfirmOpen && !giveUpLatch && !gameOverActive) showGiveUpDialog();
     if (giveUpOpen) refreshGiveUpRevive(); // 復活の実の所持数表示とボタンの有効/無効を開いている間も追随させる
+    if (!window._reviveMiniBtn) { var mb = document.createElement('button'); mb.textContent = '💭 復活の実'; mb.style.position = 'fixed'; mb.style.transform = 'translate(-50%,-100%)'; mb.style.zIndex = '25'; mb.style.display = 'none'; mb.style.fontSize = '15px'; mb.style.fontWeight = '900'; mb.style.padding = '10px 20px'; mb.style.borderRadius = '999px'; mb.style.border = '2px solid #ffd94d'; mb.style.background = '#241a38'; mb.style.color = '#ffd94d'; mb.addEventListener('click', function () { giveUpLatch = false; showGiveUpDialog(); }); document.body.appendChild(mb); window._reviveMiniBtn = mb; }
+    window._reviveMiniBtn.style.display = (!giveUpOpen && !giveUpConfirmOpen && reviveCountPlus() >= 1) ? 'block' : 'none'; if (player) { window._reviveMiniBtn.style.left = (player.x - camX) + 'px'; window._reviveMiniBtn.style.top = (player.y - camY - 55) + 'px'; }
   } else {
+    if (window._reviveMiniBtn) window._reviveMiniBtn.style.display = 'none';
     if (giveUpOpen || giveUpConfirmOpen) hideGiveUpDialog(); // 助けてもらえたら両方消える
     giveUpLatch = false; // 次に気絶したらまた出す
   }
@@ -12091,7 +12096,8 @@ function showGameOver() {
     var day = Math.floor(gameTime / dayLen) + 1;
     var tm = (typeof rankFmtTime === 'function') ? rankFmtTime(Math.floor(gameTime)) : Math.floor(gameTime) + '秒';
     gameOverEls.res.innerHTML = '<div style="font-size:13px;color:#bdb2dd;font-weight:800">今回の記録</div>'
-      + '<div><span style="color:#ff6b5e;font-size:24px;font-weight:900">地下' + dungeonFloor + '階</span> <span style="color:#bdb2dd">滞在</span><span style="color:#c9a8ff;font-size:20px;font-weight:900">' + day + '</span><span style="color:#bdb2dd">日</span> <span style="color:#bdb2dd">プレイ' + tm + '</span></div>'
+      + '<div><span style="color:#ff6b5e;font-size:24px;font-weight:900">地下' + dungeonFloor + '階</span> <span style="color:#bdb2dd">滞在</span><span style="color:#c9a8ff;font-size:20px;font-weight:900">' + day + '</span><span style="color:#bdb2dd">日</span></div>'
+      + '<div><span style="color:#bdb2dd">プレイ時間 ' + tm + '</span></div>'
       + '<div><span style="color:#bdb2dd">討伐</span> <span style="color:#c9a8ff;font-size:22px;font-weight:900">' + killCount.toLocaleString() + '</span> <span style="color:#bdb2dd">採掘</span> <span style="color:#c9a8ff;font-size:22px;font-weight:900">' + minedCount.toLocaleString() + '</span></div>';
     gameOverEls.res.style.display = 'block';
   }
@@ -12124,7 +12130,7 @@ function startGameOverRestart() {
       onDone: function () { gameOverActive = false; }
     });
     });
-  }, 4500); // ゲームオーバー→今回の記録を見せてから広告→再開
+  }, 4000); // ゲームオーバー→今回の記録を4秒見せてから広告→再開
 }
 /* 地下1階からの完全やり直し（階数リセット・新マップ・道具/持ち物/施設リセットは開始処理が担う） */
 function executeFloor1Restart() {
@@ -12752,9 +12758,12 @@ function buildRouletteOverlay() {
   bStop.addEventListener('pointerdown', function (e) { e.preventDefault(); roulettePressStop(); }); // click だと指のズレや他指タッチで発火しないことがあるため pointerdown で受ける
   var wait = document.createElement('div');
   wait.style.fontSize = '15px'; wait.style.fontWeight = '700'; wait.style.color = '#bdb2dd'; wait.style.marginTop = '14px'; wait.style.textAlign = 'center';
-  wrap.appendChild(title); wrap.appendChild(sub); wrap.appendChild(cvs); wrap.appendChild(result); wrap.appendChild(bStop); wrap.appendChild(wait);
+  var side = document.createElement('div');
+  side.style.display = 'flex'; side.style.flexDirection = 'column'; side.style.alignItems = 'center'; side.style.justifyContent = 'center';
+  side.appendChild(title); side.appendChild(sub); side.appendChild(result); side.appendChild(bStop); side.appendChild(wait);
+  wrap.appendChild(cvs); wrap.appendChild(side);
   document.body.appendChild(wrap);
-  rouletteEls = { wrap: wrap, title: title, sub: sub, cvs: cvs, result: result, bStop: bStop, wait: wait };
+  rouletteEls = { wrap: wrap, title: title, sub: sub, cvs: cvs, result: result, bStop: bStop, wait: wait, side: side };
   layoutRoulette();
   window.addEventListener('resize', function () { if (rouletteEls && rouletteEls.wrap.style.display === 'flex') layoutRoulette(); });
 }
@@ -12764,7 +12773,11 @@ function buildRouletteOverlay() {
 function layoutRoulette() {
   if (!rouletteEls) return;
   var W = window.innerWidth || 360, H = window.innerHeight || 480;
-  var sz = W > H ? Math.min(W - 36, H - 225, 520) : Math.min(W, H, 520);
+  var land = W > H;
+  rouletteEls.wrap.style.flexDirection = land ? 'row' : 'column';
+  rouletteEls.wrap.style.gap = land ? '24px' : '0';
+  if (rouletteEls.side) rouletteEls.side.style.maxWidth = land ? '300px' : '';
+  var sz = land ? Math.min(H - 36, W - 340, 640) : Math.min(W, H, 520);
   sz = Math.max(160, Math.floor(sz));
   var cvs = rouletteEls.cvs;
   if (cvs.width !== sz || cvs.height !== sz) { cvs.width = sz; cvs.height = sz; }
@@ -13258,12 +13271,12 @@ function buildAllDownModal() {
   var row = document.createElement('div');
   row.style.display = 'flex'; row.style.gap = '12px'; row.style.justifyContent = 'center';
   var bYes = document.createElement('button');
-  bYes.textContent = 'はい';
+  bYes.textContent = 'ゲームオーバー'; bYes.style.display = 'none';
   bYes.style.fontSize = '17px'; bYes.style.fontWeight = '900'; bYes.style.padding = '12px 26px';
   bYes.style.borderRadius = '12px'; bYes.style.border = 'none'; bYes.style.cursor = 'pointer';
   bYes.style.background = '#ffd94d'; bYes.style.color = '#5a3a10';
   var bNo = document.createElement('button');
-  bNo.textContent = 'いいえ';
+  bNo.textContent = 'つづける'; bNo.style.display = 'none';
   bNo.style.fontSize = '17px'; bNo.style.fontWeight = '900'; bNo.style.padding = '12px 26px';
   bNo.style.borderRadius = '12px'; bNo.style.border = '2px solid #8a7a5c'; bNo.style.cursor = 'pointer';
   bNo.style.background = 'transparent'; bNo.style.color = '#ffe9c9';
@@ -13277,15 +13290,15 @@ function buildAllDownModal() {
   fruitRow.style.display = 'flex'; fruitRow.style.gap = '12px'; fruitRow.style.justifyContent = 'center'; fruitRow.style.flexWrap = 'wrap';
   function fruitBtn(label, fn) {
     var b = document.createElement('button');
-    b.textContent = label;
+    b.innerHTML = label;
     b.style.fontSize = '15px'; b.style.fontWeight = '900'; b.style.padding = '12px 18px';
     b.style.borderRadius = '12px'; b.style.border = '2px solid #7ee0ff'; b.style.cursor = 'pointer';
     b.style.background = '#173a4d'; b.style.color = '#d8f6ff';
     b.addEventListener('click', fn);
     return b;
   }
-  var bFruitRevive = fruitBtn('復活の実1個で 復活', function () { allDownFruit(false); });
-  var bFruitRestart = fruitBtn('復活の実1個で リスタート', function () { allDownFruit(true); });
+  var bFruitRevive = fruitBtn('復活<div style="font-size:11px;opacity:.85">その場で復活</div>', function () { allDownFruit(false); });
+  var bFruitRestart = fruitBtn('リスタート<div style="font-size:11px;opacity:.85">この階層からやり直し</div>', function () { allDownFruit(true); });
   fruitRow.appendChild(bFruitRevive); fruitRow.appendChild(bFruitRestart);
   card.appendChild(msg); card.appendChild(sub); card.appendChild(row);
   card.appendChild(fruitLine); card.appendChild(fruitRow);
@@ -13298,8 +13311,8 @@ function showAllDownDialog(canDecide) {
   if (!allDownEls) return;
   hideGiveUpDialog(); // 全員気絶ダイアログが前面に出る時は、個人用あきらめダイアログ（確認窓含む）を必ず閉じる（重なり防止）
   allDownEls.sub.textContent = canDecide
-    ? '最初からやりなおす？'
-    : '最初からやりなおす？（ホストの決定を待っています）';
+    ? '復活の実を使う？'
+    : '復活の実を使う？';
   allDownEls.bYes.disabled = !canDecide;
   allDownEls.bNo.disabled = !canDecide;
   allDownEls.bYes.style.opacity = canDecide ? '1' : '0.45';
@@ -13328,6 +13341,7 @@ function partyAllDown() {
   return true;
 }
 function triggerAllDown() {
+  var _fruit = reviveCountPlus(); if (NET.mode === 'host') { Object.keys(NET.players).forEach(function (id) { if (id !== NET.uid && NET.players[id] && NET.players[id].fruit) _fruit += NET.players[id].fruit; }); } if (_fruit < 1) { startGameOverRestart(); return; } // 誰も復活の実がなければ聞かずにゲームオーバー
   WORLD_FROZEN = true; allDownShown = true;
   showAllDownDialog(true);
   if (NET.mode === 'host' && NET.roomRef) { NET.roomRef.child('meta').update({ frozen: 1 }); netDeleteSave(); } // ゲームオーバー確定：セーブは消す（セーブでやり直しはできない）
@@ -13614,7 +13628,7 @@ function buildMatesModal() {
     b.style.flex = '1'; b.style.padding = '10px 4px'; b.style.borderRadius = '12px'; b.style.cursor = 'pointer';
     b.style.fontWeight = '900'; b.style.fontSize = '15px'; b.style.lineHeight = '1.45';
     b.innerHTML = d.icon + ' ' + d.name + '<br><span style="font-size:11px;font-weight:700;">' + d.role + '</span>';
-    b.addEventListener('click', function () { if (!matesState[i] && matesState.filter(function (v) { return !!v; }).length >= matesCap) return; matesState[i] = matesState[i] ? 0 : 1; refreshMatesModal(); }); // 上限を超えて選べない
+    b.addEventListener('click', function () { if (NET.mode === 'guest') return; if (!matesState[i] && matesState.filter(function (v) { return !!v; }).length >= matesCap) return; matesState[i] = matesState[i] ? 0 : 1; refreshMatesModal(); }); // 上限を超えて選べない
     row.appendChild(b);
     return b;
   });
@@ -13625,7 +13639,8 @@ function buildMatesModal() {
   bGo.style.borderRadius = '12px'; bGo.style.border = 'none'; bGo.style.cursor = 'pointer';
   bGo.style.background = 'linear-gradient(#ffd94d, #f0a62c)'; bGo.style.color = '#4a2f00';
   bGo.addEventListener('click', function () {
-    wrap.style.display = 'none';
+    if (NET.mode === 'guest') return;
+    wrap.style.display = 'none'; if (NET.isHost && NET.roomRef) NET.roomRef.child('meta').update({ matesPick: null });
     var cb = matesDoneCb; matesDoneCb = null;
     if (cb) cb(matesState.slice());
   });
@@ -13635,6 +13650,7 @@ function buildMatesModal() {
   matesEls = { wrap: wrap, btns: btns, selLine: selLine, bGo: bGo };
 }
 function refreshMatesModal() {
+  if (NET.isHost && NET.roomRef && matesEls && matesEls.wrap.style.display === 'flex') NET.roomRef.child('meta').update({ matesPick: matesState.slice() });
   if (!matesEls) return;
   matesEls.btns.forEach(function (b, i) {
     if (matesState[i]) {
@@ -13653,8 +13669,15 @@ function showMatesDialog(cb, humans) {
   matesState = netCapMatesSel([1, 1, 1], humans || Object.keys(NET.players).length || 1); // 初期選択も上限まで（ガド→ラン→ククの順）
   if (!matesEls) { cb(matesState.slice()); return; }
   matesDoneCb = cb;
-  refreshMatesModal();
   matesEls.wrap.style.display = 'flex';
+  refreshMatesModal();
+}
+function showMatesGuest(pick) {
+  buildMatesModal(); if (!matesEls) return;
+  if (!pick || pick.length !== 3) { matesEls.wrap.style.display = 'none'; return; }
+  matesState = pick.slice(); matesCap = netMaxCpu(Object.keys(NET.players).length || 1);
+  matesEls.wrap.style.display = 'flex'; refreshMatesModal();
+  matesEls.bGo.textContent = 'ホストが選んでいます…';
 }
 function netAutoStartRestored() { /* 廃止：セーブ復元も待合画面で全員を待ち、ホスト操作で開始する */ }
 function netStartOnlineNow() { // 開始時広告をゲーム開始（phase='play'）より前に出す（2026-12-31）
@@ -13843,7 +13866,7 @@ function rankRender(rows) {
     dy.appendChild(document.createTextNode('日'));
     var pl = document.createElement('span');
     pl.className = 'rkPlay';
-    pl.textContent = 'プレイ' + rankFmtTime(r.time);
+    pl.textContent = 'プレイ時間 ' + rankFmtTime(r.time);
     head.appendChild(pos);
     head.appendChild(fl);
     head.appendChild(dy);
