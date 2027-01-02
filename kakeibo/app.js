@@ -260,6 +260,7 @@ function renderCalendar() {
   $('sum-in-label').textContent = (viewMonth + 1) + '月 収入';
   $('sum-in').textContent = yen(t.inn);
   $('sum-out').textContent = yen(t.out);
+  $('sum-total').textContent = (t.rest < 0 ? '−' : '') + yen(t.rest);
   const allRest = totals(entries).rest;
   $('sum-rest').textContent = (allRest < 0 ? '−' : '') + yen(allRest);
   $('cal-title').textContent = viewYear + '年' + (viewMonth + 1) + '月';
@@ -764,6 +765,14 @@ async function saveMyIcon() {
 }
 
 /* ---------- 登録 ---------- */
+setInterval(async () => {
+  if (document.hidden || !sb || !household) return;
+  const before = members.map((m) => m.userId + m.name).join(',');
+  if (await loadHousehold()) {
+    const after = members.map((m) => m.userId + m.name).join(',');
+    if (before !== after) { renderRegister(); renderAll(); }
+  }
+}, 4000);
 function renderRegister() {
   const list = $('pair-list');
   list.innerHTML = '';
@@ -792,9 +801,9 @@ function renderRegister() {
   }
 }
 $('btn-invite-link').addEventListener('click', async () => {
-  const url = location.origin + location.pathname + '?invite=' + (household ? household.inviteCode : '');
+  const url = 'https://aralechan0523jp.github.io/sukiyaki-games/kakeibo/?invite=' + (household ? household.inviteCode : '');
   try {
-    if (navigator.share) { await navigator.share({ title: 'サボらん家計簿', text: '一緒に家計簿つけよう', url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'シェアできる家計簿付きカレンダー', text: '一緒に家計簿つけよう', url }); return; }
     throw new Error('no share');
   } catch (e) {
     try { await navigator.clipboard.writeText(url); toast('招待リンクをコピーしたよ'); }
@@ -813,10 +822,20 @@ $('btn-invite-join').addEventListener('click', async () => {
   const code = $('invite-code-input').value.trim().toUpperCase();
   if (!code) { toast('招待コードを入れてね'); return; }
   if (household && code === household.inviteCode) { toast('それは自分のコードだよ'); return; }
+  if (!confirm('自分の記録も持って、相手のカレンダーに参加する？')) return;
   const { error } = await sb.rpc('claim_household_invite',
     { p_invite_code: code, p_display_name: settings.myName || 'メンバー' });
   if (error) { toast('コードが見つからなかったよ'); return; }
   toast('参加したよ');
+  location.reload();
+});
+
+$('btn-leave').addEventListener('click', async () => {
+  if (members.length < 2) { toast('今は一人だよ'); return; }
+  if (!confirm('ペアを解除する？自分の記録だけ持って一人になるよ')) return;
+  const { error } = await sb.rpc('leave_household', { p_display_name: settings.myName || 'メンバー' });
+  if (error) { toast('解除できなかったよ'); return; }
+  toast('解除したよ');
   location.reload();
 });
 
@@ -1604,7 +1623,7 @@ async function loadHousehold() {
   const { data, error } = await sb.rpc('my_household');
   if (error || !data || !data.length) return false;
   household = { id: data[0].household_id, inviteCode: data[0].invite_code };
-  members = data.map((r) => ({ userId: r.user_id, name: r.display_name, isMe: r.is_me }));
+  members = [...new Map(data.map((r) => [r.user_id, { userId: r.user_id, name: r.display_name, isMe: r.is_me }])).values()];
   await loadMemberIcons();
   const me = members.find((m) => m.isMe);
   if (me) { settings.myName = me.name; saveSettings(); }

@@ -582,3 +582,15 @@ body.dark .summary-card.in{background:#1d3448}
 body.dark .summary-card.out{background:#4a2b3a}
 
 .invite-join{display:flex;gap:8px;margin-top:10px}.invite-join input{flex:1;min-width:0;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);text-transform:uppercase}.invite-join .ghost-btn{width:auto;margin-top:0;white-space:nowrap}
+
+.summary-row{gap:0;background:var(--theme-pale);border-radius:14px;overflow:hidden}
+.summary-card{background:transparent!important;border-radius:0}
+.summary-card + .summary-card{border-left:1px solid var(--border)}
+.summary-card .summary-label{color:var(--theme-text)}
+.summary-card.in .summary-value{color:#0284c7}
+.summary-card.out .summary-value{color:#db2777}
+.summary-card.total .summary-value,.summary-card.rest .summary-value{color:var(--theme-text)}
+.summary-row{height:30px}
+.summary-card{padding:2px 4px;display:flex;flex-direction:column;justify-content:center}
+.summary-label{font-size:9px;line-height:1.1}
+.summary-value{font-size:13px;line-height:1.1}

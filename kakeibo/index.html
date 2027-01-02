@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20270102g">
+<link rel="stylesheet" href="style.css?v=20270102h">
 </head>
 <body>
 <header class="topbar">
@@ -29,7 +29,8 @@
     <div class="summary-row">
       <div class="summary-card in"><div class="summary-label" id="sum-in-label">収入</div><div class="summary-value" id="sum-in">¥0</div></div>
       <div class="summary-card out"><div class="summary-label">支出</div><div class="summary-value" id="sum-out">¥0</div></div>
-      <div class="summary-card rest"><div class="summary-label">残り</div><div class="summary-value" id="sum-rest">¥0</div></div>
+      <div class="summary-card total"><div class="summary-label">合計</div><div class="summary-value" id="sum-total">¥0</div></div>
+      <div class="summary-card rest"><div class="summary-label">資産</div><div class="summary-value" id="sum-rest">¥0</div></div>
     </div>
     <div class="card">
       <div class="cal-head">
@@ -92,6 +93,7 @@
         <input id="invite-code-input" type="text" placeholder="招待コード" autocapitalize="characters" autocomplete="off">
         <button type="button" id="btn-invite-join" class="ghost-btn">コードで参加</button>
       </div>
+      <button type="button" id="btn-leave" class="ghost-btn">ペアを解除する</button>
       
     </div>
   </section>
@@ -315,6 +317,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20270102g"></script>
+<script src="app.js?v=20270102h"></script>
 </body>
 </html>
