@@ -809,6 +809,17 @@ $('btn-invite-code').addEventListener('click', () => {
   $('btn-invite-code').textContent = showing ? '招待コードを表示' : '招待コードを隠す';
 });
 
+$('btn-invite-join').addEventListener('click', async () => {
+  const code = $('invite-code-input').value.trim().toUpperCase();
+  if (!code) { toast('招待コードを入れてね'); return; }
+  if (household && code === household.inviteCode) { toast('それは自分のコードだよ'); return; }
+  const { error } = await sb.rpc('claim_household_invite',
+    { p_invite_code: code, p_display_name: settings.myName || 'メンバー' });
+  if (error) { toast('コードが見つからなかったよ'); return; }
+  toast('参加したよ');
+  location.reload();
+});
+
 /* ---------- 入力シート ---------- */
 let sheetState = null; // { id|null, date, type, category, who, presetIndex }
 

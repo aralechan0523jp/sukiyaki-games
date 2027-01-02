@@ -580,3 +580,5 @@ body.dark.guide-screen{background:#fef8ec}
 .summary-card.rest .summary-label,.summary-card.rest .summary-value{color:var(--theme-text)}
 body.dark .summary-card.in{background:#1d3448}
 body.dark .summary-card.out{background:#4a2b3a}
+
+.invite-join{display:flex;gap:8px;margin-top:10px}.invite-join input{flex:1;min-width:0;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);text-transform:uppercase}.invite-join .ghost-btn{width:auto;margin-top:0;white-space:nowrap}

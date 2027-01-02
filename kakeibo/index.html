@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="シェアカレンダー">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20270102f">
+<link rel="stylesheet" href="style.css?v=20270102g">
 </head>
 <body>
 <header class="topbar">
@@ -88,6 +88,10 @@
       <button type="button" id="btn-invite-link" class="primary-btn">招待リンクを送る</button>
       <button type="button" id="btn-invite-code" class="ghost-btn">招待コードを表示</button>
       <div id="invite-code" class="invite-code hidden"></div>
+      <div class="invite-join">
+        <input id="invite-code-input" type="text" placeholder="招待コード" autocapitalize="characters" autocomplete="off">
+        <button type="button" id="btn-invite-join" class="ghost-btn">コードで参加</button>
+      </div>
       
     </div>
   </section>
@@ -311,6 +315,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=20270102f"></script>
+<script src="app.js?v=20270102g"></script>
 </body>
 </html>
