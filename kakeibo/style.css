@@ -453,7 +453,7 @@ body.dark .preset-sheet input.invalid { border-color: #ff8a8e; box-shadow: 0 0 0
 .start-screen{position:fixed;inset:0;z-index:200;background:var(--bg,#fdf2f7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
 .start-screen.hidden{display:none}
 .start-icon{width:120px;height:120px;border-radius:28px}
-.start-title{font-size:22px;font-weight:800}
+.start-title{font-size:20px;font-weight:800;white-space:nowrap}
 .start-note{text-align:center}
 .start-name{width:min(320px,100%);padding:14px;border-radius:14px;border:1px solid var(--border,#e5cbd8);font-size:17px;text-align:center;background:var(--card,#fff);color:inherit}
 .start-btn{width:min(320px,100%)}
@@ -566,3 +566,17 @@ body.dark.guide-screen{background:#fef8ec}
 .seg button.active[data-type="out"] { background: #db2777; color: #fff; }
 .entry-main{flex:1;text-align:left}
 .member-avatar{flex:none}
+.entry-amount.out{color:#db2777}
+.entry-amount.in{color:#0284c7}
+
+#category-chips[data-type="out"] .chip.active{background:#db2777}
+#category-chips[data-type="in"] .chip.active{background:#38bdf8}
+#category-chips[data-type="memo"] .chip.active{background:#f59e0b}
+.summary-card.in{background:#e0f2fe}
+.summary-card.in .summary-label,.summary-card.in .summary-value{color:#0284c7}
+.summary-card.out{background:#fce7f3}
+.summary-card.out .summary-label,.summary-card.out .summary-value{color:#db2777}
+.summary-card.rest{background:var(--theme-pale)}
+.summary-card.rest .summary-label,.summary-card.rest .summary-value{color:var(--theme-text)}
+body.dark .summary-card.in{background:#1d3448}
+body.dark .summary-card.out{background:#4a2b3a}

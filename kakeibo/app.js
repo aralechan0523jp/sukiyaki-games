@@ -235,10 +235,10 @@ function entryRow(e) {
   const whoText = e.who || '';
   if (e.memo) {
     btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + e.memo;
-    btn.querySelector('.entry-sub').textContent = ' ' + whoText;
+    btn.querySelector('.entry-sub').remove();
   } else {
     // メモが無い記録はアイコン＋払った人のみ（カテゴリ名は出さない）
-    btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + whoText;
+    btn.querySelector('.entry-title').textContent = catIcon(e.type, e.category) + ' ' + e.category;
     btn.querySelector('.entry-sub').remove();
   }
   btn.addEventListener('click', () => openSheet(e));
@@ -425,6 +425,21 @@ function renderNoticeSettings() {
     });
     row.appendChild(sw);
     box.appendChild(row);
+    if (key === 'morning' && on) {
+      const t = noticeSettings.morningTime || '07:00';
+      row.children[0].children[1].textContent = '朝 ' + t + ' に今日の予定をまとめて';
+      const chips = document.createElement('div');
+      chips.className = 'notice-minutes';
+      const input = document.createElement('input');
+      input.type = 'time'; input.value = t; input.setAttribute('aria-label', '今日のまとめの時刻');
+      input.addEventListener('change', () => {
+        noticeSettings.morningTime = input.value || '07:00';
+        store.set('notice', noticeSettings);
+        renderNoticeSettings();
+      });
+      chips.appendChild(input);
+      box.appendChild(chips);
+    }
     if (key === 'planSoon' && on) {
       const mins = noticeSettings.planSoonMinutes || 10;
       row.children[0].children[1].textContent = '開始の' + mins + '分前';
@@ -445,6 +460,26 @@ function renderNoticeSettings() {
       box.appendChild(chips);
     }
   }
+  const soundRow = document.createElement('div');
+  soundRow.className = 'notice-row';
+  soundRow.innerHTML = '<div><div>お知らせ音</div><div class="sub">アプリ版で鳴る音</div></div>';
+  box.appendChild(soundRow);
+  const soundChips = document.createElement('div');
+  soundChips.className = 'notice-minutes';
+  const sounds = [['A','ピピピッ'],['B','ベル'],['D','速いピピピピ'],['E','チャイム'],['F','電話ベル'],['G','ブザー'],['H','学校チャイム'],['I','3連'],['J','上がる'],['K','マリンバ'],['L','ピアノ'],['M','水滴'],['N','やわらかいベル'],['O','小鳥'],['P','ポンッ'],['Q','ピロッ'],['R','ポップ'],['S','チーン'],['T','下がる'],['U','コンコン'],['V','キラキラ']];
+  for (const [id, name] of sounds) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'notice-minute' + ((noticeSettings.sound || 'A') === id ? ' active' : '');
+    b.textContent = name;
+    b.addEventListener('click', () => {
+      noticeSettings.sound = id;
+      store.set('notice', noticeSettings);
+      renderNoticeSettings();
+    });
+    soundChips.appendChild(b);
+  }
+  box.appendChild(soundChips);
   const onLabels = noticeDefs
     .filter(([key, , , def]) => noticeSettings[key] === undefined ? def : noticeSettings[key])
     .map(([, label]) => label.replace('が入ったら', '').replace('したら', ''));
@@ -782,7 +817,7 @@ function openSheet(entry, plan) {
   sheetState = entry
     ? { id: entry.id, planId: linkedPlan ? linkedPlan.id : null, date: entry.date, type: entry.type, category: entry.category, who: entry.who, presetIndex: -1 }
     : { id: null, planId: linkedPlan ? linkedPlan.id : null, date: linkedPlan ? linkedPlan.date : selectedDate, type: linkedPlan && !linkedPlan.entryId ? 'memo' : 'out', category: linkedPlan && linkedPlan.category ? linkedPlan.category : (linkedPlan && !linkedPlan.entryId ? categories.memo[0].name : categories.out[0].name), who: settings.myName, presetIndex: -1 };
-  $('sheet-title').textContent = (entry || linkedPlan) ? '編集する' : '＋ 入れる';
+  $('sheet-title').textContent = (entry || linkedPlan) ? '編集する' : '＋ 追加';
   $('amount-input').value = entry ? String(entry.amount) : '';
   $('memo-input').value = entry ? (entry.memo || '') : (linkedPlan ? linkedPlan.title : '');
   $('time-input').value = linkedPlan ? (linkedPlan.time || '') : '';
@@ -876,10 +911,10 @@ function renderSheet() {
   $('category-chips').style.display = '';
   document.querySelector('.cat-edit-row').style.display = '';
   document.querySelectorAll('.who-row')[0].style.display = isMemo ? 'none' : '';
-  $('who-label').textContent = sheetState.type === 'in' ? '受け取った人' : '払った人';
+  $('who-label').textContent = sheetState.type === 'in' ? '入力した人' : '払った人';
 
   // カテゴリ（削除済みカテゴリの記録を編集する時は、そのチップも出す）
-  const cats = $('category-chips');
+  const cats = $('category-chips'); cats.dataset.type = sheetState.type;
   cats.innerHTML = '';
   const chipCats = categories[sheetState.type] ? categories[sheetState.type].slice() : [];
   if (!chipCats.some((c) => c.name === sheetState.category)) {
